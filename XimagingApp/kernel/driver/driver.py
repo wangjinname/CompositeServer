@@ -1163,12 +1163,13 @@ class RobotDriver(object):
             :param area: 捷径关联的工作区域
             :return:
         """
-        link_data = self.__sql.fetch_one("SELECT * FROM t_links "
-                                         "WHERE StartProcessType='%s' AND StartArea='%s' AND StartPose='%s' "
-                                         "AND EndProcessType='%s' AND EndArea='%s'"
-                                         % (self.__get_process_type(), self.__get_area(), self.__get_pose(),
-                                            process_type, area))
-        return link_data
+        return None
+        # link_data = self.__sql.fetch_one("SELECT * FROM t_links "
+        #                                  "WHERE StartProcessType='%s' AND StartArea='%s' AND StartPose='%s' "
+        #                                  "AND EndProcessType='%s' AND EndArea='%s'"
+        #                                  % (self.__get_process_type(), self.__get_area(), self.__get_pose(),
+        #                                     process_type, area))
+        # return link_data
     # endregion
 
     ####################################################################################################################
@@ -1292,17 +1293,18 @@ class RobotDriver(object):
             :param consumable: 耗材类型
             :return:
         """
-        while True:
-            # 循环检查
-            self.__loop_check()
-            # 执行捷径流程
-            process = self.__process(area, ProcessType.Link)
-            self.__motion(process, ProcessType.Link, vel=vel, acc=acc, consumable=consumable)
-            self.__action(process.action, process.grasp)
-            self.__set_switch(process.switch)
-            self.__set_process_id(process.next_process_id)
-            if self.__get_switch():
-                break
+        pass
+        # while True:
+        #     # 循环检查
+        #     self.__loop_check()
+        #     # 执行捷径流程
+        #     process = self.__process(area, ProcessType.Link)
+        #     self.__motion(process, ProcessType.Link, vel=vel, acc=acc, consumable=consumable)
+        #     self.__action(process.action, process.grasp)
+        #     self.__set_switch(process.switch)
+        #     self.__set_process_id(process.next_process_id)
+        #     if self.__get_switch():
+        #         break
 
     def __to_safe(self, area, vel=None, acc=None, consumable=None):
         """

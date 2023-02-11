@@ -1,0 +1,338 @@
+import json
+import time
+
+from Utils.error import *
+from Utils.defines import *
+from .driver.driver import RobotDriver
+
+from .ext.script.script_exec import ScriptExec
+
+
+class PostTrySyncAreas(object):
+    def __init__(self):
+        self.message_id = ""
+        self.equipment_id = ""
+        self.message_type = "data"
+        self.method = "TrySyncAreas"
+        self.data = {
+            "equipment_id": "",
+            "areas": []
+        }
+        self.timestamp = ""
+
+    def dumps(self):
+        return json.dumps({"message_id": self.message_id, "message_type": self.message_type,
+                           "method": self.method, "equipment_id": self.equipment_id,
+                           "data": self.data, "timestamp": self.timestamp})
+
+
+class FAOSingleton(type):
+    _instances = {}
+
+    def __call__(cls, *args, **kwargs):
+        if cls not in cls._instances:
+            cls._instances[cls] = super(FAOSingleton, cls).__call__(*args, **kwargs)
+        return cls._instances[cls]
+
+
+def _checking_equip_status(func):
+    """
+        设备状态变更修饰器
+    """
+    def _wrapped_func(*args, **kwargs):
+        _self = args[0]
+        if "equip_status" not in kwargs:
+            _equip_status = None
+        else:
+            _equip_status = kwargs["equip_status"]
+        if _equip_status is not None:
+            _self.equip_status = EQUIP_STATUS_BUSY
+            _equip_status(_self.equip_status)
+        try:
+            ans = func(*args, **kwargs)
+            if _equip_status is not None:
+                _self.equip_status = EQUIP_STATUS_READY
+                _equip_status(_self.equip_status)
+            return ans
+        except BaseError as err:
+            if _equip_status is not None:
+                _self.equip_status = err.status
+                _equip_status(_self.equip_status)
+            raise FAOError(err.message_code, err.message_text, err.troubleshoot)
+        except Exception as err:
+            if _equip_status is not None:
+                _self.equip_status = EQUIP_STATUS_ERROR
+                _equip_status(_self.equip_status)
+            raise FAOError(XIMAGING_ERROR_UNKNOWN, "'%s' raise an unexpected error: %s" % (func.__name__, repr(err)),
+                           TS_IGNORE_OR_RETRY_OR_ABORT)
+    return _wrapped_func
+
+
+class FAO(metaclass=FAOSingleton):
+    def __init__(self):
+        self.__equip_status = EQUIP_STATUS_READY
+        self.__driver = RobotDriver()
+
+########################################################################################################################
+#                                                  Biosen                                                              #
+########################################################################################################################
+    def status_recover(self):
+        pass
+
+    @property
+    def is_initialized(self):
+        return self.__driver.is_initialized
+
+    @property
+    def equip_status(self):
+        return self.__equip_status
+
+    @equip_status.setter
+    def equip_status(self, status):
+        self.__equip_status = status
+
+    @_checking_equip_status
+    def initialize(self, homed=0, forced=0, response=None, equip_status=None):
+        self.__driver.initialize(homed, forced)
+
+    @_checking_equip_status
+    def finalize(self):
+        self.__driver.finalize()
+
+    def Reset(self, response=None, equip_status=None):
+        # 防止状态刷新异常
+        time.sleep(0.5)
+        self.__equip_status = EQUIP_STATUS_READY
+        if equip_status is not None:
+            equip_status(self.__equip_status)
+
+    @_checking_equip_status
+    def ResetRobot(self, recover, clear, response=None, equip_status=None):
+        self.__driver.reset_event(recover, clear)
+
+    @_checking_equip_status
+    def Home(self, response=None, equip_status=None):
+        self.__driver.home()
+
+    @_checking_equip_status
+    def Transfer(self, source, target, vel=None, acc=None, consumable=None, wait=False,
+                 response=None, equip_status=None):
+        self.__driver.transfer(source, target, vel, acc, consumable, wait)
+
+    @_checking_equip_status
+    def Pick(self, target, vel=None, acc=None, consumable=None, wait=0, response=None, equip_status=None):
+        self.__driver.execute(target, "Pick", vel, acc, consumable, wait)
+
+    @_checking_equip_status
+    def Place(self, target, vel=None, acc=None, consumable=None, wait=0, response=None, equip_status=None):
+        self.__driver.execute(target, "Place", vel, acc, consumable, wait)
+
+    @_checking_equip_status
+    def Perform(self, target, vel=None, acc=None, consumable=None, wait=0, response=None, equip_status=None):
+        result = self.__driver.execute(target, "Work", vel, acc, consumable, wait)
+        return {"result": result}
+
+    @_checking_equip_status
+    def BarcodeScan(self, target, barcode, error_target, vel=None, acc=None, consumable=None, response=None,
+                    equip_status=None):
+        result = self.__driver.execute(target, "Work", vel, acc, consumable)
+        if result["barcode"] != barcode or result["barcode"] == "":
+            result["matching"] = 0
+        else:
+            result["matching"] = 1
+        return {"result": result}
+
+    @_checking_equip_status
+    def SwitchEOAT(self, name, vel=None, acc=None, response=None, equip_status=None):
+        self.__driver.switch_eoat(name, vel, acc)
+
+    @_checking_equip_status
+    def ReturnToSafe(self, target, vel=None, acc=None, consumable=None, response=None, equip_status=None):
+        self.__driver.face(target, vel, acc, consumable)
+
+    @_checking_equip_status
+    def GripAction(self, action, response=None, equip_status=None):
+        self.__driver.grip_action(action)
+
+    @_checking_equip_status
+    def Action(self, action, response=None, equip_status=None):
+        self.__driver.action(action)
+
+    @_checking_equip_status
+    def Rotation(self, type, response=None, equip_status=None):
+        self.__driver.rotation(type)
+
+    @_checking_equip_status
+    def Teach(self, area, pose, response=None, equip_status=None):
+        self.__driver.teach(area, pose)
+
+    @_checking_equip_status
+    def TeachArray(self, area, type, poses, response=None, equip_status=None):
+        self.__driver.teach_array(area, type, poses)
+
+    @_checking_equip_status
+    def GetCurrentPosition(self, response=None, equip_status=None):
+        position = self.__driver.get_current_position()
+        return {"position": position}
+
+    @_checking_equip_status
+    def VehicleHome(self, response=None, equip_status=None):
+        self.__driver.vehicle_home()
+
+    @_checking_equip_status
+    def VehicleSetPosition(self, position, velocity, acceleration, response=None, equip_status=None):
+        self.__driver.vehicle_set_position(position, velocity, acceleration)
+
+    @_checking_equip_status
+    def VehicleReset(self, response=None, equip_status=None):
+        self.__driver.vehicle_reset()
+
+    @_checking_equip_status
+    def TrySyncAreas(self, response=None, equip_status=None):
+        areas = self.__driver.sync_areas()
+        post_try_sync_areas = PostTrySyncAreas()
+        post_try_sync_areas.data["areas"] = areas
+        response(data=post_try_sync_areas)
+
+    ####################################################################################################################
+    #                                              Configuration                                                       #
+    ####################################################################################################################
+    # region 配置
+    # 2023.01.30 sjhunag add
+    @_checking_equip_status
+    def GetConfigurations(self, detail, response=None, equip_status=None):
+        return self.__driver.GetConfiguration(detail)
+    # endregion
+
+    ####################################################################################################################
+    #                                                 Database                                                         #
+    ####################################################################################################################
+    # region 数据库
+    # 2023.02.09 sjhunag add
+    @_checking_equip_status
+    def DatabaseFindAreas(self, name, description, rotation, response=None, equip_status=None):
+        return self.__driver.FindAreas(name, description, rotation)
+    # endregion
+
+    ####################################################################################################################
+    #                                                  Script                                                          #
+    ####################################################################################################################
+    # region 脚本接口
+    # 2022.11.10 add
+    @_checking_equip_status
+    def ExecScript(self, contents, arguments, response=None, equip_status=None):
+        script_exec = ScriptExec()
+        script_exec.Exec(self.__driver, contents, arguments)
+
+    @_checking_equip_status
+    def ExecScriptByName(self, name, arguments, response=None, equip_status=None):
+        script_exec = ScriptExec()
+        script_exec.ExecByName(self.__driver, name, arguments)
+
+    @_checking_equip_status
+    def StopScript(self, response=None, equip_status=None):
+        script_exec = ScriptExec()
+        script_exec.Stop()
+
+    @_checking_equip_status
+    def SaveScript(self, name, contents, response=None, equip_status=None):
+        script_exec = ScriptExec()
+        script_exec.project.script.save(name, contents)
+
+    @_checking_equip_status
+    def DeleteScript(self, name, response=None, equip_status=None):
+        script_exec = ScriptExec()
+        script_exec.project.script.delete(name)
+
+    @_checking_equip_status
+    def GetScript(self, name, response=None, equip_status=None):
+        script_exec = ScriptExec()
+        script_exec.project.script.get(name)
+
+    @_checking_equip_status
+    def GetScriptList(self, response=None, equip_status=None):
+        script_exec = ScriptExec()
+        script_exec.project.script.list()
+
+    @_checking_equip_status
+    def GetScriptStatus(self, response=None, equip_status=None):
+        script_exec = ScriptExec()
+        return script_exec.GetStatus()
+    # endregion
+
+    ####################################################################################################################
+    #                                                Script API                                                        #
+    ####################################################################################################################
+    # region API
+    @_checking_equip_status
+    def ScriptGripAction(self, action, grasp, response=None, equip_status=None):
+        return self.__driver.GripAction(action, grasp)
+
+    @_checking_equip_status
+    def ScriptRotation(self, type, response=None, equip_status=None):
+        return self.__driver.Rotation(type)
+
+    @_checking_equip_status
+    def ScriptGetCurLocation(self, response=None, equip_status=None):
+        return self.__driver.GetCurLocation()
+
+    @_checking_equip_status
+    def ScriptGetCurLock(self, response=None, equip_status=None):
+        return self.__driver.GetCurLock()
+
+    @_checking_equip_status
+    def ScriptMoveTo(self, location, vel, acc, response=None, equip_status=None):
+        return self.__driver.MoveTo(location, vel, acc)
+
+    @_checking_equip_status
+    def ScriptCalibrateLocation(self, area, response=None, equip_status=None):
+        return self.__driver.CalibrateLocation(area)
+
+    @_checking_equip_status
+    def ScriptGetLocationOffset(self, area, response=None, equip_status=None):
+        return self.__driver.GetLocationOffset(area)
+
+    @_checking_equip_status
+    def ScriptSetCurLocationOffset(self, location, location_offset, response=None, equip_status=None):
+        return self.__driver.SetCurLocationOffset(location, location_offset)
+
+    @_checking_equip_status
+    def ScriptGetCurLocationOffset(self, response=None, equip_status=None):
+        return self.__driver.GetCurLocationOffset()
+
+    @_checking_equip_status
+    def ScriptTeach(self, pose, response=None, equip_status=None):
+        return self.__driver.Teach(pose)
+
+    @_checking_equip_status
+    def ScriptGetPose(self, pose, response=None, equip_status=None):
+        return self.__driver.GetPose(pose)
+
+    @_checking_equip_status
+    def ScriptMove(self, waypoint, motion, vel, acc, response=None, equip_status=None):
+        if isinstance(waypoint, str):
+            waypoint = eval(waypoint)
+        return self.__driver.Move(waypoint, motion, vel, acc)
+
+    @_checking_equip_status
+    def ScriptForward(self, joints, response=None, equip_status=None):
+        if isinstance(joints, str):
+            joints = eval(joints)
+        return self.__driver.Forward(joints)
+
+    @_checking_equip_status
+    def ScriptInverse(self, waypoint, response=None, equip_status=None):
+        if isinstance(waypoint, str):
+            waypoint = eval(waypoint)
+        return self.__driver.Inverse(waypoint)
+
+    @_checking_equip_status
+    def ScriptResetRobot(self, response=None, equip_status=None):
+        return self.__driver.ResetRobot()
+
+    @_checking_equip_status
+    def ScriptGetConsumable(self, consumable, response=None, equip_status=None):
+        return self.__driver.GetConsumable(consumable)
+    # endregion
+
+

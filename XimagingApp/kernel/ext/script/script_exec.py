@@ -1,0 +1,131 @@
+import threading
+import inspect
+import ctypes
+
+from Utils.error import ScriptError, \
+    XIMAGING_ERROR_SCRIPT_UNKNOWN, \
+    XIMAGING_ERROR_SCRIPT_RUNNING, \
+    XIMAGING_ERROR_SCRIPT_FAILED
+
+from ..database.project import Project
+from resources import WORKSPACE_PATH
+
+
+class ScriptExecSingleton(type):
+    """
+        脚本执行单例类
+    """
+    _instances = {}
+
+    def __call__(cls, *args, **kwargs):
+        if cls not in cls._instances:
+            cls._instances[cls] = super(ScriptExecSingleton, cls).__call__(*args, **kwargs)
+        return cls._instances[cls]
+
+
+class ScriptExec(object, metaclass=ScriptExecSingleton):
+    """
+        脚本执行
+    """
+    SCRIPT_PROJECT = 'DefaultScript'
+
+    def __init__(self):
+        if not Project().check(self.SCRIPT_PROJECT, WORKSPACE_PATH):
+            Project().create(self.SCRIPT_PROJECT, WORKSPACE_PATH)
+        self.project = Project().load(self.SCRIPT_PROJECT, WORKSPACE_PATH)
+
+        self.__component = None
+        self.__exec = None
+        self.__error = None
+        self.__is_running = False
+        self.__params = None
+
+    @property
+    def component(self):
+        return self.__component
+
+    @property
+    def params(self):
+        return self.__params
+
+    @property
+    def isRunning(self):
+        return self.__exec is not None
+
+    def ExecByName(self, component, name, params, block=True):
+        contents = self.project.script.get(name)
+        self.Exec(component, contents, params, block)
+
+    def Exec(self, component, contents, params, block=True):
+        if not self.__is_running:
+            if isinstance(params, str):
+                params = eval(params)
+
+            self.__component = component
+            self.__error = None
+            self.__exec = threading.Thread(target=self.__exec_script, args=(contents, params))
+            self.__exec.start()
+            if block:
+                self.__exec.join()
+                self.__exec = None
+                if self.__error:
+                    raise ScriptError(XIMAGING_ERROR_SCRIPT_FAILED,
+                                      "Execute script error: %s." % repr(self.__error))
+        else:
+            raise ScriptError(XIMAGING_ERROR_SCRIPT_RUNNING, "The script is running")
+
+    def Stop(self):
+        if self.__is_running:
+            try:
+                if self.__exec.isAlive():
+                    self.__stop_thread(self.__exec)
+                self.__exec = None
+            except Exception as err:
+                ScriptError(XIMAGING_ERROR_SCRIPT_UNKNOWN, "Unknown script error: %s." % repr(err))
+        else:
+            raise ScriptError(XIMAGING_ERROR_SCRIPT_RUNNING, "The script is running")
+
+    def GetStatus(self):
+        if self.__error is not None:
+            return self.__is_running, str(self.__error)
+        else:
+            return self.__is_running, ""
+
+    def __async_raise(self, tid, exctype):
+        """raises the exception, performs cleanup if needed"""
+        tid = ctypes.c_long(tid)
+        if not inspect.isclass(exctype):
+            exctype = type(exctype)
+        res = ctypes.pythonapi.PyThreadState_SetAsyncExc(tid, ctypes.py_object(exctype))
+        if res == 0:
+            raise ScriptError(XIMAGING_ERROR_SCRIPT_RUNNING, "The script stopped")
+        elif res != 1:
+            # """if it returns a number greater than one, you're in trouble,
+            # and you should call it again with exc=NULL to revert the effect"""
+            ctypes.pythonapi.PyThreadState_SetAsyncExc(tid, None)
+            raise ScriptError(XIMAGING_ERROR_SCRIPT_RUNNING, "The script stop failed")
+
+    def __stop_thread(self, thread):
+        try:
+            self.__async_raise(thread.ident, SystemExit)
+        finally:
+            self.__is_running = False
+
+    def __exec_script(self, contents, params):
+        try:
+            self.__is_running = True
+            contents = """%s""" % str(contents)
+            self.__params = params
+            print("**************************************************************************************")
+            print("Exec script with params: %s" % params)
+            print("--------------------------------------------------------------------------------------")
+            print("Executing")
+            exec(contents)
+            print("--------------------------------------------------------------------------------------")
+            print("Exec finish")
+            print("**************************************************************************************")
+        except Exception as error:
+            self.__error = error
+        finally:
+            self.__is_running = False
+            self.__params = None

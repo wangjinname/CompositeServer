@@ -1,0 +1,1813 @@
+import time
+import re
+import uwsgi
+import json
+import os
+import base64
+
+from django.http.response import HttpResponse
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from Utils.error import *
+
+from .utils.response import XimagingRes
+from .utils.schema import CustomSchema
+from .utils.accesstoken import AccessToken
+from .utils.version import *
+
+from BiosenServer.biosen_server import BiosenServer
+from XimagingApp.kernel.FAO import FAO
+
+
+# Using APIView.
+# yaml doc demo
+# ---
+# desc: description of function
+# ret: return data
+# err: 404
+# input:
+#   - name: name of parameter
+#     desc: description of parameter
+#     type: # array / number(floating-point) / integer / string / boolean / object
+#     required: true / false
+#     location: path / query(for get) / form(for post) / body
+#
+# ...
+########################################################################################################################
+#                                             Main Setting Function                                                    #
+########################################################################################################################
+########################################################################################################################
+#                                               Initialization                                                         #
+########################################################################################################################
+# region 初始化
+class InitializationIsInitializedView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取机器人初始化状态.
+
+        ret:
+          - name: status
+            desc: 获取到的初始化状态
+            type: integer
+
+        input:
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            fao = FAO()
+            data["status"] = fao.is_initialized
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class InitializationInitializeView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 机器人初始化.
+
+        ret:
+
+        input:
+          - name: homed
+            desc: 是否到全局安全位
+            type: integer
+            required: true
+            location: form
+          - name: forced
+            desc: 是否强制初始化
+            type: integer
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            homed = post_data.get("homed")
+            forced = post_data.get("forced")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.initialize(homed, forced)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class InitializationFinalizeView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 机器人反初始化.
+
+        ret:
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            forced = post_data.get("forced")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.finalize()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# endregion
+
+
+########################################################################################################################
+#                                              Configuration                                                           #
+########################################################################################################################
+# region 配置文件
+class ConfigurationConfigurationsView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取机器人配置.
+
+        ret:
+          - name: configurations
+            desc: 获取到的机器人配置（详见飞书云文档）
+            type: object
+
+        input:
+          - name: detail
+            desc: 是否获取详细配置
+            type: integer
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            detail = post_data.get("detail")
+            fao = FAO()
+            data["configurations"] = fao.GetConfigurations(detail)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ConfigurationUpdateConfigurationsView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 更新机器人配置.
+
+        input:
+          - name: configurations
+            desc: 机器人配置
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ConfigurationBiosenConfigurationsView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取Biosen配置.
+
+        ret:
+          - name: configurations
+            desc: 获取到的Biosen配置（详见飞书云文档）
+            type: object
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            biosen_server = BiosenServer()
+            data["configurations"] = biosen_server.biosen_config()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ConfigurationUpdateBiosenConfigurationsView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 更新Biosen配置.
+
+        input:
+          - name: equipment_id
+            desc: 设备ID，格式为IDXXXX
+            type: string
+            required: false
+            location: form
+          - name: url
+            desc: 中控后端URL
+            type: string
+            required: false
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            equipment_id = post_data.get("equipment_id")
+            url = post_data.get("url")
+            biosen_server = BiosenServer()
+            biosen_server.update_biosen_config(equipment_id, url)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# endregion
+
+
+########################################################################################################################
+#                                                Authority                                                             #
+########################################################################################################################
+# region 控制权
+class AuthorityGenerateView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 生成Token.
+
+        ret:
+          - name: token
+            desc: 生成的token
+            type: string
+
+        input:
+          - name: robot
+            desc: 机器人型号
+            type: string
+            required: true
+            location: form
+          - name: mode
+            desc: 控制模式
+            type: string
+            required: true
+            location: form
+          - name: serial
+            desc: 机器人序列号
+            type: string
+            required: true
+            location: form
+          - name: forced
+            desc: 是否强制获取控制权
+            type: integer
+            required: false
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            # robot = post_data.get("robot")
+            # mode = post_data.get("mode")
+            # serial = post_data.get("serial")
+            forced = post_data.get("forced")
+            access_token = AccessToken()
+            token = access_token.generate(forced=forced)
+            data["token"] = token
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class AuthorityConsumeView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 销毁Token.
+
+        input:
+          - name: token
+            desc: 需要销毁的Token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            access_token.consume(token)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class AuthoritySeizeView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 抢夺控制权.
+
+        ret:
+          - name: result
+            desc: 是否抢夺成功
+            type: integer
+
+        input:
+          - name: token
+            desc: 需要获取控制权的Token
+            type: string
+            required: true
+            location: form
+          - name: forced
+            desc: 强行获取控制权
+            type: integer
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            result = access_token.seize(token)
+            data["result"] = int(result)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class AuthorityLooseView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 释放控制权.
+
+        ret:
+          - name: result
+            desc: 是否释放成功
+            type: integer
+
+        input:
+          - name: token
+            desc: 需要释放控制权的Token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            result = access_token.loose(token)
+            data["result"] = int(result)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class AuthorityIsControllerView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 查询是否是控制者.
+
+        ret:
+          - name: result
+            desc: 是否是控制者
+            type: integer
+
+        input:
+          - name: token
+            desc: 需要查询的Token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            result = access_token.isController(token)
+            data["result"] = int(result)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class AuthorityIsViewerView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 查询是否是观测者.
+
+        ret:
+          - name: result
+            desc: 是否是观测者
+            type: integer
+
+        input:
+          - name: token
+            desc: 需要查询的Token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            result = access_token.isViewer(token)
+            data["result"] = int(result)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class AuthorityIsAccessibleView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 当前用户是否有效.
+
+        ret:
+          - name: result
+            desc: 用户是否有效
+            type: integer
+
+        input:
+          - name: token
+            desc: 需要查询的Token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            result = access_token.isAccessible(token)
+            data["result"] = int(result)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# endregion
+
+
+########################################################################################################################
+#                                                 Database                                                             #
+########################################################################################################################
+# region 数据库
+# 2023.02.09 sjhunag add
+class DatabaseFindAreasView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 检索区域表中的工作区域信息.
+
+        ret:
+          - name: areas
+            desc: 查询到的工作区域数据
+            type: string
+
+        input:
+          - name: name
+            desc: 工作区域名称
+            type: string
+            required: false
+            location: form
+          - name: description
+            desc: 工作区域描述
+            type: string
+            required: false
+            location: form
+          - name: rotation
+            desc: 工作区域板位方向
+            type: string
+            required: false
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            name = post_data.get("name")
+            description = post_data.get("description")
+            rotation = post_data.get("rotation")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            data["areas"] = fao.DatabaseFindAreas(name, description, rotation)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# endregion
+
+
+########################################################################################################################
+#                                                  Script                                                              #
+########################################################################################################################
+# region 脚本
+class ScriptExecScriptView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 执行脚本.
+
+        input:
+          - name: contents
+            desc: 脚本内容
+            type: string
+            required: true
+            location: form
+          - name: arguments
+            desc: 脚本参数
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            contents = post_data.get("contents")
+            arguments = post_data.get("arguments")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.ExecScript(contents, arguments)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptExecScriptByNameView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 根据名称执行脚本.
+
+        input:
+          - name: name
+            desc: 脚本名
+            type: string
+            required: true
+            location: form
+          - name: arguments
+            desc: 脚本参数
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            name = post_data.get("name")
+            arguments = post_data.get("arguments")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.ExecScriptByName(name, arguments)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptStopScriptView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 停止脚本执行.
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.StopScript()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptSaveScriptView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 保存脚本.
+
+        input:
+          - name: name
+            desc: 脚本名
+            type: string
+            required: true
+            location: form
+          - name: contents
+            desc: 脚本内容
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            name = post_data.get("name")
+            contents = post_data.get("contents")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.SaveScript(name, contents)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptDeleteScriptView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 删除脚本.
+        ret:
+        err: 404
+        input:
+          - name: name
+            desc: 脚本名
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            name = post_data.get("name")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.DeleteScript(name)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptGetScriptView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取脚本内容.
+
+        ret:
+          - name: contents
+            desc: 脚本内容
+            type: string
+
+        input:
+          - name: name
+            desc: 脚本名
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            name = post_data.get("name")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            contents = fao.GetScript(name)
+            data["contents"] = contents
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptGetScriptListView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取脚本名称列表.
+
+        ret:
+          - name: list
+            desc: 脚本名称列表
+            type: array
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            script_list = fao.GetScriptList()
+            data["list"] = script_list
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptGetScriptStatusView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取脚本状态.
+
+        ret:
+          - name: status
+            desc: 获取到的当前脚本执行状态
+            type: integer
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            status = fao.GetScriptStatus()
+            data["status"] = status
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# endregion
+
+
+# region 脚本API
+class ScriptGripActionView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - GripAction - 抓手控制.
+
+        input:
+          - name: action
+            desc: 抓手动作名称
+            type: string
+            required: true
+            location: form
+          - name: grasp
+            desc: 是否抓取到物体
+            type: integer
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            action = post_data.get("action")
+            grasp = post_data.get("grasp")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.ScriptGripAction(action, grasp)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptRotationView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - Rotation - 旋转板位控制.
+
+        input:
+          - name: type
+            desc: 旋转板位旋转角度类型
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            type = post_data.get("type")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.ScriptRotation(type)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptGetCurLocationView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - GetCurLocation - 获取当前下装移动工具位置点.
+
+        ret:
+          - name: location
+            desc: 当前位置点
+            type: string/number
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            cur_location = fao.ScriptGetCurLocation()
+            data["location"] = cur_location
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptGetCurLockView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - GetCurLock - 获取当前下装移动工具控制权.
+
+        ret:
+          - name: lock
+            desc: 当前下装移动工具控制权
+            type: string
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            cur_lock = fao.ScriptGetCurLock()
+            data["lock"] = cur_lock
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptMoveToView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - MoveTo - 控制下装移动工具运动.
+
+        input:
+          - name: location
+            desc: 下装移动工具位置点
+            type: string
+            required: true
+            location: form
+          - name: vel
+            desc: 运动速度
+            type: number
+            required: true
+            location: form
+          - name: acc
+            desc: 运动加速度
+            type: number
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            location = post_data.get("location")
+            vel = post_data.get("vel")
+            acc = post_data.get("acc")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.ScriptMoveTo(location, vel, acc)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptCalibrateLocationView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - CalibrateLocation - 视觉校准当前位置点.
+
+        input:
+          - name: area
+            desc: 需要校准的位置区域
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            area = post_data.get("area")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.ScriptCalibrateLocation(area)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptGetLocationOffsetView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - GetLocationOffset - 获取视觉定位偏差.
+
+        ret:
+          - name: offset
+            desc: 定位偏差 [x, y, rz, depth]
+            type: array
+
+        input:
+          - name: area
+            desc: 需要获取的位置区域
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            area = post_data.get("area")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            offset = fao.ScriptGetLocationOffset(area)
+            data["offset"] = offset
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptSetCurLocationOffsetView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - SetCurLocationOffset.
+
+        input:
+          - name: location
+            desc: 当前定位点
+            type: string
+            required: true
+            location: form
+          - name: location_offset
+            desc: 当前定位偏差
+            type: array
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            location = post_data.get("location")
+            location_offset = post_data.get("location_offset")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.ScriptSetCurLocationOffset(location, location_offset)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptGetCurLocationOffsetView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - GetCurLocationOffset - 获取当前下装移动工具定位点定位偏差.
+
+        ret:
+          - name: offset
+            desc: 当前下装移动工具定位点定位偏差
+            type: string
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            offset = fao.ScriptGetCurLocationOffset()
+            data["offset"] = offset
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptTeachView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - Teach - 示教机械臂位姿.
+
+        input:
+          - name: pose
+            desc: 示教动作名称
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            pose = post_data.get("pose")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.ScriptTeach(pose)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptGetPoseView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - GetPose - 获取机械臂位姿.
+
+        ret:
+          - name: waypoint
+            desc: 机械臂位姿
+            type: array
+
+        input:
+          - name: pose
+            desc: 动作名称
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            pose = post_data.get("pose")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            waypoint = fao.ScriptGetPose(pose)
+            data["waypoint"] = waypoint
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptMoveView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - Move - 控制机械臂运动.
+        ret:
+        err: 404
+        input:
+          - name: waypoint
+            desc: 机械臂位姿参数
+            type: array
+            required: true
+            location: form
+          - name: motion
+            desc: 运动模式
+            type: string
+            required: true
+            location: form
+          - name: vel
+            desc: 运动速度
+            type: number
+            required: true
+            location: form
+          - name: acc
+            desc: 运动加速度
+            type: number
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            waypoint = post_data.get("waypoint")
+            motion = post_data.get("motion")
+            vel = post_data.get("vel")
+            acc = post_data.get("acc")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.ScriptMove(waypoint, motion, vel, acc)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptForwardView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - Forward - 正解.
+
+        ret:
+          - name: waypoint
+            desc: 机械臂位姿
+            type: array
+
+        input:
+          - name: joints
+            desc: 关节角度值
+            type: array
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            joints = post_data.get("joints")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            waypoint = fao.ScriptForward(joints)
+            data["waypoint"] = waypoint
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptInverseView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - Inverse - 逆解.
+
+        ret:
+          - name: joints
+            desc: 机械臂位姿（关节）
+            type: array
+
+        input:
+          - name: waypoint
+            desc: 机械臂位姿（末端）
+            type: array
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            waypoint = post_data.get("waypoint")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            waypoint = fao.ScriptInverse(waypoint)
+            data["joints"] = waypoint
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptResetRobotView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - Reset Robot - 重置机械臂错误.
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.ScriptResetRobot()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptGetConsumableView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - GetConsumable - 获取耗材数据.
+
+        ret:
+          - name: consumable_data
+            desc: 耗材数据
+            type: array
+
+        input:
+          - name: consumable
+            desc: 耗材标号
+            type: integer
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            consumable = post_data.get("consumable")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            consumable_data = fao.ScriptGetConsumable(consumable)
+            data["consumable_data"] = consumable_data
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# endregion

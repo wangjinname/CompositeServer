@@ -1,0 +1,240 @@
+import pyrealsense2 as rs
+import numpy
+import cv2
+import apriltag
+import os
+import time
+
+from Utils.error import *
+from Utils.defines import *
+from Utils.logger import LoggerManager
+logger = LoggerManager().getLogger('ext.RealsenseLocalization')
+
+
+class RealsenseLocalization(object):
+    width = 640
+    height = 480
+    DEFAULT_TIMES = 5
+
+    def __init__(self, times=None):
+        """
+            Realsense相机定位识别类
+            :param times: 识别次数
+        """
+        self.__db = None
+        self.__subscriber = None
+        self.__is_connected = False
+        self.__mode = OFFLINE
+        self.__times = self.DEFAULT_TIMES
+        if times:
+            self.__times = times
+
+        # 摄像头句柄
+        self.pipeline = rs.pipeline()
+        self.color_intrin = None
+
+        # Apriltags识别句柄
+        self.at_detector = apriltag.Detector(apriltag.DetectorOptions(families='tag36h11'))
+
+    @property
+    def is_connected(self):
+        return self.__is_connected
+
+    def initialize(self, mode, db=None):
+        """
+            初始化
+            :param mode: 连接模式
+            :param db: 数据库
+            :return:
+        """
+        try:
+            if not self.__is_connected:
+                self.__mode = mode
+                if self.__mode == OFFLINE:
+                    self.__db = db
+                    self.__is_connected = True
+                else:
+                    cfg = rs.config()
+                    cfg.enable_stream(rs.stream.depth, self.width, self.height, rs.format.z16, 30)
+                    cfg.enable_stream(rs.stream.color, self.width, self.height, rs.format.bgr8, 30)
+                    pipeline_profile = self.pipeline.start(cfg)
+
+                    frame = self.pipeline.wait_for_frames()
+                    align_to = rs.stream.color
+                    align = rs.align(align_to)
+                    aligned_frames = align.process(frame)
+                    color_frame = aligned_frames.get_color_frame()
+                    depth_frame = aligned_frames.get_depth_frame()
+                    color_profile = color_frame.get_profile()
+                    # depth_profile = depth_frame.get_profile()
+                    cvsprofile = rs.video_stream_profile(color_profile)
+                    # dvsprofile = rs.video_stream_profile(depth_profile)
+                    self.color_intrin = cvsprofile.get_intrinsics()
+
+                    self.__db = db
+                    self.__is_connected = True
+        except Exception as err:
+            raise ExecuteError(XIMAGING_ERROR_LOC_INITIALIZE,
+                               "Initialize Realsense Apriltags Localization failed with error: " + str(err))
+
+    def calibrate(self, area):
+        """
+            校准定位点
+            :param area: 校准区域
+            :return:
+        """
+        # if self.__db is None:
+        #     raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_DB, "Illegal Database.")
+
+        record = self.get_location()
+        if record is None:
+            raise ExecuteError(XIMAGING_ERROR_LOC_CALIBRATE, "Calibrate Realsense Apriltags Localization failed.")
+
+        location_data = None
+        if self.__db:
+            location_data = self.__db.fetch_one("SELECT * FROM t_location WHERE Area='%s';" % area)
+        if location_data is None:
+            if self.__db:
+                self.__db.commit("INSERT INTO t_location SET Value='%s', Area='%s';" % (str(record), area))
+            else:
+                logger.info("INSERT INTO t_location SET Value='%s', Area='%s';" % (str(record), area))
+        else:
+            if self.__db:
+                self.__db.commit("UPDATE t_location SET Value='%s' WHERE Area='%s';" % (str(record), area))
+            else:
+                logger.info("UPDATE t_location SET Value='%s' WHERE Area='%s';" % (str(record), area))
+
+    def get_offset(self, area, timeout=10):
+        """
+            获取定位偏差
+            :param area: 区域名称
+            :param timeout: 获取偏差的超时时间
+            :return:
+        """
+        if self.__db is None:
+            raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_DB, "Illegal Database.")
+
+        current = self.get_location(timeout)
+        if current is None:
+            raise ExecuteError(XIMAGING_ERROR_LOC_CALIBRATE, "Get Realsense Apriltags Localization Offset failed.")
+
+        location_data = self.__db.fetch_one("SELECT * FROM t_location WHERE Area='%s';" % area)
+        if location_data is None:
+            raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "Illegal Location.")
+
+        record = eval(location_data["Value"])
+        return [current[i] - record[i] for i in range(len(record))]
+
+    def get_location(self, timeout=15):
+        """
+            获取定位数据
+            :param timeout: 获取定位的超时时间
+            :return:
+        """
+        if self.color_intrin is None:
+            raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_INTRIN,
+                               "Can not get Realsense intrin")
+
+        try:
+            cnt = 0
+            avg_x = 0
+            avg_y = 0
+            avg_rotate = 0
+            avg_d = 0
+            start = time.time()
+            while self.__is_connected:
+                try:
+                    frame = self.pipeline.wait_for_frames(1000)
+                except Exception as err:
+                    logger.warning("Get Realsense frames error: %s" % repr(err))
+                else:
+                    align_to = rs.stream.color
+                    align = rs.align(align_to)
+                    aligned_frames = align.process(frame)
+                    color_frame = aligned_frames.get_color_frame()
+                    depth_frame = aligned_frames.get_depth_frame()
+                    if color_frame:
+                        image = numpy.asanyarray(color_frame.get_data())
+                        depth = numpy.asanyarray(depth_frame.get_data())
+                        ret_code, jpg_buffer = cv2.imencode(".jpg", image, [int(cv2.IMWRITE_PNG_COMPRESSION), 0])
+                        color = cv2.imdecode(numpy.frombuffer(jpg_buffer, dtype=numpy.uint8), -1)
+                        detections = self.__detect(color)
+                        res_list = list()
+                        for detection in detections:
+                            if len(detection) > 0:
+                                detection.append(int(depth[detection[2][1], detection[2][0]]))
+                                res_list.append(detection)
+
+                        if res_list:
+                            if res_list[0]:
+                                res = res_list[0]
+                                x = res[2][0]
+                                y = res[2][1]
+                                rotate = int(res[3])
+                                d = res[-1]
+                                if d < 100: # 深度范围外
+                                    continue
+
+                                avg_x += x
+                                avg_y += y
+                                avg_rotate += rotate
+                                avg_d += d
+                                cnt += 1
+                                if cnt > self.__times - 1:
+                                    break
+
+                if time.time() - start > timeout:
+                    return None
+                time.sleep(0.01)
+
+            if self.__is_connected:
+                avg_x = avg_x / self.__times
+                avg_y = avg_y / self.__times
+                avg_rotate = avg_rotate / self.__times
+                avg_d = avg_d / self.__times
+                target = [(avg_x - self.color_intrin.ppx) * avg_d / self.color_intrin.fx,
+                          (avg_y - self.color_intrin.ppy) * avg_d / self.color_intrin.fy,
+                          avg_rotate,
+                          avg_d]
+                return target
+        except Exception as err:
+            raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN,
+                               "Get Realsense Apriltags Location failed with unknown error: %s." % repr(err))
+
+    def __detect(self, image):
+        """
+            获取标签数据
+            :param image:
+            :return:
+        """
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        tags = self.at_detector.detect(gray)
+        code_set = []
+        for tag in tags:
+            corners = [[int(tag.corners[0][0]), int(tag.corners[0][1])],  # left-bottom
+                       [int(tag.corners[1][0]), int(tag.corners[1][1])],  # right-bottom
+                       [int(tag.corners[2][0]), int(tag.corners[2][1])],  # right-top
+                       [int(tag.corners[3][0]), int(tag.corners[3][1])]]  # left-top
+            center = [int(tag.center[0]), int(tag.center[1])]
+            rotate = numpy.rad2deg(numpy.pi / 4 + numpy.arctan2(center[1] - corners[0][1], center[0] - corners[0][0]))
+
+            code_set.append([tag.tag_id, corners, center, rotate])
+        return code_set
+
+    def finalize(self):
+        """
+            关闭
+            :return:
+        """
+        if self.__is_connected:
+            self.pipeline.stop()
+            self.pipeline = None
+            self.__db = None
+            self.__is_connected = False
+
+
+if __name__ == "__main__":
+    ap = RealsenseLocalization(ONLINE)
+    ap.initialize()
+    print(ap.get_location(5))
+    ap.finalize()

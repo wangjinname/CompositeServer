@@ -1,0 +1,191 @@
+from enum import Enum
+from Utils.error import *
+
+
+# 基础枚举类
+class BaseEnum(Enum):
+    @classmethod
+    def values(cls):
+        role_names = [member.value for role, member in cls.__members__.items()]
+        return role_names
+
+    @classmethod
+    def names(cls):
+        role_names = [role for role, member in cls.__members__.items()]
+        return role_names
+
+    @classmethod
+    def check(cls, element):
+        for role, member in cls.__members__.items():
+            if element == member or element == member.name:
+                return member
+        raise AssertError(XIMAGING_ERROR_ASSERT, "Unrecognized %s" % cls.__name__)
+
+
+# 工作模式枚举
+class Mode(int, BaseEnum):
+    OFFLINE = 0
+    ONLINE = 1
+
+
+# 特殊工作区域定义
+class SpecialArea(str, BaseEnum):
+    SAFE = "SAFE"
+    BARCODE_SCANNER = "BARCODE_SCANNER"
+    SCRIPT = "SCRIPT"
+
+
+# 区域类型枚举
+class AreaType(int, BaseEnum):
+    Safe = 0
+    Normal = 1
+    Temporary = 2
+
+    Rotary = 11
+    RotaryFollow = 12
+
+    SwitchEOAT = 20
+    Location = 21
+    Scan = 22
+
+
+# 抓手状态枚举
+class GripStatus(int, BaseEnum):
+    Empty = 0
+    InHand = 1
+
+
+# 流程类型枚举
+class ProcessType(int, BaseEnum):
+    Safe = 0
+    Pick = 1
+    Place = 2
+    Work = 3
+    Link = 4
+
+
+# 机械臂运动类型枚举
+class MotionType(int, BaseEnum):
+    Stay = 0
+    JMove = 1           # 下装移动工具先动、后机械臂关节空间运动
+    LMove = 2           # 下装移动工具先动、后机械臂末端直线运动
+    JMoveFirst = 3      # 机械臂关节空间运动，后下装移动工具运动
+    LMoveFirst = 4      # 机械臂末端直线运动，后下装移动工具运动
+    Adapting = 10       # 下装移动工具先动、后机械臂根据当前Switch状态判断是关节空间运动还是末端直线运动
+
+
+# 设备动作类型枚举
+class ActionType(int, BaseEnum):
+    NOP = 0
+
+    Open = 1
+    Close = 2
+    Position = 3
+    Force = 4
+
+    Rotation = 10
+
+    RotaryLock = 15
+    RotaryRelease = 16
+
+    Scan = 20
+    GetScan = 21
+    StopScan = 22
+
+    PP = 30
+
+    @classmethod
+    def check(cls, element):
+        for role, member in cls.__members__.items():
+            if element == member:
+                return member, None
+        for role, member in cls.__members__.items():
+            if member.name == ActionType.Position.name:
+                if element.startswith(member.name):
+                    try:
+                        variable = element.replace(member.name, "")
+                        if variable == "Home":
+                            return member, variable
+                        else:
+                            variable = int(variable)
+                    except Exception as err:
+                        raise AssertError(XIMAGING_ERROR_ASSERT,
+                                          "Unrecognized %s with illegal variable (%s): %s"
+                                          % (cls.__name__, element, repr(err)))
+                    else:
+                        return member, variable
+            elif member.name == ActionType.Force.name:
+                if element.startswith(member.name):
+                    try:
+                        variable = int(element.replace(member.name, ""))
+                    except Exception as err:
+                        raise AssertError(XIMAGING_ERROR_ASSERT,
+                                          "Unrecognized %s with illegal variable (%s): %s"
+                                          % (cls.__name__, element, repr(err)))
+                    else:
+                        return member, variable
+            elif member.name == ActionType.PP.name:
+                if element.startswith("%s-" % member.name):
+                    variable = element.replace("%s-" % member.name, "")
+                    if variable == "":
+                        raise AssertError(XIMAGING_ERROR_ASSERT,
+                                          "Unrecognized %s with illegal variable (%s)" % (cls.__name__, element))
+                    return member, variable
+            else:
+                if member.name == element:
+                    return member, None
+        raise AssertError(XIMAGING_ERROR_ASSERT, "Unrecognized %s" % cls.__name__)
+
+
+# 转板方向枚举
+class RotationType(int, BaseEnum):
+    Home = 6
+    Forward0 = 2
+    Forward90 = 3
+    Forward180 = 4
+    Forward270 = 5
+    Adapting = 10
+    VAdapting = 11
+    HAdapting = 12
+
+
+# 外围设备类型枚举
+class PeripheralType(int, BaseEnum):
+    PlateSite = 0       # 普通带定位装置板位
+    Slider = 1          # 导轨板位
+
+
+# 外围设备动作类型枚举
+class PeripheralActionType(int, BaseEnum):
+    # PlateSite
+    PlateLockHome = 0
+    PlateLock = 1
+    PlateRelease = 2
+    PlateLocate = 3
+
+    # Slider
+    SliderHome = 10
+    SliderInput = 11
+    SliderInputAsync = 12
+    WaitSliderInput = 13
+    SliderOutput = 14
+    SliderOutputAsync = 15
+    WaitSliderOutput = 16
+    SliderLockHome = 20
+    SliderLock = 21
+    SliderRelease = 22
+
+
+# 定位装置动作类型枚举
+class LockType(int, BaseEnum):
+    Home = 0
+    Lock = 1
+    Release = 2
+
+
+# 暂存位板架点位计算类型枚举
+class CalcType(int, BaseEnum):
+    NO_DEEP_HOTEL = 1
+    DEEP_HOTEL = 2
+    ROTATION_HOTEL = 3
+

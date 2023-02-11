@@ -1,0 +1,148 @@
+# Biosen Server Config
+
+[NETWORK] _# Biosen通讯相关的网络设置_   
+ip=0.0.0.0 _# Biosen通讯，设备IP地址，一般设备设置为固定IP，此处一般配置为0.0.0.0_  
+port=8500 _# Biosen通讯，设备端口_  
+buffer=1024 _# Biosen通讯，设备数据缓冲区大小，单位Byte_  
+timeout=20 _# Biosen通讯，设备心跳包超时时间，单位S_  
+
+[DEBUG] _# 调试通讯相关的网络设置_  
+ip = 0.0.0.0 _# 调试通讯，设备IP地址，一般设备设置为固定IP，此处一般配置为0.0.0.0_  
+port = 8001 _# 调试通讯，设备端口_    
+buffer = 1024 _# 调试通讯，设备数据缓冲区大小，单位Byte_  
+timeout = 20 _# 调试通讯，设备心跳包超时时间，单位S_  
+
+[DEVICE] _# 设备相关的设置_  
+equipment_id = ID9010 _# Biosen通讯，设备ID_  
+http_uri = http://192.168.80.218:8099/backend/api/upload _# 中控后端数据推送地址地址_  
+post_timeout = 3  _# 数据推送超时时间，单位S_
+
+# Kernel Config
+
+[Base] _# 基础设置_  
+mode = 1 _# 连接模式 1-ONLINE，0-OFFLINE_  
+name = XXXXXX _# 机器人名称  
+model = XXXX_XXXX_XXXX _# 机器人型号  
+serial = 000027104E20 _# 机器人序列号  
+host=localhost _# 数据库地址，一般为localhost_  
+port=3306 _# 数据库端口，一般为默认端口3306_  
+user=root _# 数据库用户名， 一般默认为root_  
+password=ximaging _# 数据库密码，一般默认为ximaging_  
+db=test_platform _# 数据库名称，一般根据项目改名_    
+charset=utf8 _# 数据库字符格式，一般utf8_    
+
+[ROBOT] _# 上装机械臂设置_  
+- AUBO机械臂配置  
+model = Aubo i5 _# 机械臂产品型号_  
+ip = 192.168.80.111 _# 机械臂通讯地址_  
+port = 8899 _# 机械臂通讯端口_  
+collision = 7 _# 机械臂碰撞等级_  
+payload = 1.0 _# 机械臂末端负载，单位kg_  
+com = (0.0, 0.0, 0.0) _# 机械臂末端重心，单位m_  
+jvel = 2.0 _# 机械臂关节运动速度，单位rad/s_  
+jacc = 2.0 _# 机械臂关节运动速度，单位rad/s2_  
+lvel = 1.0 _# 机械臂末端运动速度，单位m/s_  
+lacc = 1.0 _# 机械臂末端运动速度，单位m/s_  
+
+[VEHICLE] _# 下装移动机构设置_  
+enable = 0 _# 下装工具是否使能_  
+- 自研导轨模组  
+model = PLC _# 模组型号_  
+address = {'ip': '192.168.90.6', 'port': 502}  _# 模组通讯地址_  
+vel = 50000 _# PLC模组运动速度，单位步数steps_  
+acc = 1500 _# PLC模组运动加速度，单位时间-加速时间_  
+
+- 仙工AGV  
+model = SEER _# AGV型号_  
+needed_to_locate = 1 _# 是否需要定位_  
+address = {'ip': '192.168.193.5'} _# AGV通讯地址_  
+vel = 0.0 _# AGV运行速度_  
+acc = 0.0 _# AGV运行加速度_  
+
+[CAMERA] _# 摄像头相关设置_  
+enable = 0 _# 摄像头是否使能_  
+- Realsense摄像头  
+model = Realsense _# Realsense型号_  
+ranging_address = {'port': '/dev/ttyRanging', 
+'baudrate': 115200, 'timeout': 3} _# 测距传感器通讯地址_   
+
+- DaHeng摄像头  
+model = Daheng _# DaHeng摄像头型号_  
+ranging_address = {'port': '/dev/ttyRanging', 
+'baudrate': 115200, 'timeout': 3} _# 测距传感器通讯地址_   
+
+[GRIP] _# 抓手相关设置_  
+enable = 1 _# 抓手是否使能_  
+- 大寰抓手  
+model = DH485 _# 抓手型号_  
+timeout = 2.5 _# 抓手动作超时_  
+port = /dev/ttyGrip _# 抓手通讯IP_  
+baudrate = 115200 _# 抓手通讯波特率_  
+force = 20 _# 抓手初始抓握力_  
+position = {'HOpen': 1000, 'HClose': 550, 'VOpen': 1000, 'VClose': 0} _# 横竖抓握位置_  
+
+[ROTARY] _# 转板位相关设置_  
+enable = 1 _# 转板位是否使能_  
+- PLC运动点对应控制模式  
+model = ModbusTCP-Match _# 转板位控制模式_  
+ip = 192.168.80.112 _# 转板位控制IP_  
+port = 502 _# 转板位控制端口_  
+timeout = 8 _# 转板位动作超时时间_  
+map = {'Home': 2600, 'HomeDone': 2700, 'Forward0': 2603,
+'Forward0Done': 2703, 'Forward90': 2601, 'Forward90Done': 2701, 
+'Forward180': 2602, 'Forward180Done': 2702,  
+'Forward270': 2604, 'Forward270Done': 2704}  _# 转板动作Modbus地址表_  
+
+- PLC动作状态控制模式  
+model = ModbusTCP-Action _# 转板位控制模式_  
+ip = 10.86.81.91 _# 转板位控制IP_  
+port = 502 _# 转板位控制端口_  
+timeout = 15 _# 转板位动作超时时间_  
+map = {'Action': 46488, 'HomeDone': 2700, 'ActionDone': 2701}  _# 转板动作Modbus地址表_  
+steps = {'Zero': 1, 'Forward0': 11, 'Forward90': 12, 'Forward180': 13, 'Forward270': 14}  _# 转板动作写入值_  
+
+- 自研嵌入式控制板  
+model = Self-ModbusRTU _# 转板位控制模式_ 
+port = /dev/ttyRotary _# 转板位控制端口_  
+baudrate = 115200 _# 转板位控制端口波特率_  
+timeout = 3  _# 转板位动作超时时间_  
+rotary_id = 0  _# 转板位设备ID_  
+rotary_have_lock = 0  _# 转板位是否带紧锁装置_  
+rotary_lock_id = 0  _# 转板位是否带紧锁装置ID_  
+steps = {'Forward0': -250, 'Forward90': 12550, 'Forward180': 25350, 'Forward270': 38150, 'RotaryLock': 170000, 'RotaryRelease': 0}  _# 转板位控制步数表_  
+
+- ~~机械臂IO控制~~
+
+[PERIPHERALS] _# 外围设备设置_  
+interfaces = {} _# 外围设备通讯接口定义_  
+group = {} _# 外围设备表_  
+- 例
+```
+interfaces = {
+                'IF1': {
+                            'model': 'Self-ModbusRTU', 'enable': 1,
+                            'address': {'port': '/dev/ttyPP1', 'baudrate': 115200, 'timeout': 3}
+                        },
+                'IF2': {
+                            'model': 'Self-ModbusRTU', 'enable': 1,
+                            'address': {'port': '/dev/ttyPP2', 'baudrate': 115200, 'timeout': 3}
+                        }
+             }
+             
+group = {
+            'CCSLIO': {
+                        'type': 'Slider', 'interface': 'IF1', 'id': 1, 'timeout': 6, 'have_lock': 1, 'lock_id': 2, 'lock_interface': 'IF2',
+                        'steps': {'SliderInput': 1053000, 'SliderOutput': 0, 'SliderLock': 200000, 'SliderRelease': 0}
+                      }
+        }
+```
+
+[SCANNER] _# 扫码器设置_  
+enable = 0 _# 扫码器是否使能_  
+standalone = 1 _# 扫码器是否独立放置_ 
+- ScanHome扫码器  
+model = RS232 _# 扫码器通讯模式_  
+port = /dev/ttyS0 _# 扫码器端口_  
+baudrate = 115200 _# 扫码器波特率_  
+timeout = 3 _# 扫码通讯超时时间_  
+scan_timeout = 3 _# 读码超时时间_  

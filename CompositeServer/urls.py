@@ -1,0 +1,93 @@
+"""NeoServer URL Configuration
+
+The `urlpatterns` list routes URLs to views. For more information please see:
+    https://docs.djangoproject.com/en/2.2/topics/http/urls/
+Examples:
+Function views
+    1. Add an import:  from my_app import views
+    2. Add a URL to urlpatterns:  path('', views.home, name='home')
+Class-based views
+    1. Add an import:  from other_app.views import Home
+    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
+Including another URLconf
+    1. Import the include() function: from django.urls import include, path
+    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
+"""
+from django.contrib import admin
+from django.urls import path, include
+from rest_framework_swagger.views import get_swagger_view
+
+from XimagingApp.views.views import *
+
+# Wire up our API using automatic URL routing.
+# Additionally, we include login URLs for the browsable API.
+urlpatterns = [
+    # path('admin/', admin.site.urls),
+
+    # swagger API docs
+    path('docs/', get_swagger_view(title='API Docs')),
+
+    # rest framework router
+    # path('', include(router.urls)),
+
+    # django rest framework login
+    path('auth/', include('rest_framework.urls', namespace='rest_framework')),
+
+    # # API urls
+    ######################################################################
+    # 2023.01.19 add
+    path('authority/generate/', AuthorityGenerateView.as_view()),
+    path('authority/consume/', AuthorityConsumeView.as_view()),
+    path('authority/seize/', AuthoritySeizeView.as_view()),
+    path('authority/loose/', AuthorityLooseView.as_view()),
+    path('authority/isController/', AuthorityIsControllerView.as_view()),
+    path('authority/isViewer/', AuthorityIsViewerView.as_view()),
+    path('authority/isAccessible/', AuthorityIsAccessibleView.as_view()),
+
+    ######################################################################
+    # 2023.01.30 add
+    path('configuration/configurations/', ConfigurationConfigurationsView.as_view()),
+    path('configuration/updateConfigurations/', ConfigurationUpdateConfigurationsView.as_view()),
+    path('configuration/biosenConfigurations/', ConfigurationBiosenConfigurationsView.as_view()),
+    path('configuration/updateBiosenConfigurations/', ConfigurationUpdateBiosenConfigurationsView.as_view()),
+
+    ######################################################################
+    # 2023.02.01 add
+    path('initialization/isInitialized/', InitializationIsInitializedView.as_view()),
+    path('initialization/initialize/', InitializationInitializeView.as_view()),
+    path('initialization/finalize/', InitializationFinalizeView.as_view()),
+
+    ######################################################################
+    # 2023.02.09 sjhunag add
+    path('database/findAreas/', DatabaseFindAreasView.as_view()),
+
+    ######################################################################
+    # 2020.07.17 add
+    path('script/execScript/', ScriptExecScriptView.as_view()),
+    path('script/execScriptByname/', ScriptExecScriptByNameView.as_view()),
+    path('script/stopScript/', ScriptStopScriptView.as_view()),
+    path('script/saveScript/', ScriptSaveScriptView.as_view()),
+    path('script/deleteScript/', ScriptDeleteScriptView.as_view()),
+    path('script/script/', ScriptGetScriptView.as_view()),
+    path('script/scriptList/', ScriptGetScriptListView.as_view()),
+    path('script/scriptStatus/', ScriptGetScriptStatusView.as_view()),
+
+    path('script-api/gripAction/', ScriptGripActionView.as_view()),
+    path('script-api/rotation/', ScriptRotationView.as_view()),
+    path('script-api/curLocation/', ScriptGetCurLocationView.as_view()),
+    path('script-api/curLock/', ScriptGetCurLockView.as_view()),
+    path('script-api/moveTo/', ScriptMoveToView.as_view()),
+    path('script-api/calibrateLocation/', ScriptCalibrateLocationView.as_view()),
+    path('script-api/locationOffset/', ScriptGetLocationOffsetView.as_view()),
+    path('script-api/updateCurLocationOffset/', ScriptSetCurLocationOffsetView.as_view()),
+    path('script-api/curLocationOffset/', ScriptGetCurLocationOffsetView.as_view()),
+    path('script-api/teach/', ScriptTeachView.as_view()),
+    path('script-api/pose/', ScriptGetPoseView.as_view()),
+    path('script-api/move/', ScriptMoveView.as_view()),
+    path('script-api/forward/', ScriptForwardView.as_view()),
+    path('script-api/inverse/', ScriptInverseView.as_view()),
+    path('script-api/resetRobot/', ScriptResetRobotView.as_view()),
+    path('script-api/getConsumable/', ScriptGetConsumableView.as_view()),
+
+    # path('monitor/', monitor),
+]

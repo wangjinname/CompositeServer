@@ -1,0 +1,50 @@
+import os
+
+HOME_PATH = os.path.expanduser('~')
+WORK_PATH = os.getcwd()
+
+APP_PATH = os.path.abspath(os.path.dirname(__file__))
+PRJ_PATH = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
+
+DIRECT_PATH = os.path.abspath(os.path.join(WORK_PATH, 'direct.properties'))
+
+WORKSPACE_PATH = os.path.abspath(os.path.join(HOME_PATH, 'ximaging', 'workspace'))
+
+MAIN_PATH = os.path.abspath(os.path.join(HOME_PATH, 'ximaging', 'application'))
+BIOSEN_CONFIG_PATH = os.path.abspath(os.path.join(APP_PATH, 'BiosenServer', 'config'))
+KERNEL_CONFIG_PATH = os.path.abspath(os.path.join(APP_PATH, 'XimagingApp', 'kernel', 'config'))
+LOG_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'logs'))
+DATA_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'data'))
+
+try:
+    with open(DIRECT_PATH, 'r', encoding='UTF-8') as direct_file:
+        content = direct_file.readlines()
+        for line in content:
+            line = line.strip().strip("\n")
+            if len(line) > 0:
+                if line[0] != '#':
+                    key, value = line.split("=")
+                    key = key.strip()
+                    value = value.strip()
+                    if key == "BIOSEN_CONFIG_PATH":
+                        BIOSEN_CONFIG_PATH = value
+                    if key == "KERNEL_CONFIG_PATH":
+                        KERNEL_CONFIG_PATH = value
+                    if key == "LOG_PATH":
+                        LOG_PATH = value
+                    if key == "DATA_PATH":
+                        DATA_PATH = value
+except Exception as e:
+    print(e)
+
+if not os.path.isdir(BIOSEN_CONFIG_PATH):
+    os.makedirs(BIOSEN_CONFIG_PATH, exist_ok=True)
+
+if not os.path.isdir(KERNEL_CONFIG_PATH):
+    os.makedirs(KERNEL_CONFIG_PATH, exist_ok=True)
+
+if not os.path.isdir(LOG_PATH):
+    os.makedirs(LOG_PATH, exist_ok=True)
+
+if not os.path.isdir(DATA_PATH):
+    os.makedirs(DATA_PATH, exist_ok=True)

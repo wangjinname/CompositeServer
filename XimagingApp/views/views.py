@@ -1566,6 +1566,56 @@ class ScriptGetPoseView(APIView):
         return Response(response.dict)
 
 
+# 2023.02.14 sjhunag add
+class ScriptGetCurrentPoseView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - GetCurrentPose - 获取当前机械臂位姿.
+
+        ret:
+          - name: waypoint
+            desc: 当前机械臂位姿
+            type: array
+
+        input:
+          - name: model
+            desc: 位姿格式 (目前支持旋转矩阵ROTATION_MATRIX、四元数QUATERNION、欧拉角EULER)
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            model = post_data.get("model")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            waypoint = fao.ScriptGetCurrentPose(model)
+            data["waypoint"] = waypoint
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
 class ScriptMoveView(APIView):
     schema = CustomSchema()
 
@@ -1810,4 +1860,35 @@ class ScriptGetConsumableView(APIView):
         except Exception as err:
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+# endregion
+
+
+# 2023.02.14 sjhunag add
+# region WebSocket
+def monitor(request):
+    uwsgi.websocket_handshake()
+    try:
+        fao = FAO()
+        data = {"waypoint": None}
+        while True:
+            message = uwsgi.websocket_recv_nb()
+            if message:
+                if message.decode('utf-8') == "quit":
+                    break
+            # 获取机器人姿态
+            try:
+                pose = fao.ScriptGetCurrentPose()
+            except BaseError as err:
+                print(err.message_code, err.message_text)
+            except Exception as err:
+                print(XIMAGING_ERROR_UNKNOWN, repr(err))
+            else:
+                data["waypoint"] = pose
+
+            uwsgi.websocket_send(json.dumps(data))
+            time.sleep(0.5)
+    except Exception as err:
+        print(XIMAGING_ERROR_UNKNOWN, repr(err))
+
+    return HttpResponse(None)
 # endregion

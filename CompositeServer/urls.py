@@ -83,11 +83,14 @@ urlpatterns = [
     path('script-api/curLocationOffset/', ScriptGetCurLocationOffsetView.as_view()),
     path('script-api/teach/', ScriptTeachView.as_view()),
     path('script-api/pose/', ScriptGetPoseView.as_view()),
+    # 2023.02.14 sjhunag add
+    path('script-api/currentPose/', ScriptGetCurrentPoseView.as_view()),
     path('script-api/move/', ScriptMoveView.as_view()),
     path('script-api/forward/', ScriptForwardView.as_view()),
     path('script-api/inverse/', ScriptInverseView.as_view()),
     path('script-api/resetRobot/', ScriptResetRobotView.as_view()),
     path('script-api/getConsumable/', ScriptGetConsumableView.as_view()),
 
-    # path('monitor/', monitor),
+    # 2023.02.14 sjhunag add
+    path('monitor/', monitor),
 ]

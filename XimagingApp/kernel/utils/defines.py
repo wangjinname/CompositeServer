@@ -189,3 +189,10 @@ class CalcType(int, BaseEnum):
     DEEP_HOTEL = 2
     ROTATION_HOTEL = 3
 
+
+# 暂存位板架点位计算类型枚举
+class PoseModelType(int, BaseEnum):
+    ROTATION_MATRIX = 1
+    QUATERNION = 2
+    EULER = 3
+

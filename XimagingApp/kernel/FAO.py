@@ -1,10 +1,8 @@
 import json
 import time
 
-from Utils.error import *
-from Utils.defines import *
+from .utils.defines import *
 from .driver.driver import RobotDriver
-
 from .ext.script.script_exec import ScriptExec
 
 
@@ -309,21 +307,19 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.GetPose(pose)
 
     @_checking_equip_status
+    def ScriptGetCurrentPose(self, model=PoseModelType.EULER, response=None, equip_status=None):
+        return self.__driver.GetCurrentPose(model)
+
+    @_checking_equip_status
     def ScriptMove(self, waypoint, motion, vel, acc, response=None, equip_status=None):
-        if isinstance(waypoint, str):
-            waypoint = eval(waypoint)
         return self.__driver.Move(waypoint, motion, vel, acc)
 
     @_checking_equip_status
     def ScriptForward(self, joints, response=None, equip_status=None):
-        if isinstance(joints, str):
-            joints = eval(joints)
         return self.__driver.Forward(joints)
 
     @_checking_equip_status
     def ScriptInverse(self, waypoint, response=None, equip_status=None):
-        if isinstance(waypoint, str):
-            waypoint = eval(waypoint)
         return self.__driver.Inverse(waypoint)
 
     @_checking_equip_status

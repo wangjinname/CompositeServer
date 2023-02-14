@@ -1,4 +1,4 @@
-from BiosenServer.utils.defines import *
+from Utils.defines import *
 
 ########################################################################################################################
 ############################################### Error defination #######################################################
@@ -38,9 +38,9 @@ XIMAGING_ERROR_PROJ_DIR_NOT_EXIST               = "EC-24-1227" # 路径不存在
 XIMAGING_ERROR_PROJ_DIR_ILLEGAL                 = "EC-24-1228" # 路径非法
 XIMAGING_ERROR_PROJ_NOT_EXIST                   = "EC-24-1229" # 工程不存在
 
-XIMAGING_ERROR_MYSQL_CONN                       = "EC-24-1300" # MySQL数据库连接错误
-XIMAGING_ERROR_MYSQL_COMMIT                     = "EC-24-1301" # 提交MySQL指令错误
-XIMAGING_ERROR_MYSQL_FETCH                      = "EC-24-1302" # 查询MySQL指令错误
+XIMAGING_ERROR_MYSQL_CONN                       = "EC-24-1240" # MySQL数据库连接错误
+XIMAGING_ERROR_MYSQL_COMMIT                     = "EC-24-1241" # 提交MySQL指令错误
+XIMAGING_ERROR_MYSQL_FETCH                      = "EC-24-1242" # 查询MySQL指令错误
 
 # 第三方
 XIMAGING_ERROR_SEER_INIT                        = "EC-24-5200" # 仙工AGV 无法初始化

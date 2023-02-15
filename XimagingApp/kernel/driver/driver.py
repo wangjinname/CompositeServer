@@ -3286,6 +3286,39 @@ class RobotDriver(object):
             case = " WHERE " + case
         return self.__sql.fetch_all("SELECT * FROM t_areas{case};".format(case=case))
 
+    # 2023.02.15 nyz add
+    # GetEOATs 获取当前可用的末端工具名称列
+    def GetEOATs(self):
+        return self.__sql.fetch_one("SELECT EOAT FROM t_areas GROUP BY EOAT")
+
+    # 2023.02.15 nyz add
+    def UpdateArea(self, editAreaEOAT, areaForward, areaNameList, areaOffsetZ):
+        try:
+            # check
+            if (areaForward != "Forward0" or areaForward != "Forward90" or areaForward != "Forward180" \
+                    or areaForward != "Forward270" or areaForward != "Adapting"):
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported forward type.")
+            for areaName in areaNameList:
+                sqltxt = "UPDATE t_areas SET Alias = '%s', Description = '%s', Rotation = '%s', EOAT = '%s', \
+                    OffsetZ = %f" % (areaName.Alias, areaName.Description, areaForward, editAreaEOAT, areaOffsetZ)
+                self.__sql.commit(sqltxt)
+            return True
+        except ExecuteError as err:
+            raise ExecuteError(err.message_code, err.message_text)
+
+    # 2023.02.15 nyz add
+    def DeleteArea(self, deleName):
+        try:
+            self.__sql.commit("DELETE FROM t_areas WHERE AreaName='" + deleName + "'")
+            self.__sql.commit("DELETE FROM t_process WHERE Area='" + deleName + "'")
+            self.__sql.commit("DELETE FROM t_waypoints WHERE Area='" + deleName + "'")
+            self.__sql.commit("DELETE FROM t_links WHERE StartArea='" + deleName + "' OR EndArea='" + deleName + "'")
+            self.__sql.commit("DELETE FROM t_link_process WHERE Link IN \
+                (SELECT Name FROM t_links WHERE StartArea='%s' OR EndArea='%s')") % (deleName, deleName)
+            return True
+        except ExecuteError as err:
+            raise ExecuteError(err.message_code, err.message_text)
+
     # endregion
 
     ####################################################################################################################

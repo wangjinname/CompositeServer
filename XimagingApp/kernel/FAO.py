@@ -212,6 +212,21 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def DatabaseFindAreas(self, name, description, rotation, response=None, equip_status=None):
         return self.__driver.FindAreas(name, description, rotation)
+
+    # 2023.02.15 nyz add
+    @_checking_equip_status
+    def DatabaseGetEOATs(self, response=None, equip_status=None):
+        return self.__driver.GetEOATs()
+
+    # 2023.02.15 nyz add
+    @_checking_equip_status
+    def DatabaseUpdateArea(self, editAreaEOAT, areaForward, areaNameList, areaOffsetZ):
+        return self.__driver.UpdateArea(editAreaEOAT, areaForward, areaNameList, areaOffsetZ)
+
+    @_checking_equip_status
+    def DatabaseDeleteArea(self, deleName):
+        return self.__driver.DeleteArea(deleName)
+
     # endregion
 
     ####################################################################################################################

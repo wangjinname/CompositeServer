@@ -685,6 +685,133 @@ class DatabaseFindAreasView(APIView):
         except Exception as err:
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+# 2023.02.15 nyz add
+class DatabaseGetEOATsView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 检索可用的末端工具.
+
+        ret:
+          - EOATs: 末端工具数据
+
+        input:
+          - none
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            data["EOATs"] = fao.DatabaseGetEOATs()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+# 2023.02.15 nyz add
+class DatabaseUpdateAreaView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 更新区域信息
+
+        ret:
+          - true/false
+
+        input:
+          - areaNameList: 区域名称列，只有暂存架才有多个areaName
+          - editAreaType：区域类型 normalArea：通用 specialArea：专用 stackArea：暂存架
+          - editAreaEOAT: 区域末端工具名称
+          - areaForward:  区域方向
+          - areaOffsetZ:  区域纵向偏移量
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            areaNameList = post_data.get("areaNameList")
+            editAreaEOAT = post_data.get("editAreaEOAT")
+            areaForward = post_data.get("areaForward")
+            areaOffsetZ = post_data.get("areaOffsetZ")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            data["result"] = fao.DatabaseUpdateArea(editAreaEOAT, areaForward, areaNameList, areaOffsetZ)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+# 2023.02.15 nyz add
+class DatabaseDeleteAreaView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 删除区域信息
+
+        ret:
+          - true/false
+
+        input:
+          - deleName: 删除区域名称 RealArea
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            deleName = post_data.get("deleName")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            data["result"] = fao.DatabaseDeleteArea(deleName)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+# 2023.02.15 nyz add
+class DatabaseNewAreaView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        response = XimagingRes()
+        data = {}
+        response.Success(data=data)
+        return Response(response.dict)
+
 # endregion
 
 

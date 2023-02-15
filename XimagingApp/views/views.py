@@ -696,10 +696,9 @@ class DatabaseGetEOATsView(APIView):
         desc: 检索可用的末端工具.
 
         ret:
-          - EOATs: 末端工具数据
-
-        input:
-          - none
+          - name: EOATs
+            desc: 末端工具数据
+            type: string
         ...
         """
 
@@ -727,19 +726,32 @@ class DatabaseUpdateAreaView(APIView):
     schema = CustomSchema()
 
     def post(self, request, *args, **kwargs):
+
         """
         ---
-        desc: 更新区域信息
-
-        ret:
-          - true/false
+        desc: 更新区域信息.
 
         input:
-          - areaNameList: 区域名称列，只有暂存架才有多个areaName
-          - editAreaType：区域类型 normalArea：通用 specialArea：专用 stackArea：暂存架
-          - editAreaEOAT: 区域末端工具名称
-          - areaForward:  区域方向
-          - areaOffsetZ:  区域纵向偏移量
+          - name: areaNameList
+            desc: 区域名称列
+            type: string
+            required: true
+            location: form
+          - name: editAreaEOAT
+            desc: 区域末端工具名称
+            type: string
+            required: true
+            location: form
+          - name: areaForward
+            desc: 工作区域板位方向
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
         ...
         """
 
@@ -758,7 +770,7 @@ class DatabaseUpdateAreaView(APIView):
                 return Response(response.dict)
 
             fao = FAO()
-            data["result"] = fao.DatabaseUpdateArea(editAreaEOAT, areaForward, areaNameList, areaOffsetZ)
+            fao.DatabaseUpdateArea(editAreaEOAT, areaForward, areaNameList, areaOffsetZ)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -775,11 +787,12 @@ class DatabaseDeleteAreaView(APIView):
         ---
         desc: 删除区域信息
 
-        ret:
-          - true/false
-
         input:
-          - deleName: 删除区域名称 RealArea
+          - name: deleName
+            desc: 删除区域名称 RealArea
+            type: string
+            required: true
+            location: form
         ...
         """
         response = XimagingRes()
@@ -794,7 +807,7 @@ class DatabaseDeleteAreaView(APIView):
                 return Response(response.dict)
 
             fao = FAO()
-            data["result"] = fao.DatabaseDeleteArea(deleName)
+            fao.DatabaseDeleteArea(deleName)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -807,6 +820,58 @@ class DatabaseNewAreaView(APIView):
     schema = CustomSchema()
 
     def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 添加区域信息
+
+        input:
+          - name: Name
+            desc: 区域Name
+            type: string
+            required: true
+            location: form
+          - name: RealName
+            desc: 区域RealName
+            type: string
+            required: true
+            location: form
+          - name: AreaName
+            desc: 区域AreaName
+            type: string
+            required: true
+            location: form
+          - name: Alias
+            desc: 区域Alias
+            type: string
+            required: true
+            location: form
+          - name: Description
+            desc: 区域Description
+            type: string
+            required: true
+            location: form
+          - name: Poses
+            desc: 区域Poses
+            type: string
+            required: true
+            location: form
+          - name: EOAT
+            desc: 区域EOAT
+            type: string
+            required: true
+            location: form
+          - name: Rotation
+            desc: 区域Rotation
+            type: string
+            required: true
+            location: form
+          - name: OffsetZ
+            desc: 区域OffsetZ
+            type: string
+            required: true
+            location: form
+        ...
+        """
         response = XimagingRes()
         data = {}
         response.Success(data=data)

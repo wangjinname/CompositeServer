@@ -220,11 +220,12 @@ class FAO(metaclass=FAOSingleton):
 
     # 2023.02.15 nyz add
     @_checking_equip_status
-    def DatabaseUpdateArea(self, editAreaEOAT, areaForward, areaNameList, areaOffsetZ):
+    def DatabaseUpdateArea(self, editAreaEOAT, areaForward, areaNameList, areaOffsetZ, response=None,equip_status=None):
         return self.__driver.UpdateArea(editAreaEOAT, areaForward, areaNameList, areaOffsetZ)
 
+    # 2023.02.15 nyz add
     @_checking_equip_status
-    def DatabaseDeleteArea(self, deleName):
+    def DatabaseDeleteArea(self, deleName, response=None, equip_status=None):
         return self.__driver.DeleteArea(deleName)
 
     # endregion

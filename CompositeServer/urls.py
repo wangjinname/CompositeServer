@@ -60,8 +60,6 @@ urlpatterns = [
     ######################################################################
     # 2023.02.09 sjhunag add
     path('database/findAreas/', DatabaseFindAreasView.as_view()),
-
-    ######################################################################
     # 2023.02.15 nyz add
     path('database/getEOATs/', DatabaseGetEOATsView.as_view()),
     path('database/updateArea/', DatabaseUpdateAreaView.as_view()),

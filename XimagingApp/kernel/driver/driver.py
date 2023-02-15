@@ -3289,10 +3289,22 @@ class RobotDriver(object):
     # 2023.02.15 nyz add
     # GetEOATs 获取当前可用的末端工具名称列
     def GetEOATs(self):
+        """
+        获取当前可用的末端工具名称列
+        :param none
+        :return 末端工具名称列:
+        """
         return self.__sql.fetch_one("SELECT EOAT FROM t_areas GROUP BY EOAT")
 
     # 2023.02.15 nyz add
     def UpdateArea(self, editAreaEOAT, areaForward, areaNameList, areaOffsetZ):
+        """
+        更新区域信息
+        :param editAreaEOAT:末端工具
+        :param areaForward:区域方向
+        :param areaNameList:区域名称列
+        :param areaOffsetZ:区域纵向便宜量
+        """
         try:
             # check
             if (areaForward != "Forward0" or areaForward != "Forward90" or areaForward != "Forward180" \
@@ -3308,6 +3320,10 @@ class RobotDriver(object):
 
     # 2023.02.15 nyz add
     def DeleteArea(self, deleName):
+        """
+        删除区域
+        :param deleName:区域名称
+        """
         try:
             self.__sql.commit("DELETE FROM t_areas WHERE AreaName='" + deleName + "'")
             self.__sql.commit("DELETE FROM t_process WHERE Area='" + deleName + "'")

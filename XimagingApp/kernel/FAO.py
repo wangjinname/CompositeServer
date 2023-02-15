@@ -133,11 +133,13 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def BarcodeScan(self, target, barcode, error_target, vel=None, acc=None, consumable=None, response=None,
                     equip_status=None):
-        result = self.__driver.execute(target, "Work", vel, acc, consumable)
-        if result["barcode"] != barcode or result["barcode"] == "":
-            result["matching"] = 0
-        else:
-            result["matching"] = 1
+        result = self.__driver.barcode_scan(target, barcode, error_target, vel, acc, consumable)
+        return {"result": result}
+
+    @_checking_equip_status
+    def BarcodeScanEx(self, source, target, scanner, barcode, error_target, vel=None, acc=None, consumable=None,
+                    response=None, equip_status=None):
+        result = self.__driver.barcode_scan_ex(source, target, scanner, barcode, error_target, vel, acc, consumable)
         return {"result": result}
 
     @_checking_equip_status

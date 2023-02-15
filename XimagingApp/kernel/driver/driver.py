@@ -1440,7 +1440,7 @@ class RobotDriver(object):
         rotation = self.__get_area_rotation(target)
         # 判断当前板位方向，动作执行前判断需不需要转板，若需要先转到起始动作方向
         # TODO 灵活板位方向实现
-        if origin != rotation and self.__get_rotation() != origin and origin != RotationType.Adapting:
+        if self.__get_rotation() != origin and origin != RotationType.Adapting:
             self.__action(ActionType.Rotation, rotation=origin)
         # 从旋转板位抓取，将旋转板位转向与目标工作区域一致
         if self.__get_area_type(source) == AreaType.Rotary \
@@ -1853,6 +1853,28 @@ class RobotDriver(object):
                 self.__set_switch(1)
                 self.__set_process_id(0)
                 self.__set_eoat("DEFAULT")
+
+    @_initialized
+    def barcode_scan(self, target, barcode, error_target, vel=None, acc=None, consumable=None):
+        result = self.execute(target, ProcessType.Work, vel, acc, consumable)
+        if result["barcode"] != barcode or result["barcode"] == "":
+            result["matching"] = 0
+        else:
+            result["matching"] = 1
+        return result
+
+    @_initialized
+    def barcode_scan_ex(self, source, target, scanner, barcode, error_target, vel=None, acc=None, consumable=None):
+        self.execute(source, ProcessType.Pick, vel, acc, consumable)
+        result = self.execute(scanner, ProcessType.Work, vel, acc, consumable)
+        if result["barcode"] != barcode or result["barcode"] == "":
+            result["matching"] = 0
+            self.execute(error_target, ProcessType.Place, vel, acc, consumable)
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Barcode mismatch")
+        else:
+            result["matching"] = 1
+            self.execute(target, ProcessType.Place, vel, acc, consumable)
+        return result
 
     ####################################################################################################################
     # 示教

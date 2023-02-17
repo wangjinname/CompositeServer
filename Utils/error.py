@@ -5,6 +5,8 @@ from Utils.defines import *
 ########################################################################################################################
 XIMAGING_OK                                     = "EC-24-0000" # everything is ok(0)
 XIMAGING_ERROR_TOKEN                            = "EC-24-0001" # illegal token
+XIMAGING_ERROR_ILLEGAL_ARGUMENT                 = "EC-24-0002" # 错误的接口参数
+XIMAGING_ERROR_FUNCTION_INVALID                 = "EC-24-0003" # 接口方法不存在
 
 XIMAGING_ERROR_FROZEN                           = "EC-24-1000" # 无法执行异常
 XIMAGING_ERROR_EXECUTE                          = "EC-24-1001" # 执行异常

@@ -1,5 +1,6 @@
 import pymysql
-
+from dbutils.pooled_db import PooledDB
+from dbutils.persistent_db import PersistentDB
 from Utils.error import *
 
 
@@ -8,12 +9,11 @@ class Mysql:
         MySQL工具类
     """
     def __init__(self):
-        self.mysql = None
-        self.cursor = None
+        self.pool = None    # 数据库连接池
 
-    def connect(self, host, port, user, password, db, charset):
+    def initialize(self, host, port, user, password, db, charset):
         """
-            连接数据库
+            初始化数据库
 
             :param host: 地址
             :param port: 端口
@@ -24,15 +24,21 @@ class Mysql:
             :return:
         """
         try:
-            self.mysql = pymysql.connect(host=host,
-                                         port=port,
-                                         user=user,
-                                         password=password,
-                                         db=db,
-                                         charset=charset)
-            self.cursor = self.mysql.cursor(pymysql.cursors.DictCursor)
+            if self.pool is None:
+                self.pool = PooledDB(creator=pymysql,
+                                     mincached=10, maxcached=0, maxshared=20,
+                                     maxconnections=200, maxusage=20, blocking=True,
+                                     user=user, passwd=password, db=db, host=host, port=port, charset=charset)
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_CONN, "Connect MySQL failed with error: " + str(err))
+
+    def connect(self):
+        """
+            初始化数据库
+        """
+        conn = self.pool.connection()
+        cursor = conn.cursor()
+        return conn, cursor
 
     # 提交
     def commit(self, sql):
@@ -43,16 +49,13 @@ class Mysql:
             :return:
         """
         try:
-            if self.cursor is None or self.mysql is None:
+            if self.pool is None:
                 raise Exception("Database is not connected.")
 
-            try:
-                self.cursor.execute(sql)
-                self.mysql.commit()
-            except Exception as err:
-                self.mysql.ping(reconnect=True)
-                self.cursor.execute(sql)
-                self.mysql.commit()
+            conn, cursor = self.connect()
+            cursor.execute(sql)
+            conn.commit()
+            self.close()
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "commit MySQL failed with error: " + str(err))
 
@@ -65,16 +68,19 @@ class Mysql:
             :return:
         """
         try:
-            if self.cursor is None or self.mysql is None:
+            if self.pool is None:
                 raise Exception("Database is not connected.")
 
-            try:
-                self.cursor.execute(sql)
-                return self.cursor.fetchone()
-            except Exception as err:
-                self.mysql.ping(reconnect=True)
-                self.cursor.execute(sql)
-                return self.cursor.fetchone()
+            conn, cursor = self.connect()
+            cursor.execute(sql)
+            result = cursor.fetchone()
+            self.close()
+            if result is not None:
+                description = cursor.description
+                title = [item[0] for item in description]
+                return dict(zip(title, result))
+            else:
+                return None
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "fetch one MySQL failed with error: " + str(err))
 
@@ -87,24 +93,22 @@ class Mysql:
             :return:
         """
         try:
-            if self.cursor is None or self.mysql is None:
+            if self.pool is None:
                 raise Exception("Database is not connected.")
 
-            try:
-                self.cursor.execute(sql)
-                data = self.cursor.fetchall()
-                if data:
-                    return data
-                else:
-                    return None
-            except Exception as err:
-                self.mysql.ping(reconnect=True)
-                self.cursor.execute(sql)
-                data = self.cursor.fetchall()
-                if data:
-                    return data
-                else:
-                    return None
+            conn, cursor = self.connect()
+            cursor.execute(sql)
+            result = cursor.fetchall()
+            description = cursor.description
+            title = [item[0] for item in description]
+            data = list()
+            for r in result:
+                data.append(dict(zip(title, r)))
+            self.close()
+            if data:
+                return data
+            else:
+                return None
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "fetch all MySQL failed with error: " + str(err))
 
@@ -115,16 +119,18 @@ class Mysql:
             :return:
         """
         try:
-            if self.cursor is not None:
-                self.cursor.close()
-            if self.mysql is not None:
-                self.mysql.close()
+            conn, cursor = self.connect()
+            if cursor is not None:
+                cursor.close()
+            if conn is not None:
+                conn.close()
         except Exception as err:
             pass
 
 
 if __name__ == "__main__":
     sql = Mysql()
-    sql.connect("192.168.11.180", 3306, 'root', 'ximaging', 'test_platform', "utf8")
-    print(sql.fetch_all("SELECT * FROM t_waypoints WHERE Area='LINK' AND Pose='Pose';"))
+    sql.initialize("192.168.11.180", 3306, 'root', 'ximaging', 'test_platform', "utf8")
+    sql.commit("UPDATE t_links SET Link='link2' WHERE Link='link1';")
+    print(sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='HX_Stack01_R1C1D1';"))
     sql.close()

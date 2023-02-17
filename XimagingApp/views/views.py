@@ -2071,16 +2071,16 @@ def monitor(request):
             try:
                 pose = fao.ScriptGetCurrentPose()
             except BaseError as err:
-                print(err.message_code, err.message_text)
+                print("websocket ScriptGetCurrentPose error: ", err.message_code, err.message_text)
             except Exception as err:
-                print(XIMAGING_ERROR_UNKNOWN, repr(err))
+                print("websocket ScriptGetCurrentPose error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
             else:
                 data["waypoint"] = pose
 
             uwsgi.websocket_send(json.dumps(data))
-            time.sleep(0.5)
+            time.sleep(0.1)
     except Exception as err:
-        print(XIMAGING_ERROR_UNKNOWN, repr(err))
+        print("websocket error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
 
     return HttpResponse(None)
 # endregion

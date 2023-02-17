@@ -10,6 +10,7 @@ from XimagingApp.kernel.FAO import *
 from .clientmanager import ClientManager, TERMINATOR
 from ..utils.configureloader import ConfigureLoader
 from Utils.defines import *
+from Utils.error import *
 from Utils.logger import LoggerManager
 logger = LoggerManager().getLogger('BiosenServer.taskmanager')
 
@@ -365,8 +366,8 @@ class ITask(object):
                             if self.method + "() got an unexpected keyword argument" in str(error):
                                 res.timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                                 res.method_status = MS_FAILED
-                                res.error["error_code"] = ECODE_METHOD_ARGUMENT
-                                res.error["troubleshoot"] = TS_ABORT
+                                res.error["error_code"] = XIMAGING_ERROR_ILLEGAL_ARGUMENT
+                                res.error["troubleshoot"] = TS_IGNORE_OR_RETRY_OR_ABORT
                                 res.error["error_text"] = str(error)
                                 logger.info("%s: %s" % (self.__server, res.dumps()))
                                 self.__clientmanager.send(res.dumps(), self.__server)
@@ -378,27 +379,29 @@ class ITask(object):
                             # 未知错误
                             res.timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                             res.method_status = MS_FAILED
-                            res.error["error_code"] = ECODE_UNKNOWN
-                            res.error["troubleshoot"] = TS_ABORT
+                            res.error["error_code"] = XIMAGING_ERROR_UNKNOWN
+                            res.error["troubleshoot"] = TS_IGNORE_OR_RETRY_OR_ABORT
                             res.error["error_text"] = str(error)
                             logger.info("%s: %s" % (self.__server, res.dumps()))
                             self.__clientmanager.send(res.dumps(), self.__server)
                             logger.error("Access %s@%s function error: %s." % (
                                 res.method, res.message_id, res.error["error_text"]))
-                            self.__fao.equip_status = EQUIP_STATUS_CRITICAL
+                            self.__fao.equip_status = EQUIP_STATUS_READY
                             self.PostEquipStatus(self.__fao.equip_status)
                             return
                     else:
                         # 接口不存在
                         res.timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                         res.method_status = MS_FAILED
-                        res.error["error_code"] = ECODE_METHOD_INVALID
-                        res.error["troubleshoot"] = TS_ABORT
+                        res.error["error_code"] = XIMAGING_ERROR_FUNCTION_INVALID
+                        res.error["troubleshoot"] = TS_IGNORE_OR_RETRY_OR_ABORT
                         res.error["error_text"] = "%s function is not exist" % self.method
                         logger.info("%s: %s" % (self.__server, res.dumps()))
                         self.__clientmanager.send(res.dumps(), self.__server)
                         logger.error("Access %s@%s function error: %s." % (
                             res.method, res.message_id, res.error["error_text"]))
+                        self.__fao.equip_status = EQUIP_STATUS_READY
+                        self.PostEquipStatus(self.__fao.equip_status)
                         return
 
                 logger.info("%s: %s" % (self.__server, res.dumps()))
@@ -436,7 +439,10 @@ class ITask(object):
                 logger.error("Post %s@%s function error: %s." % (
                     post_error.method, post_error.message_id, post_error.error["error_text"]))
             except Exception as err:
-                logger.error("Post execute error: %s." % str(err))
+                if "timed out" in str(err):
+                    logger.info("Error Post timed out.")
+                else:
+                    logger.error("Error Post execute error: %s." % str(err))
         if data is not None:
             try:
                 if isinstance(data, PostTrySyncAreas):
@@ -451,7 +457,10 @@ class ITask(object):
                     post_timeout = float(self.__configureloader.get_config("DEVICE", "post_timeout"))
                     self.__post(url=URL, data=data.dumps(), params=params, headers=headers, timeout=post_timeout)
             except Exception as err:
-                logger.error("Post execute error: %s." % str(err))
+                if "timed out" in str(err):
+                    logger.info("TrySyncAreas Post timed out.")
+                else:
+                    logger.error("TrySyncAreas Post execute error: %s." % str(err))
 
     def PostEquipStatus(self, status):
         """
@@ -470,9 +479,9 @@ class ITask(object):
             self.__post(url=url, data=json.dumps(data), params=params, headers=headers, timeout=post_timeout)
         except Exception as err:
             if "timed out" in str(err):
-                logger.info("Post timed out.")
+                logger.info("EquipStatus Post timed out.")
             else:
-                logger.error("Post execute error: %s." % str(err))
+                logger.error("EquipStatus Post execute error: %s." % str(err))
 
     def __post(self, url, data, params, headers, timeout):
         """
@@ -506,11 +515,7 @@ class TaskManager(threading.Thread):
     __running = False
 
     # 线程池区分
-    __block_function = ["Home", "Transfer", "Perform",
-                        "Pick", "Place", "Move",
-                        "ReturnToSafe", "GripAction",
-                        "ServoZero", "ServoSetPosition", "ServoForward", "ServoReversal",
-                        "ServoReset", "ServoDriverReset", "Teach", "Rotation"]
+    __block_function = FAO.block_function
 
     def __init__(self, server):
         """

@@ -57,6 +57,43 @@ class Process(object):
                   self.motion, self.switch, self.action, self.grasp, self.next_process_id, self.is_offset)
 
 
+class LinkProcess(object):
+    """
+        捷径流程数据类
+    """
+    def __init__(self, value, reverse=False):
+        self.id = value["Id"]
+        self.link = value["Link"]
+        self.area = value["Area"]
+        self.pose = value["Pose"]
+        self.motion = Motion(value["MotionType"], value["VelRate"], value["AccRate"])
+        self.switch = value["Switch"]
+        self.action = value["Action"]
+        self.grasp = value["Grasp"]
+        self.is_offset = value["IsOffset"]
+        if not reverse:
+            self.process_id = value["ProcessId"]
+            self.next_process_id = value["NextProcessId"]
+        else:
+            self.process_id = value["NextProcessId"]
+            self.next_process_id = value["ProcessId"]
+
+    def __str__(self):
+        return "(Id: %s, Link: %s, Area: %s, ProcessId: %s, Pose: %s, " \
+               "Motion: %s, Switch: %s, Action: %s, Grasp: %s, NextProcessId: %s, IsOffset: %s)" \
+               % (self.id, self.link, self.area, self.process_id, self.pose,
+                  self.motion, self.switch, self.action, self.grasp, self.next_process_id, self.is_offset)
+
+    def to_process(self):
+        return Process({"Id": self.id, "ProcessType": ProcessType.Link.name, "ProcessId": self.process_id,
+                        "Area": self.area, "Pose": self.pose,
+                        "MotionType": self.motion.motion_type,
+                        "VelRate": self.motion.vel_percent,
+                        "AccRate": self.motion.acc_percent,
+                        "Switch": self.switch, "Action": self.action, "Grasp": self.grasp,
+                        "NextProcessId": self.next_process_id, "IsOffset": self.is_offset})
+
+
 class Motion(object):
     """
         运动参数数据类
@@ -239,23 +276,24 @@ class RobotDriver(object):
     """
     ####################################################################################################################
     # 区域定义
-    SAFE_AREA = "SAFE"
-    ROTATION_AREA = "ROTATION"
-    TEMPORARY_DEFAULT_AREA = "TEMPORARY_DEFAULT"
-    SCRIPT_AREA = "SCRIPT"
+    SAFE_AREA = "SAFE"                              # 全局安全位
+    ROTATION_AREA = "ROTATION"                      # 转板位名称
+    TEMPORARY_DEFAULT_AREA = "TEMPORARY_DEFAULT"    # 默认暂存位
+    SCRIPT_AREA = "SCRIPT"                          # 脚本工作区域名称
+    LINK_AREA = "LINK"                              # 捷径工作区域名称
 
     # 基础动作定义
-    SAFE_POSE = "Base"
+    SAFE_POSE = "Base"                              # 全局安全位基础动作名
 
     # 抓手
-    DEFAULT_EOAT = "DEFAULT"
+    DEFAULT_EOAT = "DEFAULT"                        # 默认抓手名称
 
     # 随动位置点
     FOLLOWING_LOCATION = "FOLLOWING"
 
     # 默认板位方向
-    DEFAULT_ROTATION_V = RotationType.Forward0
-    DEFAULT_ROTATION_H = RotationType.Forward90
+    DEFAULT_ROTATION_V = RotationType.Forward0      # 默认竖板方向
+    DEFAULT_ROTATION_H = RotationType.Forward90     # 默认横板方向
 
     ####################################################################################################################
     # region 属性
@@ -541,12 +579,12 @@ class RobotDriver(object):
 
                 logger.info("Loading mysql database.")
                 # 连接数据库
-                self.__sql.connect(host=self.__base_host,
-                                   port=self.__base_port,
-                                   user=self.__base_user,
-                                   password=self.__base_password,
-                                   db=self.__base_db,
-                                   charset=self.__base_charset)
+                self.__sql.initialize(host=self.__base_host,
+                                      port=self.__base_port,
+                                      user=self.__base_user,
+                                      password=self.__base_password,
+                                      db=self.__base_db,
+                                      charset=self.__base_charset)
 
                 # 仿真模式
                 if self.__base_mode == Mode.OFFLINE.value:
@@ -838,6 +876,7 @@ class RobotDriver(object):
                     self.__rotary.home(int(self.__rotary_map["Home"]))
                     self.__rotary.wait_homing(int(self.__rotary_map["HomeDone"]))
                 self.__set_rotation(RotationType.Home)
+                self.__rotation(RotationType.Forward0)
             logger.info("Rotary startup successfully.")
         except Exception as err:
             logger.error("Rotary startup error: %s." % repr(err))
@@ -1039,9 +1078,15 @@ class RobotDriver(object):
     ####################################################################################################################
     # region 设备接口
     def get_robot_emergency(self):
+        """
+            获取机械臂急停状态
+        """
         return self.__robot.is_estop
 
     def get_vehicle_emergency(self):
+        """
+            获取下装移动工具急停状态
+        """
         if self.__vehicle_enable:
             if self.__vehicle_model == "SEER":
                 return self.__seer.GetEmergency()
@@ -1068,15 +1113,11 @@ class RobotDriver(object):
 
             :return:
         """
+        # 获取当前工作区域
         area = self.__get_area()
-        if area.startswith("LINK" + DELIMITER):
-            area_split = area.split(DELIMITER)
-            if len(area_split) == 3:
-                link_data = self.__sql.fetch_all("SELECT * FROM t_links")
-                for link in link_data:
-                    if str(link["Id"]) == str(area_split[1]) and link["Name"] == area_split[2]:
-                        raise AssertError(XIMAGING_ERROR_ASSERT,
-                                          "Unable to execute this operation in link process")
+        # 判断是否在捷径流程中
+        if area == SpecialArea.LINK.name:
+            raise AssertError(XIMAGING_ERROR_ASSERT, "Unable to execute this operation in link process")
 
     def __area_check(self, area):
         """
@@ -1092,7 +1133,7 @@ class RobotDriver(object):
         area = area.strip()
         # 检查特殊位置名称
         if area in SpecialArea.names():
-            raise AssertError(XIMAGING_ERROR_ASSERT, "Can not operate in %s area" % area)
+            raise AssertError(XIMAGING_ERROR_ASSERT, "Can not operate in special area: %s" % area)
         # 检查区域合法性
         area_data = self.__sql.fetch_all("SELECT * FROM t_areas")
         areas = dict()
@@ -1156,21 +1197,52 @@ class RobotDriver(object):
                 consumable = None
         return consumable
 
-    def __get_link(self, process_type, area):
+    def __is_link(self):
         """
-            获取捷径
+            检查该位置是否有捷径路线
 
-            :param process_type: 捷径关联的区域流程类型
-            :param area: 捷径关联的工作区域
             :return:
         """
-        return None
-        # link_data = self.__sql.fetch_one("SELECT * FROM t_links "
-        #                                  "WHERE StartProcessType='%s' AND StartArea='%s' AND StartPose='%s' "
-        #                                  "AND EndProcessType='%s' AND EndArea='%s'"
-        #                                  % (self.__get_process_type(), self.__get_area(), self.__get_pose(),
-        #                                     process_type, area))
-        # return link_data
+        area = self.__get_area()
+        pose = self.__get_pose()
+        process_type = self.__get_process_type()
+        process_id = self.__get_process_id()
+        # 正向查询
+        link_from_data = self.__sql.fetch_one("SELECT * FROM t_links "
+                                              "WHERE AreaFrom='%s' AND PoseFrom='%s';" % (area, pose))
+        if link_from_data is not None:
+            process_data = self.__sql.fetch_all("SELECT * FROM t_process "
+                                                "WHERE Area='%s' AND Pose='%s' AND ProcessType='%s';"
+                                                % (area, pose, process_type.name))
+            if process_data is None:
+                return False
+            # 获取所有流程
+            processes = dict()
+            for index in range(len(process_data)):
+                process = Process(process_data[index])
+                processes[process.next_process_id] = process
+            max_process_id = max(list(processes.keys()))
+            if process_id == max_process_id:
+                return True
+        # 反向查询
+        link_to_data = self.__sql.fetch_one("SELECT * FROM t_links "
+                                            "WHERE AreaTo='%s' AND PoseTo='%s';" % (area, pose))
+        if link_to_data is not None:
+            process_data = self.__sql.fetch_all("SELECT * FROM t_process "
+                                                "WHERE Area='%s' AND Pose='%s' AND ProcessType='%s';"
+                                                % (area, pose, process_type.name))
+            if process_data is None:
+                return False
+            # 获取所有流程
+            processes = dict()
+            for index in range(len(process_data)):
+                process = Process(process_data[index])
+                processes[process.next_process_id] = process
+            max_process_id = max(list(processes.keys()))
+            if process_id == max_process_id:
+                return True
+        # 正反都无法查询到，则表示当前无捷径
+        return False
     # endregion
 
     ####################################################################################################################
@@ -1258,6 +1330,28 @@ class RobotDriver(object):
             if location_data is None:
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to find location %s" % location)
             return location_data["Value"]
+
+    def __get_link(self, area):
+        """
+            获取捷径
+
+            :param area: 捷径关联的工作区域
+            :return:
+        """
+        # 正向查询
+        link_from_data = self.__sql.fetch_one("SELECT * FROM t_links "
+                                              "WHERE AreaFrom='%s' AND PoseFrom='%s' AND AreaTo='%s'"
+                                              % (self.__get_area(), self.__get_pose(), area))
+        if link_from_data is not None:
+            return link_from_data, LinkDirectionType.FORWARD
+        # 反向查询
+        link_to_data = self.__sql.fetch_one("SELECT * FROM t_links "
+                                            "WHERE AreaTo='%s' AND PoseTo='%s' AND AreaFrom='%s'"
+                                            % (self.__get_area(), self.__get_pose(), area))
+        if link_to_data is not None:
+            return link_to_data, LinkDirectionType.REVERSE
+        # 正反都无法查询到，则表示当前无捷径
+        return None, LinkDirectionType.NONE
     # endregion
 
     ####################################################################################################################
@@ -1297,29 +1391,38 @@ class RobotDriver(object):
         self.__set_switch(process.switch)
         self.__set_process_id(process.next_process_id)
 
-    def __exec_link_process(self, link, process_type=ProcessType.Link, vel=None, acc=None, consumable=None):
+    def __exec_link_process(self, link, link_direction_type, target_process=ProcessType.Safe, end=False,
+                            vel=None, acc=None, consumable=None, rotation=None, action=True, force_check=True):
         """
             执行捷径流程
 
             :param link: 捷径名称
-            :param process_type: 流程类型
+            :param link_direction_type: 捷径方向
+            :param target_process: 目标工作区域流程，用于恢复到正常流程中
+            :param end: 捷径终点
             :param vel: 速度
             :param acc: 加速度
             :param consumable: 耗材类型
             :return:
         """
-        pass
-        # while True:
-        #     # 循环检查
-        #     self.__loop_check()
-        #     # 执行捷径流程
-        #     process = self.__process(area, ProcessType.Link)
-        #     self.__motion(process, ProcessType.Link, vel=vel, acc=acc, consumable=consumable)
-        #     self.__action(process.action, process.grasp)
-        #     self.__set_switch(process.switch)
-        #     self.__set_process_id(process.next_process_id)
-        #     if self.__get_switch():
-        #         break
+        process = self.__link_process(link, link_direction_type, target_process, end)
+        self.__motion(process, process.process_type, vel=vel, acc=acc, consumable=consumable)
+        if action:
+            if process.action == ActionType.Rotation.name:
+                self.__action(process.action, rotation=rotation)
+            else:
+                try:
+                    self.__action(process.action, process.grasp)
+                except ExecuteError as err:
+                    if "Close Gripper timed out" in err.message_text or "Object Falling" in err.message_text:
+                        if force_check:
+                            self.face(process.area)
+                            raise err
+                    else:
+                        raise err
+        self.__set_process_type(process.process_type)
+        self.__set_switch(process.switch)
+        self.__set_process_id(process.next_process_id)
 
     def __to_safe(self, area, vel=None, acc=None, consumable=None):
         """
@@ -1440,7 +1543,7 @@ class RobotDriver(object):
         rotation = self.__get_area_rotation(target)
         # 判断当前板位方向，动作执行前判断需不需要转板，若需要先转到起始动作方向
         # TODO 灵活板位方向实现
-        if self.__get_rotation() != origin and origin != RotationType.Adapting:
+        if self.__get_rotation() != origin and origin != rotation and origin != RotationType.Adapting:
             self.__action(ActionType.Rotation, rotation=origin)
         # 从旋转板位抓取，将旋转板位转向与目标工作区域一致
         if self.__get_area_type(source) == AreaType.Rotary \
@@ -1449,6 +1552,8 @@ class RobotDriver(object):
 
         to_source = False   # 是否到达source标志位
         link = None
+        link_direction_type = LinkDirectionType.NONE
+        next_process_type = ProcessType.Safe
         while True:
             # 循环检查
             self.__loop_check()
@@ -1457,10 +1562,11 @@ class RobotDriver(object):
                 # 不在初始工作区域，需要从当前工作区域到初始工作区域，通过to_source判断是否已经到达初始位，用于鉴别转板动作。
                 if self.__get_area() != source and not to_source:
                     # 当前动作到初始工作区域是否有捷径
-                    link = self.__get_link(source, ProcessType.Pick)  # 获取当前关联的捷径路线 TODO 走捷径
+                    link, link_direction_type = self.__get_link(source)  # 获取当前关联的捷径路线 TODO 走捷径
                     # 有捷径
                     if link is not None:
-                        self.__exec_link_process(link, vel=vel, acc=acc, consumable=consumable)
+                        self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable)
+                        next_process_type = ProcessType.Safe
                     # 无捷径
                     else:
                         # 当前是否在安全位
@@ -1476,43 +1582,52 @@ class RobotDriver(object):
                     # 执行初始工作区域抓动作流程
                     self.__exec_process(source, ProcessType.Pick, vel=vel, acc=acc, consumable=consumable)
                     # 判断后续的工作区域是否有捷径
-                    if rotation != self.__get_rotation() and rotation != RotationType.Adapting:
-                        # 当前动作到旋转板位工作区域是否有捷径
-                        link = self.__get_link("ROTATION", ProcessType.Work)  # 获取当前关联的捷径路线 TODO 走捷径
-                        # 有捷径
-                        if link is not None:
-                            # 执行结束，到达初始工作区域
-                            to_source = True
-                            # 执行捷径流程
-                            self.__exec_link_process(link, vel=vel, acc=acc, consumable=consumable)
-                    else:
-                        # 当前动作到初始工作区域是否有捷径
-                        link = self.__get_link(target, ProcessType.Place)  # 获取当前关联的捷径路线 TODO 走捷径
-                        # 有捷径
-                        if link is not None:
-                            # 执行结束，到达初始工作区域
-                            to_source = True
-                            # 执行捷径流程
-                            self.__exec_link_process(link, vel=vel, acc=acc, consumable=consumable)
+                    if self.__is_link():
+                        if origin != rotation and rotation != RotationType.Adapting:
+                            # 当前动作到旋转板位工作区域是否有捷径
+                            link, link_direction_type = self.__get_link(SpecialArea.ROTATION.name)  # 获取当前关联的捷径路线 TODO 走捷径
+                            # 有捷径
+                            if link is not None:
+                                # 执行结束，到达初始工作区域
+                                to_source = True
+                                # 执行捷径流程
+                                self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable)
+                                next_process_type = ProcessType.Work
+                        else:
+                            # 当前动作到初始工作区域是否有捷径
+                            link, link_direction_type = self.__get_link(target)  # 获取当前关联的捷径路线 TODO 走捷径
+                            # 有捷径
+                            if link is not None:
+                                # 执行结束，到达初始工作区域
+                                to_source = True
+                                # 执行捷径流程
+                                self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable)
+                                next_process_type = ProcessType.Place
                     # 完成初始工作区域动作
                     if self.__get_switch():
                         to_source = True
                         # 目标工作区域，需要转板
-                        if rotation != self.__get_rotation() and rotation != RotationType.Adapting:
+                        if origin != rotation and rotation != RotationType.Adapting:
                             # 转板
-                            self.__exec_process("ROTATION", ProcessType.Work, vel=vel, acc=acc, consumable=consumable)
+                            self.__exec_process(SpecialArea.ROTATION.name, ProcessType.Work,
+                                                vel=vel, acc=acc, consumable=consumable)
                         else:
                             self.__exec_process(target, ProcessType.Place, vel=vel, acc=acc, consumable=consumable)
                 # 到达目标工作区域，执行目标工作区域相关流程
                 if self.__get_area() == target and to_source:
                     self.__exec_process(target, ProcessType.Place, vel=vel, acc=acc, consumable=consumable)
-                    # TODO 加入wait参数
+                    # 非安全位等待
+                    if wait:
+                        if self.__is_link():
+                            break
                     # 完成目标工作区域动作
                     if self.__get_switch():
                         break
                 # 转板位转板动作
-                if self.__get_area() == "ROTATION" and source != "ROTATION" and target != "ROTATION":
-                    self.__exec_process("ROTATION", ProcessType.Work, vel=vel, acc=acc, consumable=consumable,
+                if self.__get_area() == SpecialArea.ROTATION.name \
+                        and source != SpecialArea.ROTATION.name and target != SpecialArea.ROTATION.name:
+                    self.__exec_process(SpecialArea.ROTATION.name, ProcessType.Work,
+                                        vel=vel, acc=acc, consumable=consumable,
                                         rotation=rotation)
                     # 完成转板动作
                     if self.__get_switch():
@@ -1523,14 +1638,19 @@ class RobotDriver(object):
                 # 判断捷径是否规范
                 if link is not None:
                     # 走捷径流程
-                    self.__exec_link_process(link, vel=vel, acc=acc, consumable=consumable)
+                    self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable)
                     # 当走到捷径流程的目标工作区域
-                    if self.__get_area() == link["EndArea"] \
-                            and self.__get_pose() == link["EndPose"] \
-                            and self.__get_process_id() == link["EndProcessId"]:
+                    if link_direction_type == LinkDirectionType.FORWARD:
+                        area_to = link["AreaTo"]
+                        pose_to = link["PoseTo"]
+                    else:
+                        area_to = link["AreaFrom"]
+                        pose_to = link["PoseFrom"]
+                    if self.__get_area() == area_to and self.__get_pose() == pose_to:
                         # 回到目标工作区域流程中
-                        self.__exec_process(link["EndPose"], link["EndProcessType"],
-                                            vel=vel, acc=acc, consumable=consumable)
+                        self.__exec_link_process(link, link_direction_type,
+                                                 target_process=next_process_type, end=True,
+                                                 vel=vel, acc=acc, consumable=consumable)
                 else:
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Illegal link")
 
@@ -1544,50 +1664,18 @@ class RobotDriver(object):
             :param vel: 速度
             :param acc: 加速度
             :param consumable: 耗材类型
+            :param wait: 是否在捷径点等待
             :return:
         """
         # 检查验证
-        target = target.strip()
-        if isinstance(consumable, str):
-            consumable = consumable.strip()
-            if not consumable:
-                consumable = None
+        target = self.__area_check(target)  # 动作区域检查
+        vel, acc = self.__motion_input_check(vel, acc)      # 速度、加速度参数格式化
+        consumable = self.__consumable_check(consumable)    # 耗材类型检查
+        target_process = ProcessType.check(process)         # 流程类型检查
 
-        if vel is not None:
-            if isinstance(vel, numbers.Number):
-                vel = {"global": vel}
-            if not isinstance(vel, dict):
-                raise ExecuteError(XIMAGING_ERROR_PARAMS, "'vel' must be type of dict or number.")
-
-        if acc is not None:
-            if isinstance(acc, numbers.Number):
-                acc = {"global": acc}
-            if not isinstance(acc, dict):
-                raise ExecuteError(XIMAGING_ERROR_PARAMS, "'acc' must be type of dict or number.")
-
-        if not self.__get_switch():
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to execute in non switchable pose.")
-
-        area_data = self.__sql.fetch_all("SELECT * FROM t_areas")
-        areas = dict()
-        areas_all = dict()
-        for data in area_data:
-            if data["EOAT"] == self.__get_eoat():
-                areas[data["AreaName"]] = data
-            areas_all[data["AreaName"]] = data
-
-        for data in area_data:
-            if target == data["Alias"]:
-                target = data["AreaName"]
-
-        if target not in areas.keys():
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unrecognized target area")
-
-        target_process = ProcessType.check(process)
         origin = self.__get_area_rotation(self.__get_area())
-        if target != "ROTATION":
-            rotation = RotationType.check(areas[target]["Rotation"])
-        else:
+        rotation = self.__get_area_rotation(target)
+        if target == SpecialArea.ROTATION:
             rotation = origin
 
         if target_process == ProcessType.Pick:
@@ -2259,31 +2347,45 @@ class RobotDriver(object):
 
     ####################################################################################################################
     # 流程相关
-    def __process(self, area, type):
-        _area = area
-        _type = ProcessType.check(type)
+    def __process(self, area, process_type):
+        """
+            生成流程
+
+            :param area: 目标工作区域名称
+            :param process_type: 流程类型
+            :return:
+        """
+        # 检查流程类型
+        process_type = ProcessType.check(process_type)
+        # 获取匹配的流程数据
         process_data = self.__sql.fetch_all("SELECT * FROM t_process WHERE Area='%s' AND ProcessType='%s'"
-                                            % (_area, _type.name))
+                                            % (area, process_type.name))
         if process_data is None:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find %s process in %s." % (_type.name, _area))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find %s process in %s." % (process_type.name, area))
+        # 整理
         processes = dict()
         for index in range(len(process_data)):
             process = Process(process_data[index])
             processes[process.process_id] = process
-
-        if _type == ProcessType.Safe:
-            if self.__get_area() != _area:
+        # 安全回位流程
+        if process_type == ProcessType.Safe:
+            # 当前区域与目标区域不匹配
+            if self.__get_area() != area:
+                # 当前区域非安全位，先回安全位
                 if not self.__get_switch():
                     last_process_id = max(processes.keys())
                     _p = processes[last_process_id]
                     logger.info(str(processes[last_process_id]))
                     return processes[last_process_id]
+                # 找到目标区域的安全位
                 else:
                     for process_id in processes.keys():
                         if processes[process_id].switch:
                             logger.info(str(processes[process_id]))
                             return processes[process_id]
+            # 当前区域与目标区域匹配
             else:
+                # 找到动作匹配点
                 target_process = None
                 for process_id in processes.keys():
                     if self.__get_pose() == processes[process_id].pose \
@@ -2297,21 +2399,110 @@ class RobotDriver(object):
                         logger.info(str(processes[pid]))
                         target_process = processes[pid]
                         break
+                # 根据process_id继续执行
                 if target_process is not None:
                     for process_id in processes.keys():
                         if target_process.process_id == processes[process_id].next_process_id:
                             return target_process
                     return processes[target_process.next_process_id]
-
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not match any process.")
+        # 非安全回位流程
         else:
-            if self.__get_area() != _area:
-                logger.info(str(processes[0]))
-                return processes[0]
+            # 当前区域与目标区域不匹配
+            if self.__get_area() != area:
+                # 从目标区域的最小值开始，第一个流程点
+                process_id = min(list(processes.keys()))
+                logger.info(str(processes[process_id]))
+                return processes[process_id]
+            # 当前区域与目标区域匹配，但流程不匹配
+            elif self.__get_area() == area and self.__get_process_type() != process_type:
+                # 查找目标区域流程中匹配动作的第一个位置开始执行
+                target_processes = dict()
+                for process in processes:
+                    if self.__get_pose() == processes[process].pose:
+                        target_processes[processes[process].process_id] = processes[process]
+                min_process_id = min(list(target_processes.keys()))
+                logger.info(str(target_processes[min_process_id]))
+                return target_processes[min_process_id]
+            # 根据process_id执行
             else:
                 pid = self.__get_process_id()
                 logger.info(str(processes[pid]))
                 return processes[pid]
+
+    def __link_process(self, link, link_direction_type, target_process, end):
+        """
+            生成捷径流程
+
+            :param link: 捷径名称
+            :param link_direction_type: 捷径方向
+            :param target_process: 目标工作区域流程，用于恢复到正常流程中
+            :param end: 捷径终点
+            :return:
+        """
+        # 检查及筛选
+        link_direction_type = LinkDirectionType.check(link_direction_type)
+        link_name = link["Link"]
+        # 整理捷径方向
+        if link_direction_type == LinkDirectionType.FORWARD:
+            area_from = link["AreaFrom"]
+            pose_from = link["PoseFrom"]
+            area_to = link["AreaTo"]
+            pose_to = link["PoseTo"]
+        else:
+            area_from = link["AreaTo"]
+            pose_from = link["PoseTo"]
+            area_to = link["AreaFrom"]
+            pose_to = link["PoseFrom"]
+        # 是否到达捷径终点
+        if not end:
+            # 获取捷径流程
+            link_process_data = self.__sql.fetch_all("SELECT * FROM t_link_process WHERE Link='%s';" % link_name)
+            if link_process_data is None:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find link process: %s." % link_name)
+            if link_direction_type == LinkDirectionType.FORWARD:
+                link_processes = dict()
+                for index in range(len(link_process_data)):
+                    link_process = LinkProcess(link_process_data[index])
+                    link_processes[link_process.process_id] = link_process
+                # 正向获取最小process_id，获得捷径起始点process_id
+                target_link_process_id = min(list(link_processes.keys()))
+            else:
+                link_processes = dict()
+                for index in range(len(link_process_data)):
+                    link_process = LinkProcess(link_process_data[index], reverse=True)
+                    link_processes[link_process.process_id] = link_process
+                # 反向获取最大next_process_id，获得捷径起始点process_id
+                target_link_process_id = max(list(link_processes.keys()))
+            # 判断是否在捷径流程中
+            if self.__get_area() == area_from and self.__get_pose() == pose_from \
+                    and self.__get_process_type() != ProcessType.Link:
+                # 不在捷径流程中，前往捷径流程起始点
+                logger.info(str(link_processes[target_link_process_id]))
+                return link_processes[target_link_process_id].to_process()
+            else:
+                # 在捷径流程中，按照process_id执行
+                pid = self.__get_process_id()
+                logger.info(str(link_processes[pid]))
+                return link_processes[pid].to_process()
+        else:
+            # 终止捷径流程，恢复到正常流程中
+            area = area_to
+            target_process = ProcessType.check(target_process)
+            process_data = self.__sql.fetch_all("SELECT * FROM t_process WHERE Area='%s' AND ProcessType='%s'"
+                                                % (area, target_process.name))
+            if process_data is None:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find %s process in %s."
+                                   % (target_process.name, area))
+            # 获取所有流程，从正常流程的第一个匹配点开始进入正常流程
+            processes = dict()
+            for index in range(len(process_data)):
+                process = Process(process_data[index])
+                if pose_to == process.pose:
+                    processes[process.process_id] = process
+            min_process_id = min(list(processes.keys()))
+            logger.info(str(processes[min_process_id]))
+            return processes[min_process_id]
 
     def __move(self, area, pose):
         _area = area
@@ -2333,7 +2524,7 @@ class RobotDriver(object):
 
         raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not match any process.")
 
-    def __rotation(self, type, timeout=5):
+    def __rotation(self, type, timeout=20):
         _type = RotationType.check(type)
         if self.__rotary_model == "IO":
             if _type == RotationType.Home:
@@ -2461,7 +2652,16 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not recognize rotary model.")
 
     def __action(self, type, grasp=0, rotation=None, access=False):
-        # 支持空的Action
+        """
+            外围设备动作（抓手、转板等）
+
+            :param type: 动作类型
+            :param grasp: 是否抓取物体
+            :param rotation: 转板角度
+            :param access: 是否等待返回，屏蔽力控检测
+            :return:
+        """
+        # 支持空的Action, null或者空字符
         if type is None:
             return
         else:
@@ -2544,6 +2744,9 @@ class RobotDriver(object):
                     time.sleep(2.0)
                 self.__set_grip(GripStatus.Empty)
                 self.__set_offset_Z(0.0)
+            else:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE,
+                                   "Can not execute gripper action in rotation type: %s." % _cur_rotation.name)
         elif _type == ActionType.Close:
             if _cur_rotation == RotationType.Forward0 or _cur_rotation == RotationType.Forward180:
                 if self.__grip_enable:
@@ -2606,6 +2809,9 @@ class RobotDriver(object):
                 else:
                     time.sleep(2.0)
                 self.__set_grip(GripStatus.InHand)
+            else:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE,
+                                   "Can not execute gripper action in rotation type: %s." % _cur_rotation.name)
         elif _type == ActionType.Position:
             if self.__grip_enable:
                 if self.__grip_model == "DH485":
@@ -2661,19 +2867,51 @@ class RobotDriver(object):
             self.__peripheral_action(group, action)
 
     def __motion(self, process, type, vel, acc, consumable, vehicle=True):
+        """
+            执行流程动作
+
+            :param process: 流程信息
+            :param type: 流程类型
+            :param vel: 速度
+            :param acc: 加速度
+            :param consumable: 耗材类型
+            :param vehicle: 是否控制下装移动工具
+            :return:
+        """
         process_id = process.process_id
         area = process.area
         motion = process.motion
         pose = process.pose
         is_offset = process.is_offset
 
-        area_data = self.__sql.fetch_one("SELECT * FROM t_areas WHERE AreaName='%s'" % area)
-        if area_data is None:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find area %s." % area)
-
         waypoint_data = self.__sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (area, pose))
         if waypoint_data is None:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find waypoint %s in %s." % (pose, area))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find waypoint %s in %s" % (pose, area))
+
+        offsetGrip = 0.0
+        offset = self.__get_offset_Z()
+        if area not in SpecialArea.names():
+            area_data = self.__sql.fetch_one("SELECT * FROM t_areas WHERE AreaName='%s'" % area)
+            if area_data is None:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find area %s" % area)
+
+            if consumable is not None:
+                consumable_data = self.__sql.fetch_one("SELECT * FROM t_consumable WHERE id='%s'" % consumable)
+                if consumable_data is None:
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find consumable %s." % consumable)
+                # if consumable_data["offset_bottom"] < area_data["OffsetZ"]:
+                #     raise ExecuteError(XIMAGING_ERROR_EXECUTE,
+                #                        "Can not grasp consumable %s in area %s." % (consumable, area))
+                if type == ProcessType.Pick:
+                    offsetBottom = consumable_data["offset_bottom"]
+                    offsetGrip = offsetBottom - area_data["OffsetZ"]
+                    offset = offsetBottom
+                else:
+                    offsetBottom = self.__get_offset_Z()
+                    offsetGrip = offsetBottom - area_data["OffsetZ"]
+            else:
+                if type == ProcessType.Pick:
+                    self.__set_offset_Z(area_data["OffsetZ"])
 
         try:
             position = waypoint_data
@@ -2705,39 +2943,17 @@ class RobotDriver(object):
             robot_pos = eval(position["Pos"])
             robot_ori = eval(position["Ori"])
 
-            offsetGrip = 0.0
-            offset = self.__get_offset_Z()
-
-            if consumable is not None:
-                consumable_data = self.__sql.fetch_one("SELECT * FROM t_consumable WHERE id='%s'" % consumable)
-                if consumable_data is None:
-                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find consumable %s." % consumable)
-                if consumable_data["offset_bottom"] < area_data["OffsetZ"]:
-                    raise ExecuteError(XIMAGING_ERROR_EXECUTE,
-                                       "Can not grasp consumable %s in area %s." % (consumable, area))
-
-                if type == ProcessType.Pick:
-                    offsetBottom = consumable_data["offset_bottom"]
-                    offsetGrip = offsetBottom - area_data["OffsetZ"]
-                    offset = offsetBottom
-                else:
-                    offsetBottom = self.__get_offset_Z()
-                    offsetGrip = offsetBottom - area_data["OffsetZ"]
-            else:
-                if type == ProcessType.Pick:
-                    self.__set_offset_Z(area_data["OffsetZ"])
-
             print("offsetGrip: " + str(offsetGrip))
             if self.__base_mode != Mode.OFFLINE.value:
                 if is_offset:
-                    robot_pos[2] = robot_pos[2] + offsetGrip / 1000
-                    inverse = self.__robot.inverse_kin(tuple(robot_joints), tuple(robot_pos), tuple(robot_ori))
-                    if inverse is None:
-                        raise ExecuteError(XIMAGING_ERROR_EXECUTE,
-                                        "Can not inverse waypoint %s in %s." % (pose, area))
-                    else:
-                        robot_joints = inverse['joint']
-                        self.__set_offset_Z(offset)
+                    if offsetGrip != 0.0:
+                        robot_pos[2] = robot_pos[2] + offsetGrip / 1000
+                        inverse = self.__robot.inverse_kin(tuple(robot_joints), tuple(robot_pos), tuple(robot_ori))
+                        if inverse is None:
+                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not inverse waypoint %s in %s" % (pose, area))
+                        else:
+                            robot_joints = inverse['joint']
+                            self.__set_offset_Z(offset)
                 else:
                     self.__set_offset_Z(offset)
             else:
@@ -3587,6 +3803,7 @@ class RobotDriver(object):
     def GetPose(self, pose):
         """
             脚本控制-获取当前示教位置
+
             :param pose:
             :return:
         """
@@ -3621,7 +3838,7 @@ class RobotDriver(object):
                 waypoint = {'joint': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0], 'pos': [0.0, 0.0, 0.0]}
             # 格式化
             if model == PoseModelType.ROTATION_MATRIX:
-                value["joint"] = waypoint['joint']
+                value["joint"] = [math.degrees(joint) for joint in waypoint['joint']]
                 rotation_matrix = OrientationMethod.quaternion_matrix([waypoint['ori'][1], waypoint['ori'][2],
                                                                        waypoint['ori'][3], waypoint['ori'][0]])
                 rotation_matrix[0][3] = waypoint["pos"][0]
@@ -3629,11 +3846,11 @@ class RobotDriver(object):
                 rotation_matrix[2][3] = waypoint["pos"][2]
                 value["pose"] = rotation_matrix
             elif model == PoseModelType.QUATERNION:
-                value["joint"] = waypoint['joint']
+                value["joint"] = [math.degrees(joint) for joint in waypoint['joint']]
                 pose = [waypoint['pos'][0], waypoint['pos'][1], waypoint['pos'][2], waypoint['ori']]
                 value["pose"] = pose
             elif model == PoseModelType.EULER:
-                value["joint"] = waypoint['joint']
+                value["joint"] = [math.degrees(joint) for joint in waypoint['joint']]
                 rotation_matrix = OrientationMethod.quaternion_matrix([waypoint['ori'][1], waypoint['ori'][2],
                                                                        waypoint['ori'][3], waypoint['ori'][0]])
                 euler = OrientationMethod.euler_from_matrix(rotation_matrix)

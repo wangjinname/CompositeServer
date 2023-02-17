@@ -98,3 +98,5 @@ database/
 
 */build/
 */dist/
+
+/test*.py

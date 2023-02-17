@@ -32,7 +32,9 @@ class Mode(int, BaseEnum):
 class SpecialArea(str, BaseEnum):
     SAFE = "SAFE"
     BARCODE_SCANNER = "BARCODE_SCANNER"
+    ROTATION = "ROTATION"
     SCRIPT = "SCRIPT"
+    LINK = "LINK"
 
 
 # 区域类型枚举
@@ -196,3 +198,9 @@ class PoseModelType(int, BaseEnum):
     QUATERNION = 2
     EULER = 3
 
+
+# 暂存位板架点位计算类型枚举
+class LinkDirectionType(int, BaseEnum):
+    NONE = 0
+    FORWARD = 1
+    REVERSE = 2

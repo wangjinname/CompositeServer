@@ -281,12 +281,13 @@ class DHRobotics485Controller(object):
         self.__comm.recvData(FUNC_CODE_WRITE, ADDRESS_FORCE, 16, timeout)
 
     def set_position(self, position, block=False, timeout=3):
-        self.__comm.sendData(FUNC_CODE_WRITE, ADDRESS_POSITION, position)
-        self.__comm.recvData(FUNC_CODE_WRITE, ADDRESS_POSITION, 16, timeout)
-        time.sleep(0.2)
-        if block:
-            while self.get_grip_status() == STATUS_GRIPING:
-                time.sleep(0.1)
+        if self.get_position_status() != position:
+            self.__comm.sendData(FUNC_CODE_WRITE, ADDRESS_POSITION, position)
+            self.__comm.recvData(FUNC_CODE_WRITE, ADDRESS_POSITION, 16, timeout)
+            time.sleep(0.2)
+            if block:
+                while self.get_grip_status() == STATUS_GRIPING:
+                    time.sleep(0.1)
 
     def set_velocity(self, velocity, timeout=3):
         self.__comm.sendData(FUNC_CODE_WRITE, ADDRESS_VELOCITY, velocity)

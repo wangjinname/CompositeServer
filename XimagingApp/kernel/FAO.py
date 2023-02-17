@@ -67,6 +67,22 @@ def _checking_equip_status(func):
 
 
 class FAO(metaclass=FAOSingleton):
+    ####################################################################################################################
+    #                                            TODO !!!!!! 添加接口请补充
+    ####################################################################################################################
+    block_function = ["initialize", "finalize", "ResetRobot",
+                      "Home", "Transfer", "Perform", "Pick", "Place", "Move",
+                      "BarcodeScan", "BarcodeScanEx", "SwitchEOAT",
+                      "ReturnToSafe", "GripAction", "Action", "Rotation",
+                      "VehicleHome", "VehicleSetPosition", "VehicleReset",
+                      "ExecScript", "ExecScriptByName", "StopScript", "SaveScript", "DeleteScript",
+                      "ScriptGripAction", "ScriptRotation", "ScriptGetCurLocation", "ScriptGetCurLock",
+                      "ScriptMoveTo", "ScriptCalibrateLocation", "ScriptGetLocationOffset",
+                      "ScriptSetCurLocationOffset", "ScriptGetCurLocationOffset", "ScriptTeach", "ScriptGetPose",
+                      "ScriptGetCurrentPose", "ScriptMove", "ScriptForward", "ScriptInverse", "ScriptResetRobot",
+                      "ScriptGetConsumable",
+                      ]
+
     def __init__(self):
         self.__equip_status = EQUIP_STATUS_READY
         self.__driver = RobotDriver()
@@ -119,15 +135,15 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     def Pick(self, target, vel=None, acc=None, consumable=None, wait=0, response=None, equip_status=None):
-        self.__driver.execute(target, "Pick", vel, acc, consumable, wait)
+        self.__driver.execute(target, ProcessType.Pick, vel, acc, consumable, wait)
 
     @_checking_equip_status
     def Place(self, target, vel=None, acc=None, consumable=None, wait=0, response=None, equip_status=None):
-        self.__driver.execute(target, "Place", vel, acc, consumable, wait)
+        self.__driver.execute(target, ProcessType.Place, vel, acc, consumable, wait)
 
     @_checking_equip_status
     def Perform(self, target, vel=None, acc=None, consumable=None, wait=0, response=None, equip_status=None):
-        result = self.__driver.execute(target, "Work", vel, acc, consumable, wait)
+        result = self.__driver.execute(target, ProcessType.Work, vel, acc, consumable, wait)
         return {"result": result}
 
     @_checking_equip_status

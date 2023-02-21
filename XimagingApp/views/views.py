@@ -260,6 +260,87 @@ class ConfigurationUpdateConfigurationsView(APIView):
         return Response(response.dict)
 
 
+# 2023.02.21 sjhunag add
+class ConfigurationRobotConfigurationsView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取机械臂配置.
+
+        ret:
+          - name: configurations
+            desc: 获取到的机械臂配置（详见飞书云文档）
+            type: object
+
+        input:
+          - name: detail
+            desc: 是否获取详细配置
+            type: integer
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            detail = post_data.get("detail")
+            fao = FAO()
+            data["configurations"] = fao.GetRobotConfigurations(detail)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+# 2023.02.21 sjhunag add
+class ConfigurationUpdateRobotConfigurationsView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 更新机械臂配置.
+
+        input:
+          - name: configurations
+            desc: 机械臂配置
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
 class ConfigurationBiosenConfigurationsView(APIView):
     schema = CustomSchema()
 
@@ -631,6 +712,14 @@ class AuthorityIsAccessibleView(APIView):
         except Exception as err:
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+# endregion
+
+
+########################################################################################################################
+#                                               Robot Control                                                          #
+########################################################################################################################
+# region 机械臂控制
+
 # endregion
 
 
@@ -2081,12 +2170,9 @@ def monitor(request):
                     break
             # 获取机器人姿态
             try:
-                pose = fao.ScriptGetCurrentPose()
-            except BaseError as err:
-                # print("websocket ScriptGetCurrentPose error: ", err.message_code, err.message_text)
-                time.sleep(2)
+                pose = fao.current_pose
             except Exception as err:
-                # print("websocket ScriptGetCurrentPose error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
+                print("websocket 'current_pose' error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
                 time.sleep(2)
             else:
                 data["waypoint"] = pose

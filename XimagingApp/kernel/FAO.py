@@ -218,6 +218,21 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def GetConfigurations(self, detail, response=None, equip_status=None):
         return self.__driver.GetConfiguration(detail)
+
+    # 2023.02.21 sjhunag add
+    @_checking_equip_status
+    def SetConfigurations(self, config, response=None, equip_status=None):
+        return self.__driver.SetConfiguration(config)
+
+    # 2023.02.21 sjhunag add
+    @_checking_equip_status
+    def GetRobotConfigurations(self, detail, response=None, equip_status=None):
+        return self.__driver.GetRobotConfiguration(detail)
+
+    # 2023.02.21 sjhunag add
+    @_checking_equip_status
+    def SetRobotConfigurations(self, config, response=None, equip_status=None):
+        return self.__driver.SetRobotConfiguration(config)
     # endregion
 
     ####################################################################################################################
@@ -365,4 +380,9 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.GetConsumable(consumable)
     # endregion
 
-
+    ####################################################################################################################
+    #                                                  Access                                                          #
+    ####################################################################################################################
+    @property
+    def current_pose(self):
+        return self.__driver.status_listener.simulator.current_pose

@@ -50,6 +50,9 @@ urlpatterns = [
     path('configuration/updateConfigurations/', ConfigurationUpdateConfigurationsView.as_view()),
     path('configuration/biosenConfigurations/', ConfigurationBiosenConfigurationsView.as_view()),
     path('configuration/updateBiosenConfigurations/', ConfigurationUpdateBiosenConfigurationsView.as_view()),
+    # 2023.02.21 sjhunag add
+    path('configuration/robotConfigurations/', ConfigurationRobotConfigurationsView.as_view()),
+    path('configuration/updateRobotConfigurations/', ConfigurationUpdateRobotConfigurationsView.as_view()),
 
     ######################################################################
     # 2023.02.01 add

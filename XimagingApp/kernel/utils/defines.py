@@ -2,7 +2,91 @@ from enum import Enum
 from Utils.error import *
 
 
-# 基础枚举类
+# *********************************************************************************************************************#
+#
+# 类定义
+#
+# *********************************************************************************************************************#
+class Process(object):
+    """
+        流程数据类
+    """
+    def __init__(self, value):
+        self.id = value["Id"]
+        self.process_type = value["ProcessType"]
+        self.process_id = value["ProcessId"]
+        self.area = value["Area"]
+        self.pose = value["Pose"]
+        self.motion = Motion(value["MotionType"], value["VelRate"], value["AccRate"])
+        self.switch = value["Switch"]
+        self.action = value["Action"]
+        self.grasp = value["Grasp"]
+        self.next_process_id = value["NextProcessId"]
+        self.is_offset = value["IsOffset"]
+
+    def __str__(self):
+        return "(Id: %s, ProcessType: %s, Area: %s, ProcessId: %s, Pose: %s, " \
+               "Motion: %s, Switch: %s, Action: %s, Grasp: %s, NextProcessId: %s, IsOffset: %s)" \
+               % (self.id, self.process_type, self.area, self.process_id, self.pose,
+                  self.motion, self.switch, self.action, self.grasp, self.next_process_id, self.is_offset)
+
+
+class LinkProcess(object):
+    """
+        捷径流程数据类
+    """
+    def __init__(self, value, reverse=False):
+        self.id = value["Id"]
+        self.link = value["Link"]
+        self.area = value["Area"]
+        self.pose = value["Pose"]
+        self.motion = Motion(value["MotionType"], value["VelRate"], value["AccRate"])
+        self.switch = value["Switch"]
+        self.action = value["Action"]
+        self.grasp = value["Grasp"]
+        self.is_offset = value["IsOffset"]
+        if not reverse:
+            self.process_id = value["ProcessId"]
+            self.next_process_id = value["NextProcessId"]
+        else:
+            self.process_id = value["NextProcessId"]
+            self.next_process_id = value["ProcessId"]
+
+    def __str__(self):
+        return "(Id: %s, Link: %s, Area: %s, ProcessId: %s, Pose: %s, " \
+               "Motion: %s, Switch: %s, Action: %s, Grasp: %s, NextProcessId: %s, IsOffset: %s)" \
+               % (self.id, self.link, self.area, self.process_id, self.pose,
+                  self.motion, self.switch, self.action, self.grasp, self.next_process_id, self.is_offset)
+
+    def to_process(self):
+        return Process({"Id": self.id, "ProcessType": ProcessType.Link.name, "ProcessId": self.process_id,
+                        "Area": self.area, "Pose": self.pose,
+                        "MotionType": self.motion.motion_type,
+                        "VelRate": self.motion.vel_percent,
+                        "AccRate": self.motion.acc_percent,
+                        "Switch": self.switch, "Action": self.action, "Grasp": self.grasp,
+                        "NextProcessId": self.next_process_id, "IsOffset": self.is_offset})
+
+
+class Motion(object):
+    """
+        运动参数数据类
+    """
+    def __init__(self, motion_type, vel_percent, acc_percent):
+        self.motion_type = motion_type
+        self.vel_percent = vel_percent
+        self.acc_percent = acc_percent
+
+    def __str__(self):
+        return "Motion(MotionType: %s, VelRate: %s, AccRate: %s)" \
+               % (self.motion_type, self.vel_percent, self.acc_percent)
+
+
+# *********************************************************************************************************************#
+#
+# 枚举定义
+#
+# *********************************************************************************************************************#
 class BaseEnum(Enum):
     @classmethod
     def values(cls):

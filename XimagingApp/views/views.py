@@ -16,8 +16,20 @@ from .utils.schema import CustomSchema
 from .utils.accesstoken import AccessToken
 from .utils.version import *
 
-from BiosenServer.biosen_server import BiosenServer
+from BiosenServer.biosen_server import BiosenServer, BiosenDebug
 from XimagingApp.kernel.FAO import FAO
+
+
+########################################################################################################################
+#                                                 Startup                                                              #
+########################################################################################################################
+biosen_server = BiosenServer()
+if not biosen_server.isAlive:
+    biosen_server.start()
+
+biosen_debug = BiosenDebug()
+if not biosen_debug.isAlive:
+    biosen_debug.start()
 
 
 # Using APIView.

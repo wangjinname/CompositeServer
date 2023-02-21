@@ -2071,9 +2071,11 @@ def monitor(request):
             try:
                 pose = fao.ScriptGetCurrentPose()
             except BaseError as err:
-                print("websocket ScriptGetCurrentPose error: ", err.message_code, err.message_text)
+                # print("websocket ScriptGetCurrentPose error: ", err.message_code, err.message_text)
+                time.sleep(2)
             except Exception as err:
-                print("websocket ScriptGetCurrentPose error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
+                # print("websocket ScriptGetCurrentPose error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
+                time.sleep(2)
             else:
                 data["waypoint"] = pose
 

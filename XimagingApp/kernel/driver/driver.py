@@ -1479,6 +1479,9 @@ class RobotDriver(object):
         vel, acc = self.__motion_input_check(vel, acc)          # 速度、加速度参数格式化
         consumable = self.__consumable_check(consumable)        # 耗材类型检查
         target_process_type = ProcessType.check(process_type)   # 流程类型检查
+        # wait参数检查
+        if not isinstance(wait, int):
+            raise ParamError(XIMAGING_ERROR_PARAMS, "'wait' must be type of int")
 
         rotation = self.__get_area_rotation(target)             # 获取目标区域板位方向
         if target_process_type == ProcessType.Pick:
@@ -1513,6 +1516,7 @@ class RobotDriver(object):
                     time.sleep(1)
                 return {"barcode": barcode}
 
+        exec_result = None
         rotating = False
         link = None
         link_direction_type = LinkDirectionType.NONE
@@ -1547,6 +1551,10 @@ class RobotDriver(object):
                     else:
                         # 抓板目标若为转板位。不需要转板。直接抓取
                         self.__exec_process(target, target_process_type, vel=vel, acc=acc, consumable=consumable)
+                        # 非安全位等待
+                        if wait:
+                            if self.__is_link():
+                                break
                         if self.__get_switch():
                             break
                 # 放流程或工作流程
@@ -1647,8 +1655,14 @@ class RobotDriver(object):
                             # 执行流程
                             result = self.__exec_process(target, target_process_type,
                                                          vel=vel, acc=acc, consumable=consumable)
+                            if result is not None:
+                                exec_result = result
+                            # 非安全位等待
+                            if wait:
+                                if self.__is_link():
+                                    return exec_result
                             if self.__get_switch():
-                                return result
+                                return exec_result
             # 捷径流程
             if self.__get_process_type() == ProcessType.Link:
                 # 判断捷径是否规范
@@ -1803,6 +1817,8 @@ class RobotDriver(object):
     @_initialized
     def barcode_scan(self, target, barcode, error_target, vel=None, acc=None, consumable=None):
         result = self.execute(target, ProcessType.Work, vel, acc, consumable)
+        if result is None:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Illegal barcode scan return")
         if result["barcode"] != barcode or result["barcode"] == "":
             result["matching"] = 0
         else:
@@ -1813,6 +1829,8 @@ class RobotDriver(object):
     def barcode_scan_ex(self, source, target, scanner, barcode, error_target, vel=None, acc=None, consumable=None):
         self.execute(source, ProcessType.Pick, vel, acc, consumable)
         result = self.execute(scanner, ProcessType.Work, vel, acc, consumable)
+        if result is None:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Illegal barcode scan return")
         if result["barcode"] != barcode or result["barcode"] == "":
             result["matching"] = 0
             self.execute(error_target, ProcessType.Place, vel, acc, consumable)

@@ -259,6 +259,11 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseDeleteArea(self, deleName, response=None, equip_status=None):
         return self.__driver.DeleteArea(deleName)
 
+    # 2023.02.22 nyz add
+    @_checking_equip_status
+    def DatabaseGetAreasProcess(self, areaName, processType, response=None, equip_status=None):
+        return self.__driver.GetAreasProcess(areaName, processType)
+
     # endregion
 
     ####################################################################################################################

@@ -978,6 +978,55 @@ class DatabaseNewAreaView(APIView):
         response.Success(data=data)
         return Response(response.dict)
 
+# 2023.02.22 nyz add
+class DatabaseGetAreasProcess(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取流程信息
+
+        input:
+          - name: areaName
+            desc: 区域名称 (对应Area表中的AreaName字段)
+            type: string
+            required: true
+            location: form
+          - name: processType
+            desc: 流程类型 (对应流程表中的ProcessType字段 Pick，Place，Work，Safe四个备选值)
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            areaName = post_data.get("areaName")
+            processType = post_data.get("processType")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.DatabaseGetAreasProcess(areaName, processType)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
 # endregion
 
 

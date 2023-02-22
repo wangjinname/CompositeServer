@@ -68,7 +68,9 @@ urlpatterns = [
     path('database/updateArea/', DatabaseUpdateAreaView.as_view()),
     path('database/deleteArea/', DatabaseDeleteAreaView.as_view()),
     path('database/newArea/', DatabaseNewAreaView.as_view()),
-    # 2023.02.15 nyz add end
+
+    # 2023.02.22 nyz add
+    path('database/getAreasProcess/', DatabaseGetAreasProcess.as_view()),
 
     ######################################################################
     # 2020.07.17 add

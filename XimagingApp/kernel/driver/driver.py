@@ -3394,6 +3394,19 @@ class RobotDriver(object):
         except ExecuteError as err:
             raise ExecuteError(err.message_code, err.message_text)
 
+    # 2023.02.22 nyz add
+    def GetAreasProcess(self, areaName, processType):
+        """
+        流程检索
+        :param areaName:区域名称
+        :param processType:流程类型
+        """
+        try:
+            return self.__sql.fetch_all("SELECT * FROM t_process WHERE Area='%s' AND ProcessType='%s';" %
+                                        (areaName, processType))
+        except ExecuteError as err:
+            raise ExecuteError(err.message_code, err.message_text)
+
     # endregion
 
     ####################################################################################################################

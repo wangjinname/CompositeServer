@@ -244,6 +244,7 @@ class RobotDriver(object):
         self.__robot_model = self.__config_loader.get_config("ROBOT", "model")
         self.__robot_ip = self.__config_loader.get_config("ROBOT", "ip")
         self.__robot_port = int(self.__config_loader.get_config("ROBOT", "port"))
+        self.__robot_axis_number = int(self.__config_loader.get_config("ROBOT", "axis_number"))
         self.__robot_lower = eval(self.__config_loader.get_config("ROBOT", "lower"))
         self.__robot_upper = eval(self.__config_loader.get_config("ROBOT", "upper"))
         self.__robot_collision = int(self.__config_loader.get_config("ROBOT", "collision"))
@@ -907,7 +908,7 @@ class RobotDriver(object):
         if area == SpecialArea.LINK.name:
             raise AssertError(XIMAGING_ERROR_ASSERT, "Unable to execute this operation in link process")
 
-    def __area_check(self, area):
+    def __area_check(self, area, exclude=None):
         """
             区域可操作性检查
             
@@ -920,6 +921,8 @@ class RobotDriver(object):
         # 去除头尾无效字符
         area = area.strip()
         # 检查特殊位置名称
+        if exclude is not None and isinstance(exclude, list) and area in exclude:
+            return area
         if area in SpecialArea.names():
             raise AssertError(XIMAGING_ERROR_ASSERT, "Can not operate in special area: %s" % area)
         # 检查区域合法性
@@ -1160,9 +1163,14 @@ class RobotDriver(object):
             :param force_check: 是否开启力控检测
             :return:
         """
+        result = None
         process = self.__process(area, process_type)
         self.__motion(process, process_type, vel=vel, acc=acc, consumable=consumable, vehicle=vehicle)
         if action:
+            if process.action == ActionType.GetScan.name:
+                result = self.__action(process.action)
+            elif process.action == ActionType.Scan.name:
+                self.__action(process.action)
             if process.action == ActionType.Rotation.name:
                 self.__action(process.action, rotation=rotation)
             else:
@@ -1178,6 +1186,7 @@ class RobotDriver(object):
         self.__set_process_type(process.process_type)
         self.__set_switch(process.switch)
         self.__set_process_id(process.next_process_id)
+        return result
 
     def __exec_link_process(self, link, link_direction_type, target_process=ProcessType.Safe, end=False,
                             vel=None, acc=None, consumable=None, rotation=None, action=True, force_check=True):
@@ -1313,9 +1322,9 @@ class RobotDriver(object):
         """
         # region 检查参数
         # source、target参数检查
-        source = self.__area_check(source)  # 动作区域检查
-        target = self.__area_check(target)  # 动作区域检查
-        if source == target:                # 特殊情况检查
+        source = self.__area_check(source, [SpecialArea.ROTATION.name])  # 动作区域检查
+        target = self.__area_check(target, [SpecialArea.ROTATION.name])  # 动作区域检查
+        if source == target: # 特殊情况检查
             raise ExecuteError(XIMAGING_ERROR_PARAMS, "Can not transfer object to same area.")
         vel, acc = self.__motion_input_check(vel, acc)      # 速度、加速度参数格式化
         consumable = self.__consumable_check(consumable)    # 耗材类型检查
@@ -1419,10 +1428,18 @@ class RobotDriver(object):
                     self.__exec_process(SpecialArea.ROTATION.name, ProcessType.Work,
                                         vel=vel, acc=acc, consumable=consumable,
                                         rotation=rotation)
-                    # 完成转板动作
-                    if self.__get_switch():
-                        # 前往目标工作区域
-                        self.__exec_process(target, ProcessType.Place, vel=vel, acc=acc, consumable=consumable)
+                    # 当前动作到初始工作区域是否有捷径
+                    link, link_direction_type = self.__get_link(target)  # 获取当前关联的捷径路线
+                    # 有捷径
+                    if link is not None:
+                        self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable)
+                        next_process_type = ProcessType.Place
+                    # 无捷径
+                    else:
+                        # 完成转板动作
+                        if self.__get_switch():
+                            # 前往目标工作区域
+                            self.__exec_process(target, ProcessType.Place, vel=vel, acc=acc, consumable=consumable)
             # 捷径流程
             if self.__get_process_type() == ProcessType.Link:
                 # 判断捷径是否规范
@@ -1458,21 +1475,19 @@ class RobotDriver(object):
             :return:
         """
         # 检查验证
-        target = self.__area_check(target)  # 动作区域检查
-        vel, acc = self.__motion_input_check(vel, acc)      # 速度、加速度参数格式化
-        consumable = self.__consumable_check(consumable)    # 耗材类型检查
-        target_process_type = ProcessType.check(process_type)         # 流程类型检查
+        target = self.__area_check(target, [SpecialArea.BARCODE_SCANNER.name]) # 动作区域检查
+        vel, acc = self.__motion_input_check(vel, acc)          # 速度、加速度参数格式化
+        consumable = self.__consumable_check(consumable)        # 耗材类型检查
+        target_process_type = ProcessType.check(process_type)   # 流程类型检查
 
-        origin = self.__get_area_rotation(self.__get_area())
-        rotation = self.__get_area_rotation(target)
-        if target == SpecialArea.ROTATION:
-            rotation = origin
-
+        rotation = self.__get_area_rotation(target)             # 获取目标区域板位方向
         if target_process_type == ProcessType.Pick:
             self.__grip_status_check()  # 抓手状态检查，不在抓取物体状态才可执行
-            # 判断当前板位方向，动作执行前判断需不需要转板，若需要先转到起始动作方向
-            # TODO 灵活板位方向实现
-            if self.__get_rotation() != rotation and rotation != RotationType.Adapting:
+            # 抓取目标板位为旋转板位，则旋转板位方向为当前板位方向
+            if target == SpecialArea.ROTATION.name:
+                rotation = self.__get_rotation()
+            # 旋转到目标板位方向
+            if rotation != self.__get_rotation():
                 self.__action(ActionType.Rotation, rotation=rotation)
         elif target_process_type == ProcessType.Work:
             is_scan = False
@@ -1498,7 +1513,6 @@ class RobotDriver(object):
                     time.sleep(1)
                 return {"barcode": barcode}
 
-        result = None
         rotating = False
         link = None
         link_direction_type = LinkDirectionType.NONE
@@ -1532,108 +1546,109 @@ class RobotDriver(object):
                                                     vel=vel, acc=acc, consumable=consumable)
                     else:
                         # 抓板目标若为转板位。不需要转板。直接抓取
-                        process = self.__process(target, target_process_type)
-                        self.__exec_process(process, target_process_type, vel=vel, acc=acc, consumable=consumable)
+                        self.__exec_process(target, target_process_type, vel=vel, acc=acc, consumable=consumable)
                         if self.__get_switch():
                             break
-                # 放流程
-                elif target_process_type == ProcessType.Place:
-                    # 放板目标若有板位方向。需要转板
-                    # TODO 灵活转板方向
-
-
-
-
-                    # if ((rotation != self.__get_rotation() and rotation != RotationType.Adapting) or not rotating) \
-                    #         and target != SpecialArea.ROTATION.name:
+                # 放流程或工作流程
+                elif target_process_type == ProcessType.Place or target_process_type == ProcessType.Work:
+                    # 当前位置不在目标区域
                     if self.__get_area() != target:
-                        # 当前区域与转板区域不匹配。
-                        if self.__get_area() != SpecialArea.ROTATION.name:
-                            # 当前动作到目标区域是否有捷径
-                            link, link_direction_type = self.__get_link(SpecialArea.ROTATION.name) # 获取当前关联的捷径路线
+                        # 转板
+                        if self.__get_area() == SpecialArea.ROTATION.name and rotating:
+                            self.__exec_process(SpecialArea.ROTATION.name, ProcessType.Work,
+                                                vel=vel, acc=acc, consumable=consumable,
+                                                rotation=rotation)
+                            # 当前动作到初始工作区域是否有捷径
+                            link, link_direction_type = self.__get_link(target)  # 获取当前关联的捷径路线
                             # 有捷径
                             if link is not None:
                                 self.__exec_link_process(link, link_direction_type,
                                                          vel=vel, acc=acc, consumable=consumable)
+                                next_process_type = target_process_type
+                                rotating = False
+                            # 无捷径
+                            else:
+                                # 完成转板动作
+                                if self.__get_switch():
+                                    # 前往目标工作区域
+                                    self.__exec_process(target, target_process_type,
+                                                        vel=vel, acc=acc, consumable=consumable)
+                                    rotating = False
+                        # 当前区域不在旋转板位区域
+                        else:
+                            # 当前板位方向与目标区域板位方向不同
+                            if self.__get_grip() == GripStatus.InHand and \
+                                    rotation != self.__get_rotation() and rotation != RotationType.Adapting:
+                                # 当前动作到转板位区域是否有捷径
+                                link, link_direction_type = self.__get_link(SpecialArea.ROTATION.name)  # 获取当前关联的捷径路线
+                                # 有捷径
+                                if link is not None:
+                                    self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc,
+                                                             consumable=consumable)
+                                    next_process_type = ProcessType.Work
+                                    rotating = True
+                                # 无捷径
+                                else:
+                                    # 当前是否在安全位
+                                    if not self.__get_switch():
+                                        # 从当前工作区域回安全位
+                                        self.__exec_process(self.__get_area(), ProcessType.Safe,
+                                                            vel=vel, acc=acc, consumable=consumable, action=False)
+                                    else:
+                                        # 当前在安全位，去向转板位
+                                        self.__exec_process(SpecialArea.ROTATION.name, ProcessType.Work,
+                                                            vel=vel, acc=acc, consumable=consumable)
+                                        rotating = True
+                            else:
+                                # 当前动作到转板位区域是否有捷径
+                                link, link_direction_type = self.__get_link(target)  # 获取当前关联的捷径路线
+                                # 有捷径
+                                if link is not None:
+                                    self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc,
+                                                             consumable=consumable)
+                                    next_process_type = target_process_type
+                                # 无捷径
+                                else:
+                                    # 当前是否在安全位
+                                    if not self.__get_switch():
+                                        # 从当前工作区域回安全位
+                                        self.__exec_process(self.__get_area(), ProcessType.Safe,
+                                                            vel=vel, acc=acc, consumable=consumable, action=False)
+                                    else:
+                                        # 当前在安全位，去向转板位
+                                        self.__exec_process(target, target_process_type,
+                                                            vel=vel, acc=acc, consumable=consumable)
+                    # 当前位置在目标区域
+                    else:
+                        # 当前板位方向与目标区域板位方向不同
+                        if self.__get_grip() == GripStatus.InHand and \
+                                rotation != self.__get_rotation() and rotation != RotationType.Adapting:
+                            # 当前动作到转板位区域是否有捷径
+                            link, link_direction_type = self.__get_link(SpecialArea.ROTATION.name)  # 获取当前关联的捷径路线
+                            # 有捷径
+                            if link is not None:
+                                self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc,
+                                                         consumable=consumable)
                                 next_process_type = ProcessType.Work
+                                rotating = True
                             # 无捷径
                             else:
                                 # 当前是否在安全位
                                 if not self.__get_switch():
-                                    # 从当前工作区域回安全位, 抓板时回安全位需要屏蔽抓手动作
+                                    # 从当前工作区域回安全位
                                     self.__exec_process(self.__get_area(), ProcessType.Safe,
                                                         vel=vel, acc=acc, consumable=consumable, action=False)
                                 else:
-                                    # 当前在安全位，去向转板位区域
+                                    # 当前在安全位，去向转板位
                                     self.__exec_process(SpecialArea.ROTATION.name, ProcessType.Work,
                                                         vel=vel, acc=acc, consumable=consumable)
+                                    rotating = True
                         else:
-                            self.__exec_process(SpecialArea.ROTATION.name, ProcessType.Work,
-                                                vel=vel, acc=acc, consumable=consumable,
-                                                rotation=rotation)
+                            # 执行流程
+                            result = self.__exec_process(target, target_process_type,
+                                                         vel=vel, acc=acc, consumable=consumable)
                             if self.__get_switch():
-                                rotating = True
-                    elif (self.__get_area() == SpecialArea.ROTATION.name and target != SpecialArea.ROTATION.name) \
-                            or not rotating:
-                        self.__exec_process(SpecialArea.ROTATION.name, ProcessType.Work,
-                                            vel=vel, acc=acc, consumable=consumable,
-                                            rotation=rotation)
-                        # 完成转板动作
-                        if self.__get_switch():
-                            # 前往目标工作区域
-                            self.__exec_process(target, ProcessType.Place, vel=vel, acc=acc, consumable=consumable)
-                    else:
-                        # 执行放流程
-                        self.__exec_process(target, target_process_type, vel=vel, acc=acc, consumable=consumable)
-                        if self.__get_switch():
-                            break
-                elif target_process_type == ProcessType.Work:
-                    if ((rotation != self.__get_rotation() and rotation != RotationType.Adapting) or rotating) \
-                            and target != "ROTATION":
-                        process = self.__process("ROTATION", ProcessType.Work)
-                        self.__motion(process, ProcessType.Work, vel=vel, acc=acc, consumable=consumable)
-                        if process.action == ActionType.Rotation.name:
-                            self.__action(process.action, rotation=rotation)
-                        else:
-                            try:
-                                self.__action(process.action, process.grasp)
-                            except ExecuteError as err:
-                                if "Close Gripper timed out" in err.message_text or "Object Falling" in err.message_text:
-                                    self.face(process.area)
-                                raise err
-                        self.__set_switch(process.switch)
-                        self.__set_process_id(process.next_process_id)
-                        if self.__get_switch():
-                            rotating = False
-                        else:
-                            rotating = True
-                    else:
-                        process = self.__process(target, target_process_type)
-                        self.__motion(process, target_process_type, vel=vel, acc=acc, consumable=consumable)
-                        if process.action == ActionType.GetScan.name:
-                            result = self.__action(process.action)
-                        elif process.action == ActionType.Rotation.name:
-                            self.__action(process.action, rotation=rotation)
-                        elif process.action == ActionType.Scan.name:
-                            self.__action(process.action)
-                        else:
-                            try:
-                                self.__action(process.action, process.grasp)
-                            except ExecuteError as err:
-                                if "Close Gripper timed out" in err.message_text or "Object Falling" in err.message_text:
-                                    self.face(process.area)
-                                raise err
-                        self.__set_switch(process.switch)
-                        self.__set_process_id(process.next_process_id)
-                        if self.__get_switch():
-                            # if target_process == ProcessType.Pick and target_process.Work:
-                            #     self.__cur_grip = GripStatus.InHand
-                            # else:
-                            #     self.__cur_grip = GripStatus.Empty
-                            #     self.__cur_offset_z = 0.0
-                            # self.__sql.commit("UPDATE t_cache SET Grip='%s', OffsetZ='%s' WHERE Id='%s';"
-                            #                   % (self.__cur_grip.name, self.__cur_offset_z, self.__cache_id))
-                            return result
+                                return result
             # 捷径流程
             if self.__get_process_type() == ProcessType.Link:
                 # 判断捷径是否规范
@@ -2204,7 +2219,7 @@ class RobotDriver(object):
         process_data = self.__sql.fetch_all("SELECT * FROM t_process WHERE Area='%s' AND ProcessType='%s'"
                                             % (area, process_type.name))
         if process_data is None:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find %s process in %s." % (process_type.name, area))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find %s process in %s" % (process_type.name, area))
         # 整理
         processes = dict()
         for index in range(len(process_data)):
@@ -3485,6 +3500,7 @@ class RobotDriver(object):
         if detail:
             pass
         else:
+            configuration["axis_number"] = self.__robot_axis_number
             configuration["lower"] = self.__robot_lower
             configuration["upper"] = self.__robot_upper
             configuration["payload"] = self.__robot_payload

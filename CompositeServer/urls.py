@@ -61,6 +61,20 @@ urlpatterns = [
     path('initialization/finalize/', InitializationFinalizeView.as_view()),
 
     ######################################################################
+    # 2023.02.21 sjhunag add
+    path('robotControl/setJointsStepping/', RobotControlSetJointsSteppingView.as_view()),
+    path('robotControl/setPoseStepping/', RobotControlSetPoseSteppingView.as_view()),
+    path('robotControl/setJointsTuning/', RobotControlSetJointsTuningView.as_view()),
+    path('robotControl/keepJointsTuningAlive/', RobotControlKeepJointsTuningAliveView.as_view()),
+    path('robotControl/stopJointsTuning/', RobotControlStopJointsTuningView.as_view()),
+    path('robotControl/setPoseTuning/', RobotControlSetPoseTuningView.as_view()),
+    path('robotControl/keepPoseTuningAlive/', RobotControlKeepPoseTuningAliveView.as_view()),
+    path('robotControl/stopPoseTuning/', RobotControlStopPoseTuningView.as_view()),
+    path('robotControl/setMotion/', RobotControlSetMotionView.as_view()),
+    path('robotControl/keepMotionAlive/', RobotControlKeepMotionAliveView.as_view()),
+    path('robotControl/stopMotion/', RobotControlStopMotionView.as_view()),
+
+    ######################################################################
     # 2023.02.09 sjhunag add
     path('database/findAreas/', DatabaseFindAreasView.as_view()),
     # 2023.02.15 nyz add

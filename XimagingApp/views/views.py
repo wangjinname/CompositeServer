@@ -718,8 +718,530 @@ class AuthorityIsAccessibleView(APIView):
 ########################################################################################################################
 #                                               Robot Control                                                          #
 ########################################################################################################################
+# 2023.02.21 sjhunag add
 # region 机械臂控制
+class RobotControlSetJointsSteppingView(APIView):
+    schema = CustomSchema()
 
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 设置步进模式关节运动目标，并开始运动.
+
+        ret:
+
+        input:
+          - name: steps
+            desc: 关节运动步进值
+            type: array
+            required: true
+            location: form
+          - name: velocity
+            desc: 关节运动步进速度
+            type: number
+            required: true
+            location: form
+          - name: acceleration
+            desc: 关节运动步进加速度
+            type: number
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            steps = post_data.get("steps")
+            velocity = post_data.get("velocity")
+            acceleration = post_data.get("acceleration")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+# 2023.02.21 sjhunag add
+class RobotControlSetPoseSteppingView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 设置步进模式末端目标，并开始运动.
+
+        ret:
+
+        input:
+          - name: steps
+            desc: 末端步进方向 [x, y, z, [rx, ry, rz]]，位置单位m，姿态单位°
+            type: array
+            required: true
+            location: form
+          - name: velocity
+            desc: 末端步进速度
+            type: number
+            required: true
+            location: form
+          - name: acceleration
+            desc: 末端步进加速度
+            type: number
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            steps = post_data.get("steps")
+            velocity = post_data.get("velocity")
+            acceleration = post_data.get("acceleration")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+# 2023.02.21 sjhunag add
+class RobotControlSetJointsTuningView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 设置调整模式关节运动目标，并开始运动.
+
+        ret:
+
+        input:
+          - name: directions
+            desc: 关节调整方向
+            type: array
+            required: true
+            location: form
+          - name: velocity
+            desc: 关节调整速度
+            type: number
+            required: true
+            location: form
+          - name: acceleration
+            desc: 关节调整加速度
+            type: number
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            directions = post_data.get("directions")
+            velocity = post_data.get("velocity")
+            acceleration = post_data.get("acceleration")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+# 2023.02.21 sjhunag add
+class RobotControlKeepJointsTuningAliveView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 保持调整模式关节运动.
+
+        ret:
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+# 2023.02.21 sjhunag add
+class RobotControlStopJointsTuningView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 停止调整模式关节运动.
+
+        ret:
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+# 2023.02.21 sjhunag add
+class RobotControlSetPoseTuningView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 设置调整模式末端位姿目标，并开始运动.
+
+        ret:
+
+        input:
+          - name: directions, [x, y, z, [rx, ry, rz]]
+            desc: 末端调整方向
+            type: array
+            required: true
+            location: form
+          - name: velocity
+            desc: 末端调整速度
+            type: number
+            required: true
+            location: form
+          - name: acceleration
+            desc: 末端调整加速度
+            type: number
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            directions = post_data.get("directions")
+            velocity = post_data.get("velocity")
+            acceleration = post_data.get("acceleration")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+# 2023.02.21 sjhunag add
+class RobotControlKeepPoseTuningAliveView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 保持调整模式末端位姿运动.
+
+        ret:
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+# 2023.02.21 sjhunag add
+class RobotControlStopPoseTuningView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 停止调整模式末端位姿运动.
+
+        ret:
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+# 2023.02.21 sjhunag add
+class RobotControlSetMotionView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 设置调整模式末端位姿目标，并开始运动.
+
+        ret:
+
+        input:
+          - name: waypoint
+            desc: 目标关节或位姿
+            type: array
+            required: true
+            location: form
+          - name: motion
+            desc: 运动模式
+            type: string
+            required: true
+            location: form
+          - name: velocity
+            desc: 末端调整速度
+            type: number
+            required: true
+            location: form
+          - name: acceleration
+            desc: 末端调整加速度
+            type: number
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            waypoint = post_data.get("waypoint")
+            motion = post_data.get("motion")
+            velocity = post_data.get("velocity")
+            acceleration = post_data.get("acceleration")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+# 2023.02.21 sjhunag add
+class RobotControlKeepMotionAliveView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 保持普通运动模式运动.
+
+        ret:
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+# 2023.02.21 sjhunag add
+class RobotControlStopMotionView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 停止普通运动模式运动.
+
+        ret:
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
 # endregion
 
 

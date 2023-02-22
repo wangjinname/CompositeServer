@@ -264,6 +264,11 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseGetAreasProcess(self, areaName, processType, response=None, equip_status=None):
         return self.__driver.GetAreasProcess(areaName, processType)
 
+    # 2023.02.22 nyz add
+    @_checking_equip_status
+    def DatabaseGetWayPoints(self, areaName, Pose, response=None, equip_status=None):
+        return self.__driver.GetWayPoints(areaName, Pose)
+
     # endregion
 
     ####################################################################################################################

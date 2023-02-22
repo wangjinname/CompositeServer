@@ -85,6 +85,7 @@ urlpatterns = [
 
     # 2023.02.22 nyz add
     path('database/getAreasProcess/', DatabaseGetAreasProcess.as_view()),
+    path('database/getWayPoints/', DatabaseGetWayPoints.as_view()),
 
     ######################################################################
     # 2020.07.17 add

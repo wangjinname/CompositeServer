@@ -3440,6 +3440,36 @@ class RobotDriver(object):
         except ExecuteError as err:
             raise ExecuteError(err.message_code, err.message_text)
 
+    # 2023.02.22 nyz add
+    def GetWayPoints(self, areaName, Pose):
+        """
+        流程检索
+        :param areaName:区域名称
+        :param Pose:Pose
+        """
+        # 返回的路点信息格式
+        value = {'joint': None, 'pose': None}
+        try:
+            # 获取数据库中的路点信息
+            waypoint = self.__sql.fetch_all("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s';" %
+                                        (areaName, Pose))
+            if waypoint is not None:
+                # 6关节 弧度转角度
+                value["joint"] = [math.degrees(joint) for joint in waypoint['joint']]
+                # xyz位置
+                pose = [waypoint['pos'][0], waypoint['pos'][1], waypoint['pos'][2], waypoint['ori']]
+                # 4原数转欧拉角 (以矩阵为中介)
+                rotation_matrix = OrientationMethod.quaternion_matrix(
+                    [waypoint['ori'][1], waypoint['ori'][2], waypoint['ori'][3], waypoint['ori'][0]])
+                euler = OrientationMethod.euler_from_matrix(rotation_matrix)
+                # 位置和欧拉角 打包成pose格式要求
+                value["pose"] = [waypoint['pos'][0], waypoint['pos'][1], waypoint['pos'][2], euler]
+                return value
+            else:
+                return value
+        except ExecuteError as err:
+            raise ExecuteError(err.message_code, err.message_text)
+
     # endregion
 
     ####################################################################################################################

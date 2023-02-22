@@ -396,3 +396,7 @@ class FAO(metaclass=FAOSingleton):
     @property
     def current_pose(self):
         return self.__driver.status_listener.simulator.current_pose
+
+    @staticmethod
+    def GetEnum(key=None):
+        return GetEnumDict(key)

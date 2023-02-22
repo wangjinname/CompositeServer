@@ -88,6 +88,10 @@ urlpatterns = [
     path('database/getWayPoints/', DatabaseGetWayPoints.as_view()),
 
     ######################################################################
+    # 2023.02.21 sjhunag add
+    path('access/enum/', AccessGetEnumView.as_view()),
+
+    ######################################################################
     # 2020.07.17 add
     path('script/execScript/', ScriptExecScriptView.as_view()),
     path('script/execScriptByname/', ScriptExecScriptByNameView.as_view()),
@@ -118,5 +122,6 @@ urlpatterns = [
     path('script-api/getConsumable/', ScriptGetConsumableView.as_view()),
 
     # 2023.02.14 sjhunag add
-    path('monitor/', monitor),
+    path('monitor/', WebSocketMonitor),
+    path('logger/', WebSocketLogger),
 ]

@@ -3,13 +3,16 @@ import re
 import uwsgi
 import json
 import os
+import random
 import base64
+import string
 
 from django.http.response import HttpResponse
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from Utils.error import *
+from Utils.logger import LoggerManager
 
 from .utils.response import XimagingRes
 from .utils.schema import CustomSchema
@@ -2773,9 +2776,50 @@ class ScriptGetConsumableView(APIView):
 # endregion
 
 
+# 2023.02.22 sjhunag add
+# region Access
+class AccessGetEnumView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取相关枚举值.
+
+        ret:
+          - name: enum
+            desc: 枚举值
+            type: array
+
+        input:
+          - name: key
+            desc: 枚举关键字（可缺省，获取所有枚举）
+            type: string
+            required: false
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            key = post_data.get("key")
+            fao = FAO()
+            enum_dict = fao.GetEnum(key)
+            data["enum"] = enum_dict
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# endregion
+
+
 # 2023.02.14 sjhunag add
 # region WebSocket
-def monitor(request):
+def WebSocketMonitor(request):
     uwsgi.websocket_handshake()
     try:
         fao = FAO()
@@ -2799,5 +2843,29 @@ def monitor(request):
     except Exception as err:
         print("websocket error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
 
+    return HttpResponse(None)
+
+
+def WebSocketLogger(request):
+    uwsgi.websocket_handshake()
+    logger = LoggerManager()
+    random_payload = random.sample(string.ascii_letters + string.digits, 8)
+    payload = "%s#%s" % (str(time.time()), random_payload)
+    id = base64.b64encode(payload.encode("utf-8")).decode("utf-8")
+    try:
+        logger.tail.register(id)
+        while True:
+            message = uwsgi.websocket_recv_nb()
+            if message:
+                if message.decode('utf-8') == "quit":
+                    break
+            data = logger.tail.seek(id)
+            if data:
+                uwsgi.websocket_send(json.dumps(data))
+            time.sleep(0.1)
+    except Exception as err:
+        print("websocket error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
+    finally:
+        logger.tail.unregister(id)
     return HttpResponse(None)
 # endregion

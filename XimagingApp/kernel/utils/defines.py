@@ -162,8 +162,6 @@ class MotionType(int, BaseEnum):
 
 # 设备动作类型枚举
 class ActionType(int, BaseEnum):
-    NOP = 0
-
     Open = 1
     Close = 2
     Position = 3
@@ -288,3 +286,36 @@ class LinkDirectionType(int, BaseEnum):
     NONE = 0
     FORWARD = 1
     REVERSE = 2
+
+
+def GetEnumDict(e=None):
+    enum_dict = dict()
+    if e == "Mode" or e is None:
+        enum_dict["Mode"] = Mode.names()
+    if e == "SpecialArea" or e is None:
+        enum_dict["SpecialArea"] = SpecialArea.names()
+    if e == "AreaType" or e is None:
+        enum_dict["AreaType"] = AreaType.names()
+    if e == "GripStatus" or e is None:
+        enum_dict["GripStatus"] = GripStatus.names()
+    if e == "ProcessType" or e is None:
+        enum_dict["ProcessType"] = ProcessType.names()
+    if e == "MotionType" or e is None:
+        enum_dict["MotionType"] = MotionType.names()
+    if e == "ActionType" or e is None:
+        enum_dict["ActionType"] = ActionType.names()
+    if e == "RotationType" or e is None:
+        enum_dict["RotationType"] = RotationType.names()
+    if e == "PeripheralType" or e is None:
+        enum_dict["PeripheralType"] = PeripheralType.names()
+    if e == "PeripheralActionType" or e is None:
+        enum_dict["PeripheralActionType"] = PeripheralActionType.names()
+    if e == "LockType" or e is None:
+        enum_dict["LockType"] = LockType.names()
+    if e == "CalcType" or e is None:
+        enum_dict["CalcType"] = CalcType.names()
+    if e == "PoseModelType" or e is None:
+        enum_dict["PoseModelType"] = PoseModelType.names()
+    if e == "LinkDirectionType" or e is None:
+        enum_dict["LinkDirectionType"] = LinkDirectionType.names()
+    return enum_dict

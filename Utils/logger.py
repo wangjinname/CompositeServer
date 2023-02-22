@@ -1,5 +1,6 @@
 # -*- coding: utf-8 *-*
 import os
+import threading
 import time
 from loguru import logger
 
@@ -19,12 +20,13 @@ class LogSingleton(type):
 
 
 class LoggerManager(object, metaclass=LogSingleton):
-    _loggers = {}
+    tail = None
 
     def __init__(self, *args, **kwargs):
+        path = os.path.join(resources.LOG_PATH, time.strftime(FILENAME_FORMAT, time.localtime()) + '.txt')
         logger.add(
             # 水槽，分流器，可以用来输入路径
-            sink=os.path.join(resources.LOG_PATH, time.strftime(FILENAME_FORMAT, time.localtime()) + '.txt'),
+            sink=path,
             # 日志创建周期
             rotation='00:00',
             # 保存
@@ -37,6 +39,105 @@ class LoggerManager(object, metaclass=LogSingleton):
             enqueue=True
         )
 
+        self.tail = Tail(path)
+        threading.Thread(target=self.tail.follow, args=(0.1, )).start()
+
     @staticmethod
     def getLogger(name="default"):
         return logger
+
+
+class Tail(object):
+    """
+        python-tail can be used to monitor changes to a file.
+    """
+    def __init__(self, tailed_file):
+        self.tailed_file = tailed_file
+        self.callback = dict()
+        self.content = dict()
+
+        self.try_count = 0
+        try:
+            while True:
+                if os.path.exists(self.tailed_file):
+                    break
+                time.sleep(3)
+            self.file_ = open(self.tailed_file, "r")
+            self.size = os.path.getsize(self.tailed_file)
+            # Go to the end of file
+            self.file_.seek(0, 2)
+        except Exception as err:
+            raise err
+
+    def reload_tailed_file(self):
+        """
+            重载文件
+        """
+        try:
+            self.file_ = open(self.tailed_file, "r")
+            self.size = os.path.getsize(self.tailed_file)
+            # Go to the head of file
+            self.file_.seek(0, 1)
+            return True
+        except Exception as err:
+            return False
+
+    def follow(self, s=0.1):
+        """
+            文件内容跟踪
+
+            :param s: 频率
+            :return:
+        """
+        while True:
+            _size = os.path.getsize(self.tailed_file)
+            if _size < self.size:
+                while self.try_count < 10:
+                    if not self.reload_tailed_file():
+                        self.try_count += 1
+                    else:
+                        self.try_count = 0
+                        self.size = os.path.getsize(self.tailed_file)
+                        break
+                    time.sleep(0.1)
+
+                if self.try_count == 10:
+                    raise Exception("Open %s failed after try 10 times" % self.tailed_file)
+            else:
+                self.size = _size
+
+            curr_position = self.file_.tell()
+            line = self.file_.readline()
+            if not line:
+                self.file_.seek(curr_position)
+            elif not line.endswith("\n"):
+                self.file_.seed(curr_position)
+            else:
+                for id in self.content.keys():
+                    self.content[id].append(self.format(str(line)))
+
+    def format(self, line):
+        """
+            格式化解析
+        """
+        timestamp, level, content = line.split(' | ')
+        anchor, message = content.split(' - ')
+        return {"timestamp": timestamp.strip(), "level": level.strip(),
+                "anchor": anchor.strip(), "message": message.strip()}
+
+    def register(self, id):
+        self.content[id] = list()
+
+    def unregister(self, id):
+        self.content[id].pop(id)
+
+    def seek(self, id):
+        if id in self.content.keys():
+            if self.content[id]:
+                message = self.content[id][0]
+                self.content[id].pop(0)
+                return message
+            else:
+                return None
+        else:
+            return None

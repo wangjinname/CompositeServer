@@ -21,4 +21,8 @@ def application(env, start_response):
         djangoapp(env, fake_response)
         return []
 
+    if "logger/" in env['PATH_INFO']:
+        djangoapp(env, fake_response)
+        return []
+
     return djangoapp(env, start_response)

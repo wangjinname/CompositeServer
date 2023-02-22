@@ -913,7 +913,8 @@ class RobotDriver(object):
             区域可操作性检查
             
             :param area: 区域名称
-            :return: 
+            :param exclude: 不检查的区域名称
+            :return:
         """
         # 参数类型检查
         if not isinstance(area, str):
@@ -937,6 +938,42 @@ class RobotDriver(object):
         if area not in areas.keys():
             raise AssertError(XIMAGING_ERROR_ASSERT, "Unrecognized area: %s" % area)
         return area
+
+    def __real_area_check(self, area):
+        """
+            区域RealName检查
+
+            :param area: 区域名称
+            :return:
+        """
+        # 参数类型检查
+        if not isinstance(area, str):
+            raise ParamError(XIMAGING_ERROR_PARAMS, "'%s' must be type of string" % area)
+        # 去除头尾无效字符
+        area = area.strip()
+        # 检查切分RealName
+        area_data = self.__sql.fetch_all("SELECT * FROM t_areas")
+        area_name = area
+        real_areas = list()
+        areas = dict()
+        for data in area_data:
+            areas[data["AreaName"]] = data
+            real_areas.append(data["RealName"])
+            if data["RealName"] == area:
+                area_name = data["Name"]
+        # 获取所有RealName
+        real_areas = list(set(real_areas))
+        if area not in real_areas:
+            raise AssertError(XIMAGING_ERROR_ASSERT, "Unrecognized real area.")
+        # 切
+        area_div = re.search(r'_R\d+C\d+D\d+\Z', area_name)
+        if not area_div:
+            raise AssertError(XIMAGING_ERROR_ASSERT, "Area %s is not support." % area)
+        # 分割
+        area_row = int(re.search(r'R\d+', area_div.group()).group().replace("R", ""))
+        area_col = int(re.search(r'C\d+', area_div.group()).group().replace("C", ""))
+        area_deep = int(re.search(r'D\d+', area_div.group()).group().replace("D", ""))
+        return areas, area_row, area_col, area_deep
 
     def __loop_check(self, inited=True):
         """
@@ -1034,6 +1071,66 @@ class RobotDriver(object):
                 return True
         # 正反都无法查询到，则表示当前无捷径
         return False
+
+    def __get_key_poses(self, key_areas, areas, poses):
+        """
+            获取关键动作
+
+            :param key_areas: 关键工作区域
+            :param areas: 相关区域
+            :param poses: 示教的目标动作
+            :return:
+        """
+        for key_area in key_areas:
+            if key_area not in areas.keys():
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Area is not support. missing key area %s" % key_area)
+            for pose in poses:
+                if pose not in eval(areas[key_area]["Poses"]):
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Area %s is not support. missing key pose %s" % pose)
+
+        key_poses = dict()
+        for pose in poses:
+            key_waypoints = dict()
+            for key_area in key_areas:
+                waypoint_data = self.__sql.fetch_all(
+                    "SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (key_area, pose))
+                if waypoint_data is None:
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find waypoint %s in %s." % (pose, key_area))
+                waypoint = waypoint_data[0]
+                key_waypoints[key_area] = waypoint
+            key_poses[pose] = key_waypoints
+        return key_poses
+
+    def __calc_quaternions(self, source, target, percent):
+        """
+            计算四元数平均分割
+
+            :param source: 四元数最小值
+            :param target: 四元数最大值
+            :param percent: 平均分割比
+            :return:
+        """
+        calc = [0.0, 0.0, 0.0, 0.0]
+        cosa = 0.0
+        for i in range(len(source)):
+            cosa += source[i] * target[i]
+        if cosa < 0.0:
+            for i in range(len(source)):
+                target[i] = -target[i]
+            cosa = -cosa
+        k0 = 0.0
+        k1 = 0.0
+        if cosa > 0.9995:
+            k0 = 1 - percent
+            k1 = percent
+        else:
+            sina = math.sqrt(1.0 - cosa * cosa)
+            a = math.atan2(sina, cosa)
+            k0 = math.sin((1.0 - percent) * a) / sina
+            k1 = math.sin(percent * a) / sina
+        for i in range(len(source)):
+            calc[i] = source[i] * k0 + target[i] * k1
+        return calc
     # endregion
 
     ####################################################################################################################
@@ -1694,68 +1791,37 @@ class RobotDriver(object):
             :param acc: 加速度
             :return:
         """
-        if vel is not None:
-            if isinstance(vel, numbers.Number):
-                vel = {"global": vel}
-            if not isinstance(vel, dict):
-                raise ExecuteError(XIMAGING_ERROR_PARAMS, "'vel' must be type of dict or number.")
-
-        if acc is not None:
-            if isinstance(acc, numbers.Number):
-                acc = {"global": acc}
-            if not isinstance(acc, dict):
-                raise ExecuteError(XIMAGING_ERROR_PARAMS, "'acc' must be type of dict or number.")
-
+        # 检查验证
+        vel, acc = self.__motion_input_check(vel, acc)          # 速度、加速度参数格式化
+        # 非安全位无法切换工具
         if not self.__get_switch():
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to switch EOAT in non switchable pose.")
-
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to switch EOAT in non switchable pose")
+        # 无法切换到同一种工具
         if self.__get_eoat() == name:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to switch to the same EOAT.")
-
-        if name != "DEFAULT":
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to switch to the same EOAT")
+        # 生成EOAT名称
+        if name != self.DEFAULT_EOAT:
             target = "SWITCH_" + name
             areas = self.__get_areas(AreaType.SwitchEOAT)
             if target not in areas.keys():
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unrecognized EOAT name")
-            process = ProcessType.Pick
+            process_type = ProcessType.Pick
         else:
             target = "SWITCH_" + self.__get_eoat()
-            process = ProcessType.Place
-
-        target_process = ProcessType.check(process)
+            process_type = ProcessType.Place
+        target_process_type = ProcessType.check(process_type)
         while True:
             # 循环检查
             self.__loop_check()
-
             # 工具抓取
-            if target_process == ProcessType.Pick:
-                process = self.__process(target, target_process)
-                self.__motion(process, target_process, vel=vel, acc=acc, consumable=None)
-                try:
-                    self.__action(process.action, process.grasp)
-                except ExecuteError as err:
-                    if "Close Gripper timed out" in err.message_text or "Object Falling" in err.message_text:
-                        logger.info(err.message_text)
-                    else:
-                        raise err
-                self.__set_switch(process.switch)
-                self.__set_process_id(process.next_process_id)
+            if target_process_type == ProcessType.Pick:
+                self.__exec_process(target, target_process_type, vel=vel, acc=acc)
                 if self.__get_switch():
                     self.__set_eoat(name)
                     break
             # 工具放回
-            elif target_process == ProcessType.Place:
-                process = self.__process(target, target_process)
-                self.__motion(process, target_process, vel=vel, acc=acc, consumable=None)
-                try:
-                    self.__action(process.action, process.grasp)
-                except ExecuteError as err:
-                    if "Close Gripper timed out" in err.message_text or "Object Falling" in err.message_text:
-                        logger.info(err.message_text)
-                    else:
-                        raise err
-                self.__set_switch(process.switch)
-                self.__set_process_id(process.next_process_id)
+            elif target_process_type == ProcessType.Place:
+                self.__exec_process(target, target_process_type, vel=vel, acc=acc)
                 if self.__get_switch():
                     self.__set_eoat(name)
                     break
@@ -1773,7 +1839,7 @@ class RobotDriver(object):
                 or _action == ActionType.Position or _action == ActionType.Force:
             self.__action(action, access=True)
         else:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported action.")
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported action")
 
     @_initialized
     def action(self, action):
@@ -1794,12 +1860,12 @@ class RobotDriver(object):
             :param clear: 是否清除当前点位姿态记录
             :return:
         """
+        # 参数检查
         if not isinstance(recover, int):
-            raise ExecuteError(XIMAGING_ERROR_PARAMS, "'recover' must be type of integer.")
-
+            raise ExecuteError(XIMAGING_ERROR_PARAMS, "'recover' must be type of integer")
         if not isinstance(clear, int):
-            raise ExecuteError(XIMAGING_ERROR_PARAMS, "'clear' must be type of integer.")
-
+            raise ExecuteError(XIMAGING_ERROR_PARAMS, "'clear' must be type of integer")
+        # 重置机器人错误事件
         self.__robot.reset_event()
         # 重新加载机器人
         self.load_robot()
@@ -1816,6 +1882,17 @@ class RobotDriver(object):
 
     @_initialized
     def barcode_scan(self, target, barcode, error_target, vel=None, acc=None, consumable=None):
+        """
+            去指定位置扫码
+
+            :param target: 扫码位置点
+            :param barcode: 需要验证的板码
+            :param error_target: 扫码不匹配后的工作区域（无实际动作）
+            :param vel: 速度
+            :param acc: 加速度
+            :param consumable: 耗材类型
+            :return:
+        """
         result = self.execute(target, ProcessType.Work, vel, acc, consumable)
         if result is None:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Illegal barcode scan return")
@@ -1827,6 +1904,19 @@ class RobotDriver(object):
 
     @_initialized
     def barcode_scan_ex(self, source, target, scanner, barcode, error_target, vel=None, acc=None, consumable=None):
+        """
+            抓取板，去指定位置扫码，后放置到目标位置
+
+            :param source: 抓取板的工作区域
+            :param target: 放置板的工作区域
+            :param scanner: 扫码位置点
+            :param barcode: 需要验证的板码
+            :param error_target: 扫码不匹配后的工作区域（有实际动作）
+            :param vel: 速度
+            :param acc: 加速度
+            :param consumable: 耗材类型
+            :return:
+        """
         self.execute(source, ProcessType.Pick, vel, acc, consumable)
         result = self.execute(scanner, ProcessType.Work, vel, acc, consumable)
         if result is None:
@@ -1844,101 +1934,76 @@ class RobotDriver(object):
     # 示教
     @_initialized
     def teach(self, area, pose):
+        """
+            示教机器人动作
+
+            :param area: 示教的目标工作区域
+            :param pose: 示教的目标动作
+            :return:
+        """
+        # 验证示教点
         area_data = self.__sql.fetch_all("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s';" % (area, pose))
         if area_data is None:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unrecognized waypoint.")
-
-        value = {'joint': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0], 'pos': [0.0, 0.0, 0.0],
-                 'location': ""}
-        if self.__base_mode != Mode.OFFLINE.value:
-            robot_waypoint = self.__robot.get_current_waypoint()
-            value = copy.deepcopy(robot_waypoint)
-            if self.__vehicle_model == "SEER":
-                if self.__vehicle_enable:
-                    try:
-                        vehicle_location = self.__seer.GetLocation()
-                        value['location'] = copy.deepcopy(vehicle_location)
-                    except BaseError as err:
-                        raise ExecuteError(XIMAGING_ERROR_EXECUTE, err.message)
-                else:
-                    value['location'] = ""
-            else:
-                if self.__vehicle_enable:
-                    try:
-                        slide_position = self.__plc.read_servo_position()
-                        value['location'] = copy.deepcopy(slide_position)
-                    except PLCError as err:
-                        raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
-                else:
-                    value['location'] = 0.0
-
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unrecognized waypoint")
+        # 获取参数
+        value = self.get_current_position()
+        # 更新数据库
         self.__sql.commit("UPDATE t_waypoints SET Joints='%s', Pos='%s', Ori='%s', Location='%s' "
                           "WHERE Area='%s' AND Pose='%s';"
                           % (value['joint'], value['pos'], value['ori'], value['location'], area, pose))
 
     @_initialized
     def teach_array(self, area, type, poses):
-        area_data = self.__sql.fetch_all("SELECT * FROM t_areas")
-        area_name = area
-        real_areas = list()
-        areas = dict()
-        for data in area_data:
-            areas[data["AreaName"]] = data
-            real_areas.append(data["RealName"])
-            if data["RealName"] == area:
-                area_name = data["Name"]
-        real_areas = list(set(real_areas))
-        if area not in real_areas:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unrecognized real area.")
+        """
+            示教机器人序列动作
 
+            :param area: 示教的目标工作区域（序列表示RealName字段）
+            :param type: 序列计算类型
+            :param poses: 示教的目标动作
+            :return:
+        """
+        # 检查拆分RealName
+        areas, area_row, area_col, area_deep = self.__real_area_check(area)
+        # 检查poses类型
         if isinstance(poses, str):
             poses = eval(poses)
         if not isinstance(poses, list):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unrecognized poses type.")
-
-        area_div = re.search(r'_R\d+C\d+D\d+\Z', area_name)
-        if not area_div:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Area %s is not support." % area)
-
-        area_row = int(re.search(r'R\d+', area_div.group()).group().replace("R", ""))
-        area_col = int(re.search(r'C\d+', area_div.group()).group().replace("C", ""))
-        area_deep = int(re.search(r'D\d+', area_div.group()).group().replace("D", ""))
-
+        # 检查计算类型
         _type = CalcType.check(type)
+        # 无深度板架
         if _type == CalcType.NO_DEEP_HOTEL:
+            # 多列多行
             if area_row > 1 and area_col > 1:
+                # 生成关键名称
                 area1 = "%s_R%dC%dD%d" % (area, 1, 1, 1)
                 area2 = "%s_R%dC%dD%d" % (area, 1, area_col, 1)
                 area3 = "%s_R%dC%dD%d" % (area, area_row, 1, 1)
                 area4 = "%s_R%dC%dD%d" % (area, area_row, area_col, 1)
                 key_areas = [area1, area2, area3, area4]
                 key_poses = self.__get_key_poses(key_areas, areas, poses)
-
                 for pose in key_poses.keys():
                     way_point1 = key_poses[pose][area1]
                     way_point2 = key_poses[pose][area2]
                     way_point3 = key_poses[pose][area3]
                     way_point4 = key_poses[pose][area4]
-
                     # Joints
                     # Pos
                     pos1 = copy.deepcopy(eval(way_point1["Pos"]))
                     pos2 = copy.deepcopy(eval(way_point2["Pos"]))
                     pos3 = copy.deepcopy(eval(way_point3["Pos"]))
                     pos4 = copy.deepcopy(eval(way_point4["Pos"]))
-
                     # Ori
                     ori1 = copy.deepcopy(eval(way_point1["Ori"]))
                     ori2 = copy.deepcopy(eval(way_point2["Ori"]))
                     ori3 = copy.deepcopy(eval(way_point3["Ori"]))
                     ori4 = copy.deepcopy(eval(way_point4["Ori"]))
-
                     # Vehicle
                     location1 = copy.deepcopy(eval(way_point1["Location"]))
                     location2 = copy.deepcopy(eval(way_point2["Location"]))
                     location3 = copy.deepcopy(eval(way_point3["Location"]))
                     location4 = copy.deepcopy(eval(way_point4["Location"]))
-
+                    # 计算
                     pos = None
                     ori = None
                     location = None
@@ -1955,7 +2020,6 @@ class RobotDriver(object):
                         if self.__vehicle_enable:
                             row_location_min = location1 + (location3 - location1) * row / (area_row - 1)
                             row_location_max = location2 + (location4 - location2) * row / (area_row - 1)
-
                         for col in range(area_col):
                             # Pos
                             pos = [0.0, 0.0, 0.0]
@@ -1967,11 +2031,11 @@ class RobotDriver(object):
                                 location = row_location_min + \
                                            (row_location_max - row_location_min) * col / (area_col - 1)
                             else:
+                                # 默认数值
                                 if self.__vehicle_model == "SEER":
                                     location = ""
                                 else:
                                     location = 0.0
-
                             preview = eval(way_point1["Joints"])
                             if row < area_row / 2 and col < area_col / 2:
                                 preview = eval(way_point1["Joints"])
@@ -1983,17 +2047,17 @@ class RobotDriver(object):
                                 preview = eval(way_point4["Joints"])
                             calc_waypoint = self.__robot.inverse_kin(tuple(preview), tuple(pos), tuple(ori))
                             calc_area = "%s_R%dC%dD%d" % (area, row+1, col+1, 1)
-                            # print(calc_area, pos, ori, location, calc_waypoint)
                             self.__sql.commit("UPDATE t_waypoints SET Joints='%s', Pos='%s', Ori='%s', Location='%s' "
                                               "WHERE Area='%s' AND Pose='%s';"
                                               % (calc_waypoint['joint'], pos, ori, location, calc_area, pose))
-
+            # 一列多行
             elif area_row > 1 and area_col == 1:
+                # 生成关键名称
                 area1 = "%s_R%dC%dD%d" % (area, 1, 1, 1)
                 area2 = "%s_R%dC%dD%d" % (area, area_row, 1, 1)
                 key_areas = [area1, area2]
                 key_poses = self.__get_key_poses(key_areas, areas, poses)
-
+                # 计算
                 pos = None
                 ori = None
                 location = None
@@ -2002,20 +2066,16 @@ class RobotDriver(object):
                 for pose in key_poses.keys():
                     way_point1 = key_poses[pose][area1]
                     way_point2 = key_poses[pose][area2]
-
                     # Joints
                     # Pos
                     pos1 = copy.deepcopy(eval(way_point1["Pos"]))
                     pos2 = copy.deepcopy(eval(way_point2["Pos"]))
-
                     # Ori
                     ori1 = copy.deepcopy(eval(way_point1["Ori"]))
                     ori2 = copy.deepcopy(eval(way_point2["Ori"]))
-
                     # Vehicle
                     location1 = copy.deepcopy(eval(way_point1["Location"]))
                     location2 = copy.deepcopy(eval(way_point2["Location"]))
-
                     for row in range(area_row):
                         pos = [0.0, 0.0, 0.0]
                         for index in range(3):
@@ -2028,7 +2088,6 @@ class RobotDriver(object):
                                 location = ""
                             else:
                                 location = 0.0
-
                         preview = eval(way_point1["Joints"])
                         if row < area_row / 2:
                             preview = eval(way_point1["Joints"])
@@ -2036,16 +2095,15 @@ class RobotDriver(object):
                             preview = eval(way_point2["Joints"])
                         calc_waypoint = self.__robot.inverse_kin(tuple(preview), tuple(pos), tuple(ori))
                         calc_area = "%s_R%dC%dD%d" % (area, row + 1, 1, 1)
-                        # print(calc_area, pos, ori, location, calc_waypoint)
                         self.__sql.commit("UPDATE t_waypoints SET Joints='%s', Pos='%s', Ori='%s', Location='%s' "
                                           "WHERE Area='%s' AND Pose='%s';"
                                           % (calc_waypoint['joint'], pos, ori, location, calc_area, pose))
-
+            # 一行多列
             elif area_row == 1 and area_col > 1:
                 pass
             else:
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Area %s is not support." % area)
-
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Area %s is not support" % area)
+        # 有深度板架
         elif _type == CalcType.DEEP_HOTEL:
             area1 = "%s@R%dC%dD%d" % (area, 1, 1, 1)
             area2 = "%s@R%dC%dD%d" % (area, 1, area_col, 1)
@@ -2058,6 +2116,7 @@ class RobotDriver(object):
             key_areas = [area1, area2, area3, area4, area5, area6, area7, area8]
             key_poses = self.__get_key_poses(key_areas, areas, poses)
             # TODO
+        # 旋转板架
         elif _type == CalcType.ROTATION_HOTEL:
             if area_row > 1 and area_col == 1:
                 area1 = "%s@R%dC%dD%d" % (area, 1, 1, 1)
@@ -2072,61 +2131,17 @@ class RobotDriver(object):
                 key_poses = self.__get_key_poses(key_areas, areas, poses)
                 # TODO
             else:
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Area %s is not support. wrong row or col." % area)
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Area %s is not support. wrong row or col" % area)
         else:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Area %s is not support." % area)
-
-    def __get_key_poses(self, key_areas, areas, poses):
-        for key_area in key_areas:
-            if key_area not in areas.keys():
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Area is not support. missing key area %s." % key_area)
-            for pose in poses:
-                if pose not in eval(areas[key_area]["Poses"]):
-                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Area %s is not support. missing key pose %s." % pose)
-
-        key_poses = dict()
-        for pose in poses:
-            key_waypoints = dict()
-            for key_area in key_areas:
-                waypoint_data = self.__sql.fetch_all(
-                    "SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (key_area, pose))
-                if waypoint_data is None:
-                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find waypoint %s in %s." % (pose, key_area))
-                waypoint = waypoint_data[0]
-                key_waypoints[key_area] = waypoint
-            key_poses[pose] = key_waypoints
-        return key_poses
-
-    def __calc_quaternions(self, source, target, percent):
-        calc = [0.0, 0.0, 0.0, 0.0]
-
-        cosa = 0.0
-        for i in range(len(source)):
-            cosa += source[i] * target[i]
-
-        if cosa < 0.0:
-            for i in range(len(source)):
-                target[i] = -target[i]
-            cosa = -cosa
-
-        k0 = 0.0
-        k1 = 0.0
-        if cosa > 0.9995:
-            k0 = 1 - percent
-            k1 = percent
-        else:
-            sina = math.sqrt(1.0 - cosa * cosa)
-            a = math.atan2(sina, cosa)
-            k0 = math.sin((1.0 - percent) * a) / sina
-            k1 = math.sin(percent * a) / sina
-
-        for i in range(len(source)):
-            calc[i] = source[i] * k0 + target[i] * k1
-
-        return calc
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Area %s is not support" % area)
 
     @_initialized
     def get_current_position(self):
+        """
+            获取当前机器人位置
+
+            :return:
+        """
         value = {'joint': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0], 'pos': [0.0, 0.0, 0.0],
                  'location': ""}
         try:
@@ -2161,15 +2176,28 @@ class RobotDriver(object):
 
     @_initialized
     def vehicle_home(self):
+        """
+            下装移动工具回零
+
+            :return:
+        """
         try:
             self.__vehicle_home()
         except PLCError as err:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err), TS_IGNORE_OR_RETRY_OR_ABORT, EQUIP_STATUS_READY)
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
         except BaseError as err:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, err.message, TS_IGNORE_OR_RETRY_OR_ABORT, EQUIP_STATUS_READY)
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, err.message)
 
     @_initialized
     def vehicle_set_position(self, position, velocity, acceleration):
+        """
+            控制下装移动工具到指定位置
+
+            :param position: 点位
+            :param velocity: 速度
+            :param acceleration: 加速度
+            :return:
+        """
         try:
             if self.__base_mode != Mode.OFFLINE.value and self.__vehicle_enable:
                 if self.__vehicle_model == "SEER":
@@ -2185,6 +2213,11 @@ class RobotDriver(object):
 
     @_initialized
     def vehicle_reset(self):
+        """
+            重置下装移动工具错误
+
+            :return:
+        """
         try:
             if self.__base_mode != Mode.OFFLINE.value and self.__vehicle_enable:
                 if self.__vehicle_model == "SEER":
@@ -2200,11 +2233,22 @@ class RobotDriver(object):
 
     @_initialized
     def rotation(self, type):
+        """
+            旋转板位旋转
+
+            :param type: 旋转方向
+            :return:
+        """
         rotation = RotationType.check(type)
         self.__rotation(rotation)
 
     @_initialized
     def sync_areas(self):
+        """
+            同步点位信息
+
+            :return:
+        """
         poses_data = self.__sql.fetch_all("SELECT * FROM t_waypoints")
         areas_data = self.__sql.fetch_all("SELECT * FROM t_areas")
         areas = list()
@@ -2381,13 +2425,19 @@ class RobotDriver(object):
             return processes[min_process_id]
 
     def __move(self, area, pose):
+        """
+            运动到指定位置
+
+            :param area: 目标工作区域
+            :param pose: 目标动作
+            :return:
+        """
         _area = area
         _type = ProcessType.Safe
         process_data = self.__sql.fetch_all(
             "SELECT * FROM t_process WHERE Area='%s' AND ProcessType='%s'" % (_area, _type.name))
         if process_data is None:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE,
-                            "Can not find %s process in %s." % (_type.name, _area))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find %s process in %s" % (_type.name, _area))
         processes = dict()
         for index in range(len(process_data)):
             process = Process(process_data[index])
@@ -2401,6 +2451,13 @@ class RobotDriver(object):
         raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not match any process.")
 
     def __rotation(self, type, timeout=20):
+        """
+            旋转板位控制
+
+            :param type: 旋转类型
+            :param timeout: 超时时间
+            :return:
+        """
         _type = RotationType.check(type)
         if self.__rotary_model == "IO":
             if _type == RotationType.Home:
@@ -2548,7 +2605,7 @@ class RobotDriver(object):
         _type, _value = ActionType.check(type)
         _cur_rotation = RotationType.check(self.__get_rotation())
         _cur_grip = GripStatus.check(self.__get_grip())
-
+        # 掉板检测（力控）
         # if _type == ActionType.Open or _type == ActionType.Close or _type == ActionType.Position:
         #     if self.__grip_enable and not access:
         #         if self.__grip_model == "UserIO":
@@ -2560,7 +2617,8 @@ class RobotDriver(object):
         #             if self.__grip.get_grip_status(self.__grip_timeout) == STATUS_GRIP_FALL:
         #                 raise ExecuteError(ECODE_XROBOT_ACTION_ERROR, "Object Falling.",
         #                 TS_IGNORE_OR_RETRY_OR_ABORT, EQUIP_STATUS_READY)
-
+        # 执行动作
+        # 打开抓手
         if _type == ActionType.Open:
             if _cur_rotation == RotationType.Forward0 or _cur_rotation == RotationType.Forward180:
                 if self.__grip_enable:
@@ -2623,6 +2681,7 @@ class RobotDriver(object):
             else:
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE,
                                    "Can not execute gripper action in rotation type: %s." % _cur_rotation.name)
+        # 关闭抓手
         elif _type == ActionType.Close:
             if _cur_rotation == RotationType.Forward0 or _cur_rotation == RotationType.Forward180:
                 if self.__grip_enable:
@@ -2688,6 +2747,7 @@ class RobotDriver(object):
             else:
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE,
                                    "Can not execute gripper action in rotation type: %s." % _cur_rotation.name)
+        # 位置控制
         elif _type == ActionType.Position:
             if self.__grip_enable:
                 if self.__grip_model == "DH485":
@@ -2714,21 +2774,27 @@ class RobotDriver(object):
                                     self.__set_offset_Z(0.0)
                                 break
                             time.sleep(0.1)
+        # 力控制
         elif _type == ActionType.Force:
             if self.__grip_enable:
                 if self.__grip_model == "DH485":
                     self.__grip.set_force(int(_value))
+        # 转板控制
         elif _type == ActionType.Rotation:
             self.__rotation(rotation)
+        # 转板位紧锁控制
         elif _type == ActionType.RotaryLock:
             self.__rotary_lock()
+        # 转板位松开控制
         elif _type == ActionType.RotaryRelease:
             self.__rotary_release()
+        # 开启扫码
         elif _type == ActionType.Scan:
             if self.__scanner_enable:
                 self.__scanner.scan()
             else:
                 time.sleep(1)
+        # 获取扫码值
         elif _type == ActionType.GetScan:
             barcode = ""
             if self.__scanner_enable:
@@ -2738,6 +2804,7 @@ class RobotDriver(object):
                 barcode = ""
                 time.sleep(1)
             return {"barcode": barcode}
+        # 外围设备动作
         elif _type == ActionType.PP:
             group, action = _value.split("-")
             self.__peripheral_action(group, action)
@@ -2925,16 +2992,33 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, err.message, TS_RETRY_OR_ABORT, EQUIP_STATUS_READY)
 
     def __rotary_lock(self):
+        """
+            转板位锁紧
+
+            :return:
+        """
         if self.__rotary_enable and self.__rotary_model == "Self-ModbusRTU":
             if self.__rotary_have_lock:
                 self.__rotary.steps(self.__rotary_lock_id, self.__rotary_steps["Rotary" + LockType.Lock.name])
 
     def __rotary_release(self):
+        """
+            转板位松开
+
+            :return:
+        """
         if self.__rotary_enable and self.__rotary_model == "Self-ModbusRTU":
             if self.__rotary_have_lock:
                 self.__rotary.steps(self.__rotary_lock_id, self.__rotary_steps["Rotary" + LockType.Release.name])
 
     def __peripheral_action(self, group, action):
+        """
+            外围设备动作
+
+            :param group: 设备动作组
+            :param action: 设备动作名称
+            :return:
+        """
         if group not in self.__peripheral_group.keys():
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unrecognized peripheral.")
         _action = PeripheralActionType.check(action)
@@ -3024,6 +3108,17 @@ class RobotDriver(object):
     ####################################################################################################################
     # region IO控制
     def set_robot_io_pulse(self, in_type, in_name, frequency, out_type=None, out_name=None, maxtime=3):
+        """
+            机械臂脉冲控制
+
+            :param in_type: 输入类型
+            :param in_name: 输入名称
+            :param frequency: 频率
+            :param out_type: 输出类型
+            :param out_name: 输出名称
+            :param maxtime: 最大输出时间
+            :return:
+        """
         try:
             if self.__base_mode != Mode.OFFLINE.value:
                 ratio = 0.1 * frequency
@@ -3048,6 +3143,14 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
     def set_robot_board_io(self, io_type, io_name, io_status):
+        """
+            设置机械臂板IO
+
+            :param io_type: IO类型
+            :param io_name: IO名称
+            :param io_status: IO状态
+            :return:
+        """
         try:
             if self.__base_mode != Mode.OFFLINE.value:
                 self.__robot.set_board_io_status(io_type, io_name, io_status)
@@ -3057,6 +3160,13 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
     def get_robot_board_io(self, io_type, io_name):
+        """
+            获取机械臂板IO
+
+            :param io_type: IO类型
+            :param io_name: IO名称
+            :return:
+        """
         try:
             if self.__base_mode != Mode.OFFLINE.value:
                 return self.__robot.get_board_io_status(io_type, io_name)
@@ -3064,6 +3174,13 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
     def set_robot_tool_io(self, io_name, io_status):
+        """
+            设置机械臂工具IO
+
+            :param io_name: IO名称
+            :param io_status: IO状态
+            :return:
+        """
         try:
             if self.__base_mode != Mode.OFFLINE.value:
                 self.__robot.set_tool_io_status(io_name, io_status)
@@ -3074,6 +3191,12 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
     def get_robot_tool_io(self, io_name):
+        """
+            获取机械臂工具IO
+
+            :param io_name: IO名称
+            :return:
+        """
         try:
             if self.__base_mode != Mode.OFFLINE.value:
                 return self.__robot.get_tool_io_status(io_name)
@@ -3085,8 +3208,9 @@ class RobotDriver(object):
     # region 定位逻辑相关
     def __get_cur_location_offset(self):
         """
-        获取当前定位误差
-        :return:
+            获取当前定位误差
+
+            :return:
         """
         return {"IsLocating": self.__get_is_locating(),
                 "Location": self.__get_location(),
@@ -3094,10 +3218,11 @@ class RobotDriver(object):
 
     def __set_cur_location_offset(self, location, location_offset):
         """
-        设置当前定位误差
-        :param location: 当前定位点
-        :param location_offset: 当前定位误差
-        :return:
+            设置当前定位误差
+
+            :param location: 当前定位点
+            :param location_offset: 当前定位误差
+            :return:
         """
         self.__set_is_locating(1)
         self.__set_location(location)
@@ -3105,8 +3230,9 @@ class RobotDriver(object):
 
     def __clear_cur_location_offset(self):
         """
-        清除当前定位误差
-        :return:
+            清除当前定位误差
+
+            :return:
         """
         self.__set_is_locating(0)
         self.__set_location("")
@@ -3222,129 +3348,145 @@ class RobotDriver(object):
     # 可切换状态
     def __set_switch(self, switch):
         """
-        获取可切换状态
-        :param switch:
-        :return:
+            获取可切换状态
+
+            :param switch:
+            :return:
         """
         self.__set_cache({"Switch": switch})
 
     def __get_switch(self):
         """
-        设置可切换状态
-        :return:
+            设置可切换状态
+
+            :return:
         """
         return int(self.__get_cache("Switch"))
 
     # 抓手状态
     def __set_grip(self, status):
         """
-        设置抓手状态
-        :param status:
-        :return:
+            设置抓手状态
+
+            :param status:
+            :return:
         """
         status = GripStatus.check(status)
         self.__set_cache({"Grip": status.name})
 
     def __get_grip(self):
         """
-        获取抓手状态
-        :return:
+            获取抓手状态
+
+            :return:
         """
         return GripStatus.check(self.__get_cache("Grip"))
 
     # 流程
     def __set_process_id(self, process_id):
         """
-        设置流程id
-        :param process_id:
-        :return:
+            设置流程id
+
+            :param process_id:
+            :return:
         """
         self.__set_cache({"ProcessId": process_id})
 
     def __get_process_id(self):
         """
-        获取流程id
-        :return:
+            获取流程id
+
+            :return:
         """
         return int(self.__get_cache("ProcessId"))
 
     # 抓取偏置
     def __set_offset_Z(self, offset_Z):
         """
-        设置抓取偏置
-        :param offset_Z:
-        :return:
+            设置抓取偏置
+
+            :param offset_Z:
+            :return:
         """
         self.__set_cache({"OffsetZ": offset_Z})
 
     def __get_offset_Z(self):
         """
-        获取抓取偏置
-        :return:
+            获取抓取偏置
+
+            :return:
         """
         return float(self.__get_cache("OffsetZ"))
 
     # 末端工具
     def __set_eoat(self, eoat):
         """
-        设置末端工具
-        :param eoat:
-        :return:
+            设置末端工具
+
+            :param eoat:
+            :return:
         """
         self.__set_cache({"EOAT": eoat})
 
     def __get_eoat(self):
         """
-        获取末端工具
-        :return:
+            获取末端工具
+
+            :return:
         """
         return self.__get_cache("EOAT")
 
     # 定位状态
     def __set_is_locating(self, is_locating):
         """
-        设置定位状态
-        :param is_locating:
-        :return:
+            设置定位状态
+
+            :param is_locating:
+            :return:
         """
         self.__set_cache({"IsLocating": is_locating})
 
     def __get_is_locating(self):
         """
-        获取定位状态
-        :return:
+            获取定位状态
+
+            :return:
         """
         return int(self.__get_cache("IsLocating"))
 
     # 定位点
     def __set_location(self, location):
         """
-        设置定位点
-        :param location:
-        :return:
+            设置定位点
+
+            :param location:
+            :return:
         """
         self.__set_cache({"Location": location})
 
     def __get_location(self):
         """
-        获取定位点
-        :return:
+            获取定位点
+
+            :return:
         """
         return self.__get_cache("Location")
 
     # 定位偏差
     def __set_location_offset(self, location_offset):
         """
-        设置定位偏差
-        :param location_offset:
-        :return:
+            设置定位偏差
+
+            :param location_offset:
+            :return:
         """
         self.__set_cache({"LocationOffset": location_offset})
 
     def __get_location_offset(self):
         """
-        获取定位偏差
-        :return:
+            获取定位偏差
+
+            :return:
         """
         return eval(self.__get_cache("LocationOffset"))
     # endregion
@@ -3554,6 +3696,7 @@ class RobotDriver(object):
     def GetRobotConfiguration(self, detail=0):
         """
             获取机械臂配置信息
+
             :param detail: 获取详细配置
             :return:
         """
@@ -3581,6 +3724,7 @@ class RobotDriver(object):
     def SetRobotConfiguration(self, config):
         """
             设置机械臂配置信息
+
             :param config: 配置文件字典
             :return:
         """
@@ -3592,6 +3736,7 @@ class RobotDriver(object):
     def GripAction(self, action, grasp=0):
         """
             脚本控制-抓手动作
+
             :param action:
             :param grasp:
             :return:
@@ -3610,6 +3755,7 @@ class RobotDriver(object):
     def Rotation(self, type):
         """
             脚本控制-转板动作
+
             :param type:
             :return:
         """
@@ -3624,6 +3770,7 @@ class RobotDriver(object):
     def CalibrateLocation(self, area):
         """
             脚本控制-定位点校准
+
             :return:
         """
         try:
@@ -3640,6 +3787,7 @@ class RobotDriver(object):
     def GetLocationOffset(self, area):
         """
             脚本控制-获取定位点定位信息
+
             :return:
         """
         try:
@@ -3656,6 +3804,7 @@ class RobotDriver(object):
     def SetCurLocationOffset(self, location, location_offset):
         """
             脚本控制-设置当前定位偏差
+
             :param location:
             :param location_offset:
             :return:
@@ -3669,6 +3818,7 @@ class RobotDriver(object):
     def GetCurLocationOffset(self):
         """
             脚本控制-获取当前定位偏差
+
             :return:
         """
         try:
@@ -3680,6 +3830,7 @@ class RobotDriver(object):
     def ClearCurLocationOffset(self):
         """
             脚本控制-清除定位偏差
+
             :return:
         """
         try:
@@ -3693,6 +3844,7 @@ class RobotDriver(object):
     def GetCurLocation(self):
         """
             脚本控制-获取当前下装工具位置信息
+
             :return:
         """
         if self.__vehicle_enable:
@@ -3712,6 +3864,7 @@ class RobotDriver(object):
     def GetCurLock(self):
         """
             脚本控制-获取当前下装工具控制权信息
+
             :return:
         """
         try:
@@ -3727,6 +3880,7 @@ class RobotDriver(object):
     def MoveTo(self, location, vel, acc):
         """
             脚本控制-下装移动工具运动到指定位置
+
             :return:
         """
         try:
@@ -3748,6 +3902,7 @@ class RobotDriver(object):
     def Teach(self, pose):
         """
             脚本控制-示教当前位置
+
             :param pose:
             :return:
         """
@@ -3837,6 +3992,7 @@ class RobotDriver(object):
     def Move(self, waypoint, motion, vel, acc):
         """
             脚本控制-机械臂运动
+
             :param waypoint:
             :param motion:
             :param vel:
@@ -3896,6 +4052,7 @@ class RobotDriver(object):
     def Forward(self, joints):
         """
             脚本控制-机械臂正解
+
             :param joints:
             :return:
         """
@@ -3912,6 +4069,7 @@ class RobotDriver(object):
     def Inverse(self, waypoint):
         """
             脚本控制-机械臂逆解
+
             :param waypoint:
             :return:
         """
@@ -3947,6 +4105,7 @@ class RobotDriver(object):
     def GetConsumable(self, consumable):
         """
             脚本控制-获取耗材数据
+
             :return:
         """
         try:

@@ -1554,7 +1554,7 @@ class DatabaseGetWayPoints(APIView):
     def post(self, request, *args, **kwargs):
         """
         ---
-        desc: 获取路店信息
+        desc: 获取路点信息
 
         input:
           - name: areaName

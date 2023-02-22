@@ -3352,6 +3352,14 @@ class RobotDriver(object):
     ####################################################################################################################
     # region 数据交互接口
     def FindAreas(self, name=None, description=None, rotation=None):
+        """
+            获取区域数据
+
+            :param name：区域名 可以为空
+            :param description：区域描述名 可以为空
+            :param rotation：区域方向 可以为空
+            :return 区域数据列
+        """
         # 格式化name参数
         if name is not None:
             name = str(name).strip()
@@ -3382,20 +3390,21 @@ class RobotDriver(object):
     # GetEOATs 获取当前可用的末端工具名称列
     def GetEOATs(self):
         """
-        获取当前可用的末端工具名称列
-        :param none
-        :return 末端工具名称列:
+            获取当前可用的末端工具名称列
+
+            :return 末端工具名称列
         """
         return self.__sql.fetch_one("SELECT EOAT FROM t_areas GROUP BY EOAT")
 
     # 2023.02.15 nyz add
     def UpdateArea(self, editAreaEOAT, areaForward, areaNameList, areaOffsetZ):
         """
-        更新区域信息
-        :param editAreaEOAT:末端工具
-        :param areaForward:区域方向
-        :param areaNameList:区域名称列
-        :param areaOffsetZ:区域纵向便宜量
+            更新区域信息
+
+            :param editAreaEOAT:末端工具
+            :param areaForward:区域方向
+            :param areaNameList:区域名称列
+            :param areaOffsetZ:区域纵向便宜量
         """
         try:
             # check
@@ -3413,8 +3422,9 @@ class RobotDriver(object):
     # 2023.02.15 nyz add
     def DeleteArea(self, deleName):
         """
-        删除区域
-        :param deleName:区域名称
+            删除区域
+
+            :param deleName:区域名称
         """
         try:
             self.__sql.commit("DELETE FROM t_areas WHERE AreaName='" + deleName + "'")
@@ -3430,9 +3440,11 @@ class RobotDriver(object):
     # 2023.02.22 nyz add
     def GetAreasProcess(self, areaName, processType):
         """
-        流程检索
-        :param areaName:区域名称
-        :param processType:流程类型
+            流程检索
+
+            :param areaName:区域名称
+            :param processType:流程类型
+            :return 流程信息
         """
         try:
             return self.__sql.fetch_all("SELECT * FROM t_process WHERE Area='%s' AND ProcessType='%s';" %
@@ -3443,27 +3455,30 @@ class RobotDriver(object):
     # 2023.02.22 nyz add
     def GetWayPoints(self, areaName, Pose):
         """
-        流程检索
-        :param areaName:区域名称
-        :param Pose:Pose
+            路点检索
+
+            :param areaName:区域名称
+            :param Pose:Pose
+            :return 路点信息
         """
         # 返回的路点信息格式
-        value = {'joint': None, 'pose': None}
+        value = {'joint': None, 'pose': None, 'location': None}
         try:
             # 获取数据库中的路点信息
-            waypoint = self.__sql.fetch_all("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s';" %
+            waypoint = self.__sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s';" %
                                         (areaName, Pose))
             if waypoint is not None:
+                joints = eval(waypoint['Joints'])
+                pos = eval(waypoint['Pos'])
+                ori = eval(waypoint['Ori'])
                 # 6关节 弧度转角度
-                value["joint"] = [math.degrees(joint) for joint in waypoint['joint']]
-                # xyz位置
-                pose = [waypoint['pos'][0], waypoint['pos'][1], waypoint['pos'][2], waypoint['ori']]
+                value["joint"] = [math.degrees(joint) for joint in joints]
                 # 4原数转欧拉角 (以矩阵为中介)
-                rotation_matrix = OrientationMethod.quaternion_matrix(
-                    [waypoint['ori'][1], waypoint['ori'][2], waypoint['ori'][3], waypoint['ori'][0]])
+                rotation_matrix = OrientationMethod.quaternion_matrix([ori[1], ori[2], ori[3], ori[0]])
                 euler = OrientationMethod.euler_from_matrix(rotation_matrix)
                 # 位置和欧拉角 打包成pose格式要求
-                value["pose"] = [waypoint['pos'][0], waypoint['pos'][1], waypoint['pos'][2], euler]
+                value["pose"] = [pos[0], pos[1], pos[2], euler]
+                value["location"] = waypoint['Location']
                 return value
             else:
                 return value
@@ -3478,6 +3493,7 @@ class RobotDriver(object):
     def GetConfiguration(self, detail=0):
         """
             获取配置文件信息
+
             :param detail: 获取详细配置
             :return:
         """
@@ -3529,6 +3545,7 @@ class RobotDriver(object):
     def SetConfiguration(self, config):
         """
             设置配置文件信息
+
             :param config: 配置文件字典
             :return:
         """

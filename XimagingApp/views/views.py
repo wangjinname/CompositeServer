@@ -1018,7 +1018,7 @@ class DatabaseGetAreasProcess(APIView):
                 return Response(response.dict)
 
             fao = FAO()
-            fao.DatabaseGetAreasProcess(areaName, processType)
+            data["Process"] = fao.DatabaseGetAreasProcess(areaName, processType)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)

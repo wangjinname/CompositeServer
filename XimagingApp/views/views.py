@@ -1321,6 +1321,12 @@ class DatabaseGetEOATsView(APIView):
         ---
         desc: 检索可用的末端工具.
 
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
         ret:
           - name: EOATs
             desc: 末端工具数据
@@ -1419,6 +1425,11 @@ class DatabaseDeleteAreaView(APIView):
             type: string
             required: true
             location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
         ...
         """
         response = XimagingRes()
@@ -1493,6 +1504,11 @@ class DatabaseNewAreaView(APIView):
             location: form
           - name: OffsetZ
             desc: 区域OffsetZ
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
             type: string
             required: true
             location: form
@@ -1606,13 +1622,23 @@ class DatabaseGetCacheAreaPose(APIView):
         ---
         desc: 获取所在区域和Pose
 
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
         ret:
           - name: areaName
             desc: 所在区域名称
             type: string
+            required: true
+            location: form
           - name: Pose
             desc: 所在区域Pose
             type: string
+            required: true
+            location: form
         ...
         """
         response = XimagingRes()
@@ -1634,6 +1660,89 @@ class DatabaseGetCacheAreaPose(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+# 2023.02.23 nyz add
+class DatabaseSaveCurrentWayPoint(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 保存当前路点信息 by：Area，Pose。 后台取得当前点位信息保存
+
+        input:
+          - name: areaName
+            desc: 区域名称
+            type: string
+            required: true
+            location: form
+          - name: Pose
+            desc: Pose
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            areaName = post_data.get("areaName")
+            pose = post_data.get("pose")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            fao.DatabaseSaveCurrentWayPoint(areaName, pose)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+# 2023.02.23 nyz add
+class DatabaseGetCurrentWayPoint(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取当前路点信息
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            data = fao.DatabaseGetCurrentWayPoint()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
 
 # endregion
 

@@ -3647,6 +3647,44 @@ class RobotDriver(object):
         """
         return self.__sql.fetch_one("SELECT Area, Pose FROM t_cache")
 
+    # 2023.02.23 nyz add
+    def SaveWayPoint(self, areaName, pose, position):
+        """
+            路点保存
+
+            :param areaName:区域名称
+            :param pose:pose
+            :param wayPoint:路点信息
+            :return 保存结果
+        """
+        self.__sql.commit("DELETE FROM t_waypoints WHERE Area = '%s' AND Pose = '%s'" % (areaName, pose))
+        self.__sql.commit("INSERT INTO t_waypoints SET Joints='%s', Pos='%s', "
+                          "Ori='%s', Location='%s', Area='%s', Pose='%s';"
+                          % (position['joint'], position['pos'], position['ori'], position['location'], areaName, pose))
+
+    # 2023.02.23 nyz add
+    def GetCurrentWayPoint(self):
+        """
+            路点转换
+
+            :return 当前路点信息
+        """
+        position = self.get_current_position()
+        # 返回的路点信息格式
+        value = {'joint': None, 'pose': None, 'location': None}
+        joints = position['joint']
+        pos = position['pos']
+        ori = position['ori']
+        # 6关节 弧度转角度
+        value["joint"] = [math.degrees(joint) for joint in joints]
+        # 4原数转欧拉角 (以矩阵为中介)
+        rotation_matrix = OrientationMethod.quaternion_matrix([ori[1], ori[2], ori[3], ori[0]])
+        euler = OrientationMethod.euler_from_matrix(rotation_matrix)
+        # 位置和欧拉角 打包成pose格式要求
+        value["pose"] = [pos[0], pos[1], pos[2], euler]
+        value["location"] = position['location']
+        return value
+
     # endregion
 
     ####################################################################################################################

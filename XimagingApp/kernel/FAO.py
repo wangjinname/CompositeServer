@@ -274,6 +274,15 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseGetCacheAreaPose(self, response=None, equip_status=None):
         return self.__driver.GetCacheAreaPose()
 
+    @_checking_equip_status
+    def DatabaseSaveCurrentWayPoint(self, areaName, pose, response=None, equip_status=None):
+        position = self.__driver.get_current_position()
+        return self.__driver.SaveWayPoint(areaName, pose, eval(position))
+
+    @_checking_equip_status
+    def DatabaseGetCurrentWayPoint(self, response=None, equip_status=None):
+        return self.__driver.GetCurrentWayPoint()
+
     # endregion
 
     ####################################################################################################################

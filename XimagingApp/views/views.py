@@ -1598,6 +1598,43 @@ class DatabaseGetWayPoints(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+# 2023.02.23 nyz add
+class DatabaseGetCacheAreaPose(APIView):
+    schema = CustomSchema()
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取所在区域和Pose
+
+        ret:
+          - name: areaName
+            desc: 所在区域名称
+            type: string
+          - name: Pose
+            desc: 所在区域Pose
+            type: string
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            data["AreaPose"] = fao.DatabaseGetCacheAreaPose()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
 # endregion
 
 

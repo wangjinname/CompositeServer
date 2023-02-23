@@ -3536,7 +3536,7 @@ class RobotDriver(object):
 
             :return 末端工具名称列
         """
-        return self.__sql.fetch_one("SELECT EOAT FROM t_areas GROUP BY EOAT")
+        return self.__sql.fetch_all("SELECT EOAT FROM t_areas GROUP BY EOAT")
 
     # 2023.02.15 nyz add
     def UpdateArea(self, editAreaEOAT, areaForward, areaNameList, areaOffsetZ):
@@ -3626,6 +3626,16 @@ class RobotDriver(object):
                 return value
         except ExecuteError as err:
             raise ExecuteError(err.message_code, err.message_text)
+
+    # 2023.02.23 nyz add
+    def GetCacheAreaPose(self):
+        """
+            路点检索
+
+            :param 无
+            :return t_cache表中记录的area和pose信息
+        """
+        return self.__sql.fetch_one("SELECT Area, Pose FROM t_cache")
 
     # endregion
 

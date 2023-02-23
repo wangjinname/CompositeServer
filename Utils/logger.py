@@ -7,7 +7,7 @@ from loguru import logger
 import resources
 
 
-FILENAME_FORMAT = '%Y-%m-%d_%H-%M-%S'
+FILENAME_FORMAT = '%Y-%m-%d'
 
 
 class LogSingleton(type):
@@ -29,10 +29,6 @@ class LoggerManager(object, metaclass=LogSingleton):
             sink=path,
             # 日志创建周期
             rotation='00:00',
-            # 保存
-            retention='1 year',
-            # 文件的压缩格式
-            compression='zip',
             # 编码格式
             encoding="utf-8",
             # 具有使日志记录调用非阻塞的优点
@@ -69,6 +65,16 @@ class Tail(object):
         except Exception as err:
             raise err
 
+    @staticmethod
+    def format(line):
+        """
+            格式化解析
+        """
+        timestamp, level, content = line.split(' | ')
+        anchor, message = content.split(' - ')
+        return {"timestamp": timestamp.strip(), "level": level.strip(),
+                "anchor": anchor.strip(), "message": message.strip()}
+
     def reload_tailed_file(self):
         """
             重载文件
@@ -80,7 +86,7 @@ class Tail(object):
             self.file_.seek(0, 1)
             return True
         except Exception as err:
-            return False
+            raise err
 
     def follow(self, s=0.1):
         """
@@ -90,6 +96,9 @@ class Tail(object):
             :return:
         """
         while True:
+            if not os.path.exists(self.tailed_file):
+                time.sleep(3)
+                continue
             _size = os.path.getsize(self.tailed_file)
             if _size < self.size:
                 while self.try_count < 10:
@@ -113,29 +122,38 @@ class Tail(object):
             elif not line.endswith("\n"):
                 self.file_.seed(curr_position)
             else:
-                for id in self.content.keys():
-                    self.content[id].append(self.format(str(line)))
+                for uid in self.content.keys():
+                    self.content[uid].append(self.format(str(line)))
 
-    def format(self, line):
+    def register(self, uid):
         """
-            格式化解析
+            注册用户
+
+            :param uid: 身份标识
+            :return:
         """
-        timestamp, level, content = line.split(' | ')
-        anchor, message = content.split(' - ')
-        return {"timestamp": timestamp.strip(), "level": level.strip(),
-                "anchor": anchor.strip(), "message": message.strip()}
+        self.content[uid] = list()
 
-    def register(self, id):
-        self.content[id] = list()
+    def unregister(self, uid):
+        """
+            注销用户
 
-    def unregister(self, id):
-        self.content[id].pop(id)
+            :param uid: 身份标识
+            :return:
+        """
+        self.content[uid].pop(uid)
 
-    def seek(self, id):
-        if id in self.content.keys():
-            if self.content[id]:
-                message = self.content[id][0]
-                self.content[id].pop(0)
+    def seek(self, uid):
+        """
+            检索当前日志
+
+            :param uid: 身份标识
+            :return:
+        """
+        if uid in self.content.keys():
+            if self.content[uid]:
+                message = self.content[uid][0]
+                self.content[uid].pop(0)
                 return message
             else:
                 return None

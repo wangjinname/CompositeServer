@@ -205,7 +205,7 @@ class Simulator(threading.Thread):
                 except BaseError as err:
                     time.sleep(2)
                 except Exception as err:
-                    logger.warning("GetCurrentPose failed with error: %s" % repr(err))
+                    # logger.warning("GetCurrentPose failed with error: %s" % repr(err))
                     time.sleep(2)
             time.sleep(0.1)
 

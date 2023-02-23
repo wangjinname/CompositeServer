@@ -152,7 +152,6 @@ class ProcessType(int, BaseEnum):
 
 # 机械臂运动类型枚举
 class MotionType(int, BaseEnum):
-    Stay = 0
     JMove = 1           # 下装移动工具先动、后机械臂关节空间运动
     LMove = 2           # 下装移动工具先动、后机械臂末端直线运动
     JMoveFirst = 3      # 机械臂关节空间运动，后下装移动工具运动
@@ -283,7 +282,6 @@ class PoseModelType(int, BaseEnum):
 
 # 暂存位板架点位计算类型枚举
 class LinkDirectionType(int, BaseEnum):
-    NONE = 0
     FORWARD = 1
     REVERSE = 2
 

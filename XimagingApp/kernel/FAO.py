@@ -154,7 +154,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     def BarcodeScanEx(self, source, target, scanner, barcode, error_target, vel=None, acc=None, consumable=None,
-                    response=None, equip_status=None):
+                      response=None, equip_status=None):
         result = self.__driver.barcode_scan_ex(source, target, scanner, barcode, error_target, vel, acc, consumable)
         return {"result": result}
 
@@ -175,16 +175,16 @@ class FAO(metaclass=FAOSingleton):
         self.__driver.action(action)
 
     @_checking_equip_status
-    def Rotation(self, type, response=None, equip_status=None):
-        self.__driver.rotation(type)
+    def Rotation(self, rotation_type, response=None, equip_status=None):
+        self.__driver.rotation(rotation_type)
 
     @_checking_equip_status
     def Teach(self, area, pose, response=None, equip_status=None):
         self.__driver.teach(area, pose)
 
     @_checking_equip_status
-    def TeachArray(self, area, type, poses, response=None, equip_status=None):
-        self.__driver.teach_array(area, type, poses)
+    def TeachArray(self, area, calc_type, poses, response=None, equip_status=None):
+        self.__driver.teach_array(area, calc_type, poses)
 
     @_checking_equip_status
     def GetCurrentPosition(self, response=None, equip_status=None):
@@ -331,8 +331,8 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.GripAction(action, grasp)
 
     @_checking_equip_status
-    def ScriptRotation(self, type, response=None, equip_status=None):
-        return self.__driver.Rotation(type)
+    def ScriptRotation(self, rotation_type, response=None, equip_status=None):
+        return self.__driver.Rotation(rotation_type)
 
     @_checking_equip_status
     def ScriptGetCurLocation(self, response=None, equip_status=None):

@@ -1,9 +1,6 @@
 import numbers
-import copy
 import re
 import math
-import time
-import random
 
 from .robot.aubo.controller import *
 from .vehicle.plc.controller import *
@@ -26,6 +23,7 @@ from Utils.error import *
 from Utils.defines import *
 from Utils.unit import *
 from Utils.logger import LoggerManager
+
 logger = LoggerManager().getLogger('driver')
 
 
@@ -38,6 +36,7 @@ def _initialized(func):
     """
         初始化检查修饰器
     """
+
     def _wrapped_func(*args, **kwargs):
         if len(args) < 1 or not isinstance(args[0], RobotDriver):
             error_message = 'Functions that use the handle parameter wrapper need "self" as the first statement'
@@ -49,6 +48,7 @@ def _initialized(func):
             raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
         ans = func(*args, **kwargs)
         return ans
+
     return _wrapped_func
 
 
@@ -58,24 +58,24 @@ class RobotDriver(object):
     """
     ####################################################################################################################
     # 区域定义
-    SAFE_AREA = "SAFE"                              # 全局安全位
-    ROTATION_AREA = "ROTATION"                      # 转板位名称
-    TEMPORARY_DEFAULT_AREA = "TEMPORARY_DEFAULT"    # 默认暂存位
-    SCRIPT_AREA = "SCRIPT"                          # 脚本工作区域名称
-    LINK_AREA = "LINK"                              # 捷径工作区域名称
+    SAFE_AREA = "SAFE"  # 全局安全位
+    ROTATION_AREA = "ROTATION"  # 转板位名称
+    TEMPORARY_DEFAULT_AREA = "TEMPORARY_DEFAULT"  # 默认暂存位
+    SCRIPT_AREA = "SCRIPT"  # 脚本工作区域名称
+    LINK_AREA = "LINK"  # 捷径工作区域名称
 
     # 基础动作定义
-    SAFE_POSE = "Base"                              # 全局安全位基础动作名
+    SAFE_POSE = "Base"  # 全局安全位基础动作名
 
     # 抓手
-    DEFAULT_EOAT = "DEFAULT"                        # 默认抓手名称
+    DEFAULT_EOAT = "DEFAULT"  # 默认抓手名称
 
     # 随动位置点
     FOLLOWING_LOCATION = "FOLLOWING"
 
     # 默认板位方向
-    DEFAULT_ROTATION_V = RotationType.Forward0      # 默认竖板方向
-    DEFAULT_ROTATION_H = RotationType.Forward90     # 默认横板方向
+    DEFAULT_ROTATION_V = RotationType.Forward0  # 默认竖板方向
+    DEFAULT_ROTATION_H = RotationType.Forward90  # 默认横板方向
 
     ####################################################################################################################
     # region 属性
@@ -179,54 +179,54 @@ class RobotDriver(object):
 
     ####################################################################################################################
     def __init__(self):
-        logger.info("Loading components.")
+        logger.info("Loading components")
 
         # 配置
-        logger.info("Loading configure loader handle.")
+        logger.info("Loading configure loader handle")
         self.__config_loader = ConfigureLoader("config.ini")
 
         # 数据库
-        logger.info("Loading mysql handle.")
+        logger.info("Loading mysql handle")
         self.__sql = Mysql()
 
         # 机械臂
-        logger.info("Loading AUBO robotics handle.")
+        logger.info("Loading AUBO robotics handle")
         self.__robot = Auboi5Robot()
         # 连接机器人
         if Auboi5Robot.initialize() != RobotErrorType.RobotError_SUCC:
-            raise ExecuteError(XIMAGING_ERROR_INIT, "Robot RSHD init failed.")
+            raise ExecuteError(XIMAGING_ERROR_INIT, "Robot RSHD init failed")
         self.__handle = self.__robot.create_context()
 
         # 下装移动工具
-        logger.info("Loading SEER robotics handle.")
+        logger.info("Loading SEER robotics handle")
         self.__seer = SEER()
-        logger.info("Loading PLC module handle.")
+        logger.info("Loading PLC module handle")
         self.__plc = PLC()
 
         # 抓手
-        logger.info("Loading DH robotics handle.")
+        logger.info("Loading DH robotics handle")
         self.__grip = DHRobotics485Controller()
 
         # 视觉定位
-        logger.info("Loading Apriltags Localization handle.")
+        logger.info("Loading Apriltags Localization handle")
         self.__realsense_localize = RealsenseLocalization()
         self.__daheng_localize = DahengLocalization()
 
         # 转板机构
-        logger.info("Loading rotary handle.")
+        logger.info("Loading rotary handle")
         self.__rotary = Peripheral(self)
 
         # 外围设备
-        logger.info("Loading peripherals handle.")
+        logger.info("Loading peripherals handle")
         self.__peripherals = dict()
 
         # 扫码枪
-        logger.info("Loading scanner handle.")
+        logger.info("Loading scanner handle")
         self.__scanner = ScanCode()
 
         # region 配置文件加载
-        logger.info("Loading configure.")
-        logger.info("Loading base configure.")
+        logger.info("Loading configure")
+        logger.info("Loading base configure")
         # 基础配置
         self.__base_mode = int(self.__config_loader.get_config("Base", "mode"))
         self.__base_name = self.__config_loader.get_config("Base", "name")
@@ -239,7 +239,7 @@ class RobotDriver(object):
         self.__base_db = self.__config_loader.get_config("Base", "db")
         self.__base_charset = self.__config_loader.get_config("Base", "charset")
 
-        logger.info("Loading robot configure.")
+        logger.info("Loading robot configure")
         # 上装机器人配置
         self.__robot_model = self.__config_loader.get_config("ROBOT", "model")
         self.__robot_ip = self.__config_loader.get_config("ROBOT", "ip")
@@ -255,14 +255,14 @@ class RobotDriver(object):
         self.__lvel = float(self.__config_loader.get_config("ROBOT", "lvel"))
         self.__lacc = float(self.__config_loader.get_config("ROBOT", "lacc"))
 
-        logger.info("Loading Camera configure.")
+        logger.info("Loading Camera configure")
         # 摄像头配置
         self.__camera_enable = int(self.__config_loader.get_config("CAMERA", "enable"))
         self.__camera_model = self.__config_loader.get_config("CAMERA", "model")
         if self.__camera_model == "Daheng":
             self.__ranging_address = eval(self.__config_loader.get_config("CAMERA", "ranging_address"))
 
-        logger.info("Loading EOAT configure.")
+        logger.info("Loading EOAT configure")
         # 末端工具配置
         self.__grip_enable = int(self.__config_loader.get_config("GRIP", "enable"))
         self.__grip_model = self.__config_loader.get_config("GRIP", "model")
@@ -273,7 +273,7 @@ class RobotDriver(object):
             self.__grip_force = int(self.__config_loader.get_config("GRIP", "force"))
             self.__grip_position = eval(self.__config_loader.get_config("GRIP", "position"))
 
-        logger.info("Loading vehicle configure.")
+        logger.info("Loading vehicle configure")
         # 下装移动工具
         self.__vehicle_enable = int(self.__config_loader.get_config("VEHICLE", "enable"))
         self.__vehicle_model = self.__config_loader.get_config("VEHICLE", "model")
@@ -282,7 +282,7 @@ class RobotDriver(object):
         self.__vehicle_vel = float(self.__config_loader.get_config("VEHICLE", "vel"))
         self.__vehicle_acc = float(self.__config_loader.get_config("VEHICLE", "acc"))
 
-        logger.info("Loading rotary configure.")
+        logger.info("Loading rotary configure")
         # 转板位
         self.__rotary_enable = int(self.__config_loader.get_config("ROTARY", "enable"))
         self.__rotary_model = self.__config_loader.get_config("ROTARY", "model")
@@ -307,15 +307,15 @@ class RobotDriver(object):
             self.__rotary_timeout = int(self.__config_loader.get_config("ROTARY", "timeout"))
             self.__rotary_map = eval(self.__config_loader.get_config("ROTARY", "map"))
         else:
-            raise ExecuteError(XIMAGING_ERROR_INIT, "Unrecognized rotary model.",
+            raise ExecuteError(XIMAGING_ERROR_INIT, "Unrecognized rotary model",
                                TS_ABORT, EQUIP_STATUS_CRITICAL)
 
-        logger.info("Loading peripherals configure.")
+        logger.info("Loading peripherals configure")
         # 外围设备
         self.__peripheral_interface = eval(self.__config_loader.get_config("PERIPHERALS", "interfaces"))
         self.__peripheral_group = eval(self.__config_loader.get_config("PERIPHERALS", "group"))
 
-        logger.info("Loading scanner configure.")
+        logger.info("Loading scanner configure")
         # 扫码器
         self.__scanner_enable = int(self.__config_loader.get_config("SCANNER", "enable"))
         self.__scanner_standalone = int(self.__config_loader.get_config("SCANNER", "standalone"))
@@ -327,7 +327,7 @@ class RobotDriver(object):
         # endregion
 
         # 相关状态
-        logger.info("Initializing records and status flag.")
+        logger.info("Initializing records and status flag")
         self.__is_robot_connected = False
         self.__is_robot_startup = False
         self.__is_vehicle_connected = False
@@ -341,7 +341,7 @@ class RobotDriver(object):
         # 数据记录
         self.__area_rotation_records = dict()
 
-        logger.info("Starting Monitor.")
+        logger.info("Starting Monitor")
         # 设备监控
         self.__status_listener = StatusListener(self)
         self.__status_listener.start_monitor()
@@ -362,11 +362,11 @@ class RobotDriver(object):
         if self.__is_initialized == NO_INITIALIZED or forced:
             self.__is_initialized = INITIALIZING
             try:
-                logger.info("Start to loading...")
+                logger.info("Start to loading..")
                 # 数据初始化
                 self.__area_rotation_records.clear()
 
-                logger.info("Loading mysql database.")
+                logger.info("Loading mysql database")
                 # 连接数据库
                 self.__sql.initialize(host=self.__base_host,
                                       port=self.__base_port,
@@ -377,35 +377,35 @@ class RobotDriver(object):
 
                 # 仿真模式
                 if self.__base_mode == Mode.OFFLINE.value:
-                    logger.info("Initializing in OFFLINE mode.")
+                    logger.info("Initializing in OFFLINE mode")
                     self.__is_vehicle_connected = True
                     self.__is_robot_connected = True
                 else:
-                    logger.info("Initializing in ONLINE mode.")
+                    logger.info("Initializing in ONLINE mode")
                     # 连接循环
 
                     if self.__vehicle_enable:
                         if not self.__is_vehicle_connected:
                             # 连接仙工AGV
                             if self.__vehicle_model == "SEER":
-                                logger.info("Initializing SEER.")
+                                logger.info("Initializing SEER")
                                 try:
                                     self.__seer.initialize(self.__vehicle_address["ip"])
                                     logger.info("Connect SEER with address: %s" % str(self.__vehicle_address))
                                     self.__is_vehicle_connected = True
                                 except CommError as err:
-                                    logger.info("Connect SEER %s failed with error: %s."
+                                    logger.info("Connect SEER %s failed with error: %s"
                                                 % (self.__vehicle_address["ip"], err.message))
                                     raise err
                             # 连接PLC导轨
                             else:
-                                logger.info("Initializing PLC Module.")
+                                logger.info("Initializing PLC Module")
                                 try:
                                     self.__plc.initialize(self.__vehicle_address["ip"], self.__vehicle_address["port"])
                                     logger.info("Connect PLC Module with address: %s" % str(self.__vehicle_address))
                                     self.__is_vehicle_connected = True
                                 except PLCError as err:
-                                    logger.info("Connect PLC %s:%s failed with error: %s."
+                                    logger.info("Connect PLC %s:%s failed with error: %s"
                                                 % (self.__vehicle_address["ip"], str(self.__vehicle_address["port"]),
                                                    str(err)))
                                     raise err
@@ -418,8 +418,8 @@ class RobotDriver(object):
                             if self.__vehicle_model == "SEER":
                                 # 等待急停打开
                                 if self.__seer.GetEmergency():
-                                    logger.info("Wait for SEER emergency stop reset.")
-                                    raise ExecuteError(XIMAGING_ERROR_INIT, "Wait for SEER emergency stop reset.")
+                                    logger.info("Wait for SEER emergency stop reset")
+                                    raise ExecuteError(XIMAGING_ERROR_INIT, "Wait for SEER emergency stop reset")
                             # PLC前期准备
                             else:
                                 # 等待远程开机
@@ -432,7 +432,7 @@ class RobotDriver(object):
 
                                         if not power_on_status:
                                             self.__plc.remote_power_on()
-                                            logger.info("Wait for power on.")
+                                            logger.info("Wait for power on")
                                             time.sleep(55)
                                             continue
                                         else:
@@ -440,25 +440,25 @@ class RobotDriver(object):
                                     except Exception as err:
                                         logger.info(err)
                                         raise ExecuteError(XIMAGING_ERROR_INIT,
-                                                           "Wait for power on failed with error: %s." % repr(err))
+                                                           "Wait for power on failed with error: %s" % repr(err))
 
                                 # 等待急停打开
                                 status = self.__plc.read_emergency_stop()
                                 if status is not None and status:
-                                    logger.info("Wait for PLC Module emergency stop reset.")
-                                    raise ExecuteError(XIMAGING_ERROR_INIT, "Wait for PLC Module emergency stop reset.")
+                                    logger.info("Wait for PLC Module emergency stop reset")
+                                    raise ExecuteError(XIMAGING_ERROR_INIT, "Wait for PLC Module emergency stop reset")
 
                             # 加载下装移动设备
                             self.load_vehicle()
 
                         try:
                             if not self.__robot.connected:
-                                logger.info("Connecting Robot.")
+                                logger.info("Connecting Robot")
                                 result = self.__robot.connect(self.__robot_ip, self.__robot_port)
                                 if result != RobotErrorType.RobotError_SUCC:
-                                    logger.info("Connect Robot%s:%s failed."
+                                    logger.info("Connect Robot%s:%s failed"
                                                 % (self.__robot_ip, str(self.__robot_port)))
-                                    raise ExecuteError(XIMAGING_ERROR_INIT, "Connect Robot%s:%s failed."
+                                    raise ExecuteError(XIMAGING_ERROR_INIT, "Connect Robot%s:%s failed"
                                                        % (self.__robot_ip, str(self.__robot_port)))
                                 else:
                                     # 设置状态回调
@@ -469,11 +469,11 @@ class RobotDriver(object):
                             # 初始化成功
                             self.__is_robot_connected = True
                         except RobotError as err:
-                            logger.info("Connect Robot%s:%s failed with error: %s."
+                            logger.info("Connect Robot%s:%s failed with error: %s"
                                         % (self.__robot_ip, str(self.__robot_port), str(err)))
                             # 清理机械臂加载错误
                             self.__robot.reset_event()
-                            raise ExecuteError(XIMAGING_ERROR_INIT, "Connect Robot%s:%s failed with error: %s."
+                            raise ExecuteError(XIMAGING_ERROR_INIT, "Connect Robot%s:%s failed with error: %s"
                                                % (self.__robot_ip, str(self.__robot_port), str(err)))
 
                     # 加载抓手
@@ -493,23 +493,23 @@ class RobotDriver(object):
 
                 if homed:
                     # 到初始位
-                    logger.info("Go to SAFE area.")
+                    logger.info("Go to SAFE area")
                     safe_area_data = self.__sql.fetch_one("SELECT * FROM t_areas WHERE AreaName='%s'" % self.SAFE_AREA)
                     if safe_area_data is not None:
                         self.__exec_process(self.SAFE_AREA, ProcessType.Safe)
-                        logger.info("Go to SAFE area successfully.")
+                        logger.info("Go to SAFE area successfully")
                     else:
-                        logger.info("Unable to find SAFE Area.")
+                        logger.info("Unable to find SAFE Area")
             except BaseError as err:
                 self.__is_initialized = NO_INITIALIZED
                 raise err
             except Exception as err:
                 self.__is_initialized = NO_INITIALIZED
-                logger.error("Unknown error: %s." % repr(err))
-                raise ExecuteError(XIMAGING_ERROR_INIT, "Unknown error: %s." % repr(err))
+                logger.error("Unknown error: %s" % repr(err))
+                raise ExecuteError(XIMAGING_ERROR_INIT, "Unknown error: %s" % repr(err))
             else:
                 self.__is_initialized = INITIALIZED
-                logger.info("Succeed to initialization.")
+                logger.info("Succeed to initialization")
 
     def finalize(self):
         """
@@ -553,7 +553,7 @@ class RobotDriver(object):
         """
         logger.info("robot_startup: %s" % self.__is_robot_startup)
         if not self.__is_robot_startup:
-            logger.info("Loading Robot.")
+            logger.info("Loading Robot")
             # 上电
             tool_dynamics = RobotDefaultParameters.tool_dynamics
             tool_dynamics["payload"] = self.__robot_payload
@@ -567,7 +567,7 @@ class RobotDriver(object):
             # 初始化全局配置文件
             self.__robot.init_profile()
             self.__is_robot_startup = True
-            logger.info("Robot Startup.")
+            logger.info("Robot Startup")
 
     def unload_robot(self):
         """
@@ -580,7 +580,7 @@ class RobotDriver(object):
                 self.__robot.disconnect()
                 self.__is_robot_connected = False
         except Exception as err:
-            logger.info("Disconnect Robot failed with error: %s." % str(err))
+            logger.info("Disconnect Robot failed with error: %s" % str(err))
 
     def load_vehicle(self):
         """
@@ -590,11 +590,11 @@ class RobotDriver(object):
         """
         # 清除定位信息
         if not self.__is_vehicle_startup:
-            logger.info("Loading Vehicle.")
+            logger.info("Loading Vehicle")
             # 清除当前定位信息
             self.__clear_cur_location_offset()
             self.__is_vehicle_startup = True
-            logger.info("Vehicle Startup.")
+            logger.info("Vehicle Startup")
 
     def unload_vehicle(self):
         """
@@ -611,7 +611,7 @@ class RobotDriver(object):
                         self.__plc.finalize()
                 self.__is_vehicle_connected = False
         except Exception as err:
-            logger.info("Disconnect vehicle failed with error: %s." % str(err))
+            logger.info("Disconnect vehicle failed with error: %s" % str(err))
 
     def load_grip(self):
         """
@@ -620,17 +620,17 @@ class RobotDriver(object):
             :return:
         """
         try:
-            logger.info("Loading EOAT.")
+            logger.info("Loading EOAT")
             if self.__grip_enable:
                 if self.__grip_model == "DH485":
                     self.__grip.initialize(self.__grip_port, self.__grip_baudrate, self.__grip_timeout)
                     self.__grip.init_gripper()
                     self.__grip.set_force(self.__grip_force)
                     self.__set_grip(GripStatus.Empty)
-            logger.info("EOAT startup successfully.")
+            logger.info("EOAT startup successfully")
         except Exception as err:
-            logger.error("EOAT startup error: %s." % repr(err))
-            raise ExecuteError(XIMAGING_ERROR_INIT, "EOAT startup error: %s." % repr(err))
+            logger.error("EOAT startup error: %s" % repr(err))
+            raise ExecuteError(XIMAGING_ERROR_INIT, "EOAT startup error: %s" % repr(err))
 
     def unload_grip(self):
         """
@@ -649,7 +649,7 @@ class RobotDriver(object):
             :return:
         """
         try:
-            logger.info("Loading Rotary.")
+            logger.info("Loading Rotary")
             if self.__rotary_enable:
                 if self.__rotary_model == "Self-ModbusRTU":
                     self.__rotary.initialize(self.__rotary_model,
@@ -666,10 +666,10 @@ class RobotDriver(object):
                     self.__rotary.wait_homing(int(self.__rotary_map["HomeDone"]))
                 self.__set_rotation(RotationType.Home)
                 self.__rotation(RotationType.Forward0)
-            logger.info("Rotary startup successfully.")
+            logger.info("Rotary startup successfully")
         except Exception as err:
-            logger.error("Rotary startup error: %s." % repr(err))
-            raise ExecuteError(XIMAGING_ERROR_INIT, "Rotary startup error: %s." % repr(err))
+            logger.error("Rotary startup error: %s" % repr(err))
+            raise ExecuteError(XIMAGING_ERROR_INIT, "Rotary startup error: %s" % repr(err))
 
     def unload_rotary(self):
         """
@@ -687,7 +687,7 @@ class RobotDriver(object):
             :return:
         """
         try:
-            logger.info("Loading Peripherals.")
+            logger.info("Loading Peripherals")
             for name in self.__peripheral_interface.keys():
                 enable = self.__peripheral_interface[name]["enable"]
                 model = self.__peripheral_interface[name]["model"]
@@ -709,11 +709,11 @@ class RobotDriver(object):
                         else:
                             interface.home(self.__peripheral_group[peripheral]["lock_id"])
                 else:
-                    raise ExecuteError(XIMAGING_ERROR_INIT, "Unrecognized peripheral device.")
-            logger.info("Peripherals startup successfully.")
+                    raise ExecuteError(XIMAGING_ERROR_INIT, "Unrecognized peripheral device")
+            logger.info("Peripherals startup successfully")
         except Exception as err:
-            logger.error("Peripherals startup error: %s." % repr(err))
-            raise ExecuteError(XIMAGING_ERROR_INIT, "Peripherals startup error: %s." % repr(err))
+            logger.error("Peripherals startup error: %s" % repr(err))
+            raise ExecuteError(XIMAGING_ERROR_INIT, "Peripherals startup error: %s" % repr(err))
 
     def unload_peripherals(self):
         """
@@ -731,15 +731,15 @@ class RobotDriver(object):
             :return:
         """
         try:
-            logger.info("Loading Scanner.")
+            logger.info("Loading Scanner")
             if self.__scanner_enable:
                 self.__scanner.initialize(self.__scanner_port,
                                           self.__scanner_baudrate,
                                           self.__scanner_timeout)
-            logger.info("Scanner startup successfully.")
+            logger.info("Scanner startup successfully")
         except Exception as err:
-            logger.error("Scanner startup error: %s." % repr(err))
-            raise ExecuteError(XIMAGING_ERROR_INIT, "Scanner startup error: %s." % repr(err))
+            logger.error("Scanner startup error: %s" % repr(err))
+            raise ExecuteError(XIMAGING_ERROR_INIT, "Scanner startup error: %s" % repr(err))
 
     def unload_scanner(self):
         """
@@ -757,17 +757,17 @@ class RobotDriver(object):
             :return:
         """
         try:
-            logger.info("Loading Apriltags Localization.")
+            logger.info("Loading Apriltags Localization")
             if self.__camera_model == "Realsense":
                 if not self.__realsense_localize.is_connected:
                     self.__realsense_localize.initialize(self.__camera_enable, self.__sql)
             if self.__camera_model == "Daheng":
                 if not self.__daheng_localize.is_connected:
                     self.__daheng_localize.initialize(self.__camera_enable, self.__ranging_address, self.__sql)
-            logger.info("Apriltags Localization startup successfully.")
+            logger.info("Apriltags Localization startup successfully")
         except Exception as err:
-            logger.error("Apriltags Localization startup error: %s." % repr(err))
-            raise ExecuteError(XIMAGING_ERROR_INIT, "Apriltags Localization startup error: %s." % repr(err))
+            logger.error("Apriltags Localization startup error: %s" % repr(err))
+            raise ExecuteError(XIMAGING_ERROR_INIT, "Apriltags Localization startup error: %s" % repr(err))
 
     def unload_localize(self):
         """
@@ -789,7 +789,7 @@ class RobotDriver(object):
 
             :return:
         """
-        logger.info("Robot returning to safe area.")
+        logger.info("Robot returning to safe area")
         while True:
             self.__loop_check(inited=False)
 
@@ -801,7 +801,7 @@ class RobotDriver(object):
                                         vel=None, acc=None, consumable=None, vehicle=False)
             else:
                 break
-        logger.info("Robot return to safe area successfully.")
+        logger.info("Robot return to safe area successfully")
 
     def __vehicle_home(self):
         """
@@ -809,18 +809,18 @@ class RobotDriver(object):
 
             :return:
         """
-        logger.info("Vehicle homing.")
+        logger.info("Vehicle homing")
         if self.__base_mode != Mode.OFFLINE.value and self.__vehicle_enable:
             if self.__vehicle_model == "SEER":
-                logger.info("Vehicle Reloc.")
+                logger.info("Vehicle Reloc")
                 # 判断控制权
                 need_to_reloc = False
                 cur_lock = self.__seer.GetCurLock()
                 if not cur_lock["locked"]:
                     need_to_reloc = True
-                    logger.info("Vehicle unlocked.")
+                    logger.info("Vehicle unlocked")
                 else:
-                    logger.info("Vehicle current lock, nick_name: %s, ip: %s, port: %s, type: %s."
+                    logger.info("Vehicle current lock, nick_name: %s, ip: %s, port: %s, type: %s"
                                 % (cur_lock["nick_name"], cur_lock["ip"],
                                    str(cur_lock["port"]), str(cur_lock["type"])))
                     if cur_lock["type"] == CURRENT_LOCK_RDS_CORE:
@@ -829,15 +829,15 @@ class RobotDriver(object):
                         need_to_reloc = True
 
                 if need_to_reloc:
-                    logger.info("Vehicle need to relocate.")
+                    logger.info("Vehicle need to relocate")
                     waypoint_data = self.__sql.fetch_one("SELECT * FROM t_waypoints "
                                                          "WHERE Area='%s' AND Pose='%s'"
                                                          % (self.SAFE_AREA, self.SAFE_POSE))
                     if waypoint_data is None:
-                        raise ExecuteError(XIMAGING_ERROR_INIT, "Can not find waypoint Base in SAFE.")
+                        raise ExecuteError(XIMAGING_ERROR_INIT, "Can not find waypoint Base in SAFE")
                     # 上电位进行重定位
                     if self.__seer.GetReloc() != RELOC_STATUS_SUCCESS:
-                        logger.info("Vehicle is relocating.")
+                        logger.info("Vehicle is relocating")
                         location = str(waypoint_data["Location"])
                         stations = self.__seer.GetStations()
                         station = None
@@ -845,12 +845,12 @@ class RobotDriver(object):
                             if s["id"] == location:
                                 station = s
                         if station is None:
-                            raise ExecuteError(XIMAGING_ERROR_INIT, "Can not find relocating station.")
+                            raise ExecuteError(XIMAGING_ERROR_INIT, "Can not find relocating station")
                         else:
                             self.__seer.Reloc(x=station["x"], y=station["y"], angle=station["r"])
                             # 清除当前定位信息
                             self.__clear_cur_location_offset()
-                    logger.info("Vehicle is relocated.")
+                    logger.info("Vehicle is relocated")
             else:
                 # if self.__plc.read_emergency_stop() != PLCServerStatus.EMERGENCY_STOP:
                 #     if not self.__plc.read_driver_ready():
@@ -862,7 +862,7 @@ class RobotDriver(object):
                 self.__plc.servo_zero()
         else:
             time.sleep(1)
-        logger.info("Vehicle homing successfully.")
+        logger.info("Vehicle homing successfully")
 
     ####################################################################################################################
     # region 设备接口
@@ -964,11 +964,11 @@ class RobotDriver(object):
         # 获取所有RealName
         real_areas = list(set(real_areas))
         if area not in real_areas:
-            raise AssertError(XIMAGING_ERROR_ASSERT, "Unrecognized real area.")
+            raise AssertError(XIMAGING_ERROR_ASSERT, "Unrecognized real area")
         # 切
         area_div = re.search(r'_R\d+C\d+D\d+\Z', area_name)
         if not area_div:
-            raise AssertError(XIMAGING_ERROR_ASSERT, "Area %s is not support." % area)
+            raise AssertError(XIMAGING_ERROR_ASSERT, "Area %s is not support" % area)
         # 分割
         area_row = int(re.search(r'R\d+', area_div.group()).group().replace("R", ""))
         area_col = int(re.search(r'C\d+', area_div.group()).group().replace("C", ""))
@@ -991,39 +991,6 @@ class RobotDriver(object):
             raise AssertError(XIMAGING_ERROR_INIT, "Vehicle is not connected")
         if self.__is_estop:
             raise AssertError(XIMAGING_ERROR_ESTOP, "Emergency stop, wait for startup")
-
-    def __motion_input_check(self, vel, acc):
-        """
-            运动参数输入检查
-
-            :param vel: 速度输入
-            :param acc: 加速度输入
-            :return:
-        """
-        if vel is not None:
-            if isinstance(vel, numbers.Number):
-                vel = {"global": vel}
-            if not isinstance(vel, dict):
-                raise ParamError(XIMAGING_ERROR_PARAMS, "'vel' must be type of dict or number")
-        if acc is not None:
-            if isinstance(acc, numbers.Number):
-                acc = {"global": acc}
-            if not isinstance(acc, dict):
-                raise ParamError(XIMAGING_ERROR_PARAMS, "'acc' must be type of dict or number")
-        return vel, acc
-
-    def __consumable_check(self, consumable):
-        """
-            耗材类型参数输入检查
-
-            :param consumable: 耗材类型输入
-            :return:
-        """
-        if isinstance(consumable, str):
-            consumable = consumable.strip()
-            if not consumable:
-                consumable = None
-        return consumable
 
     def __is_link(self):
         """
@@ -1095,13 +1062,14 @@ class RobotDriver(object):
                 waypoint_data = self.__sql.fetch_all(
                     "SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (key_area, pose))
                 if waypoint_data is None:
-                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find waypoint %s in %s." % (pose, key_area))
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find waypoint %s in %s" % (pose, key_area))
                 waypoint = waypoint_data[0]
                 key_waypoints[key_area] = waypoint
             key_poses[pose] = key_waypoints
         return key_poses
 
-    def __calc_quaternions(self, source, target, percent):
+    @staticmethod
+    def __calc_quaternions(source, target, percent):
         """
             计算四元数平均分割
 
@@ -1118,8 +1086,6 @@ class RobotDriver(object):
             for i in range(len(source)):
                 target[i] = -target[i]
             cosa = -cosa
-        k0 = 0.0
-        k1 = 0.0
         if cosa > 0.9995:
             k0 = 1 - percent
             k1 = percent
@@ -1131,30 +1097,65 @@ class RobotDriver(object):
         for i in range(len(source)):
             calc[i] = source[i] * k0 + target[i] * k1
         return calc
+
+    @staticmethod
+    def __motion_input_check(vel, acc):
+        """
+            运动参数输入检查
+
+            :param vel: 速度输入
+            :param acc: 加速度输入
+            :return:
+        """
+        if vel is not None:
+            if isinstance(vel, numbers.Number):
+                vel = {"global": vel}
+            if not isinstance(vel, dict):
+                raise ParamError(XIMAGING_ERROR_PARAMS, "'vel' must be type of dict or number")
+        if acc is not None:
+            if isinstance(acc, numbers.Number):
+                acc = {"global": acc}
+            if not isinstance(acc, dict):
+                raise ParamError(XIMAGING_ERROR_PARAMS, "'acc' must be type of dict or number")
+        return vel, acc
+
+    @staticmethod
+    def __consumable_check(consumable):
+        """
+            耗材类型参数输入检查
+
+            :param consumable: 耗材类型输入
+            :return:
+        """
+        if isinstance(consumable, str):
+            consumable = consumable.strip()
+            if not consumable:
+                consumable = None
+        return consumable
     # endregion
 
     ####################################################################################################################
     # region 获取数据
-    def __get_areas(self, type, eoat=None):
+    def __get_areas(self, area_type, eoat=None):
         """
             获取符合条件的区域信息
 
-            :param type: 区域类型
+            :param area_type: 区域类型
             :param eoat: 末端工具名称
             :return:
         """
-        if isinstance(type, list):
-            sql = "|".join(AreaType.check(t).name for t in type)
+        if isinstance(area_type, list):
+            sql = "|".join(AreaType.check(t).name for t in area_type)
             sql = "WHERE Type REGEXP '(^|,)(%s)(,|$)'" % sql
         else:
-            sql = "WHERE Type='%s'" % AreaType.check(type).name
+            sql = "WHERE Type='%s'" % AreaType.check(area_type).name
 
         if eoat is not None:
             if isinstance(eoat, list):
                 sql_eoat = "|".join(str(t) for t in eoat)
                 sql_eoat = "AND EOAT REGEXP '(^|,)(%s)(,|$)'" % sql_eoat
             else:
-                sql_eoat = "AND EOAT='%s'" % AreaType.check(type).name
+                sql_eoat = "AND EOAT='%s'" % AreaType.check(area_type).name
             sql += sql_eoat
         areas = dict()
         area_data = self.__sql.fetch_all("SELECT * FROM t_areas %s" % sql)
@@ -1203,8 +1204,8 @@ class RobotDriver(object):
             for area in areas:
                 if location_data["Area"] == area["AreaName"]:
                     return location_data["Area"]
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to find area %s matching location %s"
-                            % (location_data["Area"], location))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE,
+                               "Unable to find area %s matching location %s" % (location_data["Area"], location))
 
     def __get_location_value(self):
         """
@@ -1347,7 +1348,7 @@ class RobotDriver(object):
             :return:
         """
         # 检查验证
-        self.__link_check()         # 捷径区域检查，不在捷径区域才可执行
+        self.__link_check()  # 捷径区域检查，不在捷径区域才可执行
         self.__grip_status_check()  # 抓手状态检查，抓着物体时无法执行
         vel, acc = self.__motion_input_check(vel, acc)
         consumable = self.__consumable_check(consumable)
@@ -1365,8 +1366,8 @@ class RobotDriver(object):
             :return:
         """
         # 检查验证
-        self.__link_check()                     # 捷径区域检查，不在捷径区域才可执行
-        target = self.__area_check(target)      # 动作区域检查
+        self.__link_check()  # 捷径区域检查，不在捷径区域才可执行
+        target = self.__area_check(target)  # 动作区域检查
         vel, acc = self.__motion_input_check(vel, acc)
         consumable = self.__consumable_check(consumable)
         # 检查当前是否在安全位置
@@ -1384,7 +1385,7 @@ class RobotDriver(object):
             :return:
         """
         # 状态检查
-        self.__link_check()         # 捷径区域检查，不在捷径区域才可执行
+        self.__link_check()  # 捷径区域检查，不在捷径区域才可执行
         self.__grip_status_check()  # 抓手状态检查，不在抓取物体状态才可执行
         while True:
             # 循环检查
@@ -1421,16 +1422,16 @@ class RobotDriver(object):
         # source、target参数检查
         source = self.__area_check(source, [SpecialArea.ROTATION.name])  # 动作区域检查
         target = self.__area_check(target, [SpecialArea.ROTATION.name])  # 动作区域检查
-        if source == target: # 特殊情况检查
-            raise ExecuteError(XIMAGING_ERROR_PARAMS, "Can not transfer object to same area.")
-        vel, acc = self.__motion_input_check(vel, acc)      # 速度、加速度参数格式化
-        consumable = self.__consumable_check(consumable)    # 耗材类型检查
+        if source == target:  # 特殊情况检查
+            raise ExecuteError(XIMAGING_ERROR_PARAMS, "Can not transfer object to same area")
+        vel, acc = self.__motion_input_check(vel, acc)  # 速度、加速度参数格式化
+        consumable = self.__consumable_check(consumable)  # 耗材类型检查
         # wait参数检查
         if not isinstance(wait, int):
             raise ParamError(XIMAGING_ERROR_PARAMS, "'wait' must be type of int")
         # endregion
 
-        self.__link_check()         # 检查捷径状态，在捷径流程中无法安全回位，衔接后续流程
+        self.__link_check()  # 检查捷径状态，在捷径流程中无法安全回位，衔接后续流程
         self.__grip_status_check()  # 抓手状态检查，不在抓取物体状态才可执行
 
         origin = self.__get_area_rotation(source)
@@ -1444,7 +1445,7 @@ class RobotDriver(object):
                 and self.__get_rotation() != rotation and rotation != RotationType.Adapting:
             self.__action(ActionType.Rotation, rotation=rotation)
 
-        to_source = False   # 是否到达source标志位
+        to_source = False  # 是否到达source标志位
         link = None
         link_direction_type = LinkDirectionType.NONE
         next_process_type = ProcessType.Safe
@@ -1479,7 +1480,7 @@ class RobotDriver(object):
                     if self.__is_link():
                         if origin != rotation and rotation != RotationType.Adapting:
                             # 当前动作到旋转板位工作区域是否有捷径
-                            link, link_direction_type = self.__get_link(SpecialArea.ROTATION.name) # 获取当前关联的捷径路线
+                            link, link_direction_type = self.__get_link(SpecialArea.ROTATION.name)  # 获取当前关联的捷径路线
                             # 有捷径
                             if link is not None:
                                 # 执行结束，到达初始工作区域
@@ -1572,15 +1573,15 @@ class RobotDriver(object):
             :return:
         """
         # 检查验证
-        target = self.__area_check(target, [SpecialArea.BARCODE_SCANNER.name]) # 动作区域检查
-        vel, acc = self.__motion_input_check(vel, acc)          # 速度、加速度参数格式化
-        consumable = self.__consumable_check(consumable)        # 耗材类型检查
-        target_process_type = ProcessType.check(process_type)   # 流程类型检查
+        target = self.__area_check(target, [SpecialArea.BARCODE_SCANNER.name])  # 动作区域检查
+        vel, acc = self.__motion_input_check(vel, acc)  # 速度、加速度参数格式化
+        consumable = self.__consumable_check(consumable)  # 耗材类型检查
+        target_process_type = ProcessType.check(process_type)  # 流程类型检查
         # wait参数检查
         if not isinstance(wait, int):
             raise ParamError(XIMAGING_ERROR_PARAMS, "'wait' must be type of int")
 
-        rotation = self.__get_area_rotation(target)             # 获取目标区域板位方向
+        rotation = self.__get_area_rotation(target)  # 获取目标区域板位方向
         if target_process_type == ProcessType.Pick:
             self.__grip_status_check()  # 抓手状态检查，不在抓取物体状态才可执行
             # 抓取目标板位为旋转板位，则旋转板位方向为当前板位方向
@@ -1599,7 +1600,7 @@ class RobotDriver(object):
                 process_data = self.__sql.fetch_all(
                     "SELECT * FROM t_process WHERE Area='%s' AND ProcessType='%s'" % (target, ProcessType.Work.name))
                 if process_data is None:
-                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find Work process in %s." % target)
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find Work process in %s" % target)
                 # 判断流程内是否有扫码动作，用于扫码返回
                 for index in range(len(process_data)):
                     if process_data[index]["Action"] == ActionType.Scan.name:
@@ -1792,7 +1793,7 @@ class RobotDriver(object):
             :return:
         """
         # 检查验证
-        vel, acc = self.__motion_input_check(vel, acc)          # 速度、加速度参数格式化
+        vel, acc = self.__motion_input_check(vel, acc)  # 速度、加速度参数格式化
         # 非安全位无法切换工具
         if not self.__get_switch():
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to switch EOAT in non switchable pose")
@@ -1953,12 +1954,12 @@ class RobotDriver(object):
                           % (value['joint'], value['pos'], value['ori'], value['location'], area, pose))
 
     @_initialized
-    def teach_array(self, area, type, poses):
+    def teach_array(self, area, calc_type, poses):
         """
             示教机器人序列动作
 
             :param area: 示教的目标工作区域（序列表示RealName字段）
-            :param type: 序列计算类型
+            :param calc_type: 序列计算类型
             :param poses: 示教的目标动作
             :return:
         """
@@ -1968,9 +1969,9 @@ class RobotDriver(object):
         if isinstance(poses, str):
             poses = eval(poses)
         if not isinstance(poses, list):
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unrecognized poses type.")
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unrecognized poses type")
         # 检查计算类型
-        _type = CalcType.check(type)
+        _type = CalcType.check(calc_type)
         # 无深度板架
         if _type == CalcType.NO_DEEP_HOTEL:
             # 多列多行
@@ -2046,7 +2047,7 @@ class RobotDriver(object):
                             elif row >= area_row / 2 and col >= area_col / 2:
                                 preview = eval(way_point4["Joints"])
                             calc_waypoint = self.__robot.inverse_kin(tuple(preview), tuple(pos), tuple(ori))
-                            calc_area = "%s_R%dC%dD%d" % (area, row+1, col+1, 1)
+                            calc_area = "%s_R%dC%dD%d" % (area, row + 1, col + 1, 1)
                             self.__sql.commit("UPDATE t_waypoints SET Joints='%s', Pos='%s', Ori='%s', Location='%s' "
                                               "WHERE Area='%s' AND Pose='%s';"
                                               % (calc_waypoint['joint'], pos, ori, location, calc_area, pose))
@@ -2232,14 +2233,14 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, err.message, TS_IGNORE_OR_RETRY_OR_ABORT, EQUIP_STATUS_READY)
 
     @_initialized
-    def rotation(self, type):
+    def rotation(self, rotation_type):
         """
             旋转板位旋转
 
-            :param type: 旋转方向
+            :param rotation_type: 旋转方向
             :return:
         """
-        rotation = RotationType.check(type)
+        rotation = RotationType.check(rotation_type)
         self.__rotation(rotation)
 
     @_initialized
@@ -2325,7 +2326,7 @@ class RobotDriver(object):
                         if target_process.process_id == processes[process_id].next_process_id:
                             return target_process
                     return processes[target_process.next_process_id]
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not match any process.")
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not match any process")
         # 非安全回位流程
         else:
             # 当前区域与目标区域不匹配
@@ -2379,7 +2380,7 @@ class RobotDriver(object):
             # 获取捷径流程
             link_process_data = self.__sql.fetch_all("SELECT * FROM t_link_process WHERE Link='%s';" % link_name)
             if link_process_data is None:
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find link process: %s." % link_name)
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find link process: %s" % link_name)
             if link_direction_type == LinkDirectionType.FORWARD:
                 link_processes = dict()
                 for index in range(len(link_process_data)):
@@ -2412,7 +2413,7 @@ class RobotDriver(object):
             process_data = self.__sql.fetch_all("SELECT * FROM t_process WHERE Area='%s' AND ProcessType='%s'"
                                                 % (area, target_process.name))
             if process_data is None:
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find %s process in %s."
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find %s process in %s"
                                    % (target_process.name, area))
             # 获取所有流程，从正常流程的第一个匹配点开始进入正常流程
             processes = dict()
@@ -2448,52 +2449,52 @@ class RobotDriver(object):
                 logger.info(str(processes[process_id]))
                 return processes[process_id]
 
-        raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not match any process.")
+        raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not match any process")
 
-    def __rotation(self, type, timeout=20):
+    def __rotation(self, rotation_type, timeout=20):
         """
             旋转板位控制
 
-            :param type: 旋转类型
+            :param rotation_type: 旋转类型
             :param timeout: 超时时间
             :return:
         """
-        _type = RotationType.check(type)
+        _type = RotationType.check(rotation_type)
         if self.__rotary_model == "IO":
             if _type == RotationType.Home:
                 if self.__rotary_enable:
                     self.set_robot_io_pulse(RobotIOType.User_DO,
-                                              RobotUserIoName.user_do_00, _type.value,
-                                              RobotIOType.User_DI,
-                                              RobotUserIoName.user_di_00,  timeout)
+                                            RobotUserIoName.user_do_00, _type.value,
+                                            RobotIOType.User_DI,
+                                            RobotUserIoName.user_di_00, timeout)
                 self.__set_rotation(_type)
             if _type == RotationType.Forward0 and self.__get_rotation() != RotationType.Forward0:
                 if self.__rotary_enable:
                     self.set_robot_io_pulse(RobotIOType.User_DO,
-                                              RobotUserIoName.user_do_00, _type.value,
-                                              RobotIOType.User_DI,
-                                              RobotUserIoName.user_di_00, timeout)
+                                            RobotUserIoName.user_do_00, _type.value,
+                                            RobotIOType.User_DI,
+                                            RobotUserIoName.user_di_00, timeout)
                 self.__set_rotation(_type)
             if _type == RotationType.Forward90 and self.__get_rotation() != RotationType.Forward90:
                 if self.__rotary_enable:
                     self.set_robot_io_pulse(RobotIOType.User_DO,
-                                              RobotUserIoName.user_do_00, _type.value,
-                                              RobotIOType.User_DI,
-                                              RobotUserIoName.user_di_00,  timeout)
+                                            RobotUserIoName.user_do_00, _type.value,
+                                            RobotIOType.User_DI,
+                                            RobotUserIoName.user_di_00, timeout)
                 self.__set_rotation(_type)
             if _type == RotationType.Forward180 and self.__get_rotation() != RotationType.Forward180:
                 if self.__rotary_enable:
                     self.set_robot_io_pulse(RobotIOType.User_DO,
-                                              RobotUserIoName.user_do_00, _type.value,
-                                              RobotIOType.User_DI,
-                                              RobotUserIoName.user_di_00,  timeout)
+                                            RobotUserIoName.user_do_00, _type.value,
+                                            RobotIOType.User_DI,
+                                            RobotUserIoName.user_di_00, timeout)
                 self.__set_rotation(_type)
             if _type == RotationType.Forward270 and self.__get_rotation() != RotationType.Forward270:
                 if self.__rotary_enable:
                     self.set_robot_io_pulse(RobotIOType.User_DO,
-                                              RobotUserIoName.user_do_00, _type.value,
-                                              RobotIOType.User_DI,
-                                              RobotUserIoName.user_di_00,  timeout)
+                                            RobotUserIoName.user_do_00, _type.value,
+                                            RobotIOType.User_DI,
+                                            RobotUserIoName.user_di_00, timeout)
                 self.__set_rotation(_type)
         elif self.__rotary_model == "RS485":
             if _type == RotationType.Home:
@@ -2582,27 +2583,27 @@ class RobotDriver(object):
                     self.__rotary.wait_stepping(int(self.__rotary_map["Forward270Done"]), self.__rotary_timeout)
                 self.__set_rotation(_type)
         else:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not recognize rotary model.")
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not recognize rotary model")
 
-    def __action(self, type, grasp=0, rotation=None, access=False):
+    def __action(self, action_type, grasp=0, rotation=None, access=False):
         """
             外围设备动作（抓手、转板等）
 
-            :param type: 动作类型
+            :param action_type: 动作类型
             :param grasp: 是否抓取物体
             :param rotation: 转板角度
             :param access: 是否等待返回，屏蔽力控检测
             :return:
         """
         # 支持空的Action, null或者空字符
-        if type is None:
+        if action_type is None:
             return
         else:
-            if isinstance(type, str):
-                if type.strip() == "":
+            if isinstance(action_type, str):
+                if action_type.strip() == "":
                     return
 
-        _type, _value = ActionType.check(type)
+        _type, _value = ActionType.check(action_type)
         _cur_rotation = RotationType.check(self.__get_rotation())
         _cur_grip = GripStatus.check(self.__get_grip())
         # 掉板检测（力控）
@@ -2611,11 +2612,11 @@ class RobotDriver(object):
         #         if self.__grip_model == "UserIO":
         #             if self.get_robot_board_io(RobotIOType.User_DI, RobotUserIoName.user_di_00) \
         #                     and self.get_robot_board_io(RobotIOType.User_DI, RobotUserIoName.user_di_01):
-        #                 raise ExecuteError(ECODE_XROBOT_ACTION_ERROR, "Object Falling.",
+        #                 raise ExecuteError(ECODE_XROBOT_ACTION_ERROR, "Object Falling",
         #                                 TS_IGNORE_OR_RETRY_OR_ABORT, EQUIP_STATUS_READY)
         #         elif self.__grip_model == "DH485":
         #             if self.__grip.get_grip_status(self.__grip_timeout) == STATUS_GRIP_FALL:
-        #                 raise ExecuteError(ECODE_XROBOT_ACTION_ERROR, "Object Falling.",
+        #                 raise ExecuteError(ECODE_XROBOT_ACTION_ERROR, "Object Falling",
         #                 TS_IGNORE_OR_RETRY_OR_ABORT, EQUIP_STATUS_READY)
         # 执行动作
         # 打开抓手
@@ -2629,7 +2630,7 @@ class RobotDriver(object):
                             start = time.time()
                             while True:
                                 if time.time() - start > self.__grip_timeout:
-                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Open Gripper error: timed out.")
+                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Open Gripper error: timed out")
                                 if self.get_robot_board_io(RobotIOType.User_DI, RobotUserIoName.user_di_00):
                                     break
                                 time.sleep(0.1)
@@ -2641,14 +2642,14 @@ class RobotDriver(object):
                                 if time.time() - start > self.__grip_timeout:
                                     # TODO 打开抓手
                                     # break
-                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Open Gripper error: timed out.")
+                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Open Gripper error: timed out")
                                 if self.__grip.get_grip_status() != STATUS_GRIPING:
                                     break
                                 time.sleep(0.1)
                 else:
                     time.sleep(2.0)
                 self.__set_grip(GripStatus.Empty)
-                self.__set_offset_Z(0.0)
+                self.__set_offset_z(0.0)
             elif _cur_rotation == RotationType.Forward90 or _cur_rotation == RotationType.Forward270:
                 if self.__grip_enable:
                     if self.__grip_model == "UserIO":
@@ -2658,7 +2659,7 @@ class RobotDriver(object):
                             start = time.time()
                             while True:
                                 if time.time() - start > self.__grip_timeout:
-                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Open Gripper error: timed out.")
+                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Open Gripper error: timed out")
                                 if self.get_robot_board_io(RobotIOType.User_DI, RobotUserIoName.user_di_00):
                                     break
                                 time.sleep(0.1)
@@ -2670,17 +2671,17 @@ class RobotDriver(object):
                                 if time.time() - start > self.__grip_timeout:
                                     # TODO 打开抓手
                                     # break
-                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Open Gripper error: timed out.")
+                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Open Gripper error: timed out")
                                 if self.__grip.get_grip_status() != STATUS_GRIPING:
                                     break
                                 time.sleep(0.1)
                 else:
                     time.sleep(2.0)
                 self.__set_grip(GripStatus.Empty)
-                self.__set_offset_Z(0.0)
+                self.__set_offset_z(0.0)
             else:
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE,
-                                   "Can not execute gripper action in rotation type: %s." % _cur_rotation.name)
+                                   "Can not execute gripper action in rotation type: %s" % _cur_rotation.name)
         # 关闭抓手
         elif _type == ActionType.Close:
             if _cur_rotation == RotationType.Forward0 or _cur_rotation == RotationType.Forward180:
@@ -2693,7 +2694,7 @@ class RobotDriver(object):
                             while True:
                                 if time.time() - start > self.__grip_timeout:
                                     self.set_robot_board_io(RobotIOType.User_DO, RobotUserIoName.user_do_00, 0)
-                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Close Gripper error: timed out.")
+                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Close Gripper error: timed out")
                                 if self.get_robot_board_io(RobotIOType.User_DI, RobotUserIoName.user_di_01):
                                     break
                                 time.sleep(0.1)
@@ -2706,7 +2707,7 @@ class RobotDriver(object):
                                     break
                                     # TODO 打开抓手
                                     # self.__grip.set_position(int(self.__grip_position["VOpen"]))
-                                    # raise ExecuteError(ECODE_XROBOT_ACTION_ERROR, "Close Gripper error: timed out.",
+                                    # raise ExecuteError(ECODE_XROBOT_ACTION_ERROR, "Close Gripper error: timed out",
                                     #                 TS_IGNORE_OR_RETRY_OR_ABORT, EQUIP_STATUS_READY)
                                 if self.__grip.get_grip_status() != STATUS_GRIPING:
                                     break
@@ -2724,7 +2725,7 @@ class RobotDriver(object):
                             while True:
                                 if time.time() - start > self.__grip_timeout:
                                     self.set_robot_board_io(RobotIOType.User_DO, RobotUserIoName.user_do_01, 0)
-                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Close Gripper error: timed out.")
+                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Close Gripper error: timed out")
                                 if self.get_robot_board_io(RobotIOType.User_DI, RobotUserIoName.user_di_01):
                                     break
                                 time.sleep(0.1)
@@ -2736,7 +2737,7 @@ class RobotDriver(object):
                                 break
                                 # TODO 打开抓手
                                 # self.__grip.set_position(int(self.__grip_position["HOpen"]))
-                                # raise ExecuteError(ECODE_XROBOT_ACTION_ERROR, "Close Gripper error: timed out.",
+                                # raise ExecuteError(ECODE_XROBOT_ACTION_ERROR, "Close Gripper error: timed out",
                                 #                 TS_IGNORE_OR_RETRY_OR_ABORT, EQUIP_STATUS_READY)
                             if self.__grip.get_grip_status() != STATUS_GRIPING:
                                 break
@@ -2746,7 +2747,7 @@ class RobotDriver(object):
                 self.__set_grip(GripStatus.InHand)
             else:
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE,
-                                   "Can not execute gripper action in rotation type: %s." % _cur_rotation.name)
+                                   "Can not execute gripper action in rotation type: %s" % _cur_rotation.name)
         # 位置控制
         elif _type == ActionType.Position:
             if self.__grip_enable:
@@ -2754,7 +2755,7 @@ class RobotDriver(object):
                     if _value == "Home":
                         self.__grip.init_gripper()
                         self.__set_grip(GripStatus.Empty)
-                        self.__set_offset_Z(0.0)
+                        self.__set_offset_z(0.0)
                         return
                     self.__grip.set_position(int(_value))
                     if self.__base_mode != Mode.OFFLINE.value and not access:
@@ -2763,7 +2764,7 @@ class RobotDriver(object):
                             if time.time() - start > self.__grip_timeout:
                                 break
                                 # TODO 打开抓手
-                                # raise ExecuteError(ECODE_XROBOT_ACTION_ERROR, "Gripper Action error: timed out.",
+                                # raise ExecuteError(ECODE_XROBOT_ACTION_ERROR, "Gripper Action error: timed out",
                                 #                 TS_IGNORE_OR_RETRY_OR_ABORT, EQUIP_STATUS_READY)
                             status = self.__grip.get_grip_status()
                             if status != STATUS_GRIPING:
@@ -2771,7 +2772,7 @@ class RobotDriver(object):
                                     self.__set_grip(GripStatus.InHand)
                                 else:
                                     self.__set_grip(GripStatus.Empty)
-                                    self.__set_offset_Z(0.0)
+                                    self.__set_offset_z(0.0)
                                 break
                             time.sleep(0.1)
         # 力控制
@@ -2809,12 +2810,12 @@ class RobotDriver(object):
             group, action = _value.split("-")
             self.__peripheral_action(group, action)
 
-    def __motion(self, process, type, vel, acc, consumable, vehicle=True):
+    def __motion(self, process, motion_type, vel, acc, consumable, vehicle=True):
         """
             执行流程动作
 
             :param process: 流程信息
-            :param type: 流程类型
+            :param motion_type: 流程类型
             :param vel: 速度
             :param acc: 加速度
             :param consumable: 耗材类型
@@ -2831,8 +2832,8 @@ class RobotDriver(object):
         if waypoint_data is None:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find waypoint %s in %s" % (pose, area))
 
-        offsetGrip = 0.0
-        offset = self.__get_offset_Z()
+        offset_grip = 0.0
+        offset = self.__get_offset_z()
         if area not in SpecialArea.names():
             area_data = self.__sql.fetch_one("SELECT * FROM t_areas WHERE AreaName='%s'" % area)
             if area_data is None:
@@ -2841,20 +2842,20 @@ class RobotDriver(object):
             if consumable is not None:
                 consumable_data = self.__sql.fetch_one("SELECT * FROM t_consumable WHERE id='%s'" % consumable)
                 if consumable_data is None:
-                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find consumable %s." % consumable)
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find consumable %s" % consumable)
                 # if consumable_data["offset_bottom"] < area_data["OffsetZ"]:
                 #     raise ExecuteError(XIMAGING_ERROR_EXECUTE,
-                #                        "Can not grasp consumable %s in area %s." % (consumable, area))
-                if type == ProcessType.Pick:
-                    offsetBottom = consumable_data["offset_bottom"]
-                    offsetGrip = offsetBottom - area_data["OffsetZ"]
-                    offset = offsetBottom
+                #                        "Can not grasp consumable %s in area %s" % (consumable, area))
+                if motion_type == ProcessType.Pick:
+                    offset_bottom = consumable_data["offset_bottom"]
+                    offset_grip = offset_bottom - area_data["OffsetZ"]
+                    offset = offset_bottom
                 else:
-                    offsetBottom = self.__get_offset_Z()
-                    offsetGrip = offsetBottom - area_data["OffsetZ"]
+                    offset_bottom = self.__get_offset_z()
+                    offset_grip = offset_bottom - area_data["OffsetZ"]
             else:
-                if type == ProcessType.Pick:
-                    self.__set_offset_Z(area_data["OffsetZ"])
+                if motion_type == ProcessType.Pick:
+                    self.__set_offset_z(area_data["OffsetZ"])
 
         try:
             position = waypoint_data
@@ -2864,15 +2865,15 @@ class RobotDriver(object):
             if vel is not None:
                 if "global" in vel.keys():
                     motion_vel_percent = vel["global"] / 100
-                elif type.name in vel.keys():
-                    motion_vel_percent = vel[type.name][str(process_id)] / 100
+                elif motion_type.name in vel.keys():
+                    motion_vel_percent = vel[motion_type.name][str(process_id)] / 100
 
             motion_acc_percent = motion.acc_percent / 100
             if acc is not None:
                 if "global" in acc.keys():
                     motion_acc_percent = acc["global"] / 100
-                elif type.name in acc.keys():
-                    motion_acc_percent = acc[type.name][str(process_id)] / 100
+                elif motion_type.name in acc.keys():
+                    motion_acc_percent = acc[motion_type.name][str(process_id)] / 100
 
             # 计算
             vehicle_location = None
@@ -2886,19 +2887,20 @@ class RobotDriver(object):
             robot_pos = eval(position["Pos"])
             robot_ori = eval(position["Ori"])
 
-            print("offsetGrip: " + str(offsetGrip))
+            print("offsetGrip: " + str(offset_grip))
             if self.__base_mode != Mode.OFFLINE.value:
                 if is_offset:
-                    if offsetGrip != 0.0:
-                        robot_pos[2] = robot_pos[2] + offsetGrip / 1000
+                    if offset_grip != 0.0:
+                        robot_pos[2] = robot_pos[2] + offset_grip / 1000
                         inverse = self.__robot.inverse_kin(tuple(robot_joints), tuple(robot_pos), tuple(robot_ori))
                         if inverse is None:
-                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not inverse waypoint %s in %s" % (pose, area))
+                            raise ExecuteError(XIMAGING_ERROR_EXECUTE,
+                                               "Can not inverse waypoint %s in %s" % (pose, area))
                         else:
                             robot_joints = inverse['joint']
-                            self.__set_offset_Z(offset)
+                            self.__set_offset_z(offset)
                 else:
-                    self.__set_offset_Z(offset)
+                    self.__set_offset_z(offset)
             else:
                 time.sleep(0.5)
 
@@ -2936,8 +2938,11 @@ class RobotDriver(object):
                         self.__robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
                         # 设置关节最大加速度
                         self.__robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-                        self.__robot.move_joint(tuple(robot_joints))
-
+                        self.__robot.move_joint(tuple(robot_joints), issync=False)
+                        while True:
+                            time.sleep(0.2)
+                            if self.__robot.get_robot_state() != RobotStatus.Running:
+                                break
                     elif motion_mode == MotionType.LMove:
                         lvel = self.__lvel * motion_vel_percent
                         lacc = self.__lacc * motion_acc_percent
@@ -2954,7 +2959,11 @@ class RobotDriver(object):
                         self.__robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
                         # 设置关节最大加速度
                         self.__robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-                        self.__robot.move_joint(tuple(robot_joints))
+                        self.__robot.move_joint(tuple(robot_joints), issync=False)
+                        while True:
+                            time.sleep(0.2)
+                            if self.__robot.get_robot_state() != RobotStatus.Running:
+                                break
                     elif motion_mode == MotionType.LMoveFirst:
                         lvel = self.__lvel * motion_vel_percent
                         lacc = self.__lacc * motion_acc_percent
@@ -3020,7 +3029,7 @@ class RobotDriver(object):
             :return:
         """
         if group not in self.__peripheral_group.keys():
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unrecognized peripheral.")
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unrecognized peripheral")
         _action = PeripheralActionType.check(action)
         interface = self.__peripherals[self.__peripheral_group[group]["interface"]]
         if _action == PeripheralActionType.PlateLockHome:
@@ -3058,7 +3067,8 @@ class RobotDriver(object):
                 if "lock_interface" in self.__peripheral_group[group].keys():
                     lock_interface = self.__peripherals[self.__peripheral_group[group]["lock_interface"]]
                     lock_interface.steps(self.__peripheral_group[group]["lock_id"],
-                                         self.__peripheral_group[group]["steps"][PeripheralActionType.SliderRelease.name])
+                                         self.__peripheral_group[group]["steps"][
+                                             PeripheralActionType.SliderRelease.name])
                 else:
                     interface.steps(self.__peripheral_group[group]["lock_id"],
                                     self.__peripheral_group[group]["steps"][PeripheralActionType.SliderRelease.name])
@@ -3257,7 +3267,7 @@ class RobotDriver(object):
                 frame = frame[:-1]
             self.__sql.commit("UPDATE t_cache SET %s;" % frame)
         else:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "wrong key type.")
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "wrong key type")
 
     def __get_cache(self, key):
         """
@@ -3269,16 +3279,16 @@ class RobotDriver(object):
         if isinstance(key, list):
             cache = self.__sql.fetch_one("SELECT * FROM t_cache")
             if cache is None:
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to fetch cache data in t_cache.")
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to fetch cache data in t_cache")
 
             return {k: v for k, v in cache.items() if k in key}
         elif isinstance(key, str):
             cache = self.__sql.fetch_one("SELECT * FROM t_cache")
             if cache is None:
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to fetch cache data in t_cache.")
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to fetch cache data in t_cache")
             return cache[key]
         else:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "wrong key type.")
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "wrong key type")
 
     # 区域及动作
     def __set_pose(self, area, pose):
@@ -3401,16 +3411,16 @@ class RobotDriver(object):
         return int(self.__get_cache("ProcessId"))
 
     # 抓取偏置
-    def __set_offset_Z(self, offset_Z):
+    def __set_offset_z(self, offset_z):
         """
             设置抓取偏置
 
-            :param offset_Z:
+            :param offset_z:
             :return:
         """
-        self.__set_cache({"OffsetZ": offset_Z})
+        self.__set_cache({"OffsetZ": offset_z})
 
-    def __get_offset_Z(self):
+    def __get_offset_z(self):
         """
             获取抓取偏置
 
@@ -3552,7 +3562,7 @@ class RobotDriver(object):
             # check
             if (areaForward != "Forward0" or areaForward != "Forward90" or areaForward != "Forward180" \
                     or areaForward != "Forward270" or areaForward != "Adapting"):
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported forward type.")
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported forward type")
             for areaName in areaNameList:
                 sqltxt = "UPDATE t_areas SET Alias = '%s', Description = '%s', Rotation = '%s', EOAT = '%s', \
                     OffsetZ = %f" % (areaName.Alias, areaName.Description, areaForward, editAreaEOAT, areaOffsetZ)
@@ -3608,7 +3618,7 @@ class RobotDriver(object):
         try:
             # 获取数据库中的路点信息
             waypoint = self.__sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s';" %
-                                        (areaName, Pose))
+                                            (areaName, Pose))
             if waypoint is not None:
                 joints = eval(waypoint['Joints'])
                 pos = eval(waypoint['Pos'])
@@ -3757,20 +3767,20 @@ class RobotDriver(object):
                     or _action == ActionType.Position or _action == ActionType.Force:
                 return self.__action(action, grasp=grasp)
             else:
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported action type in grip action.")
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported action type in grip action")
         except ExecuteError as err:
             raise ExecuteError(err.message_code, err.message_text)
 
     @_initialized
-    def Rotation(self, type):
+    def Rotation(self, rotation_type):
         """
             脚本控制-转板动作
 
-            :param type:
+            :param rotation_type:
             :return:
         """
         try:
-            return self.__rotation(type)
+            return self.__rotation(rotation_type)
         except ExecuteError as err:
             raise ExecuteError(err.message_code, err.message_text)
     # endregion
@@ -3789,7 +3799,7 @@ class RobotDriver(object):
             elif self.__camera_model == "Daheng":
                 return self.__daheng_localize.calibrate(area)
             else:
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported camera type.")
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported camera type")
         except ExecuteError as err:
             raise ExecuteError(err.message_code, err.message_text)
 
@@ -3806,7 +3816,7 @@ class RobotDriver(object):
             elif self.__camera_model == "Daheng":
                 return self.__daheng_localize.get_offset(area)
             else:
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported camera type.")
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported camera type")
         except ExecuteError as err:
             raise ExecuteError(err.message_code, err.message_text)
 
@@ -3868,7 +3878,7 @@ class RobotDriver(object):
             except ExecuteError as err:
                 raise ExecuteError(err.message_code, err.message_text)
         else:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported camera type.")
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported camera type")
 
     @_initialized
     def GetCurLock(self):
@@ -3947,7 +3957,7 @@ class RobotDriver(object):
             waypoint_data = self.__sql.fetch_one(
                 "SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (self.SCRIPT_AREA, pose))
             if waypoint_data is None:
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find waypoint %s in %s." % (pose, self.SCRIPT_AREA))
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find waypoint %s in %s" % (pose, self.SCRIPT_AREA))
             waypoint = dict()
             waypoint["joint"] = eval(waypoint_data["Joints"])
             waypoint["pos"] = eval(waypoint_data["Pos"])
@@ -3971,7 +3981,8 @@ class RobotDriver(object):
                 robot_waypoint = self.__robot.get_current_waypoint()
                 waypoint = copy.deepcopy(robot_waypoint)
             else:
-                waypoint = {'joint': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0], 'pos': [0.0, 0.0, 0.0]}
+                waypoint = {'joint': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0],
+                            'pos': [0.0, 0.0, 0.0]}
             # 格式化
             if model == PoseModelType.ROTATION_MATRIX:
                 value["joint"] = [math.degrees(joint) for joint in waypoint['joint']]
@@ -4042,7 +4053,11 @@ class RobotDriver(object):
                         self.__robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
                         # 设置关节最大加速度
                         self.__robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-                        self.__robot.move_joint(tuple(robot_joints))
+                        self.__robot.move_joint(tuple(robot_joints), issync=False)
+                        while True:
+                            time.sleep(0.2)
+                            if self.__robot.get_robot_state() != RobotStatus.Running:
+                                break
                     elif motion_mode == MotionType.LMove:
                         lvel = self.__lvel * motion_vel_percent
                         lacc = self.__lacc * motion_acc_percent
@@ -4103,7 +4118,7 @@ class RobotDriver(object):
         """
         try:
             if self.__is_estop:
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Robot emergency stop.")
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Robot emergency stop")
             self.__robot.reset_event()
             self.load_robot()
         except ExecuteError as err:
@@ -4121,8 +4136,7 @@ class RobotDriver(object):
         try:
             consumable_data = self.__sql.fetch_one("SELECT * FROM t_consumable WHERE id='%s'" % consumable)
             if consumable_data is None:
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE,
-                                "Can not find consumable %s." % consumable)
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find consumable %s" % consumable)
             return consumable_data
         except ExecuteError as err:
             raise ExecuteError(err.message_code, err.message_text)

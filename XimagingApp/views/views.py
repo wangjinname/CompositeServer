@@ -1840,7 +1840,7 @@ class DatabaseGetCurrentWayPoint(APIView):
                 return Response(response.dict)
 
             fao = FAO()
-            data = fao.DatabaseGetCurrentWayPoint()
+            data["WayPoint"] = fao.DatabaseGetCurrentWayPoint()
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)

@@ -45,3 +45,7 @@ NO_INITIALIZED = 0
 INITIALIZING = 1
 INITIALIZED = 2
 # endregion
+
+# region 时间定义
+TIME_FORMAT = '%Y-%m-%d %H:%M:%S'
+# endregion

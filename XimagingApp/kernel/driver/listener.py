@@ -201,7 +201,7 @@ class Simulator(threading.Thread):
             if self.__interface.is_initialized == INITIALIZED and self.__interface.mode:
                 # 机械臂姿态获取
                 try:
-                    self.__current_pose = self.__interface.GetCurrentPose(PoseModelType.EULER)
+                    self.__current_pose = self.__interface.get_current_pose(PoseModelType.EULER)
                 except BaseError as err:
                     time.sleep(2)
                 except Exception as err:

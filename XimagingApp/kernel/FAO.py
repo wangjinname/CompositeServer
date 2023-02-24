@@ -211,6 +211,23 @@ class FAO(metaclass=FAOSingleton):
         response(data=post_try_sync_areas)
 
     ####################################################################################################################
+    #                                               RobotControl                                                       #
+    ####################################################################################################################
+    # region 机械臂控制
+    @_checking_equip_status
+    def RobotControlInverse(self, waypoint, response=None, equip_status=None):
+        return self.__driver.inverse(waypoint)
+
+    @_checking_equip_status
+    def RobotControlForward(self, waypoint, response=None, equip_status=None):
+        return self.__driver.forward(waypoint)
+
+    @_checking_equip_status
+    def RobotControlSetJointsStepping(self, steps, vel, acc, response=None, equip_status=None):
+        pass
+    # endregion
+
+    ####################################################################################################################
     #                                              Configuration                                                       #
     ####################################################################################################################
     # region 配置
@@ -337,19 +354,19 @@ class FAO(metaclass=FAOSingleton):
     # region API
     @_checking_equip_status
     def ScriptGripAction(self, action, grasp, response=None, equip_status=None):
-        return self.__driver.GripAction(action, grasp)
+        return self.__driver.grip_action(action, grasp)
 
     @_checking_equip_status
     def ScriptRotation(self, rotation_type, response=None, equip_status=None):
-        return self.__driver.Rotation(rotation_type)
+        return self.__driver.rotation(rotation_type)
 
     @_checking_equip_status
     def ScriptGetCurLocation(self, response=None, equip_status=None):
-        return self.__driver.GetCurLocation()
+        return self.__driver.get_vehicle_location()
 
     @_checking_equip_status
     def ScriptGetCurLock(self, response=None, equip_status=None):
-        return self.__driver.GetCurLock()
+        return self.__driver.get_vehicle_Lock()
 
     @_checking_equip_status
     def ScriptMoveTo(self, location, vel, acc, response=None, equip_status=None):
@@ -357,51 +374,51 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     def ScriptCalibrateLocation(self, area, response=None, equip_status=None):
-        return self.__driver.CalibrateLocation(area)
+        return self.__driver.calibrate_location(area)
 
     @_checking_equip_status
     def ScriptGetLocationOffset(self, area, response=None, equip_status=None):
-        return self.__driver.GetLocationOffset(area)
+        return self.__driver.get_location_offset(area)
 
     @_checking_equip_status
     def ScriptSetCurLocationOffset(self, location, location_offset, response=None, equip_status=None):
-        return self.__driver.SetCurLocationOffset(location, location_offset)
+        return self.__driver.set_cur_location_offset(location, location_offset)
 
     @_checking_equip_status
     def ScriptGetCurLocationOffset(self, response=None, equip_status=None):
-        return self.__driver.GetCurLocationOffset()
+        return self.__driver.get_cur_location_offset()
 
     @_checking_equip_status
     def ScriptTeach(self, pose, response=None, equip_status=None):
-        return self.__driver.Teach(pose)
+        return self.__driver.teach(SpecialArea.SCRIPT.name, pose)
 
     @_checking_equip_status
     def ScriptGetPose(self, pose, response=None, equip_status=None):
-        return self.__driver.GetPose(pose)
+        return self.__driver.get_pose(SpecialArea.SCRIPT.name, pose)
 
     @_checking_equip_status
     def ScriptGetCurrentPose(self, model=PoseModelType.EULER, response=None, equip_status=None):
-        return self.__driver.GetCurrentPose(model)
+        return self.__driver.get_current_pose(model)
 
     @_checking_equip_status
     def ScriptMove(self, waypoint, motion, vel, acc, response=None, equip_status=None):
-        return self.__driver.Move(waypoint, motion, vel, acc)
+        return self.__driver.robot_move(waypoint, motion, vel, acc)
 
     @_checking_equip_status
-    def ScriptForward(self, joints, response=None, equip_status=None):
-        return self.__driver.Forward(joints)
+    def ScriptForward(self, waypoint, response=None, equip_status=None):
+        return self.__driver.forward(waypoint)
 
     @_checking_equip_status
     def ScriptInverse(self, waypoint, response=None, equip_status=None):
-        return self.__driver.Inverse(waypoint)
+        return self.__driver.inverse(waypoint)
 
     @_checking_equip_status
-    def ScriptResetRobot(self, response=None, equip_status=None):
-        return self.__driver.ResetRobot()
+    def ScriptResetRobot(self, recover, clear, response=None, equip_status=None):
+        return self.__driver.reset_event(recover, clear)
 
     @_checking_equip_status
     def ScriptGetConsumable(self, consumable, response=None, equip_status=None):
-        return self.__driver.GetConsumable(consumable)
+        return self.__driver.get_consumable(consumable)
     # endregion
 
     ####################################################################################################################

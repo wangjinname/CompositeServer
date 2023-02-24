@@ -1,9 +1,14 @@
 import binascii
 import struct
+import datetime
 from binascii import unhexlify
 from crcmod import mkCrcFun
 
+from Utils.defines import TIME_FORMAT
 
+
+########################################################################################################################
+# 通讯转换
 # CRC16/IBM
 def crc16_ibm(hexs, reversal=False):
     crc16 = mkCrcFun(0x18005, rev=True, initCrc=0x0000, xorOut=0x0000)
@@ -111,3 +116,18 @@ def INT2HEXS(value, byte_num=1, unsigned=True, reverse=False):
 def HEXS2STR(value):
     str_bin = binascii.unhexlify(value)
     return str_bin.decode('utf-8')
+
+
+########################################################################################################################
+# 时间工具
+def GetBeforeDay(day, before):
+    today = datetime.datetime.strptime(day, TIME_FORMAT)
+    offset = datetime.timedelta(days=-before)
+    result = (today + offset).strftime("%Y-%m-%d")
+    return result
+
+
+if __name__ == "__main__":
+    import time
+    time_format = '%Y-%m-%d %H:%M:%S'
+    print(GetBeforeDay(time.strftime(time_format, time.localtime()), 30))

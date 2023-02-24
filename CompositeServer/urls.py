@@ -73,6 +73,9 @@ urlpatterns = [
     path('robotControl/setMotion/', RobotControlSetMotionView.as_view()),
     path('robotControl/keepMotionAlive/', RobotControlKeepMotionAliveView.as_view()),
     path('robotControl/stopMotion/', RobotControlStopMotionView.as_view()),
+    # 2023.02.24 sjhunag add
+    path('robotControl/forward/', RobotControlForwardView.as_view()),
+    path('robotControl/inverse/', RobotControlInverseView.as_view()),
 
     ######################################################################
     # 2023.02.09 sjhunag add
@@ -127,5 +130,5 @@ urlpatterns = [
 
     # 2023.02.14 sjhunag add
     path('monitor/', WebSocketMonitor),
-    path('logger/', WebSocketLogger),
+    # path('logger/', WebSocketLogger),
 ]

@@ -49,7 +49,7 @@ class Tail(object):
     """
     def __init__(self, tailed_file):
         self.tailed_file = tailed_file
-        self.callback = dict()
+        self.callback = None
         self.content = dict()
 
         self.try_count = 0
@@ -122,8 +122,19 @@ class Tail(object):
             elif not line.endswith("\n"):
                 self.file_.seed(curr_position)
             else:
+                # 数据推送
                 for uid in self.content.keys():
                     self.content[uid].append(self.format(str(line)))
+                # 数据回调
+                if self.callback is not None:
+                    self.callback(self.format(str(line)))
+            time.sleep(s)
+
+    def register_callback(self, func):
+        """
+            注册回调函数
+        """
+        self.callback = func
 
     def register(self, uid):
         """

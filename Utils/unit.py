@@ -21,7 +21,7 @@ class OrientationMethod:
     @staticmethod
     def quaternion_from_matrix(matrix):
         """
-            Return quaternion from rotation matrix.
+            Return quaternion from rotation matrix [x, y, z, w].
         """
         rotation_matrix = R.from_matrix(matrix)
         return rotation_matrix.as_quat().tolist()

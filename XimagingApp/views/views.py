@@ -771,6 +771,8 @@ class RobotControlSetJointsSteppingView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            fao = FAO()
+            fao.RobotControlSetJointsStepping(steps, velocity, acceleration)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -1239,6 +1241,108 @@ class RobotControlStopMotionView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+# 2023.02.24 sjhunag add
+class RobotControlForwardView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 机械臂姿态正解.
+
+        ret:
+          - name: waypoint
+            desc: 正解后的路点信息
+            type: array
+
+        input:
+          - name: waypoint
+            desc: 需要正解的路点信息
+            type: array
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            waypoint = post_data.get("waypoint")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            waypoint_forward = fao.RobotControlForward(waypoint)
+            data['waypoint'] = waypoint_forward
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+# 2023.02.24 sjhunag add
+class RobotControlInverseView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 机械臂姿态逆解.
+
+        ret:
+          - name: waypoint
+            desc: 逆解后的路点信息
+            type: array
+
+        input:
+          - name: waypoint
+            desc: 需要逆解的路点信息
+            type: array
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            waypoint = post_data.get("waypoint")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            waypoint_inverse = fao.RobotControlInverse(waypoint)
+            data['waypoint'] = waypoint_inverse
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -2747,61 +2851,12 @@ class ScriptForwardView(APIView):
 
         ret:
           - name: waypoint
-            desc: 机械臂位姿
-            type: array
-
-        input:
-          - name: joints
-            desc: 关节角度值
-            type: array
-            required: true
-            location: form
-          - name: token
-            desc: Access token
-            type: string
-            required: true
-            location: form
-        ...
-        """
-
-        response = XimagingRes()
-        data = {}
-        try:
-            post_data = request.data
-            joints = post_data.get("joints")
-            token = post_data.get("token")
-            access_token = AccessToken()
-            if not access_token.isController(token):
-                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
-                return Response(response.dict)
-
-            fao = FAO()
-            waypoint = fao.ScriptForward(joints)
-            data["waypoint"] = waypoint
-            response.Success(data=data)
-        except BaseError as err:
-            response.Failure(err.message_code, err.message_text, data)
-        except Exception as err:
-            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
-        return Response(response.dict)
-
-
-class ScriptInverseView(APIView):
-    schema = CustomSchema()
-
-    def post(self, request, *args, **kwargs):
-        """
-        ---
-        desc: Script API - Inverse - 逆解.
-
-        ret:
-          - name: joints
-            desc: 机械臂位姿（关节）
+            desc: 机械臂正解后的位姿
             type: array
 
         input:
           - name: waypoint
-            desc: 机械臂位姿（末端）
+            desc: 需要正解的机械臂位姿
             type: array
             required: true
             location: form
@@ -2825,8 +2880,57 @@ class ScriptInverseView(APIView):
                 return Response(response.dict)
 
             fao = FAO()
-            waypoint = fao.ScriptInverse(waypoint)
-            data["joints"] = waypoint
+            waypoint_forward = fao.ScriptForward(waypoint)
+            data["waypoint"] = waypoint_forward
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptInverseView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - Inverse - 逆解.
+
+        ret:
+          - name: waypoint
+            desc: 机械臂逆解后的位姿
+            type: array
+
+        input:
+          - name: waypoint
+            desc: 需要逆解的机械臂位姿
+            type: array
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            waypoint = post_data.get("waypoint")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            waypoint_inverse = fao.ScriptInverse(waypoint)
+            data["waypoint"] = waypoint_inverse
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -2844,6 +2948,16 @@ class ScriptResetRobotView(APIView):
         desc: Script API - Reset Robot - 重置机械臂错误.
 
         input:
+          - name: recover
+            desc: Access token
+            type: integer
+            required: true
+            location: form
+          - name: clear
+            desc: Access token
+            type: integer
+            required: true
+            location: form
           - name: token
             desc: Access token
             type: string
@@ -2856,6 +2970,8 @@ class ScriptResetRobotView(APIView):
         data = {}
         try:
             post_data = request.data
+            recover = post_data.get("recover")
+            clear = post_data.get("clear")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
@@ -2863,7 +2979,7 @@ class ScriptResetRobotView(APIView):
                 return Response(response.dict)
 
             fao = FAO()
-            fao.ScriptResetRobot()
+            fao.ScriptResetRobot(recover, clear)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -2922,6 +3038,9 @@ class ScriptGetConsumableView(APIView):
 # endregion
 
 
+########################################################################################################################
+#                                                  Access                                                              #
+########################################################################################################################
 # 2023.02.22 sjhunag add
 # region Access
 class AccessGetEnumView(APIView):
@@ -2963,6 +3082,9 @@ class AccessGetEnumView(APIView):
 # endregion
 
 
+########################################################################################################################
+#                                                WebSocket                                                             #
+########################################################################################################################
 # 2023.02.14 sjhunag add
 # region WebSocket
 def WebSocketMonitor(request):
@@ -2992,26 +3114,26 @@ def WebSocketMonitor(request):
     return HttpResponse(None)
 
 
-def WebSocketLogger(request):
-    uwsgi.websocket_handshake()
-    logger = LoggerManager()
-    random_payload = random.sample(string.ascii_letters + string.digits, 8)
-    payload = "%s#%s" % (str(time.time()), random_payload)
-    id = base64.b64encode(payload.encode("utf-8")).decode("utf-8")
-    try:
-        logger.tail.register(id)
-        while True:
-            message = uwsgi.websocket_recv_nb()
-            if message:
-                if message.decode('utf-8') == "quit":
-                    break
-            data = logger.tail.seek(id)
-            if data:
-                uwsgi.websocket_send(json.dumps(data))
-            time.sleep(0.1)
-    except Exception as err:
-        print("websocket error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
-    finally:
-        logger.tail.unregister(id)
-    return HttpResponse(None)
+# def WebSocketLogger(request):
+#     uwsgi.websocket_handshake()
+#     logger = LoggerManager()
+#     random_payload = random.sample(string.ascii_letters + string.digits, 8)
+#     payload = "%s#%s" % (str(time.time()), random_payload)
+#     id = base64.b64encode(payload.encode("utf-8")).decode("utf-8")
+#     try:
+#         logger.tail.register(id)
+#         while True:
+#             message = uwsgi.websocket_recv_nb()
+#             if message:
+#                 if message.decode('utf-8') == "quit":
+#                     break
+#             data = logger.tail.seek(id)
+#             if data:
+#                 uwsgi.websocket_send(json.dumps(data))
+#             time.sleep(0.1)
+#     except Exception as err:
+#         print("websocket error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
+#     finally:
+#         logger.tail.unregister(id)
+#     return HttpResponse(None)
 # endregion

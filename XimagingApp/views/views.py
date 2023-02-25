@@ -1715,7 +1715,7 @@ class DatabaseGetWaypoints(APIView):
                 return Response(response.dict)
 
             fao = FAO()
-            data["Waypoints"] = fao.DatabaseGetWaypoints(areaName, Pose)
+            data["waypoint"] = fao.DatabaseGetWaypoints(areaName, Pose)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -1845,7 +1845,7 @@ class DatabaseGetCurrentWaypoint(APIView):
                 return Response(response.dict)
 
             fao = FAO()
-            data["Waypoint"] = fao.DatabaseGetCurrentWaypoint()
+            data["waypoint"] = fao.DatabaseGetCurrentWaypoint()
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)

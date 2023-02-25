@@ -3919,13 +3919,18 @@ class RobotDriver(object):
             :param areaOffsetZ:区域纵向便宜量
         """
         try:
+            if isinstance(areaNameList, str):
+                areaNameList = eval(areaNameList)
             # check
-            if (areaForward != "Forward0" or areaForward != "Forward90" or areaForward != "Forward180" \
-                    or areaForward != "Forward270" or areaForward != "Adapting"):
+            if (areaForward != "Forward0" and areaForward != "Forward90" and areaForward != "Forward180" \
+                    and areaForward != "Forward270" and areaForward != "Adapting"):
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported forward type")
+            # areaNames = eval(areaNameList)
             for areaName in areaNameList:
                 sqltxt = "UPDATE t_areas SET Alias = '%s', Description = '%s', Rotation = '%s', EOAT = '%s', \
-                    OffsetZ = %f" % (areaName.Alias, areaName.Description, areaForward, editAreaEOAT, areaOffsetZ)
+                    OffsetZ = %f WHERE Name = '%s' AND RealName = '%s' AND AreaName = '%s' " % \
+                    (areaName['Alias'], areaName['Description'], areaForward, editAreaEOAT, areaOffsetZ,
+                     areaName['Name'], areaName['RealName'], areaName['AreaName'])
                 self.__sql.commit(sqltxt)
             return True
         except ExecuteError as err:
@@ -3965,7 +3970,7 @@ class RobotDriver(object):
             raise ExecuteError(err.message_code, err.message_text)
 
     # 2023.02.22 nyz add
-    def GetWayPoints(self, areaName, Pose):
+    def GetWaypoints(self, areaName, Pose):
         """
             路点检索
 
@@ -4008,7 +4013,7 @@ class RobotDriver(object):
         return self.__sql.fetch_one("SELECT Area, Pose FROM t_cache")
 
     # 2023.02.23 nyz add
-    def SaveWayPoint(self, areaName, pose, position):
+    def SaveWaypoint(self, areaName, pose, position):
         """
             路点保存
 
@@ -4023,7 +4028,7 @@ class RobotDriver(object):
                           % (position['joint'], position['pos'], position['ori'], position['location'], areaName, pose))
 
     # 2023.02.23 nyz add
-    def GetCurrentWayPoint(self):
+    def GetCurrentWaypoint(self):
         """
             路点转换
 

@@ -88,11 +88,11 @@ urlpatterns = [
 
     # 2023.02.22 nyz add
     path('database/getAreasProcess/', DatabaseGetAreasProcess.as_view()),
-    path('database/getWayPoints/', DatabaseGetWayPoints.as_view()),
+    path('database/getWaypoints/', DatabaseGetWaypoints.as_view()),
     # 2023.02.23 nyz add
     path('database/getCacheAreaPose/', DatabaseGetCacheAreaPose.as_view()),
-    path('database/saveCurrentWayPoint/', DatabaseSaveCurrentWayPoint.as_view()),
-    path('database/getCurrentWayPoint/', DatabaseGetCurrentWayPoint.as_view()),
+    path('database/saveCurrentWaypoint/', DatabaseSaveCurrentWaypoint.as_view()),
+    path('database/getCurrentWaypoint/', DatabaseGetCurrentWaypoint.as_view()),
 
     ######################################################################
     # 2023.02.21 sjhunag add

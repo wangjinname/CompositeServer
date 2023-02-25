@@ -1483,6 +1483,11 @@ class DatabaseUpdateAreaView(APIView):
             type: string
             required: true
             location: form
+          - name: areaOffsetZ
+            desc: 工作区域纵向偏移量
+            type: string
+            required: true
+            location: form
           - name: token
             desc: Access token
             type: string
@@ -1501,12 +1506,12 @@ class DatabaseUpdateAreaView(APIView):
             areaOffsetZ = post_data.get("areaOffsetZ")
             token = post_data.get("token")
             access_token = AccessToken()
-            if not access_token.isAccessible(token):
+            if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
             fao = FAO()
-            fao.DatabaseUpdateArea(editAreaEOAT, areaForward, areaNameList, areaOffsetZ)
+            data["success"] = fao.DatabaseUpdateArea(editAreaEOAT, areaForward, areaNameList, areaOffsetZ)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -1524,7 +1529,7 @@ class DatabaseDeleteAreaView(APIView):
         desc: 删除区域信息
 
         input:
-          - name: deleName
+          - name: deleteName
             desc: 删除区域名称 RealArea
             type: string
             required: true
@@ -1543,7 +1548,7 @@ class DatabaseDeleteAreaView(APIView):
             deleName = post_data.get("deleName")
             token = post_data.get("token")
             access_token = AccessToken()
-            if not access_token.isAccessible(token):
+            if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
@@ -1672,7 +1677,7 @@ class DatabaseGetAreasProcess(APIView):
         return Response(response.dict)
 
 # 2023.02.22 nyz add
-class DatabaseGetWayPoints(APIView):
+class DatabaseGetWaypoints(APIView):
     schema = CustomSchema()
     def post(self, request, *args, **kwargs):
         """
@@ -1710,7 +1715,7 @@ class DatabaseGetWayPoints(APIView):
                 return Response(response.dict)
 
             fao = FAO()
-            data["WayPoints"] = fao.DatabaseGetWayPoints(areaName, Pose)
+            data["Waypoints"] = fao.DatabaseGetWaypoints(areaName, Pose)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -1765,7 +1770,7 @@ class DatabaseGetCacheAreaPose(APIView):
         return Response(response.dict)
 
 # 2023.02.23 nyz add
-class DatabaseSaveCurrentWayPoint(APIView):
+class DatabaseSaveCurrentWaypoint(APIView):
     schema = CustomSchema()
 
     def post(self, request, *args, **kwargs):
@@ -1799,12 +1804,12 @@ class DatabaseSaveCurrentWayPoint(APIView):
             areaName = post_data.get("areaName")
             pose = post_data.get("pose")
             access_token = AccessToken()
-            if not access_token.isAccessible(token):
+            if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
             fao = FAO()
-            fao.DatabaseSaveCurrentWayPoint(areaName, pose)
+            fao.DatabaseSaveCurrentWaypoint(areaName, pose)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -1813,7 +1818,7 @@ class DatabaseSaveCurrentWayPoint(APIView):
         return Response(response.dict)
 
 # 2023.02.23 nyz add
-class DatabaseGetCurrentWayPoint(APIView):
+class DatabaseGetCurrentWaypoint(APIView):
     schema = CustomSchema()
 
     def post(self, request, *args, **kwargs):
@@ -1840,7 +1845,7 @@ class DatabaseGetCurrentWayPoint(APIView):
                 return Response(response.dict)
 
             fao = FAO()
-            data["WayPoint"] = fao.DatabaseGetCurrentWayPoint()
+            data["Waypoint"] = fao.DatabaseGetCurrentWaypoint()
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)

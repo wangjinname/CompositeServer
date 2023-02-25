@@ -283,8 +283,8 @@ class FAO(metaclass=FAOSingleton):
 
     # 2023.02.22 nyz add
     @_checking_equip_status
-    def DatabaseGetWayPoints(self, areaName, Pose, response=None, equip_status=None):
-        return self.__driver.GetWayPoints(areaName, Pose)
+    def DatabaseGetWaypoints(self, areaName, Pose, response=None, equip_status=None):
+        return self.__driver.GetWaypoints(areaName, Pose)
 
     # 2023.02.23 nyz add
     @_checking_equip_status
@@ -292,13 +292,13 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.GetCacheAreaPose()
 
     @_checking_equip_status
-    def DatabaseSaveCurrentWayPoint(self, areaName, pose, response=None, equip_status=None):
+    def DatabaseSaveCurrentWaypoint(self, areaName, pose, response=None, equip_status=None):
         position = self.__driver.get_current_position()
-        return self.__driver.SaveWayPoint(areaName, pose, eval(position))
+        return self.__driver.SaveWaypoint(areaName, pose, eval(position))
 
     @_checking_equip_status
-    def DatabaseGetCurrentWayPoint(self, response=None, equip_status=None):
-        return self.__driver.GetCurrentWayPoint()
+    def DatabaseGetCurrentWaypoint(self, response=None, equip_status=None):
+        return self.__driver.GetCurrentWaypoint()
 
     # endregion
 

@@ -3947,9 +3947,9 @@ class RobotDriver(object):
             self.__sql.commit("DELETE FROM t_areas WHERE AreaName='" + deleName + "'")
             self.__sql.commit("DELETE FROM t_process WHERE Area='" + deleName + "'")
             self.__sql.commit("DELETE FROM t_waypoints WHERE Area='" + deleName + "'")
-            self.__sql.commit("DELETE FROM t_links WHERE StartArea='" + deleName + "' OR EndArea='" + deleName + "'")
             self.__sql.commit("DELETE FROM t_link_process WHERE Link IN \
-                (SELECT Name FROM t_links WHERE StartArea='%s' OR EndArea='%s')") % (deleName, deleName)
+                (SELECT Link FROM t_links WHERE AreaFrom='%s' OR AreaTo='%s')" % (deleName, deleName))
+            self.__sql.commit("DELETE FROM t_links WHERE AreaFrom='" + deleName + "' OR AreaTo='" + deleName + "'")
             return True
         except ExecuteError as err:
             raise ExecuteError(err.message_code, err.message_text)
@@ -4049,6 +4049,22 @@ class RobotDriver(object):
         value["pose"] = [pos[0], pos[1], pos[2], euler]
         value["location"] = position['location']
         return value
+
+    # 2023.02.25 nyz add
+    def StackContinuation(self):
+        """
+            暂存架连番
+
+            :return 操作结果
+        """
+        all_zcj = self.__sql.fetch_all("SELECT * FROM t_areas WHERE Name LIKE '%HX_Stack%' ORDER BY AreaName")
+        index = 1
+        for zcj in all_zcj:
+            zcj['Alias'] = "HX_Stack_" + str(index)
+            self.__sql.commit("UPDATE t_areas SET Alias = '" + zcj['Alias'] + "' WHERE AreaName = '" + zcj['AreaName'] + "'")
+            index = index + 1
+        return True
+
 
     # endregion
 

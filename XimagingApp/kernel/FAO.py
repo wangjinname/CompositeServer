@@ -300,6 +300,10 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseGetCurrentWaypoint(self, response=None, equip_status=None):
         return self.__driver.GetCurrentWaypoint()
 
+    @_checking_equip_status
+    def DatabaseStackContinuation(self, response=None, equip_status=None):
+        return self.__driver.StackContinuation()
+
     # endregion
 
     ####################################################################################################################

@@ -1545,7 +1545,7 @@ class DatabaseDeleteAreaView(APIView):
         data = {}
         try:
             post_data = request.data
-            deleName = post_data.get("deleName")
+            deleName = post_data.get("deleteName")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
@@ -1553,7 +1553,7 @@ class DatabaseDeleteAreaView(APIView):
                 return Response(response.dict)
 
             fao = FAO()
-            fao.DatabaseDeleteArea(deleName)
+            data["success"] = fao.DatabaseDeleteArea(deleName)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -1852,6 +1852,44 @@ class DatabaseGetCurrentWaypoint(APIView):
         except Exception as err:
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+# 2023.02.25 nyz add
+class DatabaseStackContinuation(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 设置暂存架连番
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            data["success"] = fao.DatabaseStackContinuation()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
 
 # endregion
 

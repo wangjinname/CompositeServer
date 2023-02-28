@@ -1,3 +1,5 @@
+import time
+
 import pymysql
 from dbutils.pooled_db import PooledDB
 from dbutils.persistent_db import PersistentDB

@@ -1670,8 +1670,7 @@ class DatabaseNewAreaView(APIView):
         except Exception as err:
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-        response.Success(data=data)
-        return Response(response.dict)
+
 
 # 2023.02.22 nyz add
 class DatabaseGetAreasProcess(APIView):
@@ -2016,7 +2015,7 @@ class DatabaseGetLogData(APIView):
                 return Response(response.dict)
 
             fao = FAO()
-            data["logs"] = fao.GetLogData(startDate, endDate, level)
+            data["logs"] = fao.DatabaseGetLogData(startDate, endDate, level)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)

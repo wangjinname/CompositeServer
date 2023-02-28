@@ -48,16 +48,56 @@ class Mysql:
             :param sql: MySQL命令
             :return:
         """
-        try:
-            if self.pool is None:
-                raise Exception("Database is not connected.")
+        if self.pool is None:
+            raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "Database is not connected")
 
-            conn, cursor = self.connect()
+        conn, cursor = self.connect()
+        try:
             cursor.execute(sql)
             conn.commit()
-            self.close()
         except Exception as err:
-            raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "commit MySQL failed with error: " + str(err))
+            try:
+                conn.rollback()
+            except Exception as rollback_err:
+                raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT,
+                                   "commit %s failed with error: %s, rollback failed with error: %s"
+                                   % (sql, str(err), str(rollback_err)))
+            else:
+                raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "commit %s failed with error: %s" % (sql, str(err)))
+        finally:
+            self.close()
+
+    # 提交
+    def commit_many(self, sql_list):
+        """
+            提交MySQL命令
+
+            :param sql_list: MySQL命令
+            :return:
+        """
+        if not isinstance(sql_list, list):
+            raise ParamError(XIMAGING_ERROR_MYSQL_PARAM, "'sql_list' must be type of list")
+
+        if self.pool is None:
+            raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "Database is not connected")
+
+        conn, cursor = self.connect()
+        try:
+            for sql in sql_list:
+                cursor.execute(sql)
+            conn.commit()
+        except Exception as err:
+            try:
+                conn.rollback()
+            except Exception as rollback_err:
+                raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT,
+                                   "commit %s failed with error: %s, rollback failed with error: %s"
+                                   % (sql_list, str(err), str(rollback_err)))
+            else:
+                raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT,
+                                   "commit %s failed with error: %s" % (sql_list, str(err)))
+        finally:
+            self.close()
 
     # 返回单条数据
     def fetch_one(self, sql):
@@ -67,14 +107,13 @@ class Mysql:
             :param sql: MySQL命令
             :return:
         """
-        try:
-            if self.pool is None:
-                raise Exception("Database is not connected.")
+        if self.pool is None:
+            raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "Database is not connected")
 
-            conn, cursor = self.connect()
+        conn, cursor = self.connect()
+        try:
             cursor.execute(sql)
             result = cursor.fetchone()
-            self.close()
             if result is not None:
                 description = cursor.description
                 title = [item[0] for item in description]
@@ -83,6 +122,8 @@ class Mysql:
                 return None
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "fetch one MySQL failed with error: " + str(err))
+        finally:
+            self.close()
 
     # 返回多条数据
     def fetch_all(self, sql):
@@ -92,11 +133,11 @@ class Mysql:
             :param sql: MySQL命令
             :return:
         """
-        try:
-            if self.pool is None:
-                raise Exception("Database is not connected.")
+        if self.pool is None:
+            raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "Database is not connected")
 
-            conn, cursor = self.connect()
+        conn, cursor = self.connect()
+        try:
             cursor.execute(sql)
             result = cursor.fetchall()
             description = cursor.description
@@ -104,13 +145,14 @@ class Mysql:
             data = list()
             for r in result:
                 data.append(dict(zip(title, r)))
-            self.close()
             if data:
                 return data
             else:
                 return None
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "fetch all MySQL failed with error: " + str(err))
+        finally:
+            self.close()
 
     def close(self):
         """

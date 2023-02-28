@@ -50,10 +50,7 @@ if not biosen_debug.isAlive:
 #
 # ...
 ########################################################################################################################
-#                                             Main Setting Function                                                    #
-########################################################################################################################
-########################################################################################################################
-#                                               Initialization                                                         #
+#                                              Initialization                                                          #
 ########################################################################################################################
 # region 初始化
 class InitializationIsInitializedView(APIView):
@@ -213,7 +210,7 @@ class ConfigurationConfigurationsView(APIView):
             post_data = request.data
             detail = post_data.get("detail")
             fao = FAO()
-            data["configurations"] = fao.GetConfigurations(detail)
+            data["configurations"] = fao.ConfigurationGetConfigurations(detail)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -248,6 +245,7 @@ class ConfigurationUpdateConfigurationsView(APIView):
         data = {}
         try:
             post_data = request.data
+            configurations = post_data.get("configurations")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
@@ -255,6 +253,7 @@ class ConfigurationUpdateConfigurationsView(APIView):
                 return Response(response.dict)
 
             fao = FAO()
+            fao.ConfigurationSetConfigurations(configurations)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -293,7 +292,7 @@ class ConfigurationRobotConfigurationsView(APIView):
             post_data = request.data
             detail = post_data.get("detail")
             fao = FAO()
-            data["configurations"] = fao.GetRobotConfigurations(detail)
+            data["configurations"] = fao.ConfigurationGetRobotConfigurations(detail)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -329,6 +328,7 @@ class ConfigurationUpdateRobotConfigurationsView(APIView):
         data = {}
         try:
             post_data = request.data
+            configurations = post_data.get("configurations")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
@@ -336,6 +336,7 @@ class ConfigurationUpdateRobotConfigurationsView(APIView):
                 return Response(response.dict)
 
             fao = FAO()
+            fao.ConfigurationSetRobotConfigurations(configurations)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -420,6 +421,38 @@ class ConfigurationUpdateBiosenConfigurationsView(APIView):
         except Exception as err:
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
+# 2023.02.25 sjhunag add
+class ConfigurationActionDeviceConfigurationsView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取动作执行设备基本配置.
+
+        ret:
+          - name: configurations
+            desc: 获取到的机器人配置（详见飞书云文档）
+            type: object
+
+        input:
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            fao = FAO()
+            data["configurations"] = fao.ConfigurationGetActionDeviceConfiguration()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
 # endregion
 
 
@@ -2263,6 +2296,7 @@ class ScriptGetScriptStatusView(APIView):
 
 
 # region 脚本API
+# 2023.02.25 sjhunag modify
 class ScriptGripActionView(APIView):
     schema = CustomSchema()
 
@@ -2272,15 +2306,25 @@ class ScriptGripActionView(APIView):
         desc: Script API - GripAction - 抓手控制.
 
         input:
-          - name: action
+          - name: action_type
             desc: 抓手动作名称
+            type: string
+            required: true
+            location: form
+          - name: value
+            desc: 动作参数
             type: string
             required: true
             location: form
           - name: grasp
             desc: 是否抓取到物体
             type: integer
-            required: true
+            required: false
+            location: form
+          - name: access
+            desc: 是否不做检查
+            type: integer
+            required: false
             location: form
           - name: token
             desc: Access token
@@ -2294,8 +2338,10 @@ class ScriptGripActionView(APIView):
         data = {}
         try:
             post_data = request.data
-            action = post_data.get("action")
+            action_type = post_data.get("action_type")
+            value = post_data.get("value")
             grasp = post_data.get("grasp")
+            access = post_data.get("access")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
@@ -2303,7 +2349,7 @@ class ScriptGripActionView(APIView):
                 return Response(response.dict)
 
             fao = FAO()
-            fao.ScriptGripAction(action, grasp)
+            fao.ScriptGripAction(action_type, value, grasp, access)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -2312,17 +2358,33 @@ class ScriptGripActionView(APIView):
         return Response(response.dict)
 
 
-class ScriptRotationView(APIView):
+# 2023.02.25 sjhunag add
+class ScriptPeripheralActionView(APIView):
     schema = CustomSchema()
 
     def post(self, request, *args, **kwargs):
         """
         ---
-        desc: Script API - Rotation - 旋转板位控制.
+        desc: Script API - PeripheralAction - 外围设备控制.
+
+        ret:
+          - name: result
+            desc: 动作执行完后获取到的数据
+            type: string
 
         input:
-          - name: type
-            desc: 旋转板位旋转角度类型
+          - name: peripheral
+            desc: 外围设备名称
+            type: string
+            required: true
+            location: form
+          - name: action_type
+            desc: 动作类型
+            type: string
+            required: true
+            location: form
+          - name: value
+            desc: 参数
             type: string
             required: true
             location: form
@@ -2338,7 +2400,9 @@ class ScriptRotationView(APIView):
         data = {}
         try:
             post_data = request.data
-            type = post_data.get("type")
+            peripheral = post_data.get("peripheral")
+            action_type = post_data.get("action_type")
+            value = post_data.get("value")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
@@ -2346,7 +2410,8 @@ class ScriptRotationView(APIView):
                 return Response(response.dict)
 
             fao = FAO()
-            fao.ScriptRotation(type)
+            result = fao.ScriptPeripheralAction(peripheral, action_type, value)
+            data['result'] = result
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -3116,6 +3181,51 @@ class AccessGetEnumView(APIView):
             fao = FAO()
             enum_dict = fao.GetEnum(key)
             data["enum"] = enum_dict
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# endregion
+
+
+########################################################################################################################
+#                                                   Test                                                               #
+########################################################################################################################
+# region 测试接口
+# 区域点位同步
+class SynchronizationAreaView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 区域点位同步.
+
+        ret:
+          - name: vehicle_id
+            desc: 下装移动工具在调度系统中的id（无接入或者非AGV下装该字段为空）
+            type: string
+          - name: vehicle_name
+            desc: 下装移动工具在调度系统中的名称（无接入或者非AGV下装该字段为空）
+            type: string
+          - name: group
+            desc: 下装移动工具在调度系统中的组名称（无接入或者非AGV下装该字段为空）
+            type: string
+          - name: areas
+            desc: 点位信息
+            type: array
+
+        input:
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            fao = FAO()
+            data = fao.TrySyncAreas()
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)

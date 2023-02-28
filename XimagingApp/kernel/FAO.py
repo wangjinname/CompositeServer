@@ -73,7 +73,7 @@ class FAO(metaclass=FAOSingleton):
     block_function = ["initialize", "finalize", "ResetRobot",
                       "Home", "Transfer", "Perform", "Pick", "Place", "Move",
                       "BarcodeScan", "BarcodeScanEx", "SwitchEOAT",
-                      "ReturnToSafe", "GripAction", "Action", "Rotation",
+                      "ReturnToSafe", "GripAction", "PeripheralAction",
                       "VehicleHome", "VehicleSetPosition", "VehicleReset",
                       "ExecScript", "ExecScriptByName", "StopScript", "SaveScript", "DeleteScript",
                       "ScriptGripAction", "ScriptRotation", "ScriptGetCurLocation", "ScriptGetCurLock",
@@ -167,16 +167,12 @@ class FAO(metaclass=FAOSingleton):
         self.__driver.face(target, vel, acc, consumable)
 
     @_checking_equip_status
-    def GripAction(self, action, response=None, equip_status=None):
-        self.__driver.grip_action(action)
+    def GripAction(self, action_type, value, grasp, access=False, response=None, equip_status=None):
+        return self.__driver.grip_action(action_type, value, grasp, access)
 
     @_checking_equip_status
-    def Action(self, action, response=None, equip_status=None):
-        self.__driver.action(action)
-
-    @_checking_equip_status
-    def Rotation(self, rotation_type, response=None, equip_status=None):
-        self.__driver.rotation(rotation_type)
+    def PeripheralAction(self, peripheral, action, value, response=None, equip_status=None):
+        return self.__driver.peripheral_action(peripheral, action, value)
 
     @_checking_equip_status
     def Teach(self, area, pose, response=None, equip_status=None):
@@ -206,9 +202,12 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def TrySyncAreas(self, response=None, equip_status=None):
         areas = self.__driver.sync_areas()
-        post_try_sync_areas = PostTrySyncAreas()
-        post_try_sync_areas.data["areas"] = areas
-        response(data=post_try_sync_areas)
+        if response is not None:
+            post_try_sync_areas = PostTrySyncAreas()
+            post_try_sync_areas.data = areas
+            response(data=post_try_sync_areas)
+        else:
+            return areas
 
     ####################################################################################################################
     #                                               RobotControl                                                       #
@@ -233,23 +232,28 @@ class FAO(metaclass=FAOSingleton):
     # region 配置
     # 2023.01.30 sjhunag add
     @_checking_equip_status
-    def GetConfigurations(self, detail, response=None, equip_status=None):
+    def ConfigurationGetConfigurations(self, detail, response=None, equip_status=None):
         return self.__driver.GetConfiguration(detail)
 
     # 2023.02.21 sjhunag add
     @_checking_equip_status
-    def SetConfigurations(self, config, response=None, equip_status=None):
+    def ConfigurationSetConfigurations(self, config, response=None, equip_status=None):
         return self.__driver.SetConfiguration(config)
 
     # 2023.02.21 sjhunag add
     @_checking_equip_status
-    def GetRobotConfigurations(self, detail, response=None, equip_status=None):
+    def ConfigurationGetRobotConfigurations(self, detail, response=None, equip_status=None):
         return self.__driver.GetRobotConfiguration(detail)
 
     # 2023.02.21 sjhunag add
     @_checking_equip_status
-    def SetRobotConfigurations(self, config, response=None, equip_status=None):
+    def ConfigurationSetRobotConfigurations(self, config, response=None, equip_status=None):
         return self.__driver.SetRobotConfiguration(config)
+
+    # 2023.02.21 sjhunag add
+    @_checking_equip_status
+    def ConfigurationGetActionDeviceConfiguration(self, response=None, equip_status=None):
+        return self.__driver.GetActionDeviceConfiguration()
     # endregion
 
     ####################################################################################################################
@@ -357,12 +361,12 @@ class FAO(metaclass=FAOSingleton):
     ####################################################################################################################
     # region API
     @_checking_equip_status
-    def ScriptGripAction(self, action, grasp, response=None, equip_status=None):
-        return self.__driver.grip_action(action, grasp)
+    def ScriptGripAction(self, action_type, value, grasp, access=False, response=None, equip_status=None):
+        return self.__driver.grip_action(action_type, value, grasp, access)
 
     @_checking_equip_status
-    def ScriptRotation(self, rotation_type, response=None, equip_status=None):
-        return self.__driver.rotation(rotation_type)
+    def ScriptPeripheralAction(self, peripheral, action, value, response=None, equip_status=None):
+        return self.__driver.peripheral_action(peripheral, action, value)
 
     @_checking_equip_status
     def ScriptGetCurLocation(self, response=None, equip_status=None):

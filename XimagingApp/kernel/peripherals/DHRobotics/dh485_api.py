@@ -132,7 +132,7 @@ class DHRobotics485Controller(object):
     def is_connected(self):
         return self.__is_connect
 
-    def initialize(self, port, baudrate, timeout = None):
+    def initialize(self, port, baudrate, timeout=None):
         if not self.__comm:
             self.__comm = Communication(port, baudrate, timeout)
             self.__port = port
@@ -147,8 +147,8 @@ class DHRobotics485Controller(object):
             self.__comm = None
             self.__is_connect = False
 
-    def init_gripper(self, timeout=5):
-        if self.get_init_status() == STATUS_NO_INIT:
+    def init_gripper(self, timeout=5, forced=False):
+        if self.get_init_status() == STATUS_NO_INIT or forced:
             self.__comm.sendData(FUNC_CODE_WRITE, ADDRESS_INIT, FUNC_INIT)
             self.__comm.recvData(FUNC_CODE_WRITE, ADDRESS_INIT, 16, timeout)
             start = time.time()
@@ -176,8 +176,12 @@ class DHRobotics485Controller(object):
             self.__comm.recvData(FUNC_CODE_WRITE, ADDRESS_POSITION, 16, timeout)
             time.sleep(0.2)
             if block:
+                start = time.time()
                 while self.get_grip_status() == STATUS_GRIPING:
+                    if time.time() - start > timeout:
+                        raise Exception("Gripper execute set position timed out")
                     time.sleep(0.1)
+            return self.get_grip_status()
 
     def set_velocity(self, velocity, timeout=3):
         self.__comm.sendData(FUNC_CODE_WRITE, ADDRESS_VELOCITY, velocity)

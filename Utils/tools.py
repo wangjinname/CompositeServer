@@ -7,12 +7,57 @@ from crcmod import mkCrcFun
 from Utils.defines import TIME_FORMAT
 
 
-########################################################################################################################
-# 通讯转换
-# CRC16/IBM
-def crc16_ibm(hexs, reversal=False):
-    crc16 = mkCrcFun(0x18005, rev=True, initCrc=0x0000, xorOut=0x0000)
-    return get_crc_value(hexs, crc16, reversal)
+####################################################################################################################
+# Modbus TCP工具
+def read_float(*args, reverse=False):
+    for n, m in args:
+        n, m = '%04x' % n, '%04x' % m
+    if reverse:
+        v = n + m
+    else:
+        v = m + n
+    y_bytes = bytes.fromhex(v)
+    y = struct.unpack('!f', y_bytes)[0]
+    y = round(y, 6)
+    return y
+
+
+def write_float(value, reverse=False):
+    y_bytes = struct.pack('!f', value)
+    # y_hex = bytes.hex(y_bytes)
+    y_hex = ''.join(['%02x' % i for i in y_bytes])
+    n, m = y_hex[:-4], y_hex[-4:]
+    n, m = int(n, 16), int(m, 16)
+    if reverse:
+        v = [n, m]
+    else:
+        v = [m, n]
+    return v
+
+
+def read_dint(*args, reverse=False):
+    for n, m in args:
+        n, m = '%04x' % n, '%04x' % m
+    if reverse:
+        v = n + m
+    else:
+        v = m + n
+    y_bytes = bytes.fromhex(v)
+    y = struct.unpack('!i', y_bytes)[0]
+    return y
+
+
+def write_dint(value, reverse=False):
+    y_bytes = struct.pack('!i', value)
+    # y_hex = bytes.hex(y_bytes)
+    y_hex = ''.join(['%02x' % i for i in y_bytes])
+    n, m = y_hex[:-4], y_hex[-4:]
+    n, m = int(n, 16), int(m, 16)
+    if reverse:
+        v = [n, m]
+    else:
+        v = [m, n]
+    return v
 
 
 # CRC16/MODBUS
@@ -21,11 +66,24 @@ def crc16_modbus(hexs, reversal=False):
     return get_crc_value(hexs, crc16, reversal)
 
 
+# CRC16/IBM
+def crc16_ibm(hexs, reversal=False):
+    crc16 = mkCrcFun(0x18005, rev=True, initCrc=0x0000, xorOut=0x0000)
+    return get_crc_value(hexs, crc16, reversal)
+
+
 # common func
 def get_crc_value(s, crc16, reversal):
     data = s.replace(' ', '')
     crc_out = hex(crc16(unhexlify(data))).upper()
     str_list = list(crc_out)
+    if len(str_list) == 3:
+        str_list.insert(2, '0')
+        str_list.insert(2, '0')
+        str_list.insert(2, '0')
+    if len(str_list) == 4:
+        str_list.insert(2, '0')
+        str_list.insert(2, '0')
     if len(str_list) == 5:
         str_list.insert(2, '0')  # 位数不足补0
     crc_data = ''.join(str_list[2:])
@@ -35,6 +93,8 @@ def get_crc_value(s, crc16, reversal):
         return crc_data
 
 
+####################################################################################################################
+# Modbus RTU工具
 # FORMAT
 def HEXS2HEXB(value):
     value = value.replace(" ", "")

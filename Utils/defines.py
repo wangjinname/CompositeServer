@@ -37,6 +37,7 @@ EQUIP_STATUS_CRITICAL = 5
 
 # region 通用定义
 DELIMITER = "-"
+COMMA = ","
 
 OFFLINE = 0
 ONLINE = 1

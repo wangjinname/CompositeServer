@@ -53,6 +53,8 @@ urlpatterns = [
     # 2023.02.21 sjhunag add
     path('configuration/robotConfigurations/', ConfigurationRobotConfigurationsView.as_view()),
     path('configuration/updateRobotConfigurations/', ConfigurationUpdateRobotConfigurationsView.as_view()),
+    # 2023.02.25 sjhunag add
+    path('configuration/actionDeviceConfigurations/', ConfigurationActionDeviceConfigurationsView.as_view()),
 
     ######################################################################
     # 2023.02.01 add
@@ -100,6 +102,11 @@ urlpatterns = [
     path('access/enum/', AccessGetEnumView.as_view()),
 
     ######################################################################
+    # TODO 测试接口
+    # 2023.02.21 sjhunag add
+    path('synchronization/area/', SynchronizationAreaView.as_view()),
+
+    ######################################################################
     # 2020.07.17 add
     path('script/execScript/', ScriptExecScriptView.as_view()),
     path('script/execScriptByname/', ScriptExecScriptByNameView.as_view()),
@@ -110,8 +117,10 @@ urlpatterns = [
     path('script/scriptList/', ScriptGetScriptListView.as_view()),
     path('script/scriptStatus/', ScriptGetScriptStatusView.as_view()),
 
+    # 2023.02.21 sjhunag modify
     path('script-api/gripAction/', ScriptGripActionView.as_view()),
-    path('script-api/rotation/', ScriptRotationView.as_view()),
+    # 2023.02.25 sjhunag add
+    path('script-api/peripheralAction/', ScriptPeripheralActionView.as_view()),
     path('script-api/curLocation/', ScriptGetCurLocationView.as_view()),
     path('script-api/curLock/', ScriptGetCurLockView.as_view()),
     path('script-api/moveTo/', ScriptMoveToView.as_view()),

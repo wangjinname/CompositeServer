@@ -1,4 +1,5 @@
 import numbers
+import random
 import re
 import math
 
@@ -60,19 +61,10 @@ class RobotDriver(object):
     ####################################################################################################################
     # 区域定义
     SAFE_AREA = "SAFE"  # 全局安全位
-    ROTATION_AREA = "ROTATION"  # 转板位名称
-    TEMPORARY_DEFAULT_AREA = "TEMPORARY_DEFAULT"  # 默认暂存位
-    SCRIPT_AREA = "SCRIPT"  # 脚本工作区域名称
-    LINK_AREA = "LINK"  # 捷径工作区域名称
-
-    # 基础动作定义
     SAFE_POSE = "Base"  # 全局安全位基础动作名
 
     # 抓手
     DEFAULT_EOAT = "DEFAULT"  # 默认抓手名称
-
-    # 随动位置点
-    FOLLOWING_LOCATION = "FOLLOWING"
 
     # 默认板位方向
     DEFAULT_ROTATION_V = RotationType.Forward0  # 默认竖板方向
@@ -213,17 +205,9 @@ class RobotDriver(object):
         self.__realsense_localize = RealsenseLocalization()
         self.__daheng_localize = DahengLocalization()
 
-        # 转板机构
-        logger.info("Loading rotary handle")
-        self.__rotary = Peripheral(self)
-
         # 外围设备
         logger.info("Loading peripherals handle")
         self.__peripherals = dict()
-
-        # 扫码枪
-        logger.info("Loading scanner handle")
-        self.__scanner = ScanCode()
 
         # region 配置文件加载
         logger.info("Loading configure")
@@ -265,14 +249,16 @@ class RobotDriver(object):
 
         logger.info("Loading EOAT configure")
         # 末端工具配置
-        self.__grip_enable = int(self.__config_loader.get_config("GRIP", "enable"))
-        self.__grip_model = self.__config_loader.get_config("GRIP", "model")
-        self.__grip_timeout = float(self.__config_loader.get_config("GRIP", "timeout"))
+        self.__grip_enable = int(self.__config_loader.get_config("GRIPPER", "enable"))
+        self.__grip_model = self.__config_loader.get_config("GRIPPER", "model")
+        self.__grip_timeout = float(self.__config_loader.get_config("GRIPPER", "timeout"))
         if self.__grip_model == "DH485":
-            self.__grip_port = self.__config_loader.get_config("GRIP", "port")
-            self.__grip_baudrate = self.__config_loader.get_config("GRIP", "baudrate")
-            self.__grip_force = int(self.__config_loader.get_config("GRIP", "force"))
-            self.__grip_position = eval(self.__config_loader.get_config("GRIP", "position"))
+            self.__grip_port = self.__config_loader.get_config("GRIPPER", "port")
+            self.__grip_baudrate = self.__config_loader.get_config("GRIPPER", "baudrate")
+            self.__grip_force = int(self.__config_loader.get_config("GRIPPER", "force"))
+            self.__grip_position = eval(self.__config_loader.get_config("GRIPPER", "position"))
+            self.__grip_upper = eval(self.__config_loader.get_config("GRIPPER", "upper"))
+            self.__grip_lower = eval(self.__config_loader.get_config("GRIPPER", "lower"))
 
         logger.info("Loading vehicle configure")
         # 下装移动工具
@@ -283,49 +269,10 @@ class RobotDriver(object):
         self.__vehicle_vel = float(self.__config_loader.get_config("VEHICLE", "vel"))
         self.__vehicle_acc = float(self.__config_loader.get_config("VEHICLE", "acc"))
 
-        logger.info("Loading rotary configure")
-        # 转板位
-        self.__rotary_enable = int(self.__config_loader.get_config("ROTARY", "enable"))
-        self.__rotary_model = self.__config_loader.get_config("ROTARY", "model")
-        if self.__rotary_model == "RS485":
-            self.__rotary_port = self.__config_loader.get_config("ROTARY", "port")
-            self.__rotary_baudrate = int(self.__config_loader.get_config("ROTARY", "baudrate"))
-            self.__rotary_timeout = int(self.__config_loader.get_config("ROTARY", "timeout"))
-            self.__rotary_id = self.__config_loader.get_config("ROTARY", "rotary_id")
-            self.__rotary_steps = eval(self.__config_loader.get_config("ROTARY", "steps"))
-        elif self.__rotary_model == "Self-ModbusRTU":
-            self.__rotary_port = self.__config_loader.get_config("ROTARY", "port")
-            self.__rotary_baudrate = int(self.__config_loader.get_config("ROTARY", "baudrate"))
-            self.__rotary_timeout = int(self.__config_loader.get_config("ROTARY", "timeout"))
-            self.__rotary_id = int(self.__config_loader.get_config("ROTARY", "rotary_id"))
-            self.__rotary_have_lock = int(self.__config_loader.get_config("ROTARY", "rotary_have_lock"))
-            if self.__rotary_have_lock:
-                self.__rotary_lock_id = int(self.__config_loader.get_config("ROTARY", "rotary_lock_id"))
-            self.__rotary_steps = eval(self.__config_loader.get_config("ROTARY", "steps"))
-        elif self.__rotary_model == "ModbusTCP-Match":
-            self.__rotary_ip = self.__config_loader.get_config("ROTARY", "ip")
-            self.__rotary_port = int(self.__config_loader.get_config("ROTARY", "port"))
-            self.__rotary_timeout = int(self.__config_loader.get_config("ROTARY", "timeout"))
-            self.__rotary_map = eval(self.__config_loader.get_config("ROTARY", "map"))
-        else:
-            raise ExecuteError(XIMAGING_ERROR_INIT, "Unrecognized rotary model",
-                               TS_ABORT, EQUIP_STATUS_CRITICAL)
-
         logger.info("Loading peripherals configure")
         # 外围设备
         self.__peripheral_interface = eval(self.__config_loader.get_config("PERIPHERALS", "interfaces"))
         self.__peripheral_group = eval(self.__config_loader.get_config("PERIPHERALS", "group"))
-
-        logger.info("Loading scanner configure")
-        # 扫码器
-        self.__scanner_enable = int(self.__config_loader.get_config("SCANNER", "enable"))
-        self.__scanner_standalone = int(self.__config_loader.get_config("SCANNER", "standalone"))
-        self.__scanner_model = self.__config_loader.get_config("SCANNER", "model")
-        self.__scanner_port = self.__config_loader.get_config("SCANNER", "port")
-        self.__scanner_baudrate = int(self.__config_loader.get_config("SCANNER", "baudrate"))
-        self.__scanner_timeout = int(self.__config_loader.get_config("SCANNER", "timeout"))
-        self.__scanner_scan_timeout = int(self.__config_loader.get_config("SCANNER", "scan_timeout"))
-        # endregion
 
         # 相关状态
         logger.info("Initializing records and status flag")
@@ -479,17 +426,12 @@ class RobotDriver(object):
                             self.__robot.reset_event()
                             raise ExecuteError(XIMAGING_ERROR_INIT, "Connect Robot%s:%s failed with error: %s"
                                                % (self.__robot_ip, str(self.__robot_port), str(err)))
-
+                    # 加载外围设备
+                    self.load_peripherals()
                     # 加载抓手
                     self.load_grip()
                     # 加载标签定位
                     self.load_localize()
-                    # 加载转板位
-                    self.load_rotary()
-                    # 加载外围设备
-                    self.load_peripherals()
-                    # 加载扫码器
-                    self.load_scanner()
 
                 # 初始化机械臂
                 self.__robot_to_safe()
@@ -533,12 +475,8 @@ class RobotDriver(object):
             self.unload_grip()
             # 断开定位识别
             self.unload_localize()
-            # 断开旋转板位连接
-            self.unload_rotary()
             # 断开外围设备连接
             self.unload_peripherals()
-            # 断开扫码器连接
-            self.unload_scanner()
             # 断开机械臂连接
             self.unload_robot()
             # 断开下装移动工具连接
@@ -628,9 +566,9 @@ class RobotDriver(object):
             if self.__grip_enable:
                 if self.__grip_model == "DH485":
                     self.__grip.initialize(self.__grip_port, self.__grip_baudrate, self.__grip_timeout)
-                    self.__grip.init_gripper()
+                    self.__grip.init_gripper(forced=True)
                     self.__grip.set_force(self.__grip_force)
-                    self.__set_grip(GripStatus.Empty)
+                    self.__gripper_action(GripperActionType.Open, value=None)
             logger.info("EOAT startup successfully")
         except Exception as err:
             logger.error("EOAT startup error: %s" % repr(err))
@@ -646,44 +584,6 @@ class RobotDriver(object):
             if self.__grip_model == "DH485":
                 self.__grip.finalize()
 
-    def load_rotary(self):
-        """
-            加载旋转板位
-
-            :return:
-        """
-        try:
-            logger.info("Loading Rotary")
-            if self.__rotary_enable:
-                if self.__rotary_model == "Self-ModbusRTU":
-                    self.__rotary.initialize(self.__rotary_model,
-                                             {'port': self.__rotary_port, 'baudrate': self.__rotary_baudrate,
-                                              'timeout': self.__rotary_timeout})
-                    self.__rotary.home(self.__rotary_id)
-                    if self.__rotary_have_lock:
-                        self.__rotary.home(self.__rotary_lock_id)
-                if self.__rotary_model == "ModbusTCP-Match":
-                    self.__rotary.initialize(self.__rotary_model,
-                                             {'ip': self.__rotary_ip, 'port': self.__rotary_port,
-                                              'timeout': self.__rotary_timeout})
-                    self.__rotary.home(int(self.__rotary_map["Home"]))
-                    self.__rotary.wait_homing(int(self.__rotary_map["HomeDone"]))
-                self.__set_rotation(RotationType.Home)
-                self.__rotation(RotationType.Forward0)
-            logger.info("Rotary startup successfully")
-        except Exception as err:
-            logger.error("Rotary startup error: %s" % repr(err))
-            raise ExecuteError(XIMAGING_ERROR_INIT, "Rotary startup error: %s" % repr(err))
-
-    def unload_rotary(self):
-        """
-            卸载旋转板位
-
-            :return:
-        """
-        if self.__rotary_enable:
-            self.__rotary.finalize()
-
     def load_peripherals(self):
         """
             加载外围设备
@@ -693,27 +593,42 @@ class RobotDriver(object):
         try:
             logger.info("Loading Peripherals")
             for name in self.__peripheral_interface.keys():
-                enable = self.__peripheral_interface[name]["enable"]
-                model = self.__peripheral_interface[name]["model"]
-                address = self.__peripheral_interface[name]["address"]
-                interface = Peripheral(self)
-                interface.initialize(model, address, enable)
-                self.__peripherals[name] = interface
-
+                interface_class = self.__peripheral_interface[name]["class"]  # 实例类名称
+                enable = int(self.__peripheral_interface[name]["enable"])    # 使能情况
+                model = self.__peripheral_interface[name]["model"]      # 通讯模式
+                address = self.__peripheral_interface[name]["address"]  # 通讯地址信息
+                if interface_class == PeripheralClassType.Peripheral.name:
+                    interface = Peripheral(self)
+                    interface.initialize(model, address, enable)
+                    self.__peripherals[name] = interface
+                if interface_class == PeripheralClassType.ScanCode.name:
+                    interface = ScanCode()
+                    interface.initialize(model, address, enable)
+                    self.__peripherals[name] = interface
             for peripheral in self.__peripheral_group.keys():
                 interface = self.__peripherals[self.__peripheral_group[peripheral]["interface"]]
-                if self.__peripheral_group[peripheral]["type"] == PeripheralType.PlateSite.name:
+                peripheral_type = PeripheralType.check(self.__peripheral_group[peripheral]["type"])  # 检查类型
+                # 转板位
+                if peripheral_type == PeripheralType.Rotary:
+                    self.__peripheral_rotation(peripheral, PeripheralRotaryActionType.Home, None)
+                    self.__peripheral_rotation(peripheral,
+                                               PeripheralRotaryActionType.Rotation, PeripheralRotaryValueType.Forward0)
+                # 扫码枪
+                if peripheral_type == PeripheralType.Scanner:
+                    pass
+                # 带定位装置板位
+                if peripheral_type == PeripheralType.PlateSite:
                     interface.home(self.__peripheral_group[peripheral]["id"])
-                elif self.__peripheral_group[peripheral]["type"] == PeripheralType.Slider.name:
+                # 导轨板位
+                if peripheral_type == PeripheralType.Slider:
                     interface.home(self.__peripheral_group[peripheral]["id"])
-                    if self.__peripheral_group[peripheral]["have_lock"]:
+                    have_lock = self.__peripheral_group[peripheral]["have_lock"]
+                    if have_lock:
                         if "lock_interface" in self.__peripheral_group[peripheral].keys():
                             lock_interface = self.__peripherals[self.__peripheral_group[peripheral]["lock_interface"]]
                             lock_interface.home(self.__peripheral_group[peripheral]["lock_id"])
                         else:
                             interface.home(self.__peripheral_group[peripheral]["lock_id"])
-                else:
-                    raise ExecuteError(XIMAGING_ERROR_INIT, "Unrecognized peripheral device")
             logger.info("Peripherals startup successfully")
         except Exception as err:
             logger.error("Peripherals startup error: %s" % repr(err))
@@ -727,32 +642,6 @@ class RobotDriver(object):
         """
         for name in self.__peripherals.keys():
             self.__peripherals[name].finalize()
-
-    def load_scanner(self):
-        """
-            加载扫码器
-
-            :return:
-        """
-        try:
-            logger.info("Loading Scanner")
-            if self.__scanner_enable:
-                self.__scanner.initialize(self.__scanner_port,
-                                          self.__scanner_baudrate,
-                                          self.__scanner_timeout)
-            logger.info("Scanner startup successfully")
-        except Exception as err:
-            logger.error("Scanner startup error: %s" % repr(err))
-            raise ExecuteError(XIMAGING_ERROR_INIT, "Scanner startup error: %s" % repr(err))
-
-    def unload_scanner(self):
-        """
-            卸载扫码器
-
-            :return:
-        """
-        if self.__scanner_enable:
-            self.__scanner.finalize()
 
     def load_localize(self):
         """
@@ -1128,10 +1017,10 @@ class RobotDriver(object):
             :return:
         """
         if isinstance(area_type, list):
-            sql = "|".join(AreaType.check(t).name for t in area_type)
-            sql = "WHERE Type REGEXP '(^|,)(%s)(,|$)'" % sql
+            area_sql = "|".join(AreaType.check(t).name for t in area_type)
+            area_sql = "WHERE Type REGEXP '(^|,)(%s)(,|$)'" % area_sql
         else:
-            sql = "WHERE Type='%s'" % AreaType.check(area_type).name
+            area_sql = "WHERE Type='%s'" % AreaType.check(area_type).name
 
         if eoat is not None:
             if isinstance(eoat, list):
@@ -1139,9 +1028,9 @@ class RobotDriver(object):
                 sql_eoat = "AND EOAT REGEXP '(^|,)(%s)(,|$)'" % sql_eoat
             else:
                 sql_eoat = "AND EOAT='%s'" % AreaType.check(area_type).name
-            sql += sql_eoat
+            area_sql += sql_eoat
         areas = dict()
-        area_data = self.__sql.fetch_all("SELECT * FROM t_areas %s" % sql)
+        area_data = self.__sql.fetch_all("SELECT * FROM t_areas %s" % area_sql)
         if area_data is None:
             return areas
         for area in areas:
@@ -1223,7 +1112,17 @@ class RobotDriver(object):
         if link_to_data is not None:
             return link_to_data, LinkDirectionType.REVERSE
         # 正反都无法查询到，则表示当前无捷径
-        return None, LinkDirectionType.NONE
+        return None, None
+
+    def __get_peripheral_rotary(self):
+        """
+            获取外围设备中的转板装置
+        """
+        for peripheral in self.__peripheral_group.keys():
+            peripheral_type = PeripheralType.check(self.__peripheral_group[peripheral]["type"])
+            if peripheral_type == PeripheralType.Rotary:
+                return peripheral
+        raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to find peripheral rotary")
     # endregion
 
     ####################################################################################################################
@@ -1348,15 +1247,15 @@ class RobotDriver(object):
         # 判断当前板位方向，动作执行前判断需不需要转板，若需要先转到起始动作方向
         # TODO 灵活板位方向实现
         if self.__get_rotation() != origin and origin != rotation and origin != RotationType.Adapting:
-            self.__action(ActionType.Rotation, rotation=origin)
+            self.__peripheral_rotation(self.__get_peripheral_rotary(), PeripheralRotaryActionType.Rotation, origin)
         # 从旋转板位抓取，将旋转板位转向与目标工作区域一致
         if self.__get_area_type(source) == AreaType.Rotary \
                 and self.__get_rotation() != rotation and rotation != RotationType.Adapting:
-            self.__action(ActionType.Rotation, rotation=rotation)
+            self.__peripheral_rotation(self.__get_peripheral_rotary(), PeripheralRotaryActionType.Rotation, rotation)
 
         to_source = False  # 是否到达source标志位
         link = None
-        link_direction_type = LinkDirectionType.NONE
+        link_direction_type = LinkDirectionType.FORWARD
         next_process_type = ProcessType.Safe
         while True:
             # 循环检查
@@ -1498,35 +1397,25 @@ class RobotDriver(object):
                 rotation = self.__get_rotation()
             # 旋转到目标板位方向
             if rotation != self.__get_rotation():
-                self.__action(ActionType.Rotation, rotation=rotation)
+                self.__peripheral_rotation(self.__get_peripheral_rotary(),
+                                           PeripheralRotaryActionType.Rotation, rotation)
         elif target_process_type == ProcessType.Work:
-            is_scan = False
-            # 关于BARCODE_SCANNER的特殊处理
+            # 关于BARCODE_SCANNER的特殊处理, 该流程需要扫码，且扫码枪固连于机械臂末端
             if target == SpecialArea.BARCODE_SCANNER.name:
-                is_scan = True
-            else:
-                # 查找当前流程
-                process_data = self.__sql.fetch_all(
-                    "SELECT * FROM t_process WHERE Area='%s' AND ProcessType='%s'" % (target, ProcessType.Work.name))
-                if process_data is None:
-                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find Work process in %s" % target)
-                # 判断流程内是否有扫码动作，用于扫码返回
-                for index in range(len(process_data)):
-                    if process_data[index]["Action"] == ActionType.Scan.name:
-                        is_scan = True
-            # 该流程需要扫码，且扫码枪固连于机械臂末端
-            if is_scan and not self.__scanner_standalone:
-                if self.__scanner_enable:
-                    barcode = self.__scanner.scan(block=True, timeout=self.__scanner_scan_timeout)
-                else:
-                    barcode = ""
-                    time.sleep(1)
-                return {"barcode": barcode}
+                for peripheral in self.__peripheral_group.keys():
+                    peripheral_type = self.__peripheral_group[peripheral]["type"]
+                    if PeripheralType.Scanner.name == peripheral_type:
+                        standalone = self.__peripheral_group[peripheral]["standalone"]
+                        if standalone:
+                            interface = self.__peripherals[self.__peripheral_group[peripheral]["interface"]]
+                            scan_timeout = self.__peripheral_group[peripheral]["scan_timeout"]
+                            barcode = interface.scan(block=True, timeout=scan_timeout)
+                            return {"barcode": barcode}
 
         exec_result = None
         rotating = False
         link = None
-        link_direction_type = LinkDirectionType.NONE
+        link_direction_type = LinkDirectionType.FORWARD
         next_process_type = target_process_type
         while True:
             # 循环检查
@@ -2374,42 +2263,29 @@ class RobotDriver(object):
 
     # region 外围设备
     @_initialized
-    def rotation(self, rotation_type):
-        """
-            旋转板位旋转
-
-            :param rotation_type: 旋转方向
-            :return:
-        """
-        rotation = RotationType.check(rotation_type)
-        self.__rotation(rotation)
-
-    @_initialized
-    def grip_action(self, action, grasp=0, access=True):
+    def grip_action(self, action_type, value, grasp=0, access=True):
         """
             抓手动作控制
 
-            :param action: 抓手动作名称
+            :param action_type: 抓手动作名称
+            :param value: 抓手动作参数
             :param grasp: 是否抓取物体
             :param access: 是否不检查
             :return:
         """
-        _action, _value = ActionType.check(action)
-        if _action == ActionType.Close or _action == ActionType.Open \
-                or _action == ActionType.Position or _action == ActionType.Force:
-            self.__action(action, grasp=grasp, access=True)
-        else:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported action")
+        self.__gripper_action(action_type, value, grasp=grasp, access=access)
 
     @_initialized
-    def action(self, action):
+    def peripheral_action(self, peripheral, action, value):
         """
             外围设备动作
 
+            :param peripheral: 外围设备名称
             :param action: 动作名称
+            :param value: 动作参数
             :return:
         """
-        self.__action(action)
+        self.__peripheral_action(peripheral, action, value)
     # endregion
 
     # region 其他
@@ -2433,22 +2309,41 @@ class RobotDriver(object):
 
             :return:
         """
-        poses_data = self.__sql.fetch_all("SELECT * FROM t_waypoints")
-        areas_data = self.__sql.fetch_all("SELECT * FROM t_areas")
-        areas = list()
-        for data in areas_data:
-            poses = list()
-            for pose in poses_data:
-                if pose["Area"] == data["AreaName"]:
-                    poses.append({"pose": pose["Pose"], "description": pose["Description"]})
-            areas.append({"name": data["AreaName"],
-                          "zone": data["RealName"],
-                          "EOAT": data["EOAT"],
-                          "description": data["Description"],
-                          "rotation": data["Rotation"],
-                          "poses": poses})
-        return areas
-
+        # if self.__vehicle_model == "SEER":
+        if True:
+            poses_data = self.__sql.fetch_all("SELECT * FROM t_waypoints")
+            areas_data = self.__sql.fetch_all("SELECT * FROM t_areas")
+            areas = list()
+            for data in areas_data:
+                poses = list()
+                for pose in poses_data:
+                    if pose["Area"] == data["AreaName"]:
+                        poses.append({"pose": pose["Pose"], "description": pose["Description"]})
+                areas.append({"name": data["AreaName"],
+                              "zone": data["RealName"],
+                              "EOAT": data["EOAT"],
+                              "description": data["Description"],
+                              "rotation": data["Rotation"],
+                              "location": "LM%s" % random.randint(1, 99),
+                              "poses": poses})
+            return {"equipment_id": "", "vehicle_id": "57002C000350305034303220",
+                    "vehicle_name": "AMB-138", "group": "138", "areas": areas}
+        else:
+            poses_data = self.__sql.fetch_all("SELECT * FROM t_waypoints")
+            areas_data = self.__sql.fetch_all("SELECT * FROM t_areas")
+            areas = list()
+            for data in areas_data:
+                poses = list()
+                for pose in poses_data:
+                    if pose["Area"] == data["AreaName"]:
+                        poses.append({"pose": pose["Pose"], "description": pose["Description"]})
+                areas.append({"name": data["AreaName"],
+                              "zone": data["RealName"],
+                              "EOAT": data["EOAT"],
+                              "description": data["Description"],
+                              "rotation": data["Rotation"],
+                              "poses": poses})
+            return {"equipment_id": "", "areas": areas}
     # endregion
     # endregion
 
@@ -2474,22 +2369,15 @@ class RobotDriver(object):
         process = self.__process(area, process_type)
         self.__motion(process, process_type, vel=vel, acc=acc, consumable=consumable, vehicle=vehicle)
         if action:
-            if process.action == ActionType.GetScan.name:
-                result = self.__action(process.action)
-            elif process.action == ActionType.Scan.name:
-                self.__action(process.action)
-            if process.action == ActionType.Rotation.name:
-                self.__action(process.action, rotation=rotation)
-            else:
-                try:
-                    self.__action(process.action, process.grasp)
-                except ExecuteError as err:
-                    if "Close Gripper timed out" in err.message_text or "Object Falling" in err.message_text:
-                        if force_check:
-                            self.face(process.area)
-                            raise err
-                    else:
+            try:
+                result = self.__action(process.action, set_value=rotation, grasp=process.grasp)
+            except ExecuteError as err:
+                if "Close Gripper error" in err.message_text or "Object Falling" in err.message_text:
+                    if force_check:
+                        self.face(process.area)
                         raise err
+                else:
+                    raise err
         self.__set_process_type(process.process_type)
         self.__set_switch(process.switch)
         self.__set_process_id(process.next_process_id)
@@ -2509,24 +2397,23 @@ class RobotDriver(object):
             :param consumable: 耗材类型
             :return:
         """
+        result = None
         process = self.__link_process(link, link_direction_type, target_process, end)
         self.__motion(process, process.process_type, vel=vel, acc=acc, consumable=consumable)
         if action:
-            if process.action == ActionType.Rotation.name:
-                self.__action(process.action, rotation=rotation)
-            else:
-                try:
-                    self.__action(process.action, process.grasp)
-                except ExecuteError as err:
-                    if "Close Gripper timed out" in err.message_text or "Object Falling" in err.message_text:
-                        if force_check:
-                            self.face(process.area)
-                            raise err
-                    else:
+            try:
+                result = self.__action(process.action, set_value=rotation, grasp=process.grasp)
+            except ExecuteError as err:
+                if "Close Gripper error" in err.message_text or "Object Falling" in err.message_text:
+                    if force_check:
+                        self.face(process.area)
                         raise err
+                else:
+                    raise err
         self.__set_process_type(process.process_type)
         self.__set_switch(process.switch)
         self.__set_process_id(process.next_process_id)
+        return result
 
     def __to_safe(self, area, vel=None, acc=None, consumable=None):
         """
@@ -2729,365 +2616,6 @@ class RobotDriver(object):
 
         raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not match any process")
 
-    def __rotation(self, rotation_type, timeout=20):
-        """
-            旋转板位控制
-
-            :param rotation_type: 旋转类型
-            :param timeout: 超时时间
-            :return:
-        """
-        _type = RotationType.check(rotation_type)
-        if self.__rotary_model == "IO":
-            if _type == RotationType.Home:
-                if self.__rotary_enable:
-                    self.set_robot_io_pulse(RobotIOType.User_DO,
-                                            RobotUserIoName.user_do_00, _type.value,
-                                            RobotIOType.User_DI,
-                                            RobotUserIoName.user_di_00, timeout)
-                self.__set_rotation(_type)
-            if _type == RotationType.Forward0 and self.__get_rotation() != RotationType.Forward0:
-                if self.__rotary_enable:
-                    self.set_robot_io_pulse(RobotIOType.User_DO,
-                                            RobotUserIoName.user_do_00, _type.value,
-                                            RobotIOType.User_DI,
-                                            RobotUserIoName.user_di_00, timeout)
-                self.__set_rotation(_type)
-            if _type == RotationType.Forward90 and self.__get_rotation() != RotationType.Forward90:
-                if self.__rotary_enable:
-                    self.set_robot_io_pulse(RobotIOType.User_DO,
-                                            RobotUserIoName.user_do_00, _type.value,
-                                            RobotIOType.User_DI,
-                                            RobotUserIoName.user_di_00, timeout)
-                self.__set_rotation(_type)
-            if _type == RotationType.Forward180 and self.__get_rotation() != RotationType.Forward180:
-                if self.__rotary_enable:
-                    self.set_robot_io_pulse(RobotIOType.User_DO,
-                                            RobotUserIoName.user_do_00, _type.value,
-                                            RobotIOType.User_DI,
-                                            RobotUserIoName.user_di_00, timeout)
-                self.__set_rotation(_type)
-            if _type == RotationType.Forward270 and self.__get_rotation() != RotationType.Forward270:
-                if self.__rotary_enable:
-                    self.set_robot_io_pulse(RobotIOType.User_DO,
-                                            RobotUserIoName.user_do_00, _type.value,
-                                            RobotIOType.User_DI,
-                                            RobotUserIoName.user_di_00, timeout)
-                self.__set_rotation(_type)
-        elif self.__rotary_model == "RS485":
-            if _type == RotationType.Home:
-                if self.__rotary_enable:
-                    self.__rotary.home(self.__rotary_id, timeout)
-                self.__set_rotation(_type)
-            if _type == RotationType.Forward0 and self.__get_rotation() != RotationType.Forward0:
-                if self.__rotary_enable:
-                    self.__rotary.steps(self.__rotary_id, 1, self.__rotary_steps[RotationType.Forward0.name], timeout)
-                self.__set_rotation(_type)
-            if _type == RotationType.Forward90 and self.__get_rotation() != RotationType.Forward90:
-                if self.__rotary_enable:
-                    self.__rotary.steps(self.__rotary_id, 1, self.__rotary_steps[RotationType.Forward90.name], timeout)
-                self.__set_rotation(_type)
-            if _type == RotationType.Forward180 and self.__get_rotation() != RotationType.Forward180:
-                if self.__rotary_enable:
-                    self.__rotary.steps(self.__rotary_id, 1, self.__rotary_steps[RotationType.Forward180.name], timeout)
-                self.__set_rotation(_type)
-            if _type == RotationType.Forward270 and self.__get_rotation() != RotationType.Forward270:
-                if self.__rotary_enable:
-                    self.__rotary.steps(self.__rotary_id, 1, self.__rotary_steps[RotationType.Forward270.name], timeout)
-                self.__set_rotation(_type)
-        elif self.__rotary_model == "Self-ModbusRTU":
-            if _type == RotationType.Home:
-                if self.__rotary_enable:
-                    if self.__rotary_have_lock:
-                        self.__rotary.home(self.__rotary_lock_id, timeout)
-                    self.__rotary.home(self.__rotary_id, timeout)
-                self.__set_rotation(_type)
-            if _type == RotationType.Forward0 and self.__get_rotation() != RotationType.Forward0:
-                if self.__rotary_enable:
-                    if self.__rotary_have_lock:
-                        self.__rotary.steps(self.__rotary_lock_id, self.__rotary_steps[LockType.Lock.name], timeout)
-                    self.__rotary.steps(self.__rotary_id, self.__rotary_steps[RotationType.Forward0.name], timeout)
-                    if self.__rotary_have_lock:
-                        self.__rotary.steps(self.__rotary_lock_id, self.__rotary_steps[LockType.Release.name], timeout)
-                self.__set_rotation(_type)
-            if _type == RotationType.Forward90 and self.__get_rotation() != RotationType.Forward90:
-                if self.__rotary_enable:
-                    if self.__rotary_have_lock:
-                        self.__rotary.steps(self.__rotary_lock_id, self.__rotary_steps[LockType.Lock.name], timeout)
-                    self.__rotary.steps(self.__rotary_id, self.__rotary_steps[RotationType.Forward90.name], timeout)
-                    if self.__rotary_have_lock:
-                        self.__rotary.steps(self.__rotary_lock_id, self.__rotary_steps[LockType.Release.name], timeout)
-                self.__set_rotation(_type)
-            if _type == RotationType.Forward180 and self.__get_rotation() != RotationType.Forward180:
-                if self.__rotary_enable:
-                    if self.__rotary_have_lock:
-                        self.__rotary.steps(self.__rotary_lock_id, self.__rotary_steps[LockType.Lock.name], timeout)
-                    self.__rotary.steps(self.__rotary_id, self.__rotary_steps[RotationType.Forward180.name], timeout)
-                    if self.__rotary_have_lock:
-                        self.__rotary.steps(self.__rotary_lock_id, self.__rotary_steps[LockType.Release.name], timeout)
-                self.__set_rotation(_type)
-            if _type == RotationType.Forward270 and self.__get_rotation() != RotationType.Forward270:
-                if self.__rotary_enable:
-                    if self.__rotary_have_lock:
-                        self.__rotary.steps(self.__rotary_lock_id, self.__rotary_steps[LockType.Lock.name], timeout)
-                    self.__rotary.steps(self.__rotary_id, self.__rotary_steps[RotationType.Forward270.name], timeout)
-                    if self.__rotary_have_lock:
-                        self.__rotary.steps(self.__rotary_lock_id, self.__rotary_steps[LockType.Release.name], timeout)
-                self.__set_rotation(_type)
-        elif self.__rotary_model == "ModbusTCP-Match":
-            if _type == RotationType.Home:
-                if self.__rotary_enable:
-                    self.__rotary.home(int(self.__rotary_map["Home"]))
-                    self.__rotary.wait_homing(int(self.__rotary_map["HomeDone"]))
-                self.__set_rotation(_type)
-            if _type == RotationType.Forward0 and self.__get_rotation() != RotationType.Forward0:
-                if self.__rotary_enable:
-                    self.__rotary.steps(int(self.__rotary_map["Forward0"]), None, self.__rotary_timeout)
-                    self.__rotary.wait_stepping(int(self.__rotary_map["Forward0Done"]), self.__rotary_timeout)
-                self.__set_rotation(_type)
-            if _type == RotationType.Forward90 and self.__get_rotation() != RotationType.Forward90:
-                if self.__rotary_enable:
-                    self.__rotary.steps(int(self.__rotary_map["Forward90"]), None, self.__rotary_timeout)
-                    self.__rotary.wait_stepping(int(self.__rotary_map["Forward90Done"]), self.__rotary_timeout)
-                self.__set_rotation(_type)
-            if _type == RotationType.Forward180 and self.__get_rotation() != RotationType.Forward180:
-                if self.__rotary_enable:
-                    self.__rotary.steps(int(self.__rotary_map["Forward180"]), None, self.__rotary_timeout)
-                    self.__rotary.wait_stepping(int(self.__rotary_map["Forward180Done"]), self.__rotary_timeout)
-                self.__set_rotation(_type)
-            if _type == RotationType.Forward270 and self.__get_rotation() != RotationType.Forward270:
-                if self.__rotary_enable:
-                    self.__rotary.steps(int(self.__rotary_map["Forward270"]), None, self.__rotary_timeout)
-                    self.__rotary.wait_stepping(int(self.__rotary_map["Forward270Done"]), self.__rotary_timeout)
-                self.__set_rotation(_type)
-        else:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not recognize rotary model")
-
-    def __action(self, action_type, grasp=0, rotation=None, access=False):
-        """
-            外围设备动作（抓手、转板等）
-
-            :param action_type: 动作类型
-            :param grasp: 是否抓取物体
-            :param rotation: 转板角度
-            :param access: 是否等待返回，屏蔽力控检测
-            :return:
-        """
-        # 支持空的Action, null或者空字符
-        if action_type is None:
-            return
-        else:
-            if isinstance(action_type, str):
-                if action_type.strip() == "":
-                    return
-
-        _type, _value = ActionType.check(action_type)
-        _cur_rotation = RotationType.check(self.__get_rotation())
-        _cur_grip = GripStatus.check(self.__get_grip())
-        # 掉板检测（力控）
-        # if _type == ActionType.Open or _type == ActionType.Close or _type == ActionType.Position:
-        #     if self.__grip_enable and not access:
-        #         if self.__grip_model == "UserIO":
-        #             if self.get_robot_board_io(RobotIOType.User_DI, RobotUserIoName.user_di_00) \
-        #                     and self.get_robot_board_io(RobotIOType.User_DI, RobotUserIoName.user_di_01):
-        #                 raise ExecuteError(ECODE_XROBOT_ACTION_ERROR, "Object Falling",
-        #                                 TS_IGNORE_OR_RETRY_OR_ABORT, EQUIP_STATUS_READY)
-        #         elif self.__grip_model == "DH485":
-        #             if self.__grip.get_grip_status(self.__grip_timeout) == STATUS_GRIP_FALL:
-        #                 raise ExecuteError(ECODE_XROBOT_ACTION_ERROR, "Object Falling",
-        #                 TS_IGNORE_OR_RETRY_OR_ABORT, EQUIP_STATUS_READY)
-        # 执行动作
-        # 打开抓手
-        if _type == ActionType.Open:
-            if _cur_rotation == RotationType.Forward0 or _cur_rotation == RotationType.Forward180:
-                if self.__grip_enable:
-                    if self.__grip_model == "UserIO":
-                        self.set_robot_board_io(RobotIOType.User_DO, RobotUserIoName.user_do_00, 0)
-                        self.set_robot_board_io(RobotIOType.User_DO, RobotUserIoName.user_do_01, 0)
-                        if self.__base_mode != Mode.OFFLINE.value and not access:
-                            start = time.time()
-                            while True:
-                                if time.time() - start > self.__grip_timeout:
-                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Open Gripper error: timed out")
-                                if self.get_robot_board_io(RobotIOType.User_DI, RobotUserIoName.user_di_00):
-                                    break
-                                time.sleep(0.1)
-                    elif self.__grip_model == "DH485":
-                        self.__grip.set_position(int(self.__grip_position["VOpen"]))
-                        if self.__base_mode != Mode.OFFLINE.value and not access:
-                            start = time.time()
-                            while True:
-                                if time.time() - start > self.__grip_timeout:
-                                    # TODO 打开抓手
-                                    # break
-                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Open Gripper error: timed out")
-                                if self.__grip.get_grip_status() != STATUS_GRIPING:
-                                    break
-                                time.sleep(0.1)
-                else:
-                    time.sleep(2.0)
-                self.__set_grip(GripStatus.Empty)
-                self.__set_offset_z(0.0)
-            elif _cur_rotation == RotationType.Forward90 or _cur_rotation == RotationType.Forward270:
-                if self.__grip_enable:
-                    if self.__grip_model == "UserIO":
-                        self.set_robot_board_io(RobotIOType.User_DO, RobotUserIoName.user_do_00, 0)
-                        self.set_robot_board_io(RobotIOType.User_DO, RobotUserIoName.user_do_01, 0)
-                        if self.__base_mode != Mode.OFFLINE.value and not access:
-                            start = time.time()
-                            while True:
-                                if time.time() - start > self.__grip_timeout:
-                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Open Gripper error: timed out")
-                                if self.get_robot_board_io(RobotIOType.User_DI, RobotUserIoName.user_di_00):
-                                    break
-                                time.sleep(0.1)
-                    elif self.__grip_model == "DH485":
-                        self.__grip.set_position(int(self.__grip_position["HOpen"]))
-                        if self.__base_mode != Mode.OFFLINE.value and not access:
-                            start = time.time()
-                            while True:
-                                if time.time() - start > self.__grip_timeout:
-                                    # TODO 打开抓手
-                                    # break
-                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Open Gripper error: timed out")
-                                if self.__grip.get_grip_status() != STATUS_GRIPING:
-                                    break
-                                time.sleep(0.1)
-                else:
-                    time.sleep(2.0)
-                self.__set_grip(GripStatus.Empty)
-                self.__set_offset_z(0.0)
-            else:
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE,
-                                   "Can not execute gripper action in rotation type: %s" % _cur_rotation.name)
-        # 关闭抓手
-        elif _type == ActionType.Close:
-            if _cur_rotation == RotationType.Forward0 or _cur_rotation == RotationType.Forward180:
-                if self.__grip_enable:
-                    if self.__grip_model == "UserIO":
-                        self.set_robot_board_io(RobotIOType.User_DO, RobotUserIoName.user_do_00, 1)
-                        self.set_robot_board_io(RobotIOType.User_DO, RobotUserIoName.user_do_01, 0)
-                        if self.__base_mode != Mode.OFFLINE.value and not access:
-                            start = time.time()
-                            while True:
-                                if time.time() - start > self.__grip_timeout:
-                                    self.set_robot_board_io(RobotIOType.User_DO, RobotUserIoName.user_do_00, 0)
-                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Close Gripper error: timed out")
-                                if self.get_robot_board_io(RobotIOType.User_DI, RobotUserIoName.user_di_01):
-                                    break
-                                time.sleep(0.1)
-                    elif self.__grip_model == "DH485":
-                        self.__grip.set_position(int(self.__grip_position["VClose"]))
-                        if self.__base_mode != Mode.OFFLINE.value and not access:
-                            start = time.time()
-                            while True:
-                                if time.time() - start > self.__grip_timeout:
-                                    break
-                                    # TODO 打开抓手
-                                    # self.__grip.set_position(int(self.__grip_position["VOpen"]))
-                                    # raise ExecuteError(ECODE_XROBOT_ACTION_ERROR, "Close Gripper error: timed out",
-                                    #                 TS_IGNORE_OR_RETRY_OR_ABORT, EQUIP_STATUS_READY)
-                                if self.__grip.get_grip_status() != STATUS_GRIPING:
-                                    break
-                                time.sleep(0.1)
-                else:
-                    time.sleep(2.0)
-                self.__set_grip(GripStatus.InHand)
-            elif _cur_rotation == RotationType.Forward90 or _cur_rotation == RotationType.Forward270:
-                if self.__grip_enable:
-                    if self.__grip_model == "UserIO":
-                        self.set_robot_board_io(RobotIOType.User_DO, RobotUserIoName.user_do_00, 0)
-                        self.set_robot_board_io(RobotIOType.User_DO, RobotUserIoName.user_do_01, 1)
-                        if self.__base_mode != Mode.OFFLINE.value:
-                            start = time.time()
-                            while True:
-                                if time.time() - start > self.__grip_timeout:
-                                    self.set_robot_board_io(RobotIOType.User_DO, RobotUserIoName.user_do_01, 0)
-                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Close Gripper error: timed out")
-                                if self.get_robot_board_io(RobotIOType.User_DI, RobotUserIoName.user_di_01):
-                                    break
-                                time.sleep(0.1)
-                    elif self.__grip_model == "DH485":
-                        self.__grip.set_position(int(self.__grip_position["HClose"]))
-                        start = time.time()
-                        while True:
-                            if time.time() - start > self.__grip_timeout:
-                                break
-                                # TODO 打开抓手
-                                # self.__grip.set_position(int(self.__grip_position["HOpen"]))
-                                # raise ExecuteError(ECODE_XROBOT_ACTION_ERROR, "Close Gripper error: timed out",
-                                #                 TS_IGNORE_OR_RETRY_OR_ABORT, EQUIP_STATUS_READY)
-                            if self.__grip.get_grip_status() != STATUS_GRIPING:
-                                break
-                            time.sleep(0.1)
-                else:
-                    time.sleep(2.0)
-                self.__set_grip(GripStatus.InHand)
-            else:
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE,
-                                   "Can not execute gripper action in rotation type: %s" % _cur_rotation.name)
-        # 位置控制
-        elif _type == ActionType.Position:
-            if self.__grip_enable:
-                if self.__grip_model == "DH485":
-                    if _value == "Home":
-                        self.__grip.init_gripper()
-                        self.__set_grip(GripStatus.Empty)
-                        self.__set_offset_z(0.0)
-                        return
-                    self.__grip.set_position(int(_value))
-                    if self.__base_mode != Mode.OFFLINE.value and not access:
-                        start = time.time()
-                        while True:
-                            if time.time() - start > self.__grip_timeout:
-                                break
-                                # TODO 打开抓手
-                                # raise ExecuteError(ECODE_XROBOT_ACTION_ERROR, "Gripper Action error: timed out",
-                                #                 TS_IGNORE_OR_RETRY_OR_ABORT, EQUIP_STATUS_READY)
-                            status = self.__grip.get_grip_status()
-                            if status != STATUS_GRIPING:
-                                if grasp:
-                                    self.__set_grip(GripStatus.InHand)
-                                else:
-                                    self.__set_grip(GripStatus.Empty)
-                                    self.__set_offset_z(0.0)
-                                break
-                            time.sleep(0.1)
-        # 力控制
-        elif _type == ActionType.Force:
-            if self.__grip_enable:
-                if self.__grip_model == "DH485":
-                    self.__grip.set_force(int(_value))
-        # 转板控制
-        elif _type == ActionType.Rotation:
-            self.__rotation(rotation)
-        # 转板位紧锁控制
-        elif _type == ActionType.RotaryLock:
-            self.__rotary_lock()
-        # 转板位松开控制
-        elif _type == ActionType.RotaryRelease:
-            self.__rotary_release()
-        # 开启扫码
-        elif _type == ActionType.Scan:
-            if self.__scanner_enable:
-                self.__scanner.scan()
-            else:
-                time.sleep(1)
-        # 获取扫码值
-        elif _type == ActionType.GetScan:
-            barcode = ""
-            if self.__scanner_enable:
-                barcode = self.__scanner.get_scan(self.__scanner_scan_timeout)
-                self.__scanner.stop_scan()
-            else:
-                barcode = ""
-                time.sleep(1)
-            return {"barcode": barcode}
-        # 外围设备动作
-        elif _type == ActionType.PP:
-            group, action = _value.split("-")
-            self.__peripheral_action(group, action)
-
     def __motion(self, process, motion_type, vel, acc, consumable, vehicle=True):
         """
             执行流程动作
@@ -3278,120 +2806,448 @@ class RobotDriver(object):
         except BaseError as err:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, err.message, TS_RETRY_OR_ABORT, EQUIP_STATUS_READY)
 
-    def __rotary_lock(self):
+    def __action(self, action, set_value=None, grasp=0, access=False):
         """
-            转板位锁紧
+            拆分设备动作，并执行
 
+            :param action: 流程动作
+            :param set_value: 设置的参数
+            :param grasp: 是否抓取物体
+            :param access: 是否外部输入
             :return:
         """
-        if self.__rotary_enable and self.__rotary_model == "Self-ModbusRTU":
-            if self.__rotary_have_lock:
-                self.__rotary.steps(self.__rotary_lock_id, self.__rotary_steps["Rotary" + LockType.Lock.name])
+        try:
+            # 支持空的Action, null或者空字符
+            if action is None:
+                return
+            else:
+                if isinstance(action, str):
+                    if action.strip() == "":
+                        return
+            peripheral, action_type, value = action.split(COMMA)
+            peripheral = peripheral.strip()
+            action_type = action_type.strip()
+            value = value.strip()
+            if peripheral == ActionDeviceType.Gripper.name:
+                return self.__gripper_action(action_type, value, grasp=grasp, access=access)
+            else:
+                if set_value is not None:
+                    value = set_value
+                return self.__peripheral_action(peripheral, action_type, value)
+        except Exception as err:
+            raise AssertError(XIMAGING_ERROR_ASSERT, "Unrecognized process action")
 
-    def __rotary_release(self):
+    def __gripper_action(self, action_type, value, grasp=0, access=False):
         """
-            转板位松开
+            设备动作（抓手、外围设备控制）
 
+            :param action_type: 动作类型
+            :param value: 动作参数
+            :param grasp: 是否抓取物体
+            :param access: 是否等待返回，屏蔽力控检测
             :return:
         """
-        if self.__rotary_enable and self.__rotary_model == "Self-ModbusRTU":
-            if self.__rotary_have_lock:
-                self.__rotary.steps(self.__rotary_lock_id, self.__rotary_steps["Rotary" + LockType.Release.name])
+        action_type = GripperActionType.check(action_type)          # 检查类型
+        cur_rotation = RotationType.check(self.__get_rotation())    # 获取当前转板位角度
+        cur_grip_status = GripStatus.check(self.__get_grip())       # 获取当前抓手状态
+        # 掉板检测（力控）
+        if self.__grip_enable and grasp and not access:
+            if self.__grip_model == "UserIO":
+                if self.check_robot_io(RobotUserIoName.user_di_00, 1) \
+                        and self.check_robot_io(RobotUserIoName.user_di_01, 1):
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Object Falling")
+            elif self.__grip_model == "DH485":
+                if self.__grip.get_grip_status(self.__grip_timeout) == STATUS_GRIP_FALL:
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Object Falling")
+        # 打开抓手
+        if action_type == GripperActionType.Open:
+            # 竖板
+            if cur_rotation == RotationType.Forward0 \
+                    or cur_rotation == RotationType.Forward180 \
+                    or cur_rotation == RotationType.VAdapting:
+                if self.__grip_enable:
+                    if self.__grip_model == "UserIO":
+                        status = self.set_robot_io_and_check(RobotUserIoName.user_do_00, 0,
+                                                             RobotUserIoName.user_do_01, 0,
+                                                             RobotUserIoName.user_di_00, 1,
+                                                             block=not access, timeout=self.__grip_timeout)
+                        if not status:
+                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Open Gripper error: timed out")
+                    elif self.__grip_model == "DH485":
+                        try:
+                            status = self.__grip.set_position(int(self.__grip_position["VOpen"]),
+                                                              block=not access, timeout=self.__grip_timeout)
+                        except Exception as err:
+                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Open Gripper error: %s" % repr(err))
+                self.__set_grip(GripStatus.Empty)
+                self.__set_offset_z(0.0)
+            # 横板
+            elif cur_rotation == RotationType.Forward90 \
+                    or cur_rotation == RotationType.Forward270 \
+                    or cur_rotation == RotationType.HAdapting:
+                if self.__grip_enable:
+                    if self.__grip_model == "UserIO":
+                        status = self.set_robot_io_and_check(RobotUserIoName.user_do_00, 0,
+                                                             RobotUserIoName.user_do_01, 0,
+                                                             RobotUserIoName.user_di_00, 1,
+                                                             block=not access, timeout=self.__grip_timeout)
+                        if not status:
+                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Open Gripper error: timed out")
+                    elif self.__grip_model == "DH485":
+                        try:
+                            status = self.__grip.set_position(int(self.__grip_position["HOpen"]),
+                                                              block=not access, timeout=self.__grip_timeout)
+                        except Exception as err:
+                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Open Gripper error: %s" % repr(err))
+                self.__set_grip(GripStatus.Empty)
+                self.__set_offset_z(0.0)
+            else:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE,
+                                   "Can not execute gripper action in rotation type: %s" % cur_rotation.name)
+        # 关闭抓手
+        elif action_type == GripperActionType.Close:
+            # 竖板
+            if cur_rotation == RotationType.Forward0 \
+                    or cur_rotation == RotationType.Forward180 \
+                    or cur_rotation == RotationType.VAdapting:
+                if self.__grip_enable:
+                    if self.__grip_model == "UserIO":
+                        status = self.set_robot_io_and_check(RobotUserIoName.user_do_00, 1,
+                                                             RobotUserIoName.user_do_01, 0,
+                                                             RobotUserIoName.user_di_00, 1,
+                                                             block=not access, timeout=self.__grip_timeout)
+                        if not status:
+                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Close Gripper error: timed out")
+                    elif self.__grip_model == "DH485":
+                        try:
+                            status = self.__grip.set_position(int(self.__grip_position["VClose"]),
+                                                              block=not access, timeout=self.__grip_timeout)
+                        except Exception as err:
+                            # TODO 打开抓手
+                            # self.__grip.set_position(int(self.__grip_position["VOpen"]))
+                            # raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Close Gripper error: %s" % repr(err))
+                            pass
+                self.__set_grip(GripStatus.InHand)
+                # 横板
+            elif cur_rotation == RotationType.Forward90 \
+                    or cur_rotation == RotationType.Forward270 \
+                    or cur_rotation == RotationType.HAdapting:
+                if self.__grip_enable:
+                    if self.__grip_model == "UserIO":
+                        status = self.set_robot_io_and_check(RobotUserIoName.user_do_00, 0,
+                                                             RobotUserIoName.user_do_01, 1,
+                                                             RobotUserIoName.user_di_00, 1,
+                                                             block=not access, timeout=self.__grip_timeout)
+                        if not status:
+                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Close Gripper error: timed out")
+                    elif self.__grip_model == "DH485":
+                        try:
+                            status = self.__grip.set_position(int(self.__grip_position["HClose"]),
+                                                              block=not access, timeout=self.__grip_timeout)
+                        except Exception as err:
+                            # TODO 打开抓手
+                            # self.__grip.set_position(int(self.__grip_position["VOpen"]))
+                            # raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Close Gripper error: %s" % repr(err))
+                            pass
+                self.__set_grip(GripStatus.InHand)
+            else:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE,
+                                   "Can not execute gripper action in rotation type: %s" % cur_rotation.name)
+        # 位置控制
+        elif action_type == GripperActionType.Position:
+            if self.__grip_enable:
+                if self.__grip_model == "DH485":
+                    if value == "Home":
+                        self.__grip.init_gripper(forced=True)
+                        self.__grip.set_force(self.__grip_force)
+                        self.__set_grip(GripStatus.Empty)
+                        self.__set_offset_z(0.0)
+                        return
+                    try:
+                        self.__grip.set_position(int(value), block=not access, timeout=self.__grip_timeout)
+                        if grasp:
+                            self.__set_grip(GripStatus.InHand)
+                        else:
+                            self.__set_grip(GripStatus.Empty)
+                            self.__set_offset_z(0.0)
+                    except Exception as err:
+                        raise ExecuteError(XIMAGING_ERROR_EXECUTE,
+                                           "Execute Position action failed with error: %s" % repr(err))
+                else:
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE,
+                                       "Position action is not supported in %s model" % self.__grip_model)
+        # 力控制
+        elif action_type == GripperActionType.Force:
+            if self.__grip_enable:
+                if self.__grip_model == "DH485":
+                    try:
+                        self.__grip.set_force(int(value))
+                    except Exception as err:
+                        raise ExecuteError(XIMAGING_ERROR_EXECUTE,
+                                           "Execute Position action failed with error: %s" % repr(err))
+                else:
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE,
+                                       "Force action is not supported in %s model" % self.__grip_model)
 
-    def __peripheral_action(self, group, action):
+    def __peripheral_action(self, peripheral, action_type, value):
         """
-            外围设备动作
+            外围设备动作控制
 
-            :param group: 设备动作组
-            :param action: 设备动作名称
+            :param peripheral: 外围设备名称
+            :param action_type: 动作类型
+            :param value: 输入参数
             :return:
         """
-        if group not in self.__peripheral_group.keys():
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unrecognized peripheral")
-        _action = PeripheralActionType.check(action)
-        interface = self.__peripherals[self.__peripheral_group[group]["interface"]]
-        if _action == PeripheralActionType.PlateLockHome:
-            interface.home(self.__peripheral_group[group]["id"])
-        elif _action == PeripheralActionType.PlateLock or _action == PeripheralActionType.PlateRelease:
-            interface.steps(self.__peripheral_group[group]["id"], self.__peripheral_group[group]["steps"][_action.name])
-        elif _action == PeripheralActionType.PlateLocate:
-            interface.steps(self.__peripheral_group[group]["id"],
-                            self.__peripheral_group[group]["steps"][PeripheralActionType.PlateLock.name])
-            interface.steps(self.__peripheral_group[group]["id"],
-                            self.__peripheral_group[group]["steps"][PeripheralActionType.PlateRelease.name])
+        if peripheral not in self.__peripheral_group.keys():
+            raise AssertError(XIMAGING_ERROR_ASSERT, "Unrecognized peripheral")
+        peripheral_type = PeripheralType.check(self.__peripheral_group[peripheral]["type"])
+        if peripheral_type == PeripheralType.Rotary:
+            return self.__peripheral_rotation(peripheral, action_type, value)
+        elif peripheral_type == PeripheralType.Scanner:
+            return self.__peripheral_scan_code(peripheral, action_type, value)
+        elif peripheral_type == PeripheralType.PlateSite:
+            return self.__peripheral_plate_site_action(peripheral, action_type, value)
+        elif peripheral_type == PeripheralType.Slider:
+            return self.__peripheral_slider_action(peripheral, action_type, value)
 
-        elif _action == PeripheralActionType.SliderHome:
-            interface.home(self.__peripheral_group[group]["id"])
-            if self.__peripheral_group[group]["have_lock"]:
-                if "lock_interface" in self.__peripheral_group[group].keys():
-                    lock_interface = self.__peripherals[self.__peripheral_group[group]["lock_interface"]]
-                    lock_interface.home(self.__peripheral_group[group]["lock_id"])
-                else:
-                    interface.home(self.__peripheral_group[group]["lock_id"])
+    def __peripheral_rotation(self, peripheral, action_type, value):
+        """
+            旋转板位控制
 
-        elif _action == PeripheralActionType.SliderInput or _action == PeripheralActionType.SliderOutput:
-            if self.__peripheral_group[group]["have_lock"]:
-                if "lock_interface" in self.__peripheral_group[group].keys():
-                    lock_interface = self.__peripherals[self.__peripheral_group[group]["lock_interface"]]
-                    lock_interface.steps(self.__peripheral_group[group]["lock_id"],
-                                         self.__peripheral_group[group]["steps"][PeripheralActionType.SliderLock.name])
-                else:
-                    interface.steps(self.__peripheral_group[group]["lock_id"],
-                                    self.__peripheral_group[group]["steps"][PeripheralActionType.SliderLock.name])
-            interface.steps(self.__peripheral_group[group]["id"],
-                            self.__peripheral_group[group]["steps"][_action.name],
-                            timeout=self.__peripheral_group[group]["timeout"])
-            if self.__peripheral_group[group]["have_lock"]:
-                if "lock_interface" in self.__peripheral_group[group].keys():
-                    lock_interface = self.__peripherals[self.__peripheral_group[group]["lock_interface"]]
-                    lock_interface.steps(self.__peripheral_group[group]["lock_id"],
-                                         self.__peripheral_group[group]["steps"][
-                                             PeripheralActionType.SliderRelease.name])
-                else:
-                    interface.steps(self.__peripheral_group[group]["lock_id"],
-                                    self.__peripheral_group[group]["steps"][PeripheralActionType.SliderRelease.name])
+            :param peripheral: 外围设备名称
+            :param action_type: 动作类型
+            :param value: 输入参数
+            :return:
+        """
+        action_type = PeripheralRotaryActionType.check(action_type)
+        model = self.__peripheral_interface[self.__peripheral_group[peripheral]["interface"]]["model"]
+        interface = self.__peripherals[self.__peripheral_group[peripheral]["interface"]]
+        if model == "Self-ModbusRTU":
+            rotary_id = self.__peripheral_group[peripheral]["rotary_id"]
+            timeout = self.__peripheral_group[peripheral]["timeout"]
+            action_steps = self.__peripheral_group[peripheral]["steps"]
+            if action_type == PeripheralRotaryActionType.Home:
+                interface.home(rotary_id, timeout=timeout)
+                self.__set_rotation(RotationType.Home.name)
+            else:
+                value = PeripheralRotaryValueType.check(value.name)
+                if value.name != self.__get_rotation().name:
+                    interface.steps(rotary_id, action_steps[value.name], timeout=timeout)
+                    self.__set_rotation(value.name)
+        elif model == "ModbusTCP-Match":
+            timeout = self.__peripheral_group[peripheral]["timeout"]
+            action_map = self.__peripheral_group[peripheral]["map"]
+            if action_type == PeripheralRotaryActionType.Home:
+                interface.home(int(action_map["Home"]))
+                interface.wait_homing(int(action_map["HomeDone"]))
+                self.__set_rotation(RotationType.Home.name)
+            else:
+                value = PeripheralRotaryValueType.check(value.name)
+                if value.name != self.__get_rotation().name:
+                    interface.steps(int(action_map[value.name]), None, timeout=timeout)
+                    interface.wait_stepping(int(action_map["%sDone" % value.name]), timeout=timeout)
+                    self.__set_rotation(value.name)
+        else:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not recognize rotary model")
 
-        elif _action == PeripheralActionType.SliderInputAsync or _action == PeripheralActionType.SliderOutputAsync:
-            if self.__peripheral_group[group]["have_lock"]:
-                if "lock_interface" in self.__peripheral_group[group].keys():
-                    lock_interface = self.__peripherals[self.__peripheral_group[group]["lock_interface"]]
-                    lock_interface.steps(self.__peripheral_group[group]["lock_id"],
-                                         self.__peripheral_group[group]["steps"][PeripheralActionType.SliderLock.name])
+    def __peripheral_scan_code(self, peripheral, action_type, value):
+        """
+            扫码控制
+
+            :param peripheral: 外围设备名称
+            :param action_type: 动作类型
+            :param value: 输入参数
+            :return:
+        """
+        action_type = PeripheralScannerActionType.check(action_type)
+        interface = self.__peripherals[self.__peripheral_group[peripheral]["interface"]]
+        if action_type == PeripheralScannerActionType.Scan:
+            interface.scan()
+        elif action_type == PeripheralScannerActionType.GetScan:
+            scan_timeout = self.__peripheral_group[peripheral]["scan_timeout"]
+            barcode = ""
+            barcode = interface.get_scan(timeout=scan_timeout)
+            interface.stop_scan()
+            logger.info("Get Barcode: %s" % barcode)
+            return {"barcode": barcode}
+        elif action_type == PeripheralScannerActionType.StopScan:
+            interface.stop_scan()
+
+    def __peripheral_plate_site_action(self, peripheral, action_type, value):
+        """
+            带定位板位外围设备控制
+
+            :param peripheral: 外围设备名称
+            :param action_type: 动作类型
+            :param value: 输入参数
+            :return:
+        """
+        action_type = PeripheralPlateSiteActionType.check(action_type)
+        interface = self.__peripherals[self.__peripheral_group[peripheral]["interface"]]
+        plate_site_id = self.__peripheral_group[peripheral]["id"]
+        timeout = self.__peripheral_group[peripheral]["timeout"]
+        if action_type == PeripheralPlateSiteActionType.PlateLockHome:
+            interface.home(self.__peripheral_group[peripheral]["id"], timeout=timeout)
+        elif action_type == PeripheralPlateSiteActionType.PlateLock \
+                or action_type == PeripheralPlateSiteActionType.PlateRelease:
+            interface.steps(self.__peripheral_group[peripheral]["id"],
+                            self.__peripheral_group[peripheral]["steps"][action_type.name], timeout=timeout)
+        elif action_type == PeripheralPlateSiteActionType.PlateLocate:
+            interface.steps(self.__peripheral_group[peripheral]["id"],
+                            self.__peripheral_group[peripheral]["steps"][PeripheralPlateSiteActionType.PlateLock.name])
+            interface.steps(self.__peripheral_group[peripheral]["id"],
+                            self.__peripheral_group[peripheral]["steps"]
+                            [PeripheralPlateSiteActionType.PlateRelease.name], timeout=timeout)
+
+    def __peripheral_slider_action(self, peripheral, action_type, value):
+        """
+            带导轨板位外围设备控制
+
+            :param peripheral: 外围设备名称
+            :param action_type: 动作类型
+            :param value: 输入参数
+            :return:
+        """
+        action_type = PeripheralSliderActionType.check(action_type)                         # 检查类型
+        interface = self.__peripherals[self.__peripheral_group[peripheral]["interface"]]    # 获取接口句柄
+        slider_id = self.__peripheral_group[peripheral]["id"]                               # 获取导轨ID
+        have_lock = self.__peripheral_group[peripheral]["have_lock"]                        # 是否有定位装置
+        steps = self.__peripheral_group[peripheral]["steps"]                                # 步数字典
+        timeout = self.__peripheral_group[peripheral]["timeout"]                            # 超时时间
+        # 回零
+        if action_type == PeripheralSliderActionType.SliderHome:
+            # 导轨回零
+            interface.home(slider_id, timeout=timeout)
+            # 是否有定位装置
+            if have_lock:
+                lock_id = self.__peripheral_group[peripheral]["lock_id"]            # 定位装置ID
+                lock_timeout = self.__peripheral_group[peripheral]["lock_timeout"]  # 定位装置动作超时时间
+                if "lock_interface" in self.__peripheral_group[peripheral].keys():  # 判断是否有定位装置接口句柄
+                    # 获取接口句柄
+                    lock_interface = self.__peripherals[self.__peripheral_group[peripheral]["lock_interface"]]
+                    # 定位装置回零
+                    lock_interface.home(lock_id, timeout=lock_timeout)
                 else:
-                    interface.steps(self.__peripheral_group[group]["lock_id"],
-                                    self.__peripheral_group[group]["steps"][PeripheralActionType.SliderLock.name])
-            interface.steps(self.__peripheral_group[group]["id"],
-                            self.__peripheral_group[group]["steps"][_action.name],
-                            timeout=self.__peripheral_group[group]["timeout"],
-                            block=False)
-        elif _action == PeripheralActionType.WaitSliderInput or _action == PeripheralActionType.WaitSliderOutput:
-            interface.wait_stepping(self.__peripheral_group[group]["id"],
-                                    timeout=self.__peripheral_group[group]["timeout"])
-            if self.__peripheral_group[group]["have_lock"]:
-                if "lock_interface" in self.__peripheral_group[group].keys():
-                    lock_interface = self.__peripherals[self.__peripheral_group[group]["lock_interface"]]
-                    lock_interface.steps(self.__peripheral_group[group]["lock_id"],
-                                         self.__peripheral_group[group]["steps"]
-                                         [PeripheralActionType.SliderRelease.name])
+                    # 定位装置回零
+                    interface.home(lock_id, timeout=lock_timeout)
+        # 输入输出
+        elif action_type == PeripheralSliderActionType.SliderInput \
+                or action_type == PeripheralSliderActionType.SliderOutput:
+            # 是否有定位装置
+            if have_lock:
+                lock_id = self.__peripheral_group[peripheral]["lock_id"]            # 定位装置ID
+                lock_timeout = self.__peripheral_group[peripheral]["lock_timeout"]  # 定位装置动作超时时间
+                if "lock_interface" in self.__peripheral_group[peripheral].keys():  # 判断是否有定位装置接口句柄
+                    # 获取接口句柄
+                    lock_interface = self.__peripherals[self.__peripheral_group[peripheral]["lock_interface"]]
+                    # 定位装置上锁
+                    lock_interface.steps(lock_id, steps[PeripheralSliderActionType.SliderLock.name],
+                                         timeout=lock_timeout)
                 else:
-                    interface.steps(self.__peripheral_group[group]["lock_id"],
-                                    self.__peripheral_group[group]["steps"][PeripheralActionType.SliderRelease.name])
-        elif _action == PeripheralActionType.SliderLockHome:
-            if self.__peripheral_group[group]["have_lock"]:
-                if "lock_interface" in self.__peripheral_group[group].keys():
-                    lock_interface = self.__peripherals[self.__peripheral_group[group]["lock_interface"]]
-                    lock_interface.home(self.__peripheral_group[group]["lock_id"])
+                    # 定位装置上锁
+                    interface.steps(lock_id, steps[PeripheralSliderActionType.SliderLock.name],
+                                    timeout=lock_timeout)
+            # 导轨输入输出
+            interface.steps(slider_id, steps[action_type.name], timeout=timeout)
+            # 是否有定位装置
+            if have_lock:
+                lock_id = self.__peripheral_group[peripheral]["lock_id"]            # 定位装置ID
+                lock_timeout = self.__peripheral_group[peripheral]["lock_timeout"]  # 定位装置动作超时时间
+                if "lock_interface" in self.__peripheral_group[peripheral].keys():  # 判断是否有定位装置接口句柄
+                    # 获取接口句柄
+                    lock_interface = self.__peripherals[self.__peripheral_group[peripheral]["lock_interface"]]
+                    # 定位装置解锁
+                    lock_interface.steps(lock_id, steps[PeripheralSliderActionType.SliderRelease.name],
+                                         timeout=lock_timeout)
                 else:
-                    interface.home(self.__peripheral_group[group]["lock_id"])
-        elif _action == PeripheralActionType.SliderLock or _action == PeripheralActionType.SliderRelease:
-            if self.__peripheral_group[group]["have_lock"]:
-                if "lock_interface" in self.__peripheral_group[group].keys():
-                    lock_interface = self.__peripherals[self.__peripheral_group[group]["lock_interface"]]
-                    lock_interface.steps(self.__peripheral_group[group]["lock_id"],
-                                         self.__peripheral_group[group]["steps"][_action.name])
+                    # 定位装置解锁
+                    interface.steps(lock_id, steps[PeripheralSliderActionType.SliderRelease.name],
+                                    timeout=lock_timeout)
+        # 异步输入
+        elif action_type == PeripheralSliderActionType.SliderInputAsync:
+            # 是否有定位装置
+            if have_lock:
+                lock_id = self.__peripheral_group[peripheral]["lock_id"]            # 定位装置ID
+                lock_timeout = self.__peripheral_group[peripheral]["lock_timeout"]  # 定位装置动作超时时间
+                if "lock_interface" in self.__peripheral_group[peripheral].keys():  # 判断是否有定位装置接口句柄
+                    # 获取接口句柄
+                    lock_interface = self.__peripherals[self.__peripheral_group[peripheral]["lock_interface"]]
+                    # 定位装置上锁
+                    lock_interface.steps(lock_id, steps[PeripheralSliderActionType.SliderLock.name],
+                                         timeout=lock_timeout)
                 else:
-                    interface.steps(self.__peripheral_group[group]["lock_id"],
-                                    self.__peripheral_group[group]["steps"][_action.name])
+                    # 定位装置上锁
+                    interface.steps(lock_id, steps[PeripheralSliderActionType.SliderLock.name],
+                                    timeout=lock_timeout)
+            # 异步输入
+            interface.steps(slider_id, steps[PeripheralSliderActionType.SliderInput.name],
+                            timeout=timeout, block=False)
+        # 异步输出
+        elif action_type == PeripheralSliderActionType.SliderOutputAsync:
+            # 是否有定位装置
+            if have_lock:
+                lock_id = self.__peripheral_group[peripheral]["lock_id"]            # 定位装置ID
+                lock_timeout = self.__peripheral_group[peripheral]["lock_timeout"]  # 定位装置动作超时时间
+                if "lock_interface" in self.__peripheral_group[peripheral].keys():  # 判断是否有定位装置接口句柄
+                    # 获取接口句柄
+                    lock_interface = self.__peripherals[self.__peripheral_group[peripheral]["lock_interface"]]
+                    # 定位装置上锁
+                    lock_interface.steps(lock_id, steps[PeripheralSliderActionType.SliderLock.name])
+                else:
+                    # 定位装置上锁
+                    interface.steps(lock_id, steps[PeripheralSliderActionType.SliderLock.name],
+                                    timeout=lock_timeout)
+            # 异步输出
+            interface.steps(slider_id, steps[PeripheralSliderActionType.SliderOutput.name],
+                            timeout=timeout, block=False)
+        # 等待异步输入输出
+        elif action_type == PeripheralSliderActionType.WaitSliderInput \
+                or action_type == PeripheralSliderActionType.WaitSliderOutput:
+            # 等待异步输入输出
+            interface.wait_stepping(slider_id, timeout=timeout)
+            # 是否有定位装置
+            if have_lock:
+                lock_id = self.__peripheral_group[peripheral]["lock_id"]            # 定位装置ID
+                lock_timeout = self.__peripheral_group[peripheral]["lock_timeout"]  # 定位装置动作超时时间
+                if "lock_interface" in self.__peripheral_group[peripheral].keys():  # 判断是否有定位装置接口句柄
+                    # 获取接口句柄
+                    lock_interface = self.__peripherals[self.__peripheral_group[peripheral]["lock_interface"]]
+                    # 定位装置解锁
+                    lock_interface.steps(lock_id, steps[PeripheralSliderActionType.SliderRelease.name],
+                                         timeout=lock_timeout)
+                else:
+                    # 定位装置解锁
+                    interface.steps(lock_id, steps[PeripheralSliderActionType.SliderRelease.name],
+                                    timeout=lock_timeout)
+        # 定位装置回零
+        elif action_type == PeripheralSliderActionType.SliderLockHome:
+            # 是否有定位装置
+            if have_lock:
+                lock_id = self.__peripheral_group[peripheral]["lock_id"]            # 定位装置ID
+                lock_timeout = self.__peripheral_group[peripheral]["lock_timeout"]  # 定位装置动作超时时间
+                if "lock_interface" in self.__peripheral_group[peripheral].keys():  # 判断是否有定位装置接口句柄
+                    # 获取接口句柄
+                    lock_interface = self.__peripherals[self.__peripheral_group[peripheral]["lock_interface"]]
+                    # 定位装置回零
+                    lock_interface.home(lock_id, timeout=lock_timeout)
+                else:
+                    # 定位装置回零
+                    interface.home(lock_id, timeout=lock_timeout)
+        # 定位装置开关锁
+        elif action_type == PeripheralSliderActionType.SliderLock \
+                or action_type == PeripheralSliderActionType.SliderRelease:
+            # 是否有定位装置
+            if have_lock:
+                lock_id = self.__peripheral_group[peripheral]["lock_id"]            # 定位装置ID
+                lock_timeout = self.__peripheral_group[peripheral]["lock_timeout"]  # 定位装置动作超时时间
+                if "lock_interface" in self.__peripheral_group[peripheral].keys():  # 判断是否有定位装置接口句柄
+                    # 获取接口句柄
+                    lock_interface = self.__peripherals[self.__peripheral_group[peripheral]["lock_interface"]]
+                    # 定位装置回零
+                    lock_interface.steps(lock_id, steps[action_type.name], timeout=lock_timeout)
+                else:
+                    # 定位装置回零
+                    interface.steps(lock_id, steps[action_type.name], timeout=lock_timeout)
     # endregion
 
     ####################################################################################################################
@@ -3477,7 +3333,53 @@ class RobotDriver(object):
 
     ####################################################################################################################
     # region IO控制
-    def set_robot_io_pulse(self, in_type, in_name, frequency, out_type=None, out_name=None, maxtime=3):
+    def set_robot_io_and_check(self, first_io, first_status, second_io, second_status, check_io, check_status,
+                               block=True, timeout=3.0):
+        """
+            设置机械臂IO并检查返回
+
+            :param first_io: IO1
+            :param first_status: 设置的IO1状态
+            :param second_io: IO2
+            :param second_status: 设置的IO2状态
+            :param check_io: 检查IO
+            :param check_status: 检查IO状态
+            :param block: 是否阻塞
+            :param timeout: 超时时间
+            :return:
+        """
+        try:
+            self.__robot.set_board_io_status(RobotIOType.User_DO, first_io, first_status)
+            self.__robot.set_board_io_status(RobotIOType.User_DO, second_io, second_status)
+            if block:
+                start = time.time()
+                while True:
+                    if time.time() - start > timeout:
+                        return False
+                    if self.__robot.get_board_io_status(RobotIOType.User_DI, check_io) == check_status:
+                        return True
+                    time.sleep(0.1)
+            return True
+        except RobotError as err:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, repr(err))
+
+    def check_robot_io(self, io, io_status):
+        """
+            检查io状态
+
+            :param io: IO
+            :param io_status: 检查的的IO状态
+            :return:
+        """
+        try:
+            if self.__robot.get_board_io_status(RobotIOType.User_DI, io) == io_status:
+                return True
+            else:
+                return False
+        except RobotError as err:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, repr(err))
+
+    def set_robot_io_pulse(self, in_type, in_name, frequency, out_type=None, out_name=None, max_time=3):
         """
             机械臂脉冲控制
 
@@ -3486,7 +3388,7 @@ class RobotDriver(object):
             :param frequency: 频率
             :param out_type: 输出类型
             :param out_name: 输出名称
-            :param maxtime: 最大输出时间
+            :param max_time: 最大输出时间
             :return:
         """
         try:
@@ -3494,15 +3396,15 @@ class RobotDriver(object):
                 ratio = 0.1 * frequency
                 interval = ((2 - ratio) / frequency) / 2.5
                 for i in range(frequency):
-                    self.set_robot_board_io(in_type, in_name, 1)
+                    self.__robot.set_board_io_status(in_type, in_name, 1)
                     time.sleep(interval)
-                    self.set_robot_board_io(in_type, in_name, 0)
+                    self.__robot.set_board_io_status(in_type, in_name, 0)
                     time.sleep(interval)
                 time.sleep(ratio * 2)
                 if out_type is not None and out_name is not None:
                     start = time.time()
-                    while time.time() - start < maxtime:
-                        status = self.get_robot_board_io(out_type, out_name)
+                    while time.time() - start < max_time:
+                        status = self.__robot.get_board_io_status(out_type, out_name)
                         if status is not None:
                             if int(status) != 1:
                                 break
@@ -3510,68 +3412,7 @@ class RobotDriver(object):
             else:
                 time.sleep(2)
         except RobotError as err:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
-
-    def set_robot_board_io(self, io_type, io_name, io_status):
-        """
-            设置机械臂板IO
-
-            :param io_type: IO类型
-            :param io_name: IO名称
-            :param io_status: IO状态
-            :return:
-        """
-        try:
-            if self.__base_mode != Mode.OFFLINE.value:
-                self.__robot.set_board_io_status(io_type, io_name, io_status)
-            else:
-                time.sleep(0.5)
-        except RobotError as err:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
-
-    def get_robot_board_io(self, io_type, io_name):
-        """
-            获取机械臂板IO
-
-            :param io_type: IO类型
-            :param io_name: IO名称
-            :return:
-        """
-        try:
-            if self.__base_mode != Mode.OFFLINE.value:
-                return self.__robot.get_board_io_status(io_type, io_name)
-        except RobotError as err:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
-
-    def set_robot_tool_io(self, io_name, io_status):
-        """
-            设置机械臂工具IO
-
-            :param io_name: IO名称
-            :param io_status: IO状态
-            :return:
-        """
-        try:
-            if self.__base_mode != Mode.OFFLINE.value:
-                self.__robot.set_tool_io_status(io_name, io_status)
-                time.sleep(self.__grip_timeout)
-            else:
-                time.sleep(self.__grip_timeout)
-        except RobotError as err:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
-
-    def get_robot_tool_io(self, io_name):
-        """
-            获取机械臂工具IO
-
-            :param io_name: IO名称
-            :return:
-        """
-        try:
-            if self.__base_mode != Mode.OFFLINE.value:
-                return self.__robot.get_tool_io_status(io_name)
-        except RobotError as err:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, repr(err))
     # endregion
 
     ####################################################################################################################
@@ -4064,8 +3905,6 @@ class RobotDriver(object):
             self.__sql.commit("UPDATE t_areas SET Alias = '" + zcj['Alias'] + "' WHERE AreaName = '" + zcj['AreaName'] + "'")
             index = index + 1
         return True
-
-
     # endregion
 
     ####################################################################################################################
@@ -4086,7 +3925,7 @@ class RobotDriver(object):
         vehicle_configuration = {}
         camera_configuration = {}
         scanner_configuration = {}
-        eoat_configuration = {}
+        gripper_configuration = {}
         peripheral_configuration = {}
         detail = 0
         if detail:
@@ -4099,22 +3938,16 @@ class RobotDriver(object):
             if self.__camera_enable:
                 camera_configuration = {"model": self.__camera_model}
             if self.__grip_enable:
-                eoat_configuration = {"model": self.__grip_model}
+                gripper_configuration = {"model": self.__grip_model}
 
             peripheral_configuration = {}
-            if self.__rotary_enable:
-                peripheral_configuration["Rotary"] = {"type": "Rotary", "model": self.__rotary_model}
-            if self.__scanner_enable:
-                peripheral_configuration["Scanner"] = {"type": "Scanner",
-                                                       "standalone": self.__scanner_standalone,
-                                                       "model": self.__scanner_model}
             for peripheral in self.__peripheral_group.keys():
-                peripheral_configuration[peripheral] = {"type": self.__peripheral_group[peripheral]["type"]}
+                peripheral_configuration[peripheral] = self.__peripheral_group[peripheral]
 
         configuration["base"] = base_configuration
         configuration["robot"] = robot_configuration
         configuration["vehicle"] = vehicle_configuration
-        configuration["eoat"] = eoat_configuration
+        configuration["gripper"] = gripper_configuration
         if camera_configuration:
             configuration["camera"] = camera_configuration
         if peripheral_configuration:
@@ -4167,4 +4000,51 @@ class RobotDriver(object):
             :return:
         """
         return
+
+    def GetActionDeviceConfiguration(self):
+        """
+            获取动作设备的相关信息
+
+            :return:
+        """
+        action_configuration = dict()
+        # 抓手
+        gripper_action_configuration = dict()
+        for action in GripperActionType.names():
+            gripper_action_configuration[action] = dict()
+            if action == GripperActionType.Position.name:
+                gripper_action_configuration[action] = \
+                    {'upper': self.__grip_upper[GripperActionType.Position.name],
+                     'lower': self.__grip_lower[GripperActionType.Position.name]}
+            if action == GripperActionType.Force.name:
+                gripper_action_configuration[action] = \
+                    {'upper': self.__grip_upper[GripperActionType.Force.name],
+                     'lower': self.__grip_lower[GripperActionType.Force.name]}
+        action_configuration[ActionDeviceType.Gripper.name] = gripper_action_configuration
+        # 外围设备
+        for peripheral in self.__peripheral_group.keys():
+            peripheral_type = PeripheralType.check(self.__peripheral_group[peripheral]["type"])
+            if peripheral_type == PeripheralType.Rotary:
+                rotary_action_configuration = dict()
+                for action in PeripheralRotaryActionType.names():
+                    rotary_action_configuration[action] = dict()
+                    if action == PeripheralRotaryActionType.Rotation.name:
+                        rotary_action_configuration[action] = PeripheralRotaryValueType.names()
+                action_configuration[peripheral] = rotary_action_configuration
+            elif peripheral_type == PeripheralType.Scanner:
+                scanner_action_configuration = dict()
+                for action in PeripheralScannerActionType.names():
+                    scanner_action_configuration[action] = dict()
+                action_configuration[peripheral] = scanner_action_configuration
+            elif peripheral_type == PeripheralType.PlateSite:
+                plate_site_action_configuration = dict()
+                for action in PeripheralPlateSiteActionType.names():
+                    plate_site_action_configuration[action] = dict()
+                action_configuration[peripheral] = plate_site_action_configuration
+            elif peripheral_type == PeripheralType.Slider:
+                slider_action_configuration = dict()
+                for action in PeripheralSliderActionType.names():
+                    slider_action_configuration[action] = dict()
+                action_configuration[peripheral] = slider_action_configuration
+        return action_configuration
     # endregion

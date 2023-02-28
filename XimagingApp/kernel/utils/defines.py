@@ -100,6 +100,10 @@ class BaseEnum(Enum):
 
     @classmethod
     def check(cls, element):
+        if isinstance(element, Enum):
+            element = element.name
+        if not isinstance(element, str):
+            raise AssertError(XIMAGING_ERROR_ASSERT, "Illegal type for %s checking" % cls.__name__)
         for role, member in cls.__members__.items():
             if element == member or element == member.name:
                 return member
@@ -123,16 +127,16 @@ class SpecialArea(str, BaseEnum):
 
 # 区域类型枚举
 class AreaType(int, BaseEnum):
-    Safe = 0
-    Normal = 1
-    Temporary = 2
+    Safe = 0            # 全局安全位
+    Normal = 1          # 普通抓放板位
+    Temporary = 2       # 自动暂存位
 
-    Rotary = 11
-    RotaryFollow = 12
+    Rotary = 11         # 旋转板位
+    RotaryFollow = 12   # 跟随式旋转板位
 
-    SwitchEOAT = 20
-    Location = 21
-    Scan = 22
+    SwitchEOAT = 20     # 末端工具切换
+    Location = 21       # 视觉定位
+    Scan = 22           # 扫码位
 
 
 # 抓手状态枚举
@@ -159,67 +163,6 @@ class MotionType(int, BaseEnum):
     Adapting = 10       # 下装移动工具先动、后机械臂根据当前Switch状态判断是关节空间运动还是末端直线运动
 
 
-# 设备动作类型枚举
-class ActionType(int, BaseEnum):
-    Open = 1
-    Close = 2
-    Position = 3
-    Force = 4
-
-    Rotation = 10
-
-    RotaryLock = 15
-    RotaryRelease = 16
-
-    Scan = 20
-    GetScan = 21
-    StopScan = 22
-
-    PP = 30
-
-    @classmethod
-    def check(cls, element):
-        for role, member in cls.__members__.items():
-            if element == member:
-                return member, None
-        for role, member in cls.__members__.items():
-            if member.name == ActionType.Position.name:
-                if element.startswith(member.name):
-                    try:
-                        variable = element.replace(member.name, "")
-                        if variable == "Home":
-                            return member, variable
-                        else:
-                            variable = int(variable)
-                    except Exception as err:
-                        raise AssertError(XIMAGING_ERROR_ASSERT,
-                                          "Unrecognized %s with illegal variable (%s): %s"
-                                          % (cls.__name__, element, repr(err)))
-                    else:
-                        return member, variable
-            elif member.name == ActionType.Force.name:
-                if element.startswith(member.name):
-                    try:
-                        variable = int(element.replace(member.name, ""))
-                    except Exception as err:
-                        raise AssertError(XIMAGING_ERROR_ASSERT,
-                                          "Unrecognized %s with illegal variable (%s): %s"
-                                          % (cls.__name__, element, repr(err)))
-                    else:
-                        return member, variable
-            elif member.name == ActionType.PP.name:
-                if element.startswith("%s-" % member.name):
-                    variable = element.replace("%s-" % member.name, "")
-                    if variable == "":
-                        raise AssertError(XIMAGING_ERROR_ASSERT,
-                                          "Unrecognized %s with illegal variable (%s)" % (cls.__name__, element))
-                    return member, variable
-            else:
-                if member.name == element:
-                    return member, None
-        raise AssertError(XIMAGING_ERROR_ASSERT, "Unrecognized %s" % cls.__name__)
-
-
 # 转板方向枚举
 class RotationType(int, BaseEnum):
     Home = 6
@@ -232,38 +175,76 @@ class RotationType(int, BaseEnum):
     HAdapting = 12
 
 
+# 动作设备类型枚举
+class ActionDeviceType(int, BaseEnum):
+    Gripper = 0         # 抓手
+    Peripheral = 1      # 外围设备
+
+
 # 外围设备类型枚举
 class PeripheralType(int, BaseEnum):
-    PlateSite = 0       # 普通带定位装置板位
-    Slider = 1          # 导轨板位
+    Rotary = 0          # 旋转板位
+    Scanner = 1         # 扫码位
+    PlateSite = 2       # 普通带定位装置板位
+    Slider = 3          # 导轨板位
 
 
-# 外围设备动作类型枚举
-class PeripheralActionType(int, BaseEnum):
-    # PlateSite
+# 外围设备通讯类
+class PeripheralClassType(str, BaseEnum):
+    Peripheral = 'Peripheral'
+    ScanCode = 'ScanCode'
+
+
+# 抓手动作类型枚举
+class GripperActionType(int, BaseEnum):
+    Open = 1
+    Close = 2
+    Position = 3
+    Force = 4
+
+
+# 外围设备-转板位动作类型枚举
+class PeripheralRotaryActionType(int, BaseEnum):
+    Home = 0
+    Rotation = 1
+
+
+# 外围设备-转板位动作参数枚举
+class PeripheralRotaryValueType(int, BaseEnum):
+    Forward0 = 1
+    Forward90 = 2
+    Forward180 = 3
+    Forward270 = 4
+
+
+# 外围设备-扫码动作类型枚举
+class PeripheralScannerActionType(int, BaseEnum):
+    Scan = 0
+    GetScan = 1
+    StopScan = 2
+
+
+# 外围设备-带定位板位动作类型枚举
+class PeripheralPlateSiteActionType(int, BaseEnum):
     PlateLockHome = 0
     PlateLock = 1
     PlateRelease = 2
     PlateLocate = 3
 
-    # Slider
-    SliderHome = 10
-    SliderInput = 11
-    SliderInputAsync = 12
-    WaitSliderInput = 13
-    SliderOutput = 14
-    SliderOutputAsync = 15
-    WaitSliderOutput = 16
-    SliderLockHome = 20
-    SliderLock = 21
-    SliderRelease = 22
 
+# 外围设备-带导轨板位动作类型枚举
+class PeripheralSliderActionType(int, BaseEnum):
+    SliderHome = 0
+    SliderInput = 1
+    SliderInputAsync = 2
+    WaitSliderInput = 3
+    SliderOutput = 4
+    SliderOutputAsync = 5
+    WaitSliderOutput = 6
 
-# 定位装置动作类型枚举
-class LockType(int, BaseEnum):
-    Home = 0
-    Lock = 1
-    Release = 2
+    SliderLockHome = 10
+    SliderLock = 11
+    SliderRelease = 12
 
 
 # 暂存位板架点位计算类型枚举
@@ -300,16 +281,26 @@ def GetEnumDict(e=None):
         enum_dict["ProcessType"] = ProcessType.names()
     if e == "MotionType" or e is None:
         enum_dict["MotionType"] = MotionType.names()
-    if e == "ActionType" or e is None:
-        enum_dict["ActionType"] = ActionType.names()
     if e == "RotationType" or e is None:
         enum_dict["RotationType"] = RotationType.names()
+    if e == "ActionDeviceType" or e is None:
+        enum_dict["ActionDeviceType"] = ActionDeviceType.names()
     if e == "PeripheralType" or e is None:
         enum_dict["PeripheralType"] = PeripheralType.names()
-    if e == "PeripheralActionType" or e is None:
-        enum_dict["PeripheralActionType"] = PeripheralActionType.names()
-    if e == "LockType" or e is None:
-        enum_dict["LockType"] = LockType.names()
+    if e == "PeripheralClassType" or e is None:
+        enum_dict["PeripheralClassType"] = PeripheralClassType.names()
+    if e == "GripperActionType" or e is None:
+        enum_dict["GripperActionType"] = GripperActionType.names()
+    if e == "PeripheralRotaryActionType" or e is None:
+        enum_dict["PeripheralRotaryActionType"] = PeripheralRotaryActionType.names()
+    if e == "PeripheralRotaryValueType" or e is None:
+        enum_dict["PeripheralRotaryValueType"] = PeripheralRotaryValueType.names()
+    if e == "PeripheralScannerActionType" or e is None:
+        enum_dict["PeripheralScannerActionType"] = PeripheralScannerActionType.names()
+    if e == "PeripheralPlateSiteActionType" or e is None:
+        enum_dict["PeripheralPlateSiteActionType"] = PeripheralPlateSiteActionType.names()
+    if e == "PeripheralSliderActionType" or e is None:
+        enum_dict["PeripheralSliderActionType"] = PeripheralSliderActionType.names()
     if e == "CalcType" or e is None:
         enum_dict["CalcType"] = CalcType.names()
     if e == "PoseModelType" or e is None:

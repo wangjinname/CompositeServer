@@ -97,6 +97,7 @@ class Tail(object):
         """
         while True:
             if not os.path.exists(self.tailed_file):
+                print("os.path.exists: ", os.path.exists(self.tailed_file))
                 time.sleep(3)
                 continue
             _size = os.path.getsize(self.tailed_file)

@@ -1604,48 +1604,38 @@ class DatabaseNewAreaView(APIView):
         desc: 添加区域信息
 
         input:
-          - name: Name
-            desc: 区域Name
+          - name: nameList
+            desc: 区域名称列表
             type: string
             required: true
             location: form
-          - name: RealName
-            desc: 区域RealName
+          - name: eoat
+            desc: EOAT
             type: string
             required: true
             location: form
-          - name: AreaName
-            desc: 区域AreaName
+          - name: pose
+            desc: pose ['Base','Prepare','On']等
             type: string
             required: true
             location: form
-          - name: Alias
-            desc: 区域Alias
-            type: string
-            required: true
-            location: form
-          - name: Description
-            desc: 区域Description
-            type: string
-            required: true
-            location: form
-          - name: Poses
-            desc: 区域Poses
-            type: string
-            required: true
-            location: form
-          - name: EOAT
-            desc: 区域EOAT
-            type: string
-            required: true
-            location: form
-          - name: Rotation
+          - name: rotation
             desc: 区域Rotation
             type: string
             required: true
             location: form
-          - name: OffsetZ
+          - name: offsetZ
             desc: 区域OffsetZ
+            type: string
+            required: true
+            location: form
+          - name: type
+            desc: 区域类型
+            type: string
+            required: true
+            location: form
+          - name: serial
+            desc: 区域序列号
             type: string
             required: true
             location: form
@@ -1658,6 +1648,28 @@ class DatabaseNewAreaView(APIView):
         """
         response = XimagingRes()
         data = {}
+        try:
+            post_data = request.data
+            nameList = post_data.get("nameList")
+            eoat = post_data.get("eoat")
+            pose = post_data.get("pose")
+            rotation = post_data.get("rotation")
+            offsetZ = post_data.get("offsetZ")
+            type = post_data.get("type")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            data["success"] = fao.DatabaseNewArea(nameList, eoat, pose, rotation, offsetZ, type)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
         response.Success(data=data)
         return Response(response.dict)
 
@@ -1922,7 +1934,95 @@ class DatabaseStackContinuation(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+# 2023.02.25 nyz add
+class DatabaseGetRealNameList(APIView):
+    schema = CustomSchema()
 
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取RealName列表
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            data["zooms"] = fao.DatabaseGetRealNameList()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+# 2023.02.27 nyz add
+class DatabaseGetLogData(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取Log数据
+
+        input:
+          - name: startDate
+            desc: 查询开始时间
+            type: string
+            required: true
+            location: form
+          - name: endDate
+            desc: 查询结束时间
+            type: string
+            required: true
+            location: form
+          - name: level
+            desc: 查看日志的level筛选
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            startDate = post_data.get("startDate")
+            endDate = post_data.get("endDate")
+            level = post_data.get("level")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            data["logs"] = fao.GetLogData(startDate, endDate, level)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
 
 # endregion
 

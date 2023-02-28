@@ -96,6 +96,10 @@ urlpatterns = [
     path('database/saveCurrentWaypoint/', DatabaseSaveCurrentWaypoint.as_view()),
     path('database/getCurrentWaypoint/', DatabaseGetCurrentWaypoint.as_view()),
     path('database/stackContinuation/', DatabaseStackContinuation.as_view()),
+    path('database/getRealNameList/', DatabaseGetRealNameList.as_view()),
+    # 2023.02.27 nyz add
+    path('database/getLogData/', DatabaseGetLogData.as_view()),
+
 
     ######################################################################
     # 2023.02.21 sjhunag add

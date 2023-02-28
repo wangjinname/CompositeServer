@@ -295,18 +295,34 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseGetCacheAreaPose(self, response=None, equip_status=None):
         return self.__driver.GetCacheAreaPose()
 
+    # 2023.02.23 nyz add
     @_checking_equip_status
     def DatabaseSaveCurrentWaypoint(self, areaName, pose, response=None, equip_status=None):
         position = self.__driver.get_current_position()
         return self.__driver.SaveWaypoint(areaName, pose, eval(position))
 
+    # 2023.02.23 nyz add
     @_checking_equip_status
     def DatabaseGetCurrentWaypoint(self, response=None, equip_status=None):
         return self.__driver.GetCurrentWaypoint()
 
+    # 2023.02.25 nyz add
     @_checking_equip_status
     def DatabaseStackContinuation(self, response=None, equip_status=None):
         return self.__driver.StackContinuation()
+
+    # 2023.02.25 nyz add
+    @_checking_equip_status
+    def DatabaseGetRealNameList(self, response=None, equip_status=None):
+        return self.__driver.GetRealNameList()
+
+    # 2023.02.27 nyz add
+    def DatabaseGetLogData(self, startDate, endDate, level, response=None, equip_status=None):
+        return self.__driver.GetLogData(startDate, endDate, level)
+
+    # 2023.02.27 nyz add
+    def DatabaseNewArea(self, nameList, eoat, pose, rotation, offsetZ, type, response=None, equip_status=None):
+        return self.__driver.CreateNewArea(nameList, eoat, pose, rotation, offsetZ, type)
 
     # endregion
 

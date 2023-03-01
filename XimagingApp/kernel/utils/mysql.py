@@ -1,5 +1,4 @@
-import time
-
+import threading
 import pymysql
 from dbutils.pooled_db import PooledDB
 from dbutils.persistent_db import PersistentDB
@@ -10,6 +9,8 @@ class Mysql:
     """
         MySQL工具类
     """
+    LOCK = threading.Lock()
+
     def __init__(self):
         self.pool = None    # 数据库连接池
         self.conn = None
@@ -31,7 +32,7 @@ class Mysql:
             if self.pool is None:
                 # self.pool = PooledDB(creator=pymysql,
                 #                      mincached=10, maxcached=0, maxshared=20,
-                #                      maxconnections=200, maxusage=20, blocking=True, ping=4,
+                #                      maxconnections=200, maxusage=20, blocking=True,
                 #                      user=user, passwd=password, db=db, host=host, port=port, charset=charset)
                 self.pool = PersistentDB(creator=pymysql,
                                          user=user, passwd=password, db=db, host=host, port=port, charset=charset)
@@ -59,6 +60,7 @@ class Mysql:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "Database is not connected")
 
         # conn, cursor = self.connect()
+        self.LOCK.acquire()
         try:
             self.cursor.execute(sql)
             self.conn.commit()
@@ -68,10 +70,11 @@ class Mysql:
             except Exception as rollback_err:
                 raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT,
                                    "commit %s failed with error: %s, rollback failed with error: %s"
-                                   % (sql, str(err), str(rollback_err)))
+                                   % (sql, repr(err), repr(rollback_err)))
             else:
-                raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "commit %s failed with error: %s" % (sql, str(err)))
-        # finally:
+                raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "commit %s failed with error: %s" % (sql, repr(err)))
+        finally:
+            self.LOCK.release()
         #     self.close()
 
     # 提交
@@ -89,6 +92,7 @@ class Mysql:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "Database is not connected")
 
         # conn, cursor = self.connect()
+        self.LOCK.acquire()
         try:
             for sql in sql_list:
                 self.cursor.execute(sql)
@@ -99,11 +103,12 @@ class Mysql:
             except Exception as rollback_err:
                 raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT,
                                    "commit %s failed with error: %s, rollback failed with error: %s"
-                                   % (sql_list, str(err), str(rollback_err)))
+                                   % (sql_list, repr(err), repr(rollback_err)))
             else:
                 raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT,
-                                   "commit %s failed with error: %s" % (sql_list, str(err)))
-        # finally:
+                                   "commit %s failed with error: %s" % (sql_list, repr(err)))
+        finally:
+            self.LOCK.release()
         #     self.close()
 
     # 返回单条数据
@@ -118,6 +123,7 @@ class Mysql:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "Database is not connected")
 
         # conn, cursor = self.connect()
+        self.LOCK.acquire()
         try:
             self.cursor.execute(sql)
             result = self.cursor.fetchone()
@@ -128,8 +134,9 @@ class Mysql:
             else:
                 return None
         except Exception as err:
-            raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "fetch one MySQL failed with error: " + str(err))
-        # finally:
+            raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "fetch one MySQL failed with error: " + repr(err))
+        finally:
+            self.LOCK.release()
         #     self.close()
 
     # 返回多条数据
@@ -144,6 +151,7 @@ class Mysql:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "Database is not connected")
 
         # conn, cursor = self.connect()
+        self.LOCK.acquire()
         try:
             self.cursor.execute(sql)
             result = self.cursor.fetchall()
@@ -157,8 +165,9 @@ class Mysql:
             else:
                 return None
         except Exception as err:
-            raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "fetch all MySQL failed with error: " + str(err))
-        # finally:
+            raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "fetch all MySQL failed with error: " + repr(err))
+        finally:
+            self.LOCK.release()
         #     self.close()
 
     def close(self):

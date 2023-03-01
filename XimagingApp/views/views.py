@@ -3297,7 +3297,7 @@ class AccessGetEnumView(APIView):
 class SynchronizationAreaView(APIView):
     schema = CustomSchema()
 
-    def post(self, request, *args, **kwargs):
+    def get(self, request, *args, **kwargs):
         """
         ---
         desc: 区域点位同步.

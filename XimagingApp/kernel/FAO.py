@@ -48,19 +48,10 @@ def _checking_equip_status(func):
             _equip_status(_self.equip_status)
         try:
             ans = func(*args, **kwargs)
-            if _equip_status is not None:
-                _self.equip_status = EQUIP_STATUS_READY
-                _equip_status(_self.equip_status)
             return ans
         except BaseError as err:
-            if _equip_status is not None:
-                _self.equip_status = err.status
-                _equip_status(_self.equip_status)
             raise FAOError(err.message_code, err.message_text, err.troubleshoot)
         except Exception as err:
-            if _equip_status is not None:
-                _self.equip_status = EQUIP_STATUS_ERROR
-                _equip_status(_self.equip_status)
             raise FAOError(XIMAGING_ERROR_UNKNOWN, "'%s' raise an unexpected error: %s" % (func.__name__, repr(err)),
                            TS_IGNORE_OR_RETRY_OR_ABORT)
     return _wrapped_func

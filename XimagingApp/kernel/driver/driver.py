@@ -305,6 +305,7 @@ class RobotDriver(object):
         self.clear_logs()
         self.__logger_manager = LoggerManager()
         self.__logger_manager.tail.register_callback(self.logs_record)
+        logger.info("Succeed to load")
 
     def initialize(self, homed, forced):
         """

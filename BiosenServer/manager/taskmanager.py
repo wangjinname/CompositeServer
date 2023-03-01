@@ -350,7 +350,7 @@ class ITask(object):
                             res.timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                             res.method_status = MS_COMPLETED
                         # 可控运行错误
-                        except FAOError as error:
+                        except BaseError as error:
                             res.timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                             res.method_status = MS_FAILED
                             res.error["error_code"] = error.message_code
@@ -358,6 +358,9 @@ class ITask(object):
                             res.error["error_text"] = error.message_text
                             logger.info("%s: %s" % (self.__server, res.dumps()))
                             self.__clientmanager.send(res.dumps(), self.__server)
+                            time.sleep(0.1)
+                            self.__fao.equip_status = error.status
+                            self.PostEquipStatus(self.__fao.equip_status)
                             logger.error("Access %s@%s function error: %s." % (
                                 res.method, res.message_id, res.error["error_text"]))
                             return
@@ -371,10 +374,11 @@ class ITask(object):
                                 res.error["error_text"] = str(error)
                                 logger.info("%s: %s" % (self.__server, res.dumps()))
                                 self.__clientmanager.send(res.dumps(), self.__server)
-                                logger.error("Access %s@%s function error: %s." % (
-                                    res.method, res.message_id, res.error["error_text"]))
+                                time.sleep(0.1)
                                 self.__fao.equip_status = EQUIP_STATUS_READY
                                 self.PostEquipStatus(self.__fao.equip_status)
+                                logger.error("Access %s@%s function error: %s." % (
+                                    res.method, res.message_id, res.error["error_text"]))
                                 return
                             # 未知错误
                             res.timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -384,10 +388,11 @@ class ITask(object):
                             res.error["error_text"] = str(error)
                             logger.info("%s: %s" % (self.__server, res.dumps()))
                             self.__clientmanager.send(res.dumps(), self.__server)
-                            logger.error("Access %s@%s function error: %s." % (
-                                res.method, res.message_id, res.error["error_text"]))
+                            time.sleep(0.1)
                             self.__fao.equip_status = EQUIP_STATUS_READY
                             self.PostEquipStatus(self.__fao.equip_status)
+                            logger.error("Access %s@%s function error: %s." % (
+                                res.method, res.message_id, res.error["error_text"]))
                             return
                     else:
                         # 接口不存在
@@ -398,14 +403,18 @@ class ITask(object):
                         res.error["error_text"] = "%s function is not exist" % self.method
                         logger.info("%s: %s" % (self.__server, res.dumps()))
                         self.__clientmanager.send(res.dumps(), self.__server)
-                        logger.error("Access %s@%s function error: %s." % (
-                            res.method, res.message_id, res.error["error_text"]))
+                        time.sleep(0.1)
                         self.__fao.equip_status = EQUIP_STATUS_READY
                         self.PostEquipStatus(self.__fao.equip_status)
+                        logger.error("Access %s@%s function error: %s." % (
+                            res.method, res.message_id, res.error["error_text"]))
                         return
 
                 logger.info("%s: %s" % (self.__server, res.dumps()))
                 self.__clientmanager.send(res.dumps(), self.__server)
+                time.sleep(0.1)
+                self.__fao.equip_status = EQUIP_STATUS_READY
+                self.PostEquipStatus(self.__fao.equip_status)
                 logger.info("Access %s@%s function successfully with data: %s."
                             % (res.method, res.message_id, str(res.data)))
 

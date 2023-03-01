@@ -27,10 +27,12 @@ class Mysql:
         """
         try:
             if self.pool is None:
-                self.pool = PooledDB(creator=pymysql,
-                                     mincached=10, maxcached=0, maxshared=20,
-                                     maxconnections=200, maxusage=20, blocking=True,
-                                     user=user, passwd=password, db=db, host=host, port=port, charset=charset)
+                # self.pool = PooledDB(creator=pymysql,
+                #                      mincached=10, maxcached=0, maxshared=20,
+                #                      maxconnections=200, maxusage=20, blocking=True, ping=4,
+                #                      user=user, passwd=password, db=db, host=host, port=port, charset=charset)
+                self.pool = PersistentDB(creator=pymysql,
+                                         user=user, passwd=password, db=db, host=host, port=port, charset=charset)
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_CONN, "Connect MySQL failed with error: " + str(err))
 
@@ -175,6 +177,23 @@ class Mysql:
 if __name__ == "__main__":
     sql = Mysql()
     sql.initialize("192.168.11.180", 3306, 'root', 'ximaging', 'test_platform', "utf8")
-    sql.commit("UPDATE t_links SET Link='link2' WHERE Link='link1';")
-    print(sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='HX_Stack01_R1C1D1';"))
+    sql.commit_many([
+      "DELETE FROM t_areas WHERE AreaName='test_05'",
+      "INSERT INTO t_areas (AreaId, Type, Name, RealName, AreaName, Alias, Description, Rotation, Poses, EOAT, OffsetZ, Modify) VALUES (38, 'Normal', 'test_05', 'test_05', 'test_05', 'test_05', '', 'Forward0', 'Base,Prepare,On', 'DEFAULT', 0, 0)",
+      "DELETE FROM t_process WHERE Area='test_05'",
+      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Pick', 'test_05', 0, 'Base', 'JMove', 50, 50, 0,'Gripper,Position,1000', 1, 0, 0)",
+      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Pick', 'test_05', 1, 'Prepare', 'LMove', 50, 50, 0,'Gripper,Position,1000', 2, 0, 1)",
+      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Pick', 'test_05', 2, 'On', 'LMove', 50, 50, 0,'Gripper,Position,250', 3, 1, 1)",
+      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Pick', 'test_05', 3, 'Prepare', 'LMove', 50, 50, 0,'Gripper,Position,250', 4, 1, 1)",
+      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Pick', 'test_05', 4, 'Base', 'JMove', 50, 50, 1,'Gripper,Position,250', 5, 1, 0)",
+      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Place', 'test_05', 0, 'Base', 'JMove', 50, 50, 0,'Gripper,Position,250', 1, 1, 0)",
+      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Place', 'test_05', 1, 'Prepare', 'LMove', 50, 50, 0,'Gripper,Position,250', 2, 1, 1)",
+      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Place', 'test_05', 2, 'On', 'LMove', 50, 50, 0,'Gripper,Position,1000', 3, 0, 1)",
+      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Place', 'test_05', 3, 'Prepare', 'LMove', 50, 50, 0,'Gripper,Position,1000', 4, 0, 1)",
+      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Place', 'test_05', 4, 'Base', 'JMove', 50, 50, 1,'Gripper,Position,1000', 5, 0, 0)",
+      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Work', 'test_05', 0, 'Base', 'JMove', 50, 50, 1,'Gripper,Position,1000', 1, 0, 0)",
+      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Safe', 'test_05', 0, 'On', 'LMove', 50, 50, 0,'Gripper,Position,1000', 1, 0, 1)",
+      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Safe', 'test_05', 1, 'Prepare', 'LMove', 50, 50, 0,'Gripper,Position,1000', 2, 0, 1)",
+      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Safe', 'test_05', 2, 'Base', 'JMove', 50, 50, 1,'Gripper,Position,1000', 3, 0, 0)",
+      "DELETE FROM t_waypoints WHERE Area='test_05'"])
     sql.close()

@@ -3871,13 +3871,13 @@ class RobotDriver(object):
         """
         maxid = self.__sql.fetch_one("SELECT MAX(PoseId) AS maxid FROM t_waypoints")
         if maxid["maxid"] == None:
-            maxid = 0
-        maxid += 1
+            maxid["maxid"] = 0
+        maxid["maxid"] += 1
         sqlTxtList = []
         sqlTxt = "DELETE FROM t_waypoints WHERE Area = '%s' AND Pose = '%s'" % (areaName, pose)
         sqlTxtList.append(sqlTxt)
         sqlTxt = "INSERT INTO t_waypoints SET PoseId=%d, Joints='%s', Pos='%s', Ori='%s', Location='%s', Area='%s', " \
-                 "Pose='%s'" % (maxid, position['joint'], position['pos'], position['ori'], position['location'],
+                 "Pose='%s'" % (int(maxid["maxid"]), position['joint'], position['pos'], position['ori'], position['location'],
                                 areaName, pose)
         sqlTxtList.append(sqlTxt)
         return self.__sql.commit_many(sqlTxtList)
@@ -3957,15 +3957,15 @@ class RobotDriver(object):
             processList = eval(processList)
 
         sqlTextList = []
-        sqlText = "DELECT t_process WHERE Area = '%s' AND ProcessType = '%s' " % (areaName, processType)
+        sqlText = "DELETE FROM t_process WHERE Area = '%s' AND ProcessType = '%s' " % (areaName, processType)
         sqlTextList.append(sqlText)
         for process in processList:
             sqlText = "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose, MotionType, VelRate, " \
                       "AccRate, Switch, Action, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
-                      "%d, %d, %d, '%s', %d, %d, %d)" % (processType, areaName, process.ProcessId, process.Pose,
-                        process.MotionType, process.VelRate, process.AccRate, process.Switch,
-                        (process.ActionType + ',' + process.ActionPara + ',' + process.ActionVal), process.Grasp,
-                        process.NextProcessId, process.IsOffset)
+                      "%d, %d, %d, '%s', %d, %d, %d)" % (processType, areaName, process['ProcessId'], process['Pose'],
+                        process['MotionType'], process['VelRate'], process['AccRate'], process['Switch'],
+                        (process['ActionType'] + ',' + process['ActionPara'] + ',' + str(process['ActionVal'])),
+                         process['Grasp'], process['NextProcessId'], process['IsOffset'])
             sqlTextList.append(sqlText)
 
         self.__sql.commit_many(sqlTextList)
@@ -3985,26 +3985,27 @@ class RobotDriver(object):
         if isinstance(waypoint, str):
             waypoint = eval(waypoint)
 
+        print("#### waypoint: ", waypoint)
         # 数据转换 角度转弧度，欧拉转四元数
         value = {'joint': "", 'pos': "", 'ori': "", 'location': None}
-        value["joint"] = str([math.radians(joint) for joint in waypoint['joint']])
-        value["pos"] = str([waypoint["pose"][0], waypoint["pose"][1], waypoint["pose"][2]])
+        value["joint"] = [math.radians(joint) for joint in waypoint['joint']]
+        value["pos"] = [waypoint["pose"][0], waypoint["pose"][1], waypoint["pose"][2]]
         rotation_matrix = OrientationMethod.euler_matrix(waypoint["pose"][3][0],
-                                                         waypoint["pose"][3][1], waypoint["pose"][3][2])
+                                                        waypoint["pose"][3][1], waypoint["pose"][3][2])
         ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
-        value["ori"] = str(ori)
-        value["Location"] = waypoint['location']
+        value["ori"] = ori
+        value["location"] = waypoint['location']
 
         maxid = self.__sql.fetch_one("SELECT MAX(PoseId) AS maxid FROM t_waypoints")
         sqlTextList = []
         if maxid["maxid"] == None:
-            maxid = 0
-        maxid += 1
+            maxid["maxid"] = 0
+        maxid["maxid"] = maxid["maxid"] + 1
         sqlText = "DELETE FROM t_waypoints WHERE Area = '%s' AND Pose = '%s'" % (areaName, Pose)
         sqlTextList.append(sqlText)
-        sqltxt = "INSERT INTO t_waypoints (PoseId, Area, Pose, Description, Joints, Pos, Ori, Location) VALUES \
-                    (%d, '%s', '%s', '%s', '%s', '%s', '%s', '%s')" % (
-                maxid, areaName, Pose, '', value['Joints'], value['Pos'], value['Ori'], value['Location'])
+        sqlText = "INSERT INTO t_waypoints (PoseId, Area, Pose, Description, Joints, Pos, Ori, Location) VALUES \
+                    (%s, '%s', '%s', '%s', '%s', '%s', '%s', '%s')" % (
+                maxid["maxid"], areaName, Pose, '', value['joint'], value['pos'], value['ori'], value['location'])
         sqlTextList.append(sqlText)
         self.__sql.commit_many(sqlTextList)
         return True
@@ -4074,7 +4075,7 @@ class RobotDriver(object):
                          "Poses, EOAT, OffsetZ, Modify) VALUES ({}, '{}', '{}', '{}', '{}', '{}', '{}', '{}', '{}', " \
                          "'{}', {}, {})".format(areaID, aType, areaData["name"], areaData["realName"],
                                                areaData["areaName"], areaData["alias"], areaData["description"],
-                                               rotation.name, str(pose), eoat, offsetZ, 0)
+                                               rotation.name, str(pose).replace("'", "\\'"), eoat, offsetZ, 0)
                 sqlTxtList.append(sqltxt)
                 # endregion
 
@@ -4136,8 +4137,9 @@ class RobotDriver(object):
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Pick--Base2
-                sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Base', 'JMove',
-                    actionClose, 1, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("Base", areaType))
+                sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Base',
+                         ('JMove' if "Turn" in pose else 'LMove'), actionClose, 1, self.checkGraspValue(areaType, 1),
+                         self.getIsOffsetValue("Base", areaType))
                 sqlTxtList.append(sqltxt)
                 # endregion
 
@@ -4204,7 +4206,7 @@ class RobotDriver(object):
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Place--Base2
-                sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Base', 'JMove',
+                sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Base', ('JMove' if "Turn" in pose else 'LMove'),
                                                  actionOpen, 1, self.checkGraspValue(areaType, 0),
                                                  self.getIsOffsetValue("Base", areaType))
                 sqlTxtList.append(sqltxt)
@@ -4295,7 +4297,7 @@ class RobotDriver(object):
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--Scan--Base2
-                    sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', 'JMove',
+                    sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', ('JMove' if "Turn" in pose else 'LMove'),
                                                      actionClose, 1, self.checkGraspValue(areaType, 1),
                                                      self.getIsOffsetValue("Base", areaType))
                     sqlTxtList.append(sqltxt)
@@ -4369,7 +4371,7 @@ class RobotDriver(object):
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--Scan--Base2
-                    sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', 'JMove',
+                    sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', ('JMove' if "Turn" in pose else 'LMove'),
                                                      actionClose, 1, self.checkGraspValue(areaType, 1),
                                                      self.getIsOffsetValue("Base", areaType))
                     sqlTxtList.append(sqltxt)
@@ -4419,7 +4421,7 @@ class RobotDriver(object):
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Safe--Base
-                sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Base', 'JMove',
+                sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Base', ('JMove' if "Turn" in pose else 'LMove'),
                                                  actionOpen, 1, self.checkGraspValue(areaType, 0),
                                                  self.getIsOffsetValue("Base", areaType))
                 sqlTxtList.append(sqltxt)

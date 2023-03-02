@@ -99,6 +99,10 @@ urlpatterns = [
     path('database/getRealNameList/', DatabaseGetRealNameList.as_view()),
     # 2023.02.27 nyz add
     path('database/getLogData/', DatabaseGetLogData.as_view()),
+    # 2023.03.01 nyz add
+    path('database/updateProcess/', DatabaseUpdateProcess.as_view()),
+    # 2023.03.02 nyz add
+    path('database/saveWaypoint/', DatabaseSaveWaypoint.as_view()),
 
 
     ######################################################################

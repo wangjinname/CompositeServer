@@ -3741,7 +3741,6 @@ class RobotDriver(object):
         return self.__sql.fetch_all("SELECT * FROM t_areas{case};".format(case=case))
 
     # 2023.02.15 nyz add
-    # GetEOATs 获取当前可用的末端工具名称列
     def GetEOATs(self):
         """
             获取当前可用的末端工具名称列
@@ -3769,27 +3768,24 @@ class RobotDriver(object):
             :param areaNameList:区域名称列
             :param areaOffsetZ:区域纵向便宜量
         """
-        try:
-            if isinstance(areaNameList, str):
-                areaNameList = eval(areaNameList)
-            # check
-            areaForward = RotationType.check(areaForward.strip())
-            if (areaForward == RotationType.Forward0 or areaForward == RotationType.Forward90 or \
-                areaForward == RotationType.Forward180 or areaForward == RotationType.Forward270 or \
-                areaForward == RotationType.Adapting):
+        if isinstance(areaNameList, str):
+            areaNameList = eval(areaNameList)
+        # check
+        areaForward = RotationType.check(areaForward.strip())
+        if (areaForward == RotationType.Forward0 or areaForward == RotationType.Forward90 or \
+            areaForward == RotationType.Forward180 or areaForward == RotationType.Forward270 or \
+            areaForward == RotationType.Adapting):
 
-                for areaName in areaNameList:
-                    sqltxt = "UPDATE t_areas SET Alias = '%s', Description = '%s', Rotation = '%s', EOAT = '%s', \
-                        OffsetZ = %f WHERE Name = '%s' AND RealName = '%s' AND AreaName = '%s' " % \
-                             (areaName['Alias'].strip(), areaName['Description'].strip(), areaForward, editAreaEOAT, areaOffsetZ,
-                              areaName['Name'].strip(), areaName['RealName'].strip(), areaName['AreaName'].strip())
-                    self.__sql.commit(sqltxt)
+            for areaName in areaNameList:
+                sqltxt = "UPDATE t_areas SET Alias = '%s', Description = '%s', Rotation = '%s', EOAT = '%s', \
+                    OffsetZ = %f WHERE Name = '%s' AND RealName = '%s' AND AreaName = '%s' " % \
+                         (areaName['Alias'].strip(), areaName['Description'].strip(), areaForward, editAreaEOAT, areaOffsetZ,
+                          areaName['Name'].strip(), areaName['RealName'].strip(), areaName['AreaName'].strip())
+                self.__sql.commit(sqltxt)
 
-                return True
-            else:
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported forward type")
-        except ExecuteError as err:
-            raise ExecuteError(err.message_code, err.message_text)
+            return True
+        else:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported forward type")
 
     # 2023.02.15 nyz add
     def DeleteArea(self, deleName):
@@ -3798,17 +3794,16 @@ class RobotDriver(object):
 
             :param deleName:区域名称
         """
-        try:
-            deleName = deleName.strip()
-            self.__sql.commit("DELETE FROM t_areas WHERE AreaName='" + deleName + "'")
-            self.__sql.commit("DELETE FROM t_process WHERE Area='" + deleName + "'")
-            self.__sql.commit("DELETE FROM t_waypoints WHERE Area='" + deleName + "'")
-            self.__sql.commit("DELETE FROM t_link_process WHERE Link IN \
-                (SELECT Link FROM t_links WHERE AreaFrom='%s' OR AreaTo='%s')" % (deleName, deleName))
-            self.__sql.commit("DELETE FROM t_links WHERE AreaFrom='" + deleName + "' OR AreaTo='" + deleName + "'")
-            return True
-        except ExecuteError as err:
-            raise ExecuteError(err.message_code, err.message_text)
+        deleName = deleName.strip()
+        sqlTxtList = []
+        sqlTxtList.append("DELETE FROM t_areas WHERE AreaName='" + deleName + "'")
+        sqlTxtList.append("DELETE FROM t_process WHERE Area='" + deleName + "'")
+        sqlTxtList.append("DELETE FROM t_waypoints WHERE Area='" + deleName + "'")
+        sqlTxtList.append("DELETE FROM t_link_process WHERE Link IN \
+            (SELECT Link FROM t_links WHERE AreaFrom='%s' OR AreaTo='%s')" % (deleName, deleName))
+        sqlTxtList.append("DELETE FROM t_links WHERE AreaFrom='" + deleName + "' OR AreaTo='" + deleName + "'")
+        self.__sql.commit_many(sqlTxtList)
+        return True
 
     # 2023.02.22 nyz add
     def GetAreasProcess(self, areaName, processType):
@@ -3819,11 +3814,8 @@ class RobotDriver(object):
             :param processType:流程类型
             :return 流程信息
         """
-        try:
-            return self.__sql.fetch_all("SELECT * FROM t_process WHERE Area='%s' AND ProcessType='%s';" %
-                                        (areaName.strip(), processType.strip()))
-        except ExecuteError as err:
-            raise ExecuteError(err.message_code, err.message_text)
+        return self.__sql.fetch_all("SELECT * FROM t_process WHERE Area='%s' AND ProcessType='%s';" %
+                                    (areaName.strip(), processType.strip()))
 
     # 2023.02.22 nyz add
     def GetWaypoints(self, areaName, Pose):
@@ -3836,34 +3828,30 @@ class RobotDriver(object):
         """
         # 返回的路点信息格式
         value = {'joint': None, 'pose': None, 'location': None}
-        try:
-            # 获取数据库中的路点信息
-            waypoint = self.__sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s';" %
-                                            (areaName, Pose))
-            if waypoint is not None:
-                joints = eval(waypoint['Joints'])
-                pos = eval(waypoint['Pos'])
-                ori = eval(waypoint['Ori'])
-                # 6关节 弧度转角度
-                value["joint"] = [math.degrees(joint) for joint in joints]
-                # 4原数转欧拉角 (以矩阵为中介)
-                rotation_matrix = OrientationMethod.quaternion_matrix([ori[1], ori[2], ori[3], ori[0]])
-                euler = OrientationMethod.euler_from_matrix(rotation_matrix)
-                # 位置和欧拉角 打包成pose格式要求
-                value["pose"] = [pos[0], pos[1], pos[2], euler]
-                value["location"] = waypoint['Location']
-                return value
-            else:
-                return value
-        except ExecuteError as err:
-            raise ExecuteError(err.message_code, err.message_text)
+        # 获取数据库中的路点信息
+        waypoint = self.__sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s';" %
+                                        (areaName, Pose))
+        if waypoint is not None:
+            joints = eval(waypoint['Joints'])
+            pos = eval(waypoint['Pos'])
+            ori = eval(waypoint['Ori'])
+            # 6关节 弧度转角度
+            value["joint"] = [math.degrees(joint) for joint in joints]
+            # 4原数转欧拉角 (以矩阵为中介)
+            rotation_matrix = OrientationMethod.quaternion_matrix([ori[1], ori[2], ori[3], ori[0]])
+            euler = OrientationMethod.euler_from_matrix(rotation_matrix)
+            # 位置和欧拉角 打包成pose格式要求
+            value["pose"] = [pos[0], pos[1], pos[2], euler]
+            value["location"] = waypoint['Location']
+            return value
+        else:
+            return value
 
     # 2023.02.23 nyz add
     def GetCacheAreaPose(self):
         """
             路点检索
 
-            :param 无
             :return t_cache表中记录的area和pose信息
         """
         data = self.__sql.fetch_one("SELECT Area, Pose FROM t_cache")
@@ -3872,7 +3860,7 @@ class RobotDriver(object):
         return data
 
     # 2023.02.23 nyz add
-    def SaveWaypoint(self, areaName, pose, position):
+    def SaveCurrentWaypoint(self, areaName, pose, position):
         """
             路点保存
 
@@ -3881,15 +3869,17 @@ class RobotDriver(object):
             :param position:position
             :return 保存结果
         """
+        maxid = self.__sql.fetch_one("SELECT MAX(PoseId) AS maxid FROM t_waypoints")
+        if maxid["maxid"] == None:
+            maxid = 0
+        maxid += 1
         sqlTxtList = []
         sqlTxt = "DELETE FROM t_waypoints WHERE Area = '%s' AND Pose = '%s'" % (areaName, pose)
         sqlTxtList.append(sqlTxt)
-        sqlTxt = "INSERT INTO t_waypoints SET Joints='%s', Pos='%s', Ori='%s', Location='%s', Area='%s', " \
-                 "Pose='%s'" % (position['joint'], position['pos'], position['ori'], position['location'],
+        sqlTxt = "INSERT INTO t_waypoints SET PoseId=%d, Joints='%s', Pos='%s', Ori='%s', Location='%s', Area='%s', " \
+                 "Pose='%s'" % (maxid, position['joint'], position['pos'], position['ori'], position['location'],
                                 areaName, pose)
         sqlTxtList.append(sqlTxt)
-
-
         return self.__sql.commit_many(sqlTxtList)
 
     # 2023.02.23 nyz add
@@ -3924,10 +3914,13 @@ class RobotDriver(object):
         """
         all_zcj = self.__sql.fetch_all("SELECT * FROM t_areas WHERE Name LIKE '%HX_Stack%' ORDER BY AreaName")
         index = 1
+        sqlTxtList = []
         for zcj in all_zcj:
             zcj['Alias'] = "HX_Stack_" + str(index)
-            self.__sql.commit("UPDATE t_areas SET Alias = '" + zcj['Alias'] + "' WHERE AreaName = '" + zcj['AreaName'] + "'")
+            sqlTxtList.append("UPDATE t_areas SET Alias = '" + zcj['Alias'] + "' WHERE AreaName = '" +
+                              zcj['AreaName'] + "'")
             index = index + 1
+        self.__sql.commit_many(sqlTxtList)
         return True
 
     # 2023.02.27 nyz add
@@ -3936,8 +3929,8 @@ class RobotDriver(object):
             获取log信息
 
             :param startDate:   检索开始时间
-            :param endDate:Pose 检索结束时间
-            :param level:Pose   日志等级（DEBUG/INFO/WARNING/ERROR/CRITICAL）
+            :param endDate: 检索结束时间
+            :param level:   日志等级（DEBUG/INFO/WARNING/ERROR/CRITICAL）
             :return log信息
         """
         sqlTxt = "SELECT * FROM t_logs WHERE 1=1"
@@ -3949,6 +3942,72 @@ class RobotDriver(object):
             sqlTxt += " AND level = '%s'" % (level)
         sqlTxt += " ORDER BY Timestamp desc"
         return self.__sql.fetch_all(sqlTxt)
+
+    # 2023.03.01 nyz add
+    def updateProcess(self, areaName, processType, processList):
+        """
+            更新流程
+
+            :param areaName:   区域名称
+            :param processType: 流程类型
+            :param processList:   流程数据List
+            :return 执行结果
+        """
+        if isinstance(processList, str):
+            processList = eval(processList)
+
+        sqlTextList = []
+        sqlText = "DELECT t_process WHERE Area = '%s' AND ProcessType = '%s' " % (areaName, processType)
+        sqlTextList.append(sqlText)
+        for process in processList:
+            sqlText = "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose, MotionType, VelRate, " \
+                      "AccRate, Switch, Action, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
+                      "%d, %d, %d, '%s', %d, %d, %d)" % (processType, areaName, process.ProcessId, process.Pose,
+                        process.MotionType, process.VelRate, process.AccRate, process.Switch,
+                        (process.ActionType + ',' + process.ActionPara + ',' + process.ActionVal), process.Grasp,
+                        process.NextProcessId, process.IsOffset)
+            sqlTextList.append(sqlText)
+
+        self.__sql.commit_many(sqlTextList)
+        return True
+
+    # 2023.03.02 nyz add
+    def SaveWaypoint(self, areaName, Pose, waypoint):
+        """
+            保存路点信息
+
+            :param areaName:   区域名称
+            :param Pose: Pose
+            :param waypoint:   路点数据
+            :return 执行结果
+        """
+
+        if isinstance(waypoint, str):
+            waypoint = eval(waypoint)
+
+        # 数据转换 角度转弧度，欧拉转四元数
+        value = {'joint': "", 'pos': "", 'ori': "", 'location': None}
+        value["joint"] = str([math.radians(joint) for joint in waypoint['joint']])
+        value["pos"] = str([waypoint["pose"][0], waypoint["pose"][1], waypoint["pose"][2]])
+        rotation_matrix = OrientationMethod.euler_matrix(waypoint["pose"][3][0],
+                                                         waypoint["pose"][3][1], waypoint["pose"][3][2])
+        ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
+        value["ori"] = str(ori)
+        value["Location"] = waypoint['location']
+
+        maxid = self.__sql.fetch_one("SELECT MAX(PoseId) AS maxid FROM t_waypoints")
+        sqlTextList = []
+        if maxid["maxid"] == None:
+            maxid = 0
+        maxid += 1
+        sqlText = "DELETE FROM t_waypoints WHERE Area = '%s' AND Pose = '%s'" % (areaName, Pose)
+        sqlTextList.append(sqlText)
+        sqltxt = "INSERT INTO t_waypoints (PoseId, Area, Pose, Description, Joints, Pos, Ori, Location) VALUES \
+                    (%d, '%s', '%s', '%s', '%s', '%s', '%s', '%s')" % (
+                maxid, areaName, Pose, '', value['Joints'], value['Pos'], value['Ori'], value['Location'])
+        sqlTextList.append(sqlText)
+        self.__sql.commit_many(sqlTextList)
+        return True
 
     # 2023.02.27 nyz add
     def CreateNewArea(self, nameList, eoat, pose, rotation, offsetZ, areaType):
@@ -4005,28 +4064,17 @@ class RobotDriver(object):
             if areaType == "ROTATION":
                 aType = "Rotary"
 
-            # 先删除
-            # for areaData in nameList:
-            #     sqltxt = "DELETE FROM t_areas WHERE AreaName='%s'" % (areaData["areaName"])
-            #     sqlTxtList.append(sqltxt)
-            #     sqltxt = "DELETE FROM t_process WHERE Area='%s'" % (areaData["areaName"])
-            #     sqlTxtList.append(sqltxt)
-            #     sqltxt = "DELETE FROM t_waypoints WHERE Area='%s'" % (areaData["areaName"])
-            #     sqlTxtList.append(sqltxt)
-            # self.__sql.commit_many(sqlTxtList)
-
             # region 遍历area 逐个区域创建
             for areaData in nameList:
                 areaID += 1
                 # region t_areas 表处理
                 sqltxt = "DELETE FROM t_areas WHERE AreaName='%s'" % (areaData["areaName"])
                 sqlTxtList.append(sqltxt)
-                poseStr = ','.join(pose)
                 sqltxt = "INSERT INTO t_areas (AreaId, Type, Name, RealName, AreaName, Alias, Description, Rotation, " \
                          "Poses, EOAT, OffsetZ, Modify) VALUES ({}, '{}', '{}', '{}', '{}', '{}', '{}', '{}', '{}', " \
                          "'{}', {}, {})".format(areaID, aType, areaData["name"], areaData["realName"],
                                                areaData["areaName"], areaData["alias"], areaData["description"],
-                                               rotation.name, poseStr, eoat, offsetZ, 0)
+                                               rotation.name, str(pose), eoat, offsetZ, 0)
                 sqlTxtList.append(sqltxt)
                 # endregion
 
@@ -4393,8 +4441,7 @@ class RobotDriver(object):
 
             # 数据操作提交
             self.__sql.commit_many(sqlTxtList)
-            return sqlTxtList
-            # return True
+            return True
         except ExecuteError as err:
             raise ExecuteError(err.message_code, err.message_text)
 

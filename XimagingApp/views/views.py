@@ -2023,6 +2023,114 @@ class DatabaseGetLogData(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+# 2023.03.01 nyz add
+class DatabaseUpdateProcess(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 保存修改流程
+
+        input:
+          - name: areaName
+            desc: 区域名称
+            type: string
+            required: true
+            location: form
+          - name: processType
+            desc: 流程类型
+            type: string
+            required: true
+            location: form
+          - name: processList
+            desc: 流程列
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            areaName = post_data.get("areaName")
+            processType = post_data.get("processType")
+            processList = post_data.get("processList")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            data["success"] = fao.DatabaseUpdateProcess(areaName, processType, processList)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+# 2023.03.02 nyz.add
+class DatabaseSaveWaypoint(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 保存修改流程
+
+        input:
+          - name: areaName
+            desc: 区域名称
+            type: string
+            required: true
+            location: form
+          - name: Pose
+            desc: Pose
+            type: string
+            required: true
+            location: form
+          - name: waypoint
+            desc: 路点信息
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            areaName = post_data.get("areaName")
+            Pose = post_data.get("Pose")
+            waypoint = post_data.get("waypoint")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao = FAO()
+            data["success"] = fao.DatabaseSaveWaypoint(areaName, Pose, waypoint)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
 # endregion
 
 

@@ -290,7 +290,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def DatabaseSaveCurrentWaypoint(self, areaName, pose, response=None, equip_status=None):
         position = self.__driver.get_current_position()
-        return self.__driver.SaveWaypoint(areaName, pose, eval(position))
+        return self.__driver.SaveCurrentWaypoint(areaName, pose, eval(position))
 
     # 2023.02.23 nyz add
     @_checking_equip_status
@@ -315,6 +315,13 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseNewArea(self, nameList, eoat, pose, rotation, offsetZ, type, response=None, equip_status=None):
         return self.__driver.CreateNewArea(nameList, eoat, pose, rotation, offsetZ, type)
 
+    # 2023.03.01 nyz add
+    def DatabaseUpdateProcess(self, areaName, processType, processList, response=None, equip_status=None):
+        return self.__driver.updateProcess(areaName, processType, processList)
+
+    # 2023.03.02 nyz add
+    def DatabaseSaveWaypoint(self, areaName, Pose, waypoint, response=None, equip_status=None):
+        return self.__driver.SaveWaypoint(areaName, Pose, waypoint)
     # endregion
 
     ####################################################################################################################

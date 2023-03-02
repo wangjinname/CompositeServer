@@ -148,5 +148,5 @@ urlpatterns = [
 
     # 2023.02.14 sjhunag add
     path('monitor/', WebSocketMonitor),
-    # path('logger/', WebSocketLogger),
+    path('logger/', WebSocketLogger),
 ]

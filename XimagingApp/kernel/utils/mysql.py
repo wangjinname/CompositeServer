@@ -30,13 +30,13 @@ class Mysql:
         """
         try:
             if self.pool is None:
-                # self.pool = PooledDB(creator=pymysql,
-                #                      mincached=10, maxcached=0, maxshared=20,
-                #                      maxconnections=200, maxusage=20, blocking=True,
-                #                      user=user, passwd=password, db=db, host=host, port=port, charset=charset)
-                self.pool = PersistentDB(creator=pymysql,
-                                         user=user, passwd=password, db=db, host=host, port=port, charset=charset)
-                self.conn, self.cursor = self.connect()
+                self.pool = PooledDB(creator=pymysql,
+                                     mincached=10, maxcached=0, maxshared=20,
+                                     maxconnections=6, maxusage=20, blocking=True,
+                                     user=user, passwd=password, db=db, host=host, port=port, charset=charset)
+                # self.pool = PersistentDB(creator=pymysql,
+                #                          user=user, passwd=password, db=db, host=host, port=port, charset=charset)
+                # self.conn, self.cursor = self.connect()
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_CONN, "Connect MySQL failed with error: " + str(err))
 
@@ -59,14 +59,14 @@ class Mysql:
         if self.pool is None:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "Database is not connected")
 
-        # conn, cursor = self.connect()
         self.LOCK.acquire()
+        conn, cursor = self.connect()
         try:
-            self.cursor.execute(sql)
-            self.conn.commit()
+            cursor.execute(sql)
+            conn.commit()
         except Exception as err:
             try:
-                self.conn.rollback()
+                conn.rollback()
             except Exception as rollback_err:
                 raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT,
                                    "commit %s failed with error: %s, rollback failed with error: %s"
@@ -74,8 +74,8 @@ class Mysql:
             else:
                 raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "commit %s failed with error: %s" % (sql, repr(err)))
         finally:
+            self.close(conn, cursor)
             self.LOCK.release()
-        #     self.close()
 
     # 提交
     def commit_many(self, sql_list):
@@ -91,15 +91,15 @@ class Mysql:
         if self.pool is None:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "Database is not connected")
 
-        # conn, cursor = self.connect()
         self.LOCK.acquire()
+        conn, cursor = self.connect()
         try:
             for sql in sql_list:
-                self.cursor.execute(sql)
-            self.conn.commit()
+                cursor.execute(sql)
+            conn.commit()
         except Exception as err:
             try:
-                self.conn.rollback()
+                conn.rollback()
             except Exception as rollback_err:
                 raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT,
                                    "commit %s failed with error: %s, rollback failed with error: %s"
@@ -108,8 +108,8 @@ class Mysql:
                 raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT,
                                    "commit %s failed with error: %s" % (sql_list, repr(err)))
         finally:
+            self.close(conn, cursor)
             self.LOCK.release()
-        #     self.close()
 
     # 返回单条数据
     def fetch_one(self, sql):
@@ -122,13 +122,13 @@ class Mysql:
         if self.pool is None:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "Database is not connected")
 
-        # conn, cursor = self.connect()
         self.LOCK.acquire()
+        conn, cursor = self.connect()
         try:
-            self.cursor.execute(sql)
-            result = self.cursor.fetchone()
+            cursor.execute(sql)
+            result = cursor.fetchone()
             if result is not None:
-                description = self.cursor.description
+                description = cursor.description
                 title = [item[0] for item in description]
                 return dict(zip(title, result))
             else:
@@ -136,8 +136,8 @@ class Mysql:
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "fetch one MySQL failed with error: " + repr(err))
         finally:
+            self.close(conn, cursor)
             self.LOCK.release()
-        #     self.close()
 
     # 返回多条数据
     def fetch_all(self, sql):
@@ -150,8 +150,8 @@ class Mysql:
         if self.pool is None:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "Database is not connected")
 
-        # conn, cursor = self.connect()
         self.LOCK.acquire()
+        conn, cursor = self.connect()
         try:
             self.cursor.execute(sql)
             result = self.cursor.fetchall()
@@ -167,17 +167,16 @@ class Mysql:
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "fetch all MySQL failed with error: " + repr(err))
         finally:
+            self.close(conn, cursor)
             self.LOCK.release()
-        #     self.close()
 
-    def close(self):
+    def close(self, cursor, conn):
         """
             关闭MySQL
 
             :return:
         """
         try:
-            conn, cursor = self.connect()
             if cursor is not None:
                 cursor.close()
             if conn is not None:
@@ -189,23 +188,6 @@ class Mysql:
 if __name__ == "__main__":
     sql = Mysql()
     sql.initialize("192.168.11.180", 3306, 'root', 'ximaging', 'test_platform', "utf8")
-    sql.commit_many([
-      "DELETE FROM t_areas WHERE AreaName='test_05'",
-      "INSERT INTO t_areas (AreaId, Type, Name, RealName, AreaName, Alias, Description, Rotation, Poses, EOAT, OffsetZ, Modify) VALUES (38, 'Normal', 'test_05', 'test_05', 'test_05', 'test_05', '', 'Forward0', 'Base,Prepare,On', 'DEFAULT', 0, 0)",
-      "DELETE FROM t_process WHERE Area='test_05'",
-      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Pick', 'test_05', 0, 'Base', 'JMove', 50, 50, 0,'Gripper,Position,1000', 1, 0, 0)",
-      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Pick', 'test_05', 1, 'Prepare', 'LMove', 50, 50, 0,'Gripper,Position,1000', 2, 0, 1)",
-      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Pick', 'test_05', 2, 'On', 'LMove', 50, 50, 0,'Gripper,Position,250', 3, 1, 1)",
-      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Pick', 'test_05', 3, 'Prepare', 'LMove', 50, 50, 0,'Gripper,Position,250', 4, 1, 1)",
-      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Pick', 'test_05', 4, 'Base', 'JMove', 50, 50, 1,'Gripper,Position,250', 5, 1, 0)",
-      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Place', 'test_05', 0, 'Base', 'JMove', 50, 50, 0,'Gripper,Position,250', 1, 1, 0)",
-      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Place', 'test_05', 1, 'Prepare', 'LMove', 50, 50, 0,'Gripper,Position,250', 2, 1, 1)",
-      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Place', 'test_05', 2, 'On', 'LMove', 50, 50, 0,'Gripper,Position,1000', 3, 0, 1)",
-      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Place', 'test_05', 3, 'Prepare', 'LMove', 50, 50, 0,'Gripper,Position,1000', 4, 0, 1)",
-      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Place', 'test_05', 4, 'Base', 'JMove', 50, 50, 1,'Gripper,Position,1000', 5, 0, 0)",
-      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Work', 'test_05', 0, 'Base', 'JMove', 50, 50, 1,'Gripper,Position,1000', 1, 0, 0)",
-      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Safe', 'test_05', 0, 'On', 'LMove', 50, 50, 0,'Gripper,Position,1000', 1, 0, 1)",
-      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Safe', 'test_05', 1, 'Prepare', 'LMove', 50, 50, 0,'Gripper,Position,1000', 2, 0, 1)",
-      "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate,Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('Safe', 'test_05', 2, 'Base', 'JMove', 50, 50, 1,'Gripper,Position,1000', 3, 0, 0)",
-      "DELETE FROM t_waypoints WHERE Area='test_05'"])
-    sql.close()
+    print(sql.commit("INSERT INTO t_waypoints SET PoseId='%s', Joints='%s', Pos='%s', Ori='%s', Area='%s', Pose='%s';"
+                     % (1000 ,"test", "test", "test", "test", "test")))
+

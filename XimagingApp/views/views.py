@@ -12,8 +12,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from Utils.error import *
-from Utils.logger import LoggerManager
-
 from .utils.response import XimagingRes
 from .utils.schema import CustomSchema
 from .utils.accesstoken import AccessToken
@@ -21,7 +19,8 @@ from .utils.version import *
 
 from BiosenServer.biosen_server import BiosenServer, BiosenDebug
 from XimagingApp.kernel.FAO import FAO
-
+from Utils.logger import LoggerManager
+logger = LoggerManager().getLogger('views')
 
 ########################################################################################################################
 #                                                 Startup                                                              #
@@ -79,6 +78,7 @@ class InitializationIsInitializedView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -131,6 +131,7 @@ class InitializationInitializeView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -172,6 +173,7 @@ class InitializationFinalizeView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 # endregion
@@ -215,6 +217,7 @@ class ConfigurationConfigurationsView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -258,6 +261,7 @@ class ConfigurationUpdateConfigurationsView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -297,6 +301,7 @@ class ConfigurationRobotConfigurationsView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -341,6 +346,7 @@ class ConfigurationUpdateRobotConfigurationsView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -369,6 +375,7 @@ class ConfigurationBiosenConfigurationsView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -419,6 +426,7 @@ class ConfigurationUpdateBiosenConfigurationsView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -450,6 +458,7 @@ class ConfigurationActionDeviceConfigurationsView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -513,6 +522,7 @@ class AuthorityGenerateView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -546,6 +556,7 @@ class AuthorityConsumeView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -590,6 +601,7 @@ class AuthoritySeizeView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -629,6 +641,7 @@ class AuthorityLooseView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -668,6 +681,7 @@ class AuthorityIsControllerView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -707,6 +721,7 @@ class AuthorityIsViewerView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -746,6 +761,7 @@ class AuthorityIsAccessibleView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 # endregion
@@ -810,6 +826,7 @@ class RobotControlSetJointsSteppingView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -863,10 +880,13 @@ class RobotControlSetPoseSteppingView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            fao = FAO()
+            fao.RobotControlSetPoseStepping(steps, velocity, acceleration)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -924,6 +944,7 @@ class RobotControlSetJointsTuningView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -963,6 +984,7 @@ class RobotControlKeepJointsTuningAliveView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1002,6 +1024,7 @@ class RobotControlStopJointsTuningView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1059,6 +1082,7 @@ class RobotControlSetPoseTuningView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1098,6 +1122,7 @@ class RobotControlKeepPoseTuningAliveView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1137,6 +1162,7 @@ class RobotControlStopPoseTuningView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1200,6 +1226,7 @@ class RobotControlSetMotionView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1239,6 +1266,7 @@ class RobotControlKeepMotionAliveView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1278,6 +1306,7 @@ class RobotControlStopMotionView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1329,6 +1358,7 @@ class RobotControlForwardView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1380,6 +1410,7 @@ class RobotControlInverseView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 # endregion
@@ -1446,6 +1477,7 @@ class DatabaseFindAreasView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1487,6 +1519,7 @@ class DatabaseGetEOATsView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1549,6 +1582,7 @@ class DatabaseUpdateAreaView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1591,6 +1625,7 @@ class DatabaseDeleteAreaView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1668,6 +1703,7 @@ class DatabaseNewAreaView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1717,6 +1753,7 @@ class DatabaseGetAreasProcess(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1764,6 +1801,7 @@ class DatabaseGetWaypoints(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1810,6 +1848,7 @@ class DatabaseGetCacheAreaPose(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1858,6 +1897,7 @@ class DatabaseSaveCurrentWaypoint(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1894,6 +1934,7 @@ class DatabaseGetCurrentWaypoint(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1930,6 +1971,7 @@ class DatabaseStackContinuation(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -1966,6 +2008,7 @@ class DatabaseGetRealNameList(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2020,6 +2063,7 @@ class DatabaseGetLogData(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2074,6 +2118,7 @@ class DatabaseUpdateProcess(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2128,6 +2173,7 @@ class DatabaseSaveWaypoint(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2183,6 +2229,7 @@ class ScriptExecScriptView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2232,6 +2279,7 @@ class ScriptExecScriptByNameView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2269,6 +2317,7 @@ class ScriptStopScriptView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2318,6 +2367,7 @@ class ScriptSaveScriptView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2362,6 +2412,7 @@ class ScriptDeleteScriptView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2411,6 +2462,7 @@ class ScriptGetScriptView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2454,6 +2506,7 @@ class ScriptGetScriptListView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2497,6 +2550,7 @@ class ScriptGetScriptStatusView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 # endregion
@@ -2561,6 +2615,7 @@ class ScriptGripActionView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2623,6 +2678,7 @@ class ScriptPeripheralActionView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2666,6 +2722,7 @@ class ScriptGetCurLocationView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2709,6 +2766,7 @@ class ScriptGetCurLockView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2764,6 +2822,7 @@ class ScriptMoveToView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2807,6 +2866,7 @@ class ScriptCalibrateLocationView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2856,6 +2916,7 @@ class ScriptGetLocationOffsetView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2905,6 +2966,7 @@ class ScriptSetCurLocationOffsetView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2948,6 +3010,7 @@ class ScriptGetCurLocationOffsetView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -2991,6 +3054,7 @@ class ScriptTeachView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -3040,6 +3104,7 @@ class ScriptGetPoseView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -3090,6 +3155,7 @@ class ScriptGetCurrentPoseView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -3152,6 +3218,7 @@ class ScriptMoveView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -3201,6 +3268,7 @@ class ScriptForwardView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -3250,6 +3318,7 @@ class ScriptInverseView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -3299,6 +3368,7 @@ class ScriptResetRobotView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
@@ -3348,6 +3418,7 @@ class ScriptGetConsumableView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 # endregion
@@ -3392,6 +3463,7 @@ class AccessGetEnumView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 # endregion
@@ -3437,6 +3509,7 @@ class SynchronizationAreaView(APIView):
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 # endregion
@@ -3447,6 +3520,7 @@ class SynchronizationAreaView(APIView):
 ########################################################################################################################
 # 2023.02.14 sjhunag add
 # region WebSocket
+# 监视器
 def WebSocketMonitor(request):
     uwsgi.websocket_handshake()
     try:
@@ -3474,26 +3548,27 @@ def WebSocketMonitor(request):
     return HttpResponse(None)
 
 
-# def WebSocketLogger(request):
-#     uwsgi.websocket_handshake()
-#     logger = LoggerManager()
-#     random_payload = random.sample(string.ascii_letters + string.digits, 8)
-#     payload = "%s#%s" % (str(time.time()), random_payload)
-#     id = base64.b64encode(payload.encode("utf-8")).decode("utf-8")
-#     try:
-#         logger.tail.register(id)
-#         while True:
-#             message = uwsgi.websocket_recv_nb()
-#             if message:
-#                 if message.decode('utf-8') == "quit":
-#                     break
-#             data = logger.tail.seek(id)
-#             if data:
-#                 uwsgi.websocket_send(json.dumps(data))
-#             time.sleep(0.1)
-#     except Exception as err:
-#         print("websocket error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
-#     finally:
-#         logger.tail.unregister(id)
-#     return HttpResponse(None)
+# 日志推送
+def WebSocketLogger(request):
+    uwsgi.websocket_handshake()
+    logger = LoggerManager()
+    random_payload = random.sample(string.ascii_letters + string.digits, 8)
+    payload = "%s#%s" % (str(time.time()), random_payload)
+    uid = base64.b64encode(payload.encode("utf-8")).decode("utf-8")
+    try:
+        logger.tail.register(uid)
+        while True:
+            message = uwsgi.websocket_recv_nb()
+            if message:
+                if message.decode('utf-8') == "quit":
+                    break
+            data = logger.tail.seek(uid)
+            if data:
+                uwsgi.websocket_send(json.dumps(data))
+            time.sleep(0.1)
+    except Exception as err:
+        print("websocket error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
+    finally:
+        logger.tail.unregister(uid)
+    return HttpResponse(None)
 # endregion

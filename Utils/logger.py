@@ -3,7 +3,6 @@ import os
 import threading
 import time
 from loguru import logger
-
 import resources
 
 
@@ -23,6 +22,7 @@ class LoggerManager(object, metaclass=LogSingleton):
     tail = None
 
     def __init__(self, *args, **kwargs):
+        # 属性录入
         path = os.path.join(resources.LOG_PATH, time.strftime(FILENAME_FORMAT, time.localtime()) + '.txt')
         logger.add(
             # 水槽，分流器，可以用来输入路径
@@ -32,9 +32,15 @@ class LoggerManager(object, metaclass=LogSingleton):
             # 编码格式
             encoding="utf-8",
             # 具有使日志记录调用非阻塞的优点
-            enqueue=True
+            enqueue=True,
+            # 格式
+            format='<green>{time}</green> '
+                   '| <level>{level: <8}</level> '
+                   '| <cyan>{name}</cyan>'
+                   ':<cyan>{function}</cyan>'
+                   ':<cyan>{line}</cyan> - <level>{message}</level>'
         )
-
+        # 日志追溯
         self.tail = Tail(path)
         threading.Thread(target=self.tail.follow, args=(0.1, )).start()
 

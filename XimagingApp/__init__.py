@@ -20,7 +20,7 @@ def preRequest():
     requests.get('http://%s:8300/docs/' % get_host_ip())
 
 
-threading.Thread(target=preRequest).start()
+# threading.Thread(target=preRequest).start()
 
 
 

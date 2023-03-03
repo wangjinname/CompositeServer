@@ -93,7 +93,6 @@ urlpatterns = [
     path('database/getWaypoints/', DatabaseGetWaypoints.as_view()),
     # 2023.02.23 nyz add
     path('database/getCacheAreaPose/', DatabaseGetCacheAreaPose.as_view()),
-    path('database/saveCurrentWaypoint/', DatabaseSaveCurrentWaypoint.as_view()),
     path('database/getCurrentWaypoint/', DatabaseGetCurrentWaypoint.as_view()),
     path('database/stackContinuation/', DatabaseStackContinuation.as_view()),
     path('database/getRealNameList/', DatabaseGetRealNameList.as_view()),

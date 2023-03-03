@@ -1853,55 +1853,6 @@ class DatabaseGetCacheAreaPose(APIView):
         return Response(response.dict)
 
 # 2023.02.23 nyz add
-class DatabaseSaveCurrentWaypoint(APIView):
-    schema = CustomSchema()
-
-    def post(self, request, *args, **kwargs):
-        """
-        ---
-        desc: 保存当前路点信息 by：Area，Pose。 后台取得当前点位信息保存
-
-        input:
-          - name: areaName
-            desc: 区域名称
-            type: string
-            required: true
-            location: form
-          - name: Pose
-            desc: Pose
-            type: string
-            required: true
-            location: form
-          - name: token
-            desc: Access token
-            type: string
-            required: true
-            location: form
-        ...
-        """
-        response = XimagingRes()
-        data = {}
-        try:
-            post_data = request.data
-            token = post_data.get("token")
-            areaName = post_data.get("areaName")
-            pose = post_data.get("pose")
-            access_token = AccessToken()
-            if not access_token.isController(token):
-                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
-                return Response(response.dict)
-
-            fao = FAO()
-            fao.DatabaseSaveCurrentWaypoint(areaName, pose)
-            response.Success(data=data)
-        except BaseError as err:
-            response.Failure(err.message_code, err.message_text, data)
-        except Exception as err:
-            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
-            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
-        return Response(response.dict)
-
-# 2023.02.23 nyz add
 class DatabaseGetCurrentWaypoint(APIView):
     schema = CustomSchema()
 

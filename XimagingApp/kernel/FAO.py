@@ -292,12 +292,6 @@ class FAO(metaclass=FAOSingleton):
 
     # 2023.02.23 nyz add
     @_checking_equip_status
-    def DatabaseSaveCurrentWaypoint(self, areaName, pose, response=None, equip_status=None):
-        position = self.__driver.get_current_position()
-        return self.__driver.SaveCurrentWaypoint(areaName, pose, eval(position))
-
-    # 2023.02.23 nyz add
-    @_checking_equip_status
     def DatabaseGetCurrentWaypoint(self, response=None, equip_status=None):
         return self.__driver.GetCurrentWaypoint()
 

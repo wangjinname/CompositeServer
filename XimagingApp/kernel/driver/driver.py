@@ -20,11 +20,10 @@ from ..utils.mysql import *
 from ..peripherals.Realsense.realsense_localization import RealsenseLocalization
 from ..peripherals.Daheng.daheng_localization import DahengLocalization
 
-from Utils.tools import GetBeforeDay
 from Utils.error import *
 from Utils.defines import *
 from Utils.unit import *
-from Utils.logger import LoggerManager
+from Utils.logger import LoggerManager, Sink
 
 logger = LoggerManager().getLogger('driver')
 
@@ -306,9 +305,8 @@ class RobotDriver(object):
                               password=self.__base_password,
                               db=self.__base_db,
                               charset=self.__base_charset)
-        self.clear_logs()
-        self.__logger_manager = LoggerManager()
-        self.__logger_manager.tail.register_callback(self.logs_record)
+        self.__sink = Sink()
+        self.__sink.register_callback(self.logs_record)
         logger.info("Succeed to load")
 
     def initialize(self, homed, forced):
@@ -3398,17 +3396,21 @@ class RobotDriver(object):
     ####################################################################################################################
     # region 工具
     def logs_record(self, log):
-        timestamp = log['timestamp']
-        level = log['level']
-        anchor = log['anchor']
-        message = log['message'].replace("'", "\'")
-        self.__sql.commit("INSERT INTO t_logs SET Timestamp='%s', Level='%s', Anchor='%s', Message='%s';"
-                          % (timestamp, level, anchor, pymysql.converters.escape_string(message)))
+        self.clear_logs()
+        if log is not None:
+            record = log.record
+            timestamp = record['time'].strftime(TIME_FORMAT)
+            level = record['level'].name
+            anchor = "%s:%s:%s" % (record['name'], record['function'], record['line'])
+            message = record['message']
+            self.__sql.commit("INSERT INTO t_logs SET Timestamp='%s', Level='%s', Anchor='%s', Message='%s';"
+                              % (timestamp, level, anchor, pymysql.converters.escape_string(message)))
 
     def clear_logs(self):
-        # 删除30天前的日志文件
-        before_time = GetBeforeDay(time.strftime(TIME_FORMAT, time.localtime()), 30)
-        self.__sql.commit("DELETE FROM t_logs WHERE Timestamp < '%s'" % before_time)
+        sql_time = self.__sql.fetch_one("SELECT MIN(Timestamp) AS timestamp FROM t_logs;")['timestamp']
+        before_time = datetime.datetime.now() - datetime.timedelta(days=30)
+        if before_time > sql_time:
+            self.__sql.commit("DELETE FROM t_logs WHERE Timestamp < '%s'" % before_time)
 
     @staticmethod
     def aubo2normal(waypoint, model=PoseModelType.EULER):

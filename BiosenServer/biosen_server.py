@@ -209,6 +209,7 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
             :return:
         """
         # 创建Socket句柄
+        is_busy = False
         self.__sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         while self.__isAlive:
             if self.__isTriggered:
@@ -216,9 +217,12 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
 
             try:
                 self.__sock.bind((self.__IPADDR, self.__PORT))
+                is_busy = False
                 break
             except Exception as err:
-                logger.warning("IP is busy now, error report: %s" % repr(err))
+                if not is_busy:
+                    logger.warning("IP is busy now, error report: %s" % repr(err))
+                    is_busy = True
                 time.sleep(1)
         # 开始监听
         self.__sock.listen(self.__MAX_CLIENT)
@@ -452,6 +456,7 @@ class BiosenDebug(threading.Thread, metaclass=BiosenServerSingleton):
             :return:
         """
         # 创建Socket句柄
+        is_busy = False
         self.__sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         while self.__isAlive:
             if self.__isTriggered:
@@ -459,9 +464,12 @@ class BiosenDebug(threading.Thread, metaclass=BiosenServerSingleton):
 
             try:
                 self.__sock.bind((self.__IPADDR, self.__PORT))
+                is_busy = False
                 break
             except Exception as err:
-                logger.warning("Debug Server IP is busy now, error report: %s" % repr(err))
+                if not is_busy:
+                    logger.warning("Debug Server IP is busy now, error report: %s" % repr(err))
+                    is_busy = True
                 time.sleep(1)
 
         self.__sock.listen(self.__MAX_CLIENT)

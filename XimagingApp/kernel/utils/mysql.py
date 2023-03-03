@@ -30,13 +30,13 @@ class Mysql:
         """
         try:
             if self.pool is None:
-                self.pool = PooledDB(creator=pymysql,
-                                     mincached=10, maxcached=0, maxshared=20,
-                                     maxconnections=6, maxusage=20, blocking=True,
-                                     user=user, passwd=password, db=db, host=host, port=port, charset=charset)
-                # self.pool = PersistentDB(creator=pymysql,
-                #                          user=user, passwd=password, db=db, host=host, port=port, charset=charset)
-                # self.conn, self.cursor = self.connect()
+                # self.pool = PooledDB(creator=pymysql,
+                #                      mincached=10, maxcached=0, maxshared=20,
+                #                      maxconnections=6, maxusage=20, blocking=True,
+                #                      user=user, passwd=password, db=db, host=host, port=port, charset=charset)
+                self.pool = PersistentDB(creator=pymysql,
+                                         user=user, passwd=password, db=db, host=host, port=port, charset=charset)
+                self.conn, self.cursor = self.connect()
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_CONN, "Connect MySQL failed with error: " + str(err))
 
@@ -60,13 +60,13 @@ class Mysql:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "Database is not connected")
 
         self.LOCK.acquire()
-        conn, cursor = self.connect()
+        # conn, cursor = self.connect()
         try:
-            cursor.execute(sql)
-            conn.commit()
+            self.cursor.execute(sql)
+            self.conn.commit()
         except Exception as err:
             try:
-                conn.rollback()
+                self.conn.rollback()
             except Exception as rollback_err:
                 raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT,
                                    "commit %s failed with error: %s, rollback failed with error: %s"
@@ -74,7 +74,7 @@ class Mysql:
             else:
                 raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "commit %s failed with error: %s" % (sql, repr(err)))
         finally:
-            self.close(conn, cursor)
+            # self.close(conn, cursor)
             self.LOCK.release()
 
     # 提交
@@ -92,14 +92,14 @@ class Mysql:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "Database is not connected")
 
         self.LOCK.acquire()
-        conn, cursor = self.connect()
+        # conn, cursor = self.connect()
         try:
             for sql in sql_list:
-                cursor.execute(sql)
-            conn.commit()
+                self.cursor.execute(sql)
+            self.conn.commit()
         except Exception as err:
             try:
-                conn.rollback()
+                self.conn.rollback()
             except Exception as rollback_err:
                 raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT,
                                    "commit %s failed with error: %s, rollback failed with error: %s"
@@ -108,7 +108,7 @@ class Mysql:
                 raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT,
                                    "commit %s failed with error: %s" % (sql_list, repr(err)))
         finally:
-            self.close(conn, cursor)
+            # self.close(conn, cursor)
             self.LOCK.release()
 
     # 返回单条数据
@@ -123,12 +123,12 @@ class Mysql:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "Database is not connected")
 
         self.LOCK.acquire()
-        conn, cursor = self.connect()
+        # conn, cursor = self.connect()
         try:
-            cursor.execute(sql)
-            result = cursor.fetchone()
+            self.cursor.execute(sql)
+            result = self.cursor.fetchone()
             if result is not None:
-                description = cursor.description
+                description = self.cursor.description
                 title = [item[0] for item in description]
                 return dict(zip(title, result))
             else:
@@ -136,7 +136,7 @@ class Mysql:
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "fetch one MySQL failed with error: " + repr(err))
         finally:
-            self.close(conn, cursor)
+            # self.close(conn, cursor)
             self.LOCK.release()
 
     # 返回多条数据
@@ -151,7 +151,7 @@ class Mysql:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "Database is not connected")
 
         self.LOCK.acquire()
-        conn, cursor = self.connect()
+        # conn, cursor = self.connect()
         try:
             self.cursor.execute(sql)
             result = self.cursor.fetchall()
@@ -167,7 +167,7 @@ class Mysql:
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "fetch all MySQL failed with error: " + repr(err))
         finally:
-            self.close(conn, cursor)
+            # self.close(conn, cursor)
             self.LOCK.release()
 
     def close(self, cursor, conn):
@@ -182,12 +182,18 @@ class Mysql:
             if conn is not None:
                 conn.close()
         except Exception as err:
-            pass
+            print(repr(err))
 
 
 if __name__ == "__main__":
+    import datetime
     sql = Mysql()
     sql.initialize("192.168.11.180", 3306, 'root', 'ximaging', 'test_platform', "utf8")
-    print(sql.commit("INSERT INTO t_waypoints SET PoseId='%s', Joints='%s', Pos='%s', Ori='%s', Area='%s', Pose='%s';"
-                     % (1000 ,"test", "test", "test", "test", "test")))
+    # print(sql.commit("INSERT INTO t_waypoints SET PoseId='%s', Joints='%s', Pos='%s', Ori='%s', Area='%s', Pose='%s';"
+    #                  % (1000 ,"test", "test", "test", "test", "test")))
+    sql_time = sql.fetch_one("SELECT MIN(Timestamp) AS timestamp FROM t_logs;")['timestamp']
+    print(sql_time)
+    current_time = datetime.datetime.now() - datetime.timedelta(days=1)
+    print(current_time)
+    print((current_time - datetime.timedelta(days=1)) > sql_time)
 

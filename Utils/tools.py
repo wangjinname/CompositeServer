@@ -1,4 +1,5 @@
 import binascii
+import copy
 import struct
 import datetime
 from binascii import unhexlify
@@ -185,6 +186,23 @@ def GetBeforeDay(day, before):
     offset = datetime.timedelta(days=-before)
     result = (today + offset).strftime("%Y-%m-%d")
     return result
+
+
+########################################################################################################################
+# 通用工具
+def OrientationFilter(orientation):
+    if isinstance(orientation, int) or isinstance(orientation, float):
+        orientation = [orientation]
+    if isinstance(orientation, list):
+        for i in range(len(orientation)):
+            if orientation[i] > 180.0:
+                orientation[i] = orientation[i] - 360
+            if orientation[i] < -180.0:
+                orientation[i] = orientation[i] + 360
+        return orientation
+
+
+
 
 
 if __name__ == "__main__":

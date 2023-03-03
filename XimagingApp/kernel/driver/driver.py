@@ -21,6 +21,7 @@ from ..utils.mysql import *
 from ..peripherals.Realsense.realsense_localization import RealsenseLocalization
 from ..peripherals.Daheng.daheng_localization import DahengLocalization
 
+from Utils.tools import OrientationFilter
 from Utils.error import *
 from Utils.defines import *
 from Utils.unit import *
@@ -4022,6 +4023,29 @@ class RobotDriver(object):
         return data
 
     # 2023.02.23 nyz add
+    def SaveCurrentWaypoint(self, areaName, pose, position):
+        """
+            路点保存
+
+            :param areaName:区域名称
+            :param pose:pose
+            :param position:position
+            :return 保存结果
+        """
+        maxid = self.__sql.fetch_one("SELECT MAX(PoseId) AS maxid FROM t_waypoints")
+        if maxid["maxid"] == None:
+            maxid["maxid"] = 0
+        maxid["maxid"] += 1
+        sqlTxtList = []
+        sqlTxt = "DELETE FROM t_waypoints WHERE Area = '%s' AND Pose = '%s'" % (areaName, pose)
+        sqlTxtList.append(sqlTxt)
+        sqlTxt = "INSERT INTO t_waypoints SET PoseId=%d, Joints='%s', Pos='%s', Ori='%s', Location='%s', Area='%s', " \
+                 "Pose='%s'" % (int(maxid["maxid"]), position['joint'], position['pos'], position['ori'], position['location'],
+                                areaName, pose)
+        sqlTxtList.append(sqlTxt)
+        return self.__sql.commit_many(sqlTxtList)
+
+    # 2023.02.23 nyz add
     def GetCurrentWaypoint(self):
         """
             路点转换
@@ -4124,15 +4148,16 @@ class RobotDriver(object):
         if isinstance(waypoint, str):
             waypoint = eval(waypoint)
 
+        print("#### waypoint: ", waypoint)
         # 数据转换 角度转弧度，欧拉转四元数
         value = {'joint': "", 'pos': "", 'ori': "", 'location': None}
-        location = waypoint['location']
-        print("waypoint 1" + str(waypoint))
-        waypoint.pop("location")
-        print("waypoint 2" + str(waypoint))
-        waypoint = self.normal2aubo(waypoint)
-        value = copy.deepcopy(waypoint)
-        value["location"] = location # waypoint['location']
+        value["joint"] = [math.radians(joint) for joint in waypoint['joint']]
+        value["pos"] = [waypoint["pose"][0], waypoint["pose"][1], waypoint["pose"][2]]
+        rotation_matrix = OrientationMethod.euler_matrix(waypoint["pose"][3][0],
+                                                        waypoint["pose"][3][1], waypoint["pose"][3][2])
+        ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
+        value["ori"] = ori
+        value["location"] = waypoint['location']
 
         maxid = self.__sql.fetch_one("SELECT MAX(PoseId) AS maxid FROM t_waypoints")
         sqlTextList = []
@@ -4828,6 +4853,7 @@ class RobotDriver(object):
 
     ####################################################################################################################
     # region 外部控制接口
+    @_initialized
     def SetJointsStepping(self, steps, velocity, acceleration, block=True):
         """
             关节步进
@@ -4870,7 +4896,13 @@ class RobotDriver(object):
                     error_message = "'steps' is not match number of axis"
                     logger.error(error_message)
                     raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-                joints = [steps[i] + robot_joints[i] for i in range(0, len(robot_joints))]
+                joints = [math.radians(steps[i]) + robot_joints[i] for i in range(0, len(robot_joints))]
+                for i in range(0, len(joints)):
+                    if math.radians(self.__robot_lower[i]) > joints[i] \
+                            or math.radians(self.__robot_upper[i]) < joints[i]:
+                        error_message = "The %s joint Out of range" % (i + 1)
+                        logger.error(error_message)
+                        raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
                 # 设置关节最大加速度
                 self.__robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
                 # 设置关节最大加速度
@@ -4887,6 +4919,7 @@ class RobotDriver(object):
         else:
             pass
 
+    @_initialized
     def SetPoseStepping(self, steps, velocity, acceleration, block=True):
         """
             末端步进
@@ -4901,11 +4934,11 @@ class RobotDriver(object):
             error_message = "'steps' must be type of string"
             logger.error(error_message)
             raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-        if not isinstance(velocity, numbers.Number):
+        if not isinstance(velocity, int) and not isinstance(velocity, float):
             error_message = "'velocity' must be type of number"
             logger.error(error_message)
             raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-        if not isinstance(acceleration, numbers.Number):
+        if not isinstance(acceleration, int) and not isinstance(acceleration, float):
             error_message = "'acceleration' must be type of number"
             logger.error(error_message)
             raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
@@ -4933,22 +4966,29 @@ class RobotDriver(object):
                     error_message = "'steps' is not match normal waypoint"
                     logger.error(error_message)
                     raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-                position = [steps[i] + normal_waypoint[i] for i in range(0, len(normal_waypoint[:3]))]
-                orientation = [steps[3][i] + normal_waypoint[3][i] for i in range(0, len(normal_waypoint[3]))]
-                waypoint = position
-                waypoint.append(orientation)
+                normal_pose = normal_waypoint['pose']
+                position = [steps[i] + normal_pose[i] for i in range(len(normal_pose[:3]))]
+                orientation = [steps[3][i] + normal_pose[3][i] for i in range(len(normal_pose[3]))]
+                orientation = OrientationFilter(orientation)
+                pose = position
+                pose.append(orientation)
+                waypoint = dict()
+                waypoint['joint'] = normal_waypoint['joint']
+                waypoint['pose'] = pose
                 waypoint = self.normal2aubo(waypoint)
-                calc_waypoint = self.__robot.inverse_kin(tuple(robot_waypoint['joint']),
+                calc_waypoint = self.__robot.inverse_kin(tuple(waypoint['joint']),
                                                          tuple(waypoint['pos']), tuple(waypoint['ori']))
+                for i in range(0, len(calc_waypoint['joint'])):
+                    if math.radians(self.__robot_lower[i]) > calc_waypoint['joint'][i] \
+                            or math.radians(self.__robot_upper[i]) < calc_waypoint['joint'][i]:
+                        error_message = "The %s joint Out of range" % (i + 1)
+                        logger.error(error_message)
+                        raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
                 # 设置关节最大加速度
                 self.__robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
                 # 设置关节最大加速度
                 self.__robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-                self.__robot.move_joint(tuple(calc_waypoint['joint']), issync=False)
-                while True:
-                    time.sleep(0.2)
-                    if self.__robot.get_robot_state() != RobotStatus.Running:
-                        break
+                self.__robot.move_line(tuple(calc_waypoint['joint']))
             else:
                 error_message = "Unrecognized robot model"
                 logger.error(error_message)

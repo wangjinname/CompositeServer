@@ -25,6 +25,8 @@ logger = LoggerManager().getLogger('views')
 ########################################################################################################################
 #                                                 Startup                                                              #
 ########################################################################################################################
+fao = FAO()
+
 biosen_server = BiosenServer()
 if not biosen_server.isAlive:
     biosen_server.start()
@@ -72,7 +74,7 @@ class InitializationIsInitializedView(APIView):
         response = XimagingRes()
         data = {}
         try:
-            fao = FAO()
+            # fao = FAO()
             data["status"] = fao.is_initialized
             response.Success(data=data)
         except BaseError as err:
@@ -125,7 +127,7 @@ class InitializationInitializeView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.initialize(homed, forced)
             response.Success(data=data)
         except BaseError as err:
@@ -167,7 +169,7 @@ class InitializationFinalizeView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.finalize()
             response.Success(data=data)
         except BaseError as err:
@@ -211,7 +213,7 @@ class ConfigurationConfigurationsView(APIView):
             # get request data.
             post_data = request.data
             detail = post_data.get("detail")
-            fao = FAO()
+            # fao = FAO()
             data["configurations"] = fao.ConfigurationGetConfigurations(detail)
             response.Success(data=data)
         except BaseError as err:
@@ -255,7 +257,7 @@ class ConfigurationUpdateConfigurationsView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.ConfigurationSetConfigurations(configurations)
             response.Success(data=data)
         except BaseError as err:
@@ -295,7 +297,7 @@ class ConfigurationRobotConfigurationsView(APIView):
             # get request data.
             post_data = request.data
             detail = post_data.get("detail")
-            fao = FAO()
+            # fao = FAO()
             data["configurations"] = fao.ConfigurationGetRobotConfigurations(detail)
             response.Success(data=data)
         except BaseError as err:
@@ -340,7 +342,7 @@ class ConfigurationUpdateRobotConfigurationsView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.ConfigurationSetRobotConfigurations(configurations)
             response.Success(data=data)
         except BaseError as err:
@@ -369,7 +371,7 @@ class ConfigurationBiosenConfigurationsView(APIView):
         response = XimagingRes()
         data = {}
         try:
-            biosen_server = BiosenServer()
+            # biosen_server = BiosenServer()
             data["configurations"] = biosen_server.biosen_config()
             response.Success(data=data)
         except BaseError as err:
@@ -420,7 +422,7 @@ class ConfigurationUpdateBiosenConfigurationsView(APIView):
 
             equipment_id = post_data.get("equipment_id")
             url = post_data.get("url")
-            biosen_server = BiosenServer()
+            # biosen_server = BiosenServer()
             biosen_server.update_biosen_config(equipment_id, url)
             response.Success(data=data)
         except BaseError as err:
@@ -452,7 +454,7 @@ class ConfigurationActionDeviceConfigurationsView(APIView):
         response = XimagingRes()
         data = {}
         try:
-            fao = FAO()
+            # fao = FAO()
             data["configurations"] = fao.ConfigurationGetActionDeviceConfiguration()
             response.Success(data=data)
         except BaseError as err:
@@ -820,7 +822,7 @@ class RobotControlSetJointsSteppingView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.RobotControlSetJointsStepping(steps, velocity, acceleration)
             response.Success(data=data)
         except BaseError as err:
@@ -880,7 +882,7 @@ class RobotControlSetPoseSteppingView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.RobotControlSetPoseStepping(steps, velocity, acceleration)
             response.Success(data=data)
         except BaseError as err:
@@ -1351,7 +1353,7 @@ class RobotControlForwardView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             waypoint_forward = fao.RobotControlForward(waypoint)
             data['waypoint'] = waypoint_forward
             response.Success(data=data)
@@ -1403,7 +1405,7 @@ class RobotControlInverseView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             waypoint_inverse = fao.RobotControlInverse(waypoint)
             data['waypoint'] = waypoint_inverse
             response.Success(data=data)
@@ -1471,7 +1473,7 @@ class DatabaseFindAreasView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             data["areas"] = fao.DatabaseFindAreas(name, description, rotation)
             response.Success(data=data)
         except BaseError as err:
@@ -1513,7 +1515,7 @@ class DatabaseGetEOATsView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             data["EOATs"] = fao.DatabaseGetEOATs()
             response.Success(data=data)
         except BaseError as err:
@@ -1576,7 +1578,7 @@ class DatabaseUpdateAreaView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             data["success"] = fao.DatabaseUpdateArea(editAreaEOAT, areaForward, areaNameList, areaOffsetZ)
             response.Success(data=data)
         except BaseError as err:
@@ -1619,7 +1621,7 @@ class DatabaseDeleteAreaView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             data["success"] = fao.DatabaseDeleteArea(deleName)
             response.Success(data=data)
         except BaseError as err:
@@ -1697,7 +1699,7 @@ class DatabaseNewAreaView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             data["success"] = fao.DatabaseNewArea(nameList, eoat, pose, rotation, offsetZ, type)
             response.Success(data=data)
         except BaseError as err:
@@ -1747,7 +1749,7 @@ class DatabaseGetAreasProcess(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             data["Process"] = fao.DatabaseGetAreasProcess(areaName, processType)
             response.Success(data=data)
         except BaseError as err:
@@ -1795,7 +1797,7 @@ class DatabaseGetWaypoints(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             data["waypoint"] = fao.DatabaseGetWaypoints(areaName, Pose)
             response.Success(data=data)
         except BaseError as err:
@@ -1842,7 +1844,7 @@ class DatabaseGetCacheAreaPose(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             data["AreaPose"] = fao.DatabaseGetCacheAreaPose()
             response.Success(data=data)
         except BaseError as err:
@@ -1879,7 +1881,7 @@ class DatabaseGetCurrentWaypoint(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             data["waypoint"] = fao.DatabaseGetCurrentWaypoint()
             response.Success(data=data)
         except BaseError as err:
@@ -1916,7 +1918,7 @@ class DatabaseStackContinuation(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             data["success"] = fao.DatabaseStackContinuation()
             response.Success(data=data)
         except BaseError as err:
@@ -1953,7 +1955,7 @@ class DatabaseGetRealNameList(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             data["zooms"] = fao.DatabaseGetRealNameList()
             response.Success(data=data)
         except BaseError as err:
@@ -2008,7 +2010,7 @@ class DatabaseGetLogData(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             data["logs"] = fao.DatabaseGetLogData(startDate, endDate, level)
             response.Success(data=data)
         except BaseError as err:
@@ -2063,7 +2065,7 @@ class DatabaseUpdateProcess(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             data["success"] = fao.DatabaseUpdateProcess(areaName, processType, processList)
             response.Success(data=data)
         except BaseError as err:
@@ -2118,7 +2120,7 @@ class DatabaseSaveWaypoint(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             data["success"] = fao.DatabaseSaveWaypoint(areaName, Pose, waypoint)
             response.Success(data=data)
         except BaseError as err:
@@ -2174,7 +2176,7 @@ class ScriptExecScriptView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.ExecScript(contents, arguments)
             response.Success(data=data)
         except BaseError as err:
@@ -2224,7 +2226,7 @@ class ScriptExecScriptByNameView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.ExecScriptByName(name, arguments)
             response.Success(data=data)
         except BaseError as err:
@@ -2262,7 +2264,7 @@ class ScriptStopScriptView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.StopScript()
             response.Success(data=data)
         except BaseError as err:
@@ -2312,7 +2314,7 @@ class ScriptSaveScriptView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.SaveScript(name, contents)
             response.Success(data=data)
         except BaseError as err:
@@ -2357,7 +2359,7 @@ class ScriptDeleteScriptView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.DeleteScript(name)
             response.Success(data=data)
         except BaseError as err:
@@ -2406,7 +2408,7 @@ class ScriptGetScriptView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             contents = fao.GetScript(name)
             data["contents"] = contents
             response.Success(data=data)
@@ -2450,7 +2452,7 @@ class ScriptGetScriptListView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             script_list = fao.GetScriptList()
             data["list"] = script_list
             response.Success(data=data)
@@ -2494,7 +2496,7 @@ class ScriptGetScriptStatusView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             status = fao.GetScriptStatus()
             data["status"] = status
             response.Success(data=data)
@@ -2560,7 +2562,7 @@ class ScriptGripActionView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.ScriptGripAction(action_type, value, grasp, access)
             response.Success(data=data)
         except BaseError as err:
@@ -2622,7 +2624,7 @@ class ScriptPeripheralActionView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             result = fao.ScriptPeripheralAction(peripheral, action_type, value)
             data['result'] = result
             response.Success(data=data)
@@ -2666,7 +2668,7 @@ class ScriptGetCurLocationView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             cur_location = fao.ScriptGetCurLocation()
             data["location"] = cur_location
             response.Success(data=data)
@@ -2710,7 +2712,7 @@ class ScriptGetCurLockView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             cur_lock = fao.ScriptGetCurLock()
             data["lock"] = cur_lock
             response.Success(data=data)
@@ -2767,7 +2769,7 @@ class ScriptMoveToView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.ScriptMoveTo(location, vel, acc)
             response.Success(data=data)
         except BaseError as err:
@@ -2811,7 +2813,7 @@ class ScriptCalibrateLocationView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.ScriptCalibrateLocation(area)
             response.Success(data=data)
         except BaseError as err:
@@ -2860,7 +2862,7 @@ class ScriptGetLocationOffsetView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             offset = fao.ScriptGetLocationOffset(area)
             data["offset"] = offset
             response.Success(data=data)
@@ -2911,7 +2913,7 @@ class ScriptSetCurLocationOffsetView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.ScriptSetCurLocationOffset(location, location_offset)
             response.Success(data=data)
         except BaseError as err:
@@ -2954,7 +2956,7 @@ class ScriptGetCurLocationOffsetView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             offset = fao.ScriptGetCurLocationOffset()
             data["offset"] = offset
             response.Success(data=data)
@@ -2999,7 +3001,7 @@ class ScriptTeachView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.ScriptTeach(pose)
             response.Success(data=data)
         except BaseError as err:
@@ -3048,7 +3050,7 @@ class ScriptGetPoseView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             waypoint = fao.ScriptGetPose(pose)
             data["waypoint"] = waypoint
             response.Success(data=data)
@@ -3099,7 +3101,7 @@ class ScriptGetCurrentPoseView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             waypoint = fao.ScriptGetCurrentPose(model)
             data["waypoint"] = waypoint
             response.Success(data=data)
@@ -3163,7 +3165,7 @@ class ScriptMoveView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.ScriptMove(waypoint, motion, vel, acc)
             response.Success(data=data)
         except BaseError as err:
@@ -3212,7 +3214,7 @@ class ScriptForwardView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             waypoint_forward = fao.ScriptForward(waypoint)
             data["waypoint"] = waypoint_forward
             response.Success(data=data)
@@ -3262,7 +3264,7 @@ class ScriptInverseView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             waypoint_inverse = fao.ScriptInverse(waypoint)
             data["waypoint"] = waypoint_inverse
             response.Success(data=data)
@@ -3313,7 +3315,7 @@ class ScriptResetRobotView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             fao.ScriptResetRobot(recover, clear)
             response.Success(data=data)
         except BaseError as err:
@@ -3362,7 +3364,7 @@ class ScriptGetConsumableView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao = FAO()
+            # fao = FAO()
             consumable_data = fao.ScriptGetConsumable(consumable)
             data["consumable_data"] = consumable_data
             response.Success(data=data)
@@ -3407,7 +3409,7 @@ class AccessGetEnumView(APIView):
         try:
             post_data = request.data
             key = post_data.get("key")
-            fao = FAO()
+            # fao = FAO()
             enum_dict = fao.GetEnum(key)
             data["enum"] = enum_dict
             response.Success(data=data)
@@ -3454,7 +3456,7 @@ class SynchronizationAreaView(APIView):
         response = XimagingRes()
         data = {}
         try:
-            fao = FAO()
+            # fao = FAO()
             data = fao.TrySyncAreas()
             response.Success(data=data)
         except BaseError as err:
@@ -3475,7 +3477,7 @@ class SynchronizationAreaView(APIView):
 def WebSocketMonitor(request):
     uwsgi.websocket_handshake()
     try:
-        fao = FAO()
+        # fao = FAO()
         data = {"waypoint": None}
         while True:
             message = uwsgi.websocket_recv_nb()

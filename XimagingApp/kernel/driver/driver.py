@@ -3942,7 +3942,7 @@ class RobotDriver(object):
             for areaName in areaNameList:
                 sqltxt = "UPDATE t_areas SET Alias = '%s', Description = '%s', Rotation = '%s', EOAT = '%s', \
                     OffsetZ = %f WHERE Name = '%s' AND RealName = '%s' AND AreaName = '%s' " % \
-                         (areaName['Alias'].strip(), areaName['Description'].strip(), areaForward, editAreaEOAT, areaOffsetZ,
+                         (areaName['Alias'].strip(), areaName['Description'].strip(), areaForward.name, editAreaEOAT, areaOffsetZ,
                           areaName['Name'].strip(), areaName['RealName'].strip(), areaName['AreaName'].strip())
                 self.__sql.commit(sqltxt)
 

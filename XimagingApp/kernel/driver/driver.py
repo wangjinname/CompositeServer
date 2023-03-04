@@ -4023,29 +4023,6 @@ class RobotDriver(object):
         return data
 
     # 2023.02.23 nyz add
-    def SaveCurrentWaypoint(self, areaName, pose, position):
-        """
-            路点保存
-
-            :param areaName:区域名称
-            :param pose:pose
-            :param position:position
-            :return 保存结果
-        """
-        maxid = self.__sql.fetch_one("SELECT MAX(PoseId) AS maxid FROM t_waypoints")
-        if maxid["maxid"] == None:
-            maxid["maxid"] = 0
-        maxid["maxid"] += 1
-        sqlTxtList = []
-        sqlTxt = "DELETE FROM t_waypoints WHERE Area = '%s' AND Pose = '%s'" % (areaName, pose)
-        sqlTxtList.append(sqlTxt)
-        sqlTxt = "INSERT INTO t_waypoints SET PoseId=%d, Joints='%s', Pos='%s', Ori='%s', Location='%s', Area='%s', " \
-                 "Pose='%s'" % (int(maxid["maxid"]), position['joint'], position['pos'], position['ori'], position['location'],
-                                areaName, pose)
-        sqlTxtList.append(sqlTxt)
-        return self.__sql.commit_many(sqlTxtList)
-
-    # 2023.02.23 nyz add
     def GetCurrentWaypoint(self):
         """
             路点转换
@@ -4148,16 +4125,13 @@ class RobotDriver(object):
         if isinstance(waypoint, str):
             waypoint = eval(waypoint)
 
-        print("#### waypoint: ", waypoint)
         # 数据转换 角度转弧度，欧拉转四元数
         value = {'joint': "", 'pos': "", 'ori': "", 'location': None}
-        value["joint"] = [math.radians(joint) for joint in waypoint['joint']]
-        value["pos"] = [waypoint["pose"][0], waypoint["pose"][1], waypoint["pose"][2]]
-        rotation_matrix = OrientationMethod.euler_matrix(waypoint["pose"][3][0],
-                                                        waypoint["pose"][3][1], waypoint["pose"][3][2])
-        ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
-        value["ori"] = ori
-        value["location"] = waypoint['location']
+        location = waypoint['location']
+        waypoint.pop("location")
+        waypoint = self.normal2aubo(waypoint)
+        value = copy.deepcopy(waypoint)
+        value["location"] = location
 
         maxid = self.__sql.fetch_one("SELECT MAX(PoseId) AS maxid FROM t_waypoints")
         sqlTextList = []

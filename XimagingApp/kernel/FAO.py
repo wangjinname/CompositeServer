@@ -320,6 +320,11 @@ class FAO(metaclass=FAOSingleton):
     # 2023.03.02 nyz add
     def DatabaseSaveWaypoint(self, areaName, Pose, waypoint, response=None, equip_status=None):
         return self.__driver.database.SaveWaypoint(areaName, Pose, waypoint)
+
+    # 2023.03.06 nyz add
+    def DatabaseFindLinksData(self, areaName1, areaName2, response=None, equip_status=None):
+        return self.__driver.database.FindLinksData(areaName1, areaName2)
+
     # endregion
 
     ####################################################################################################################

@@ -2130,6 +2130,56 @@ class DatabaseSaveWaypoint(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+# 2023.03.06 nyz add
+class DatabaseFindLinksData(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 保存修改流程
+
+        input:
+          - name: areaName1
+            desc: 区域名称1
+            type: string
+            required: true
+            location: form
+          - name: areaName2
+            desc: 区域名称2
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            areaName1 = post_data.get("areaName1")
+            Pose = post_data.get("Pose")
+            areaName2 = post_data.get("areaName2")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            data["links"] = fao.DatabaseFindLinksData(areaName1, areaName2)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
 # endregion
 
 

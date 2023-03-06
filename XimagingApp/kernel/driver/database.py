@@ -256,6 +256,34 @@ class Database(object):
         self.__driver.sql.commit_many(sqlTextList)
         return True
 
+    # 2023.03.06 nyz add
+    def FindLinksData(self, areaName1, areaName2):
+        """
+            检索捷径数据
+
+            :param areaName1:区域名称1
+            :param areaName2:区域名称2
+            :return link检索结果
+        """
+        sqlTxt = "SELECT L.Link, L.AreaFrom, A.Description DesFrom, L.PoseFrom, L.AreaTo, AA.Description DesTo, L.PoseTo " + \
+                 " FROM t_links AS L " + \
+                 " JOIN t_areas AS A ON L.AreaFrom = A.AreaName " + \
+                 " JOIN t_areas AS AA ON L.AreaTo = AA.AreaName "
+
+        if areaName1.strip() == "" and areaName2.strip() == "":
+            # 区域全空
+            pass
+        elif areaName1.strip() == "" or areaName2.strip() == "":
+            # 区域有一个非空
+            area = areaName1.strip() + areaName2.strip()
+            sqlTxt = sqlTxt + " WHERE AreaFrom = '%s' OR AreaTo = '%s'" % (area, area)
+        else:
+            # 区域全非空
+            sqlTxt = sqlTxt + " WHERE (AreaFrom = '%s' AND AreaTo = '%s') OR " \
+                     "(AreaFrom = '%s' AND AreaTo = '%s')" % (areaName1.strip(), areaName2.strip(),
+                                                              areaName2.strip(), areaName1.strip())
+        return self.__driver.sql.fetch_all(sqlTxt)
+
     # 2023.03.02 nyz add
     def SaveWaypoint(self, areaName, Pose, waypoint):
         """
@@ -322,11 +350,11 @@ class Database(object):
             actionOpen = ""
             actionClose = ""
             if rotation == RotationType.Forward0 or rotation == RotationType.Forward180: # 纵板
-                actionOpen = "Gripper,Position," + str(int(self.__grip_position["VOpen"]))
-                actionClose = "Gripper,Position," + str(int(self.__grip_position["VClose"]))
+                actionOpen = "Gripper,Position," + str(int(self.__driver.grip_position["VOpen"]))
+                actionClose = "Gripper,Position," + str(int(self.__driver.grip_position["VClose"]))
             elif rotation == RotationType.Forward90 or rotation == RotationType.Forward270: # 横板
-                actionOpen = "Gripper,Position," + str(int(self.__grip_position["HOpen"]))
-                actionClose = "Gripper,Position," + str(int(self.__grip_position["HClose"]))
+                actionOpen = "Gripper,Position," + str(int(self.__driver.grip_position["HOpen"]))
+                actionClose = "Gripper,Position," + str(int(self.__driver.grip_position["HClose"]))
             elif rotation == RotationType.Adapting:
                 actionOpen = "Gripper,Open,"
                 actionClose = "Gripper,Close"

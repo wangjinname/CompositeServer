@@ -2137,7 +2137,7 @@ class DatabaseFindLinksData(APIView):
     def post(self, request, *args, **kwargs):
         """
         ---
-        desc: 保存修改流程
+        desc: 检索捷径数据
 
         input:
           - name: areaName1

@@ -3419,6 +3419,56 @@ class AccessGetEnumView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
+class AccessResetRobotView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 重置机器人事件.
+
+        input:
+          - name: recover
+            desc: Access token
+            type: integer
+            required: true
+            location: form
+          - name: clear
+            desc: Access token
+            type: integer
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            recover = post_data.get("recover")
+            clear = post_data.get("clear")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            fao.ResetRobot(recover, clear)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
 # endregion
 
 
@@ -3488,7 +3538,7 @@ def WebSocketMonitor(request):
             try:
                 pose = fao.current_pose
             except Exception as err:
-                print("websocket 'current_pose' error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
+                print("websockets 'current_pose' error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
                 time.sleep(2)
             else:
                 data["waypoint"] = pose
@@ -3496,8 +3546,7 @@ def WebSocketMonitor(request):
             uwsgi.websocket_send(json.dumps(data))
             time.sleep(0.1)
     except Exception as err:
-        print("websocket error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
-
+        print("websockets error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
     return HttpResponse(None)
 
 
@@ -3520,8 +3569,34 @@ def WebSocketLogger(request):
                 uwsgi.websocket_send(json.dumps(data))
             time.sleep(0.1)
     except Exception as err:
-        print("websocket error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
+        print("websockets error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
     finally:
         logger.tail.unregister(uid)
+    return HttpResponse(None)
+
+
+# 事件推送
+def WebSocketEvent(request):
+    def send(data):
+        print(data)
+        uwsgi.websocket_send(data)
+
+    uwsgi.websocket_handshake()
+    random_payload = random.sample(string.ascii_letters + string.digits, 8)
+    payload = "%s#%s" % (str(time.time()), random_payload)
+    uid = base64.b64encode(payload.encode("utf-8")).decode("utf-8")
+    fao.EventRegisterEventCallback(uid, send)
+    try:
+        while True:
+            message = uwsgi.websocket_recv_nb()
+            if message:
+                if message.decode('utf-8') == "quit":
+                    break
+            uwsgi.websocket_send("conn")
+            time.sleep(1)
+    except Exception as err:
+        print("websockets error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
+    finally:
+        fao.EventUnregisterEventCallback(uid)
     return HttpResponse(None)
 # endregion

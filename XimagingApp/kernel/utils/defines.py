@@ -82,6 +82,23 @@ class Motion(object):
                % (self.motion_type, self.vel_percent, self.acc_percent)
 
 
+class Event(object):
+    """
+        事件类
+    """
+    def __init__(self, timestamp, model, level, code, message):
+        print(timestamp, model, level, code, message)
+        self.timestamp = timestamp
+        self.model = model
+        self.level = level
+        self.code = code
+        self.message = message
+
+    def __str__(self):
+        return "{\"timestamp\": %s, \"model\": %s, \"level\": %s, \"code\": %s, \"message\": %s}" \
+               % (self.timestamp, self.model, self.level, self.code, self.message)
+
+
 # *********************************************************************************************************************#
 #
 # 枚举定义
@@ -108,12 +125,6 @@ class BaseEnum(Enum):
             if element == member or element == member.name:
                 return member
         raise AssertError(XIMAGING_ERROR_ASSERT, "Unrecognized %s" % cls.__name__)
-
-
-# 工作模式枚举
-class Mode(int, BaseEnum):
-    OFFLINE = 0
-    ONLINE = 1
 
 
 # 特殊工作区域定义
@@ -269,8 +280,6 @@ class LinkDirectionType(int, BaseEnum):
 
 def GetEnumDict(e=None):
     enum_dict = dict()
-    if e == "Mode" or e is None:
-        enum_dict["Mode"] = Mode.names()
     if e == "SpecialArea" or e is None:
         enum_dict["SpecialArea"] = SpecialArea.names()
     if e == "AreaType" or e is None:

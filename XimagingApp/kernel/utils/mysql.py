@@ -49,24 +49,29 @@ class Mysql:
         return conn, cursor
 
     # 提交
-    def commit(self, sql):
+    def commit(self, sql, reconn=False):
         """
             提交MySQL命令
 
             :param sql: MySQL命令
+            :param reconn: 同步连接
             :return:
         """
         if self.pool is None:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "Database is not connected")
 
-        self.LOCK.acquire()
-        # conn, cursor = self.connect()
+        if reconn:
+            conn, cursor = self.connect()
+        else:
+            self.LOCK.acquire()
+            conn = self.conn
+            cursor = self.cursor
         try:
-            self.cursor.execute(sql)
-            self.conn.commit()
+            cursor.execute(sql)
+            conn.commit()
         except Exception as err:
             try:
-                self.conn.rollback()
+                conn.rollback()
             except Exception as rollback_err:
                 raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT,
                                    "commit %s failed with error: %s, rollback failed with error: %s"
@@ -74,15 +79,18 @@ class Mysql:
             else:
                 raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "commit %s failed with error: %s" % (sql, repr(err)))
         finally:
-            # self.close(conn, cursor)
-            self.LOCK.release()
+            if reconn:
+                self.close(conn, cursor)
+            else:
+                self.LOCK.release()
 
     # 提交
-    def commit_many(self, sql_list):
+    def commit_many(self, sql_list, reconn=False):
         """
             提交MySQL命令
 
             :param sql_list: MySQL命令
+            :param reconn: 同步连接
             :return:
         """
         if not isinstance(sql_list, list):
@@ -91,15 +99,19 @@ class Mysql:
         if self.pool is None:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT, "Database is not connected")
 
-        self.LOCK.acquire()
-        # conn, cursor = self.connect()
+        if reconn:
+            conn, cursor = self.connect()
+        else:
+            self.LOCK.acquire()
+            conn = self.conn
+            cursor = self.cursor
         try:
             for sql in sql_list:
-                self.cursor.execute(sql)
-            self.conn.commit()
+                cursor.execute(sql)
+            conn.commit()
         except Exception as err:
             try:
-                self.conn.rollback()
+                conn.rollback()
             except Exception as rollback_err:
                 raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT,
                                    "commit %s failed with error: %s, rollback failed with error: %s"
@@ -108,27 +120,34 @@ class Mysql:
                 raise ExecuteError(XIMAGING_ERROR_MYSQL_COMMIT,
                                    "commit %s failed with error: %s" % (sql_list, repr(err)))
         finally:
-            # self.close(conn, cursor)
-            self.LOCK.release()
+            if reconn:
+                self.close(conn, cursor)
+            else:
+                self.LOCK.release()
 
     # 返回单条数据
-    def fetch_one(self, sql):
+    def fetch_one(self, sql, reconn=False):
         """
             获取单条MySQL数据
 
             :param sql: MySQL命令
+            :param reconn: 同步连接
             :return:
         """
         if self.pool is None:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "Database is not connected")
 
-        self.LOCK.acquire()
-        # conn, cursor = self.connect()
+        if reconn:
+            conn, cursor = self.connect()
+        else:
+            self.LOCK.acquire()
+            conn = self.conn
+            cursor = self.cursor
         try:
-            self.cursor.execute(sql)
-            result = self.cursor.fetchone()
+            cursor.execute(sql)
+            result = cursor.fetchone()
             if result is not None:
-                description = self.cursor.description
+                description = cursor.description
                 title = [item[0] for item in description]
                 return dict(zip(title, result))
             else:
@@ -136,26 +155,33 @@ class Mysql:
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "fetch one MySQL failed with error: " + repr(err))
         finally:
-            # self.close(conn, cursor)
-            self.LOCK.release()
+            if reconn:
+                self.close(conn, cursor)
+            else:
+                self.LOCK.release()
 
     # 返回多条数据
-    def fetch_all(self, sql):
+    def fetch_all(self, sql, reconn=False):
         """
             获取所有MySQL数据
 
             :param sql: MySQL命令
+            :param reconn: 新建连接
             :return:
         """
         if self.pool is None:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "Database is not connected")
 
-        self.LOCK.acquire()
-        # conn, cursor = self.connect()
+        if reconn:
+            conn, cursor = self.connect()
+        else:
+            self.LOCK.acquire()
+            conn = self.conn
+            cursor = self.cursor
         try:
-            self.cursor.execute(sql)
-            result = self.cursor.fetchall()
-            description = self.cursor.description
+            cursor.execute(sql)
+            result = cursor.fetchall()
+            description = cursor.description
             title = [item[0] for item in description]
             data = list()
             for r in result:
@@ -167,10 +193,12 @@ class Mysql:
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_MYSQL_FETCH, "fetch all MySQL failed with error: " + repr(err))
         finally:
-            # self.close(conn, cursor)
-            self.LOCK.release()
+            if reconn:
+                self.close(conn, cursor)
+            else:
+                self.LOCK.release()
 
-    def close(self, cursor, conn):
+    def close(self, cursor=None, conn=None):
         """
             关闭MySQL
 
@@ -179,8 +207,14 @@ class Mysql:
         try:
             if cursor is not None:
                 cursor.close()
+            else:
+                if self.cursor is not None:
+                    self.cursor.close()
             if conn is not None:
                 conn.close()
+            else:
+                if self.conn is not None:
+                    self.conn.close()
         except Exception as err:
             print(repr(err))
 

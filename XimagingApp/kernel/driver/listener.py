@@ -74,7 +74,7 @@ class Monitor(threading.Thread):
         self.__is_active = True
         while self.__is_active:
             try:
-                if self.__interface.is_initialized == INITIALIZED and self.__interface.mode:
+                if self.__interface.is_initialized == INITIALIZED and self.__interface.base_mode:
                     # 下装移动工具急停
                     if self.__interface.get_vehicle_emergency():
                         self.__interface.is_vehicle_estop = True
@@ -146,7 +146,7 @@ class Poller(threading.Thread):
         if self.__interface.vehicle_model == "SEER":
             location_check = True
         while self.__is_active:
-            if self.__interface.is_initialized == INITIALIZED and self.__interface.mode:
+            if self.__interface.is_initialized == INITIALIZED and self.__interface.base_mode:
                 # 当前下装位置检查
                 try:
                     self.location_check(location_check)
@@ -198,7 +198,7 @@ class Simulator(threading.Thread):
         """
         self.__is_active = True
         while self.__is_active:
-            if self.__interface.is_initialized == INITIALIZED and self.__interface.mode:
+            if self.__interface.is_initialized == INITIALIZED and self.__interface.base_mode:
                 # 机械臂姿态获取
                 try:
                     self.__current_pose = self.__interface.get_current_pose(PoseModelType.EULER)

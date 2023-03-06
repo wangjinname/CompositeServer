@@ -31,7 +31,7 @@ class AccessToken(metaclass=TokenSingleton):
     def Controller(self):
         return self.__controller
 
-    def generate(self, robot="XXXX", mode="XXXX", serial="XXXX", forced=0):
+    def generate(self, robot="XXXX", mode="XXXX", serial="XXXX", forced=0, viewer=False):
         if not isinstance(robot, str):
             raise ExecuteError(XIMAGING_ERROR_TOKEN, "'robot' must be type of string")
         if not isinstance(mode, str):
@@ -45,7 +45,7 @@ class AccessToken(metaclass=TokenSingleton):
         payload = "%s#%s#%s#%s" % (str(robot), str(mode), str(serial), random_payload)
         token = base64.b64encode(payload.encode("utf-8")).decode("utf-8")
         if not forced:
-            if self.__controller is None:
+            if self.__controller is None or viewer:
                 self.__controller = token
             else:
                 self.__viewers.append(token)

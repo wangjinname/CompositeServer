@@ -7,7 +7,7 @@ from Utils.error import ScriptError, \
     XIMAGING_ERROR_SCRIPT_RUNNING, \
     XIMAGING_ERROR_SCRIPT_FAILED
 
-from ..database.project import Project
+from .database.project import Project
 from resources import WORKSPACE_PATH
 
 

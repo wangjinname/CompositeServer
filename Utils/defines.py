@@ -36,17 +36,27 @@ EQUIP_STATUS_CRITICAL = 5
 # endregion
 
 # region 通用定义
+# 分割符
 DELIMITER = "-"
 COMMA = ","
 
+# 设备工作模式
 OFFLINE = 0
 ONLINE = 1
 
+# 初始化状态
 NO_INITIALIZED = 0
 INITIALIZING = 1
 INITIALIZED = 2
+
+# 时间格式定义
+TIME_FORMAT = '%Y-%m-%d %H:%M:%S'
+
+# 消息等级定义
+DEBUG = 'DEBUG'         # 调试
+INFO = 'INFO'           # 普通消息
+WARNING = 'WARNING'     # 警告
+ERROR = 'ERROR'         # 错误
+CRITICAL = 'CRITICAL'   # 严重错误
 # endregion
 
-# region 时间定义
-TIME_FORMAT = '%Y-%m-%d %H:%M:%S'
-# endregion

@@ -107,6 +107,8 @@ urlpatterns = [
     ######################################################################
     # 2023.02.21 sjhunag add
     path('access/enum/', AccessGetEnumView.as_view()),
+    # 2023.03.04 sjhunag add
+    path('access/resetRobot/', AccessResetRobotView.as_view()),
 
     ######################################################################
     # TODO 测试接口
@@ -148,4 +150,5 @@ urlpatterns = [
     # 2023.02.14 sjhunag add
     path('monitor/', WebSocketMonitor),
     path('logger/', WebSocketLogger),
+    path('event/', WebSocketEvent),
 ]

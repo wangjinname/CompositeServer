@@ -1,5 +1,6 @@
 #! /usr/bin/env python
 # coding=utf-8
+import datetime
 import time
 import platform
 from math import pi, radians
@@ -371,6 +372,7 @@ class Auboi5Robot:
         Auboi5Robot.__client_count += 1
 
         self.is_estop = False
+        self.callback = None
 
     def __del__(self):
         Auboi5Robot.__client_count -= 1
@@ -409,6 +411,17 @@ class Auboi5Robot:
         else:
             return radians(deg)
 
+    def robot_register_callback(self, callback):
+        """"
+        * FUNCTION:    robot_register_callback
+        * DESCRIPTION: 注册aubo事件回调
+        * INPUTS:      无输入
+        * OUTPUTS:
+        * RETURNS:     系统事件回调函数
+        * NOTES:
+        """
+        self.callback = callback
+
     def robot_event_callback(self, event):
         """"
         * FUNCTION:    robot_event_callback
@@ -431,6 +444,9 @@ class Auboi5Robot:
             self.last_error = RobotError(event['type'], event['code'], event['content'])
         else:
             self.last_event = RobotEvent(event['type'], event['code'], event['content'])
+        # 外部回调
+        if callable(self.callback):
+            self.callback(event)
 
     @staticmethod
     def raise_error(error_type, error_code, error_msg):

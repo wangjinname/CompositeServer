@@ -258,68 +258,68 @@ class FAO(metaclass=FAOSingleton):
     # 2023.02.09 sjhunag add
     @_checking_equip_status
     def DatabaseFindAreas(self, name, description, rotation, response=None, equip_status=None):
-        return self.__driver.FindAreas(name, description, rotation)
+        return self.__driver.database.FindAreas(name, description, rotation)
 
     # 2023.02.15 nyz add
     @_checking_equip_status
     def DatabaseGetEOATs(self, response=None, equip_status=None):
-        return self.__driver.GetEOATs()
+        return self.__driver.database.GetEOATs()
 
     # 2023.02.15 nyz add
     @_checking_equip_status
     def DatabaseUpdateArea(self, editAreaEOAT, areaForward, areaNameList, areaOffsetZ, response=None,equip_status=None):
-        return self.__driver.UpdateArea(editAreaEOAT, areaForward, areaNameList, areaOffsetZ)
+        return self.__driver.database.UpdateArea(editAreaEOAT, areaForward, areaNameList, areaOffsetZ)
 
     # 2023.02.15 nyz add
     @_checking_equip_status
     def DatabaseDeleteArea(self, deleName, response=None, equip_status=None):
-        return self.__driver.DeleteArea(deleName)
+        return self.__driver.database.DeleteArea(deleName)
 
     # 2023.02.22 nyz add
     @_checking_equip_status
     def DatabaseGetAreasProcess(self, areaName, processType, response=None, equip_status=None):
-        return self.__driver.GetAreasProcess(areaName, processType)
+        return self.__driver.database.GetAreasProcess(areaName, processType)
 
     # 2023.02.22 nyz add
     @_checking_equip_status
     def DatabaseGetWaypoints(self, areaName, Pose, response=None, equip_status=None):
-        return self.__driver.GetWaypoints(areaName, Pose)
+        return self.__driver.database.GetWaypoints(areaName, Pose)
 
     # 2023.02.23 nyz add
     @_checking_equip_status
     def DatabaseGetCacheAreaPose(self, response=None, equip_status=None):
-        return self.__driver.GetCacheAreaPose()
+        return self.__driver.database.GetCacheAreaPose()
 
     # 2023.02.23 nyz add
     @_checking_equip_status
     def DatabaseGetCurrentWaypoint(self, response=None, equip_status=None):
-        return self.__driver.GetCurrentWaypoint()
+        return self.__driver.database.GetCurrentWaypoint()
 
     # 2023.02.25 nyz add
     @_checking_equip_status
     def DatabaseStackContinuation(self, response=None, equip_status=None):
-        return self.__driver.StackContinuation()
+        return self.__driver.database.StackContinuation()
 
     # 2023.02.25 nyz add
     @_checking_equip_status
     def DatabaseGetRealNameList(self, response=None, equip_status=None):
-        return self.__driver.GetRealNameList()
+        return self.__driver.database.GetRealNameList()
 
     # 2023.02.27 nyz add
     def DatabaseGetLogData(self, startDate, endDate, level, response=None, equip_status=None):
-        return self.__driver.GetLogData(startDate, endDate, level)
+        return self.__driver.database.GetLogData(startDate, endDate, level)
 
     # 2023.02.27 nyz add
     def DatabaseNewArea(self, nameList, eoat, pose, rotation, offsetZ, type, response=None, equip_status=None):
-        return self.__driver.CreateNewArea(nameList, eoat, pose, rotation, offsetZ, type)
+        return self.__driver.database.CreateNewArea(nameList, eoat, pose, rotation, offsetZ, type)
 
     # 2023.03.01 nyz add
     def DatabaseUpdateProcess(self, areaName, processType, processList, response=None, equip_status=None):
-        return self.__driver.updateProcess(areaName, processType, processList)
+        return self.__driver.database.updateProcess(areaName, processType, processList)
 
     # 2023.03.02 nyz add
     def DatabaseSaveWaypoint(self, areaName, Pose, waypoint, response=None, equip_status=None):
-        return self.__driver.SaveWaypoint(areaName, Pose, waypoint)
+        return self.__driver.database.SaveWaypoint(areaName, Pose, waypoint)
     # endregion
 
     ####################################################################################################################
@@ -451,3 +451,14 @@ class FAO(metaclass=FAOSingleton):
     @staticmethod
     def GetEnum(key=None):
         return GetEnumDict(key)
+
+    ####################################################################################################################
+    #                                                   Event                                                          #
+    ####################################################################################################################
+    @_checking_equip_status
+    def EventRegisterEventCallback(self, uid, callback, response=None, equip_status=None):
+        self.__driver.register_event_callback(uid, callback)
+
+    @_checking_equip_status
+    def EventUnregisterEventCallback(self, uid, response=None, equip_status=None):
+        self.__driver.unregister_event_callback(uid)

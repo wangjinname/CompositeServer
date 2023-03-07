@@ -156,6 +156,7 @@ class ITask(object):
         self.block = False
         self.empty = True
         # 任务数据
+        self.raw_message = ""
         self.message_id = ""
         self.message_type = MT_HEART_BEAT
         self.method = ""
@@ -181,6 +182,8 @@ class ITask(object):
         self.empty = False
 
         if msg != "":
+            self.raw_message = msg
+
             dict_msg = json.loads(msg)
             if isinstance(dict_msg["message_id"], str):
                 self.message_id = dict_msg["message_id"]
@@ -213,6 +216,7 @@ class ITask(object):
                 res = HeatBeat()
                 res.message_id = self.message_id
                 res.equipment_id = self.equipment_id
+                res.equipment_status = self.__fao.equip_status
                 res.timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                 res.connected = 1
                 self.__clientmanager.send(res.dumps(), self.__server)
@@ -537,6 +541,7 @@ class TaskManager(threading.Thread):
         # 句柄
         self.__server = server
         self.__tasks = Queue()
+        self.__records = list()
         # 非阻塞队列执行器和阻塞队列执行器
         self.__executor = Executor(self.__server)
         self.__block_executor = BlockExecutor(self.__server)
@@ -587,7 +592,12 @@ class TaskManager(threading.Thread):
         task = ITask(self.__server)
         try:
             if task.loads(msg):
-                self.__tasks.put(task)
+                # 队列过滤
+                if task.message_id not in self.__records:
+                    self.__records.append(task.message_id)
+                    if len(self.__records) > 100:
+                        self.__records.pop(0)
+                    self.__tasks.put(task)
         except Exception as err:
             logger.info("Load task error: " + str(err))
 

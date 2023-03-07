@@ -3669,26 +3669,21 @@ def WebSocketLogger(request):
 
 # 事件推送
 def WebSocketEvent(request):
-    def send(data):
-        print(data)
-        uwsgi.websocket_send(data)
-
     uwsgi.websocket_handshake()
-    random_payload = random.sample(string.ascii_letters + string.digits, 8)
-    payload = "%s#%s" % (str(time.time()), random_payload)
-    uid = base64.b64encode(payload.encode("utf-8")).decode("utf-8")
-    fao.EventRegisterEventCallback(uid, send)
+    events = []
     try:
         while True:
             message = uwsgi.websocket_recv_nb()
             if message:
                 if message.decode('utf-8') == "quit":
                     break
-            uwsgi.websocket_send("conn")
-            time.sleep(1)
+            cur_events = fao.events
+            for timestamp in cur_events.keys():
+                if timestamp not in events:
+                    uwsgi.websocket_send(cur_events[timestamp])
+            events = list(cur_events.keys())
+            time.sleep(0.1)
     except Exception as err:
         print("websockets error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
-    finally:
-        fao.EventUnregisterEventCallback(uid)
     return HttpResponse(None)
 # endregion

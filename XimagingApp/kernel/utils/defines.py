@@ -87,7 +87,6 @@ class Event(object):
         事件类
     """
     def __init__(self, timestamp, model, level, code, message):
-        print(timestamp, model, level, code, message)
         self.timestamp = timestamp
         self.model = model
         self.level = level

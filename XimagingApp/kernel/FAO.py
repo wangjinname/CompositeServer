@@ -462,13 +462,6 @@ class FAO(metaclass=FAOSingleton):
     def GetEnum(key=None):
         return GetEnumDict(key)
 
-    ####################################################################################################################
-    #                                                   Event                                                          #
-    ####################################################################################################################
-    @_checking_equip_status
-    def EventRegisterEventCallback(self, uid, callback, response=None, equip_status=None):
-        self.__driver.register_event_callback(uid, callback)
-
-    @_checking_equip_status
-    def EventUnregisterEventCallback(self, uid, response=None, equip_status=None):
-        self.__driver.unregister_event_callback(uid)
+    @property
+    def events(self):
+        return self.__driver.events

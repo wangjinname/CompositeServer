@@ -24,7 +24,7 @@ from ..utils.configureloader import ConfigureLoader
 from ..utils.mysql import *
 from ..utils.tools import *
 
-from Utils.tools import OrientationFilter
+from Utils.tools import OrientationFilter, GetUUID
 from Utils.error import *
 from Utils.defines import *
 from Utils.unit import *
@@ -106,7 +106,7 @@ class RobotDriver(object):
         # 数据记录
         self.area_rotation_records = dict()
         # 事件记录
-        self.event_callback = dict()
+        self.events = dict()
         # 配置
         self.config_loader = ConfigureLoader("config.ini")
 
@@ -330,6 +330,7 @@ class RobotDriver(object):
                                     raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
                                 else:
                                     # 设置状态回调
+                                    self.events.clear()
                                     self.robot.enable_robot_event()
                                     self.robot.robot_register_callback(self.robot_callback)
                             # 加载机器人
@@ -1686,6 +1687,7 @@ class RobotDriver(object):
             logger.error(error_message)
             raise ExecuteError(XIMAGING_ERROR_PARAMS, error_message)
         # 重置机器人错误事件
+        self.events.clear()
         self.robot.reset_event()
         # 重新加载机器人
         self.load_robot()
@@ -3594,50 +3596,7 @@ class RobotDriver(object):
                                 % (event_obj.timestamp, event_obj.model, event_obj.level,
                                    event_obj.code, pymysql.converters.escape_string(event_obj.message)),
                                 reconn=True)
-                # 线程中回调事件
-                threading.Thread(target=self.callback_event, args=(str(event_obj),)).start()
-
-    def register_event_callback(self, uid, callback):
-        """
-            注册事件回调
-
-            :param uid: 唯一识别id
-            :param callback: 回调方法
-            :return:
-        """
-        if uid not in self.event_callback.keys():
-            self.event_callback[uid] = callback
-
-    def unregister_event_callback(self, uid):
-        """
-            注销事件回调
-
-            :param uid: 唯一识别id
-            :return:
-        """
-        if uid in self.event_callback.keys():
-            self.event_callback.pop(uid)
-
-    def callback_event(self, event):
-        """
-            事件回调方法
-
-            :param event: 事件内容字符串
-            :return:
-        """
-        pop_uid = list()
-        print(self.event_callback.keys())
-        for uid in self.event_callback.keys():
-            if callable(self.event_callback[uid]):
-                try:
-                    self.event_callback[uid](json.dumps(event))
-                except Exception as error:
-                    logger.info("Event callback raise error: %s" % repr(error))
-                    pop_uid.append(uid)
-            else:
-                pop_uid.append(uid)
-        for uid in pop_uid:
-            self.event_callback.pop(uid)
+                self.events[GetUUID()] = str(event_obj)
 
     def logs_record(self, log):
         """

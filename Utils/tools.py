@@ -2,6 +2,7 @@ import binascii
 import copy
 import struct
 import datetime
+import uuid
 from binascii import unhexlify
 from crcmod import mkCrcFun
 
@@ -202,7 +203,13 @@ def OrientationFilter(orientation):
         return orientation
 
 
-
+def GetUUID(timestamp=True):
+    if timestamp:
+        get_timestamp_uuid = uuid.uuid1()
+        return get_timestamp_uuid
+    else:
+        get_random_number_uuid = uuid.uuid4()
+        return get_random_number_uuid
 
 
 if __name__ == "__main__":

@@ -125,6 +125,16 @@ class Database(object):
         return self.__driver.sql.fetch_all("SELECT * FROM t_process WHERE Area='%s' AND ProcessType='%s';" %
                                     (areaName.strip(), processType.strip()))
 
+    # 2023.03.07 nyz add
+    def GetLinksProcess(self, link):
+        """
+            捷径流程检索
+
+            :param link:捷径名称
+            :return 流程信息
+        """
+        return self.__driver.sql.fetch_all("SELECT * FROM t_link_process WHERE Link='%s';" % (link.strip()))
+
     # 2023.02.22 nyz add
     def GetWaypoints(self, areaName, Pose):
         """

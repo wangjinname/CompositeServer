@@ -1759,6 +1759,49 @@ class DatabaseGetAreasProcess(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+# 2023.03.07 nyz add
+class DatabaseGetLinksProcess(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取捷径流程信息
+
+        input:
+          - name: link
+            desc: link名称 (对应t_links表中的Link字段)
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            link = post_data.get("link")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            data["Process"] = fao.DatabaseGetLinksProcess(link)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
 # 2023.02.22 nyz add
 class DatabaseGetWaypoints(APIView):
     schema = CustomSchema()
@@ -2162,7 +2205,6 @@ class DatabaseFindLinksData(APIView):
         try:
             post_data = request.data
             areaName1 = post_data.get("areaName1")
-            Pose = post_data.get("Pose")
             areaName2 = post_data.get("areaName2")
             token = post_data.get("token")
             access_token = AccessToken()

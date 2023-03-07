@@ -280,6 +280,11 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseGetAreasProcess(self, areaName, processType, response=None, equip_status=None):
         return self.__driver.database.GetAreasProcess(areaName, processType)
 
+    # 2023.03.07 nyz add
+    @_checking_equip_status
+    def DatabaseGetLinksProcess(self, link, response=None, equip_status=None):
+        return self.__driver.database.GetLinksProcess(link)
+
     # 2023.02.22 nyz add
     @_checking_equip_status
     def DatabaseGetWaypoints(self, areaName, Pose, response=None, equip_status=None):

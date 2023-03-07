@@ -104,6 +104,8 @@ urlpatterns = [
     path('database/saveWaypoint/', DatabaseSaveWaypoint.as_view()),
     # 2023.03.06 nyz add
     path('database/findLinksData/', DatabaseFindLinksData.as_view()),
+    # 2023.03.07 nyz add
+    path('database/getLinksProcess/', DatabaseGetLinksProcess.as_view()),
 
 
     ######################################################################

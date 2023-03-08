@@ -106,6 +106,8 @@ urlpatterns = [
     path('database/findLinksData/', DatabaseFindLinksData.as_view()),
     # 2023.03.07 nyz add
     path('database/getLinksProcess/', DatabaseGetLinksProcess.as_view()),
+    # 2023.03.07 nyz add
+    path('database/getAllLinkPose/', DatabaseGetAllLinkPose.as_view()),
 
 
     ######################################################################

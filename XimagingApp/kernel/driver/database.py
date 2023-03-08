@@ -133,7 +133,27 @@ class Database(object):
             :param link:捷径名称
             :return 流程信息
         """
-        return self.__driver.sql.fetch_all("SELECT * FROM t_link_process WHERE Link='%s';" % (link.strip()))
+        data = {}
+        process = self.__driver.sql.fetch_all("SELECT * FROM t_link_process WHERE Link='%s';" % (link.strip()))
+
+        lenth = len(process)
+        fromName = process[0]["Area"]
+        toName = process[lenth - 1]["Area"]
+        data["Process"] = process
+        data["FromPose"] = self.__driver.sql.fetch_all("SELECT Pose FROM t_process WHERE Area = '%s' GROUP BY Pose" \
+                                                            % (fromName))
+        data["ToPose"] = self.__driver.sql.fetch_all("SELECT Pose FROM t_process WHERE Area = '%s' GROUP BY Pose" \
+                                                            % (toName))
+        return data
+
+    # 2023.03.07 nyz add
+    def DatabaseGetAllLinkPose(self):
+        """
+            捷径Pose全检索
+
+            :return 全捷径Pose
+        """
+        return self.__driver.sql.fetch_all("SELECT Pose FROM t_link_process WHERE Area='LINK' GROUP BY Pose;")
 
     # 2023.02.22 nyz add
     def GetWaypoints(self, areaName, Pose):

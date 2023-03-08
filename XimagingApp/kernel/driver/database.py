@@ -134,7 +134,11 @@ class Database(object):
             :return 流程信息
         """
         data = {}
-        process = self.__driver.sql.fetch_all("SELECT * FROM t_link_process WHERE Link='%s';" % (link.strip()))
+        process = self.__driver.sql.fetch_all("SELECT Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, "
+                                              "Switch, Action, Grasp, NextProcessId, IsOffset, ar.Description des "
+                                              "FROM t_link_process AS lp LEFT JOIN t_areas AS ar "
+                                              "On lp.Area = ar.AreaName WHERE Link='%s' "
+                                              "ORDER BY ProcessId;" % (link.strip()))
 
         lenth = len(process)
         fromName = process[0]["Area"]

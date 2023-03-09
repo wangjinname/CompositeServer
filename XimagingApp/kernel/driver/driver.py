@@ -3583,19 +3583,17 @@ class RobotDriver(object):
             event_content = event['content']
             if event_type not in RobotEventType.NoError:
                 # 检查事件，清除30天前事件
-                sql_time = self.sql.fetch_one("SELECT MIN(Timestamp) AS timestamp FROM t_events;",
-                                              reconn=True)['timestamp']
+                sql_time = self.sql.fetch_one("SELECT MIN(Timestamp) AS timestamp FROM t_events;")['timestamp']
                 before_time = datetime.datetime.now() - datetime.timedelta(days=30)
                 if before_time > sql_time:
-                    self.sql.commit("DELETE FROM t_events WHERE Timestamp < '%s'" % before_time, reconn=True)
+                    self.sql.commit("DELETE FROM t_events WHERE Timestamp < '%s'" % before_time)
                 # 记录事件
                 event_obj = Event(datetime.datetime.now().strftime(TIME_FORMAT), self.robot_model,
                                   ERROR, event_type, event_content)
                 self.sql.commit("INSERT INTO t_events SET "
                                 "Timestamp='%s', Model='%s', Level='%s', Code='%s', Message='%s';"
                                 % (event_obj.timestamp, event_obj.model, event_obj.level,
-                                   event_obj.code, pymysql.converters.escape_string(event_obj.message)),
-                                reconn=True)
+                                   event_obj.code, pymysql.converters.escape_string(event_obj.message)))
                 self.events[GetUUID()] = str(event_obj)
 
     def logs_record(self, log):
@@ -3607,10 +3605,10 @@ class RobotDriver(object):
         """
         if log is not None:
             # 检查日志，清除30天前日志
-            sql_time = self.sql.fetch_one("SELECT MIN(Timestamp) AS timestamp FROM t_logs;", reconn=True)['timestamp']
+            sql_time = self.sql.fetch_one("SELECT MIN(Timestamp) AS timestamp FROM t_logs;")['timestamp']
             before_time = datetime.datetime.now() - datetime.timedelta(days=30)
             if before_time > sql_time:
-                self.sql.commit("DELETE FROM t_logs WHERE Timestamp < '%s'" % before_time, reconn=True)
+                self.sql.commit("DELETE FROM t_logs WHERE Timestamp < '%s'" % before_time)
             # 记录日志
             record = log.record
             timestamp = record['time'].strftime(TIME_FORMAT)
@@ -3618,7 +3616,7 @@ class RobotDriver(object):
             anchor = "%s:%s:%s" % (record['name'], record['function'], record['line'])
             message = record['message']
             self.sql.commit("INSERT INTO t_logs SET Timestamp='%s', Level='%s', Anchor='%s', Message='%s';"
-                            % (timestamp, level, anchor, pymysql.converters.escape_string(message)), reconn=True)
+                            % (timestamp, level, anchor, pymysql.converters.escape_string(message)))
     # endregion
 
     ####################################################################################################################

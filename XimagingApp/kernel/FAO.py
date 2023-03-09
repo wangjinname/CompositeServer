@@ -335,6 +335,14 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseFindLinksData(self, areaName1, areaName2, response=None, equip_status=None):
         return self.__driver.database.FindLinksData(areaName1, areaName2)
 
+    # 2023.03.06 nyz add
+    def DatabaseGetAreaPose(self, area_name, response=None, equip_status=None):
+        return self.__driver.database.GetAreaPose(area_name)
+
+    # 2023.03.08 nyz add
+    def DatabaseSaveNewLink(self, linkName, areaFrom, areaTo, poseFrom, poseTo, response=None, equip_status=None):
+        return self.__driver.database.SaveNewLink(linkName, areaFrom, areaTo, poseFrom, poseTo)
+
     # endregion
 
     ####################################################################################################################

@@ -1839,6 +1839,116 @@ class DatabaseGetAllLinkPose(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+# 2023.03.08 nyz add
+class DatabaseGetAreaPose(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取区域pose
+
+        input:
+          - name: areaName
+            desc: 区域名称 (对应Area表中的AreaName字段)
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            area_name = post_data.get("areaName")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            data["pose"] = fao.DatabaseGetAreaPose(area_name)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+# 2023.03.09 nyz add
+class DatabaseSaveNewLink(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取区域pose
+
+        input:
+          - name: linkNmae
+            desc: 捷径名称
+            type: string
+            required: true
+            location: form
+          - name: areaFrom
+            desc: 起始区域名称
+            type: string
+            required: true
+            location: form
+          - name: areaTo
+            desc: 结束区域名称
+            type: string
+            required: true
+            location: form
+          - name: poseFrom
+            desc: 起始Pose
+            type: string
+            required: true
+            location: form
+          - name: poseTo
+            desc: 结束Pose
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            linkName = post_data.get("linkNmae")
+            areaFrom = post_data.get("areaFrom")
+            areaTo = post_data.get("areaTo")
+            poseFrom = post_data.get("poseFrom")
+            poseTo = post_data.get("poseTo")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            data["success"] = fao.DatabaseSaveNewLink(linkName, areaFrom, areaTo, poseFrom, poseTo)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
 # 2023.02.22 nyz add
 class DatabaseGetWaypoints(APIView):
     schema = CustomSchema()

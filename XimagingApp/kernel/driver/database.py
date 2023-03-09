@@ -318,6 +318,41 @@ class Database(object):
                                                               areaName2.strip(), areaName1.strip())
         return self.__driver.sql.fetch_all(sqlTxt)
 
+    # 2023.03.08 nyz add
+    def GetAreaPose(self, area_name):
+        return self.__driver.sql.fetch_all("SELECT Pose FROM t_process WHERE Area = '" +
+                                           area_name.strip() + "' GROUP BY Pose")
+
+    # 2023.03.08 nyz add
+    def SaveNewLink(self, linkName, areaFrom, areaTo, poseFrom, poseTo):
+        # check
+        links = self.__driver.sql.fetch_all("SELECT * FROM t_links WHERE Link = '" + linkName + "'; ")
+        if links != None:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "捷径名称已存在，请更换后再尝试。")
+        offset_from = self.__driver.sql.fetch_all(("SELECT IsOffset FROM t_process WHERE Area = '%s' AND "
+                                                   "Pose = '%s' ORDER BY ProcessId desc") % (areaFrom, poseFrom))
+        offset_to = self.__driver.sql.fetch_all(("SELECT IsOffset FROM t_process WHERE Area = '%s' AND "
+                                                 "Pose = '%s' ORDER BY ProcessId") % (areaTo, poseTo))
+        if offset_from == None:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "选择的起始位姿不存在")
+        if offset_to == None:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "选择的结束位姿不存在")
+        # save
+        sqlTxtList = []
+        sqlText = "INSERT INTO t_links (Link, AreaFrom, PoseFrom, AreaTo, PoseTo) VALUES ('%s', '%s', '%s', '%s', " \
+                  "'%s')" % (linkName, areaFrom, poseFrom, areaTo, poseTo)
+        sqlTxtList.append(sqlText)
+        sqlText = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, Switch, " \
+                  "Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d, %d, " \
+                  "%d, %d)" % (linkName, areaFrom, 0, poseFrom, 'LMove', 50, 50, 0, 0, 1, offset_from[0]["IsOffset"])
+        sqlTxtList.append(sqlText)
+        sqlText = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
+                  "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d, %d, " \
+                  "%d, %d)" % (linkName, areaTo, 1, poseTo, 'LMove', 50, 50, 0, 0, 2, offset_to[0]["IsOffset"])
+        sqlTxtList.append(sqlText)
+        self.__driver.sql.commit_many(sqlTxtList)
+        return True
+
     # 2023.03.02 nyz add
     def SaveWaypoint(self, areaName, Pose, waypoint):
         """

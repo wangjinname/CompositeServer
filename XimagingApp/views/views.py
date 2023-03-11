@@ -1928,19 +1928,111 @@ class DatabaseSaveNewLink(APIView):
         data = {}
         try:
             post_data = request.data
-            linkName = post_data.get("linkNmae")
+            linkName = post_data.get("linkName")
             areaFrom = post_data.get("areaFrom")
             areaTo = post_data.get("areaTo")
             poseFrom = post_data.get("poseFrom")
             poseTo = post_data.get("poseTo")
             token = post_data.get("token")
             access_token = AccessToken()
-            if not access_token.isAccessible(token):
+            if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
             # fao = FAO()
             data["success"] = fao.DatabaseSaveNewLink(linkName, areaFrom, areaTo, poseFrom, poseTo)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+# 2023.03.10 nyz add
+class DatabaseDeleteLink(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 删除捷径
+
+        input:
+          - name: linkNmae
+            desc: 捷径名称
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            linkName = post_data.get("linkName")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            data["success"] = fao.DatabaseDeleteLink(linkName)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+# 2023.03.11 nyz add
+class DatabaseUpdateLinkProcess(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 捷径流程更新
+
+        input:
+          - name: link
+            desc: 捷径名称
+            type: string
+            required: true
+            location: form
+          - name: processList
+            desc: 捷径流程
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            link = post_data.get("link")
+            processList = post_data.get("processList")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            data["success"] = fao.DatabaseUpdateLinkProcess(link, processList)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)

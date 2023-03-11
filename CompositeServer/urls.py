@@ -112,7 +112,10 @@ urlpatterns = [
     path('database/getAreaPose/', DatabaseGetAreaPose.as_view()),
     # 2023.03.08 nyz add
     path('database/saveNewLink/', DatabaseSaveNewLink.as_view()),
-
+    # 2023.03.10 nyz add
+    path('database/deleteLink/', DatabaseDeleteLink.as_view()),
+    # 2023.03.11 nyz add
+    path('database/updateLinkProcess/', DatabaseUpdateLinkProcess.as_view()),
 
     ######################################################################
     # 2023.02.21 sjhunag add

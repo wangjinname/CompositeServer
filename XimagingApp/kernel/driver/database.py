@@ -290,6 +290,35 @@ class Database(object):
         self.__driver.sql.commit_many(sqlTextList)
         return True
 
+    # 2023.03.11 nyz add
+    def UpdateLinkProcess(self, link, processList):
+        """
+            更新捷径流程
+
+            :param link:   捷径名称
+            :param processList: 捷径流程
+            :return 执行结果
+        """
+        if isinstance(processList, str):
+            processList = eval(processList)
+
+        sqlTextList = []
+        sqlText = "DELETE FROM t_link_process WHERE Link = '%s' " % (link)
+        sqlTextList.append(sqlText)
+        for process in processList:
+            sqlText = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
+                      "Switch, Action, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
+                      "%d, %d, %d, '%s', %d, %d, %d)" % (link, process['Area'], process['ProcessId'], process['Pose'],
+                                                         process['MotionType'], process['VelRate'], process['AccRate'],
+                                                         process['Switch'], (process['ActionType'] + ',' + process[
+                                                             'ActionPara'] + ',' + str(process['ActionVal'])),
+                                                         process['Grasp'], process['NextProcessId'],
+                                                         process['IsOffset'])
+            sqlTextList.append(sqlText)
+
+        self.__driver.sql.commit_many(sqlTextList)
+        return True
+
     # 2023.03.06 nyz add
     def FindLinksData(self, areaName1, areaName2):
         """
@@ -323,8 +352,34 @@ class Database(object):
         return self.__driver.sql.fetch_all("SELECT Pose FROM t_process WHERE Area = '" +
                                            area_name.strip() + "' GROUP BY Pose")
 
+    # 2023.03.10 nyz add
+    def DeleteLink(self, linkName):
+        """
+            删除捷径
+
+            :param linkName:   捷径名称
+            :return 执行结果
+        """
+        sqlTxtList = []
+        sqlText = "DELETE FROM t_links WHERE Link = '" + linkName.strip() + "'; "
+        sqlTxtList.append(sqlText)
+        sqlText = "DELETE FROM t_link_process WHERE Link = '" + linkName.strip() + "'; "
+        sqlTxtList.append(sqlText)
+        self.__driver.sql.commit_many(sqlTxtList)
+        return True
+
     # 2023.03.08 nyz add
     def SaveNewLink(self, linkName, areaFrom, areaTo, poseFrom, poseTo):
+        """
+            新建捷径
+
+            :param linkName:   捷径名称
+            :param areaFrom:   捷径起始区域名称
+            :param areaTo:   捷径目标区域名称
+            :param poseFrom:   捷径起始pose
+            :param poseTo:   捷径目标pose
+            :return 执行结果
+        """
         # check
         links = self.__driver.sql.fetch_all("SELECT * FROM t_links WHERE Link = '" + linkName + "'; ")
         if links != None:

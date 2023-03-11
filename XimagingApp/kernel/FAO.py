@@ -343,6 +343,14 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseSaveNewLink(self, linkName, areaFrom, areaTo, poseFrom, poseTo, response=None, equip_status=None):
         return self.__driver.database.SaveNewLink(linkName, areaFrom, areaTo, poseFrom, poseTo)
 
+    # 2023.03.10 nyz add
+    def DatabaseDeleteLink(self, linkName, response=None, equip_status=None):
+        return self.__driver.database.DeleteLink(linkName)
+
+    # 2023.03.11 nyz add
+    def DatabaseUpdateLinkProcess(self, link, processList, response=None, equip_status=None):
+        return self.__driver.database.UpdateLinkProcess(link, processList)
+
     # endregion
 
     ####################################################################################################################

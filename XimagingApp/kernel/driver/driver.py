@@ -2261,6 +2261,19 @@ class RobotDriver(object):
     # endregion
 
     # region 外围设备
+    # 2023.03.13 nyz add
+    @_initialized
+    def peripheral_control(self, peripheral, actionType, value):
+        """
+            抓手动作控制
+
+            :param peripheral: 外围设备名称
+            :param actionType: 动作类型
+            :param value: 动作参数值
+            :return:
+        """
+        self.peripheral_action(peripheral, actionType, value)
+
     @_initialized
     def grip_action(self, action_type, value, grasp=0, access=True):
         """
@@ -3078,7 +3091,7 @@ class RobotDriver(object):
                 interface.home(rotary_id, timeout=timeout)
                 self.cache.set_rotation(RotationType.Home.name)
             else:
-                value = PeripheralRotaryValueType.check(value.name)
+                value = PeripheralRotaryValueType.check(value)
                 if value.name != self.cache.get_rotation().name:
                     interface.steps(rotary_id, action_steps[value.name], timeout=timeout)
                     self.cache.set_rotation(value.name)
@@ -3090,7 +3103,7 @@ class RobotDriver(object):
                 interface.wait_homing(int(action_map["HomeDone"]))
                 self.cache.set_rotation(RotationType.Home.name)
             else:
-                value = PeripheralRotaryValueType.check(value.name)
+                value = PeripheralRotaryValueType.check(value)
                 if value.name != self.cache.get_rotation().name:
                     interface.steps(int(action_map[value.name]), None, timeout=timeout)
                     interface.wait_stepping(int(action_map["%sDone" % value.name]), timeout=timeout)

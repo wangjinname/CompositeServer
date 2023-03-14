@@ -118,6 +118,11 @@ urlpatterns = [
     path('database/updateLinkProcess/', DatabaseUpdateLinkProcess.as_view()),
 
     ######################################################################
+    # 2023.03.13 nyz add
+    path('actionControl/peripheralControl/', PeripheralControl.as_view()),
+    path('actionControl/gripControl/', GripControlView.as_view()),
+
+    ######################################################################
     # 2023.02.21 sjhunag add
     path('access/enum/', AccessGetEnumView.as_view()),
     # 2023.03.04 sjhunag add

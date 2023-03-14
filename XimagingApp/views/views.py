@@ -2463,6 +2463,116 @@ class DatabaseFindLinksData(APIView):
 
 # endregion
 
+########################################################################################################################
+#                                                  PeripheralControl                                                   #
+########################################################################################################################
+# actionControl
+# 2023.03.13 nyz add
+class PeripheralControl(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 外围设备控制
+
+        input:
+          - name: peripheral
+            desc: 外围设备名称
+            type: string
+            required: true
+            location: form
+          - name: actionType
+            desc: 动作类型
+            type: string
+            required: true
+            location: form
+          - name: value
+            desc: 动作参数值
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            peripheral = post_data.get("peripheral")
+            actionType = post_data.get("actionType")
+            value = post_data.get("value")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            result = fao.PeripheralControl(peripheral, actionType, value)
+            data['result'] = result
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+# 2023.03.14 nyz add
+class GripControlView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 夹爪控制
+
+        input:
+          - name: actionType
+            desc: 动作类型
+            type: string
+            required: true
+            location: form
+          - name: value
+            desc: 动作参数值
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            actionType = post_data.get("actionType")
+            value = post_data.get("value")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            result = fao.GripControl(actionType, value)
+            data['result'] = result
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# endregion
 
 ########################################################################################################################
 #                                                  Script                                                              #

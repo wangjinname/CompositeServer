@@ -400,6 +400,21 @@ class FAO(metaclass=FAOSingleton):
     # endregion
 
     ####################################################################################################################
+    #                                                PeripheralControl                                                 #
+    ####################################################################################################################
+    # region actionControl API
+    @_checking_equip_status
+    def PeripheralControl(self, peripheral, actionType, value, response=None, equip_status=None):
+        return self.__driver.peripheral_control(peripheral, actionType, value)
+
+    @_checking_equip_status
+    def GripControl(self, actionType, value, response=None, equip_status=None):
+        return self.__driver.grip_action(actionType, value)
+
+
+    # endregion
+
+    ####################################################################################################################
     #                                                Script API                                                        #
     ####################################################################################################################
     # region API

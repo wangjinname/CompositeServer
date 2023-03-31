@@ -306,7 +306,15 @@ class Database(object):
         sqlText = "DELETE FROM t_link_process WHERE Link = '%s' " % (link)
         sqlTextList.append(sqlText)
         for process in processList:
-            sqlText = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
+            if process['ActionType'] == "无":
+                sqlText = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
+                      "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
+                      "%d, %d, %d, %d, %d, %d)" % (link, process['Area'], process['ProcessId'], process['Pose'],
+                                                         process['MotionType'], process['VelRate'], process['AccRate'],
+                                                         process['Switch'], process['Grasp'], process['NextProcessId'],
+                                                         process['IsOffset'])
+            else:
+                sqlText = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
                       "Switch, Action, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
                       "%d, %d, %d, '%s', %d, %d, %d)" % (link, process['Area'], process['ProcessId'], process['Pose'],
                                                          process['MotionType'], process['VelRate'], process['AccRate'],

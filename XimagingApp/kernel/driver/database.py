@@ -730,7 +730,7 @@ class Database(object):
                                                          self.getIsOffsetValue("Turn", areaType))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
-                    # Work--Scan--Base2
+                    # Work--ROTATION--Base2
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', ('JMove' if "Turn" in pose else 'LMove'),
                                                      actionClose, 1, self.checkGraspValue(areaType, 1),
                                                      self.getIsOffsetValue("Base", areaType))

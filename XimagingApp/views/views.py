@@ -2574,6 +2574,328 @@ class GripControlView(APIView):
         return Response(response.dict)
 # endregion
 
+# region 命令
+# 2023.03.30 nyz add
+class CommandTransfer(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 执行指令 Transfer.
+
+        input:
+          - name: source
+            desc: source
+            type: string
+            required: true
+            location: form
+          - name: target
+            desc: target
+            type: string
+            required: true
+            location: form
+          - name: consumable
+            desc: consumable
+            type: string
+            required: true
+            location: form
+          - name: vel
+            desc: vel
+            type: string
+            required: true
+            location: form
+          - name: acc
+            desc: acc
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            source = post_data.get("source")
+            target = post_data.get("target")
+            consumable = post_data.get("consumable")
+            vel = post_data.get("vel")
+            acc = post_data.get("acc")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            if consumable == 0:
+                fao.Transfer(source, target, vel, acc)
+            else:
+                fao.Transfer(source, target, vel, acc, consumable)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class CommandPick(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 执行指令 Pick.
+
+        input:
+          - name: target
+            desc: target
+            type: string
+            required: true
+            location: form
+          - name: consumable
+            desc: consumable
+            type: string
+            required: true
+            location: form
+          - name: vel
+            desc: vel
+            type: string
+            required: true
+            location: form
+          - name: acc
+            desc: acc
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            target = post_data.get("target")
+            consumable = post_data.get("consumable")
+            vel = post_data.get("vel")
+            acc = post_data.get("acc")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            if consumable == 0:
+                fao.Pick(target, vel, acc)
+            else:
+                fao.Pick(target, vel, acc, consumable)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+class CommandPlace(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 执行指令 Place.
+
+        input:
+          - name: target
+            desc: target
+            type: string
+            required: true
+            location: form
+          - name: consumable
+            desc: consumable
+            type: string
+            required: true
+            location: form
+          - name: vel
+            desc: vel
+            type: string
+            required: true
+            location: form
+          - name: acc
+            desc: acc
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            target = post_data.get("target")
+            consumable = post_data.get("consumable")
+            vel = post_data.get("vel")
+            acc = post_data.get("acc")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            if consumable == 0:
+                fao.Place(target, vel, acc)
+            else:
+                fao.Place(target, vel, acc, consumable)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+class CommandPerform(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 执行指令 Perform.
+
+        input:
+          - name: target
+            desc: target
+            type: string
+            required: true
+            location: form
+          - name: consumable
+            desc: consumable
+            type: string
+            required: true
+            location: form
+          - name: vel
+            desc: vel
+            type: string
+            required: true
+            location: form
+          - name: acc
+            desc: acc
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            target = post_data.get("target")
+            consumable = post_data.get("consumable")
+            vel = post_data.get("vel")
+            acc = post_data.get("acc")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            if consumable == 0:
+                fao.Perform(target, vel, acc)
+            else:
+                fao.Perform(target, vel, acc, consumable)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+class CommandTeachArray(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 执行指令 TeachArray.
+
+        input:
+          - name: area
+            desc: area
+            type: string
+            required: true
+            location: form
+          - name: calcType
+            desc: calcType
+            type: string
+            required: true
+            location: form
+          - name: poses
+            desc: poses
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            area = post_data.get("area")
+            calc_type = post_data.get("calcType")
+            poses = post_data.get("poses")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            fao.TeachArray(area, calc_type, poses)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+# endregion
+
 ########################################################################################################################
 #                                                  Script                                                              #
 ########################################################################################################################

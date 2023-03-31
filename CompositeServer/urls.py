@@ -123,6 +123,14 @@ urlpatterns = [
     path('actionControl/gripControl/', GripControlView.as_view()),
 
     ######################################################################
+    # 2023.03.30 nyz add
+    path('command/transfer/', CommandTransfer.as_view()),
+    path('command/pick/', CommandPick.as_view()),
+    path('command/place/', CommandPlace.as_view()),
+    path('command/perform/', CommandPerform.as_view()),
+    path('command/teachArray/', CommandTeachArray.as_view()),
+
+    ######################################################################
     # 2023.02.21 sjhunag add
     path('access/enum/', AccessGetEnumView.as_view()),
     # 2023.03.04 sjhunag add

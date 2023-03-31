@@ -2272,7 +2272,7 @@ class RobotDriver(object):
             :param value: 动作参数值
             :return:
         """
-        self.peripheral_action(peripheral, actionType, value)
+        return self.peripheral_action(peripheral, actionType, value)
 
     @_initialized
     def grip_action(self, action_type, value, grasp=0, access=True):
@@ -2285,7 +2285,7 @@ class RobotDriver(object):
             :param access: 是否不检查
             :return:
         """
-        self.__gripper_action(action_type, value, grasp=grasp, access=access)
+        return self.__gripper_action(action_type, value, grasp=grasp, access=access)
 
     @_initialized
     def peripheral_action(self, peripheral, action, value):
@@ -2297,7 +2297,7 @@ class RobotDriver(object):
             :param value: 动作参数
             :return:
         """
-        self.__peripheral_action(peripheral, action, value)
+        return self.__peripheral_action(peripheral, action, value)
     # endregion
 
     # region 其他

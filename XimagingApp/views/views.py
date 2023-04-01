@@ -1415,6 +1415,70 @@ class RobotControlInverseView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+# 2023.04.01 nyz add
+class RobotControlMoveView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - Move - 控制机械臂运动.
+        ret:
+        err: 404
+        input:
+          - name: waypoint
+            desc: 机械臂位姿参数
+            type: array
+            required: true
+            location: form
+          - name: motion
+            desc: 运动模式
+            type: string
+            required: true
+            location: form
+          - name: vel
+            desc: 运动速度
+            type: number
+            required: true
+            location: form
+          - name: acc
+            desc: 运动加速度
+            type: number
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            waypoint = post_data.get("waypoint")
+            motion = post_data.get("motion")
+            vel = post_data.get("vel")
+            acc = post_data.get("acc")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            fao.RobotControlMove(waypoint, motion, vel, acc)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
 # endregion
 
 

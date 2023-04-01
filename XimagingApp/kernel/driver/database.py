@@ -323,6 +323,12 @@ class Database(object):
                                                          process['Grasp'], process['NextProcessId'],
                                                          process['IsOffset'])
             sqlTextList.append(sqlText)
+            if process['ProcessId'] == 0:
+                sqlText = "UPDATE t_links SET PoseFrom = '%s' WHERE Link = '%s' " % (process['Pose'], link)
+                sqlTextList.append(sqlText)
+            if len(processList) - 1 == process['ProcessId']:
+                sqlText = "UPDATE t_links SET PoseTo = '%s' WHERE Link = '%s' " % (process['Pose'], link)
+                sqlTextList.append(sqlText)
 
         self.__driver.sql.commit_many(sqlTextList)
         return True

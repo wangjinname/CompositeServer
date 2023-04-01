@@ -219,6 +219,10 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def RobotControlSetPoseStepping(self, steps, vel, acc, response=None, equip_status=None):
         return self.__driver.SetPoseStepping(steps, vel, acc)
+
+    @_checking_equip_status
+    def RobotControlMove(self, waypoint, motion, vel, acc, response=None, equip_status=None):
+        return self.__driver.robot_move(waypoint, motion, vel, acc)
     # endregion
 
     ####################################################################################################################

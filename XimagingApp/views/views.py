@@ -4349,6 +4349,12 @@ def WebSocketEvent(request):
                 if message.decode('utf-8') == "quit":
                     break
             cur_events = fao.events
+
+            # update by nyz 2023.04.01
+            if len(events) > 0 and len(list(cur_events.keys())) < 1:
+                uwsgi.websocket_send("Events Clear")
+            # update end by nyz 2023.04.01
+
             for timestamp in cur_events.keys():
                 if timestamp not in events:
                     uwsgi.websocket_send(cur_events[timestamp])

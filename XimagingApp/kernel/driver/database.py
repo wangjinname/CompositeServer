@@ -838,40 +838,40 @@ class Database(object):
                 if "On" in pose:
                     sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'On', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
-                                                     self.getIsOffsetValue("On", areaType))
+                                                     self.getIsOffsetValue("On", areaType), 3, 10)
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Safe--OnPlace
                 elif "OnPlace" in pose:
                     sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'OnPlace', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
-                                                     self.getIsOffsetValue("OnPlace", areaType))
+                                                     self.getIsOffsetValue("OnPlace", areaType), 3, 10)
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Safe--Prepare
                 sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
                                                  actionOpen, 0, self.checkGraspValue(areaType, 0),
-                                                 self.getIsOffsetValue("Prepare", areaType))
+                                                 self.getIsOffsetValue("Prepare", areaType), 3, 10)
                 sqlTxtList.append(sqltxt)
                 prdid_pk = prdid_pk + 1
                 # Safe--Out
                 if "Out" in pose:
                     sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Out', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
-                                                     self.getIsOffsetValue("Out", areaType))
+                                                     self.getIsOffsetValue("Out", areaType), 3, 10)
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Safe--Turn
                 if "Turn" in pose:
                     sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
-                                                     self.getIsOffsetValue("Turn", areaType))
+                                                     self.getIsOffsetValue("Turn", areaType), 3, 10)
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Safe--Base
                 sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Base', ('JMove' if "Turn" in pose else 'LMove'),
                                                  actionOpen, 1, self.checkGraspValue(areaType, 0),
-                                                 self.getIsOffsetValue("Base", areaType))
+                                                 self.getIsOffsetValue("Base", areaType), 3, 10)
                 sqlTxtList.append(sqltxt)
                 # endregion
                 # endregion
@@ -936,7 +936,7 @@ class Database(object):
 
     # 2023.02.27 nyz add
     @staticmethod
-    def editSqlTextProcess(processType, areaName, prdId, pose, motionType, action, switch, grasp, isOffset):
+    def editSqlTextProcess(processType, areaName, prdId, pose, motionType, action, switch, grasp, isOffset, Vel = 50, Acc = 50):
         """
             DatabaseNewArea方法专用：编辑t_process表的插入sql文
 
@@ -951,8 +951,8 @@ class Database(object):
             :param isOffset:isOffset
         """
         txt = "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate," \
-              "Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', 50, 50, %d," \
-              "'%s', %d, %d, %d)" % (processType, areaName, prdId, pose, motionType, switch, action, (prdId + 1),
+              "Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d," \
+              "'%s', %d, %d, %d)" % (processType, areaName, prdId, pose, motionType, Vel, Acc, switch, action, (prdId + 1),
             grasp, isOffset)
         return txt
 

@@ -355,6 +355,10 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseUpdateLinkProcess(self, link, processList, response=None, equip_status=None):
         return self.__driver.database.UpdateLinkProcess(link, processList)
 
+    # 2023.04.07 nyz add
+    def DatabaseCheckProcess(self, area, response=None, equip_status=None):
+        return self.__driver.database.CheckProcess(area)
+
     # endregion
 
     ####################################################################################################################

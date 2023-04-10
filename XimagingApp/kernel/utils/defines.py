@@ -316,3 +316,16 @@ def GetEnumDict(e=None):
     if e == "LinkDirectionType" or e is None:
         enum_dict["LinkDirectionType"] = LinkDirectionType.names()
     return enum_dict
+
+# check用 警报类型定义
+WARN_ISOFFSET_ERROR = 'IsOffsetError'               # IsOffset可能有误
+WARN_SWITCH_ERROR = 'SwitchError'                   # Switch可能有误
+WARN_GRASP_ERROR = 'GraspError'                     # Grasp可能有误
+WARN_POSS_ERROR = 'PoseError'                       # Grasp可能有误
+WARN_SAFE_ERROR = 'SafeError'                       # Safe流程可能有缺失或多余
+WARN_WORK_ERROR = 'WorkError'                       # Work流程可能有缺失
+WARN_MOTION_ERROR = 'MotionTypeError'               # MotionType可能有误
+WARN_PROCESSID_ERROR = 'ProcessIdError'             # ProcessId可能有误
+WARN_NEXTPROCESSID_ERROR = 'NextProcessIdError'     # NextProcessId可能有误
+WARN_OUTPREPARE_DIFF = 'OutPrepareDiff'             # Out和Prepare高度不同
+WARN_OVERSPEED = 'VelAccOver'                       # 运动速度可能过快

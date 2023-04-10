@@ -333,6 +333,182 @@ class Database(object):
         self.__driver.sql.commit_many(sqlTextList)
         return True
 
+    # 2023.04.07 nyz add
+    def CheckProcess(self, area):
+        """
+            流程相关数据check
+
+            :param area:区域
+            :return 检索结果列表
+        """
+        areaNameList = []
+        checkReport = []
+        if area == "":
+            areaNameList = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas")
+        else:
+            areaNameList.append(eval(area))
+
+        for area in areaNameList:
+            checkProcessSafe = []
+            # Pick check
+            pList = self.__driver.sql.fetch_all("SELECT * FROM t_process WHERE Area = '" + area['AreaName'] +
+                                                "' AND ProcessType = 'Pick' ORDER BY 'ProcessId'")
+            returnFlg = False
+            for p in pList:
+                if p['Pose'] == 'On' or p['Pose'] == 'OnPick':
+                    returnFlg = True
+                # IsOffset check`
+                if (p['Pose'] == 'Out' or p['Pose'] == 'Prepare' or p['Pose'] == 'On' or
+                    p['Pose'] == 'OnPick' or p['Pose'] == 'OnPlace') and (p['IsOffset'] != 1):
+                    checkReport.append(
+                        {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                         'Warn': WARN_ISOFFSET_ERROR})
+                # Switch check
+                if p['Pose'] == 'Base' and returnFlg == True:
+                    if p['Switch'] != 1:
+                        checkReport.append(
+                            {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                             'Warn': WARN_SWITCH_ERROR})
+                else:
+                    if p['Switch'] != 0:
+                        checkReport.append(
+                            {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                             'Warn': WARN_SWITCH_ERROR})
+                # Grasp check
+                if returnFlg == False and p['Grasp'] != 0:
+                    checkReport.append(
+                        {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                         'Warn': WARN_GRASP_ERROR})
+                elif returnFlg == True and p['Grasp'] != 1:
+                    checkReport.append(
+                        {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                         'Warn': WARN_GRASP_ERROR})
+
+                if returnFlg == True:
+                    checkProcessSafe.append(p)
+
+            # Place check
+            pList = self.__driver.sql.fetch_all("SELECT * FROM t_process WHERE Area = '" + area['AreaName'] +
+                                                "' AND ProcessType = 'Place' ORDER BY 'ProcessId'")
+            returnFlg = False
+            for p in pList:
+                if p['Pose'] == 'On' or p['Pose'] == 'OnPlace':
+                    returnFlg = True
+                # IsOffset check
+                if (p['Pose'] == 'Out' or p['Pose'] == 'Prepare' or p['Pose'] == 'On' or
+                    p['Pose'] == 'OnPick' or p['Pose'] == 'OnPlace') and (p['IsOffset'] != 1):
+                    checkReport.append(
+                        {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                         'Warn': WARN_ISOFFSET_ERROR})
+                # Switch check
+                if p['Pose'] == 'Base' and returnFlg == True:
+                    if p['Switch'] != 1:
+                        checkReport.append(
+                            {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                             'Warn': WARN_SWITCH_ERROR})
+                else:
+                    if p['Switch'] != 0:
+                        checkReport.append(
+                            {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                             'Warn': WARN_SWITCH_ERROR})
+                # Grasp check
+                if returnFlg == False and p['Grasp'] != 1:
+                    checkReport.append(
+                        {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                         'Warn': WARN_GRASP_ERROR})
+                elif returnFlg == True and p['Grasp'] != 0:
+                    checkReport.append(
+                        {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                         'Warn': WARN_GRASP_ERROR})
+
+            # Work check
+            pList = self.__driver.sql.fetch_all("SELECT * FROM t_process WHERE Area = '" + area['AreaName'] +
+                                                "' AND ProcessType = 'Work' ORDER BY 'ProcessId'")
+
+            if (('ROTATION' in area['AreaName']) or ('Scan' in area['AreaName'])) and len(pList) < 2:
+                checkReport.append(
+                    {'Area': area['Description'], 'type': 'Work', 'id': 0, 'Warn': WARN_WORK_ERROR})
+
+            for p in pList:
+                if (('ROTATION' in area['AreaName']) or ('Scan' in area['AreaName'])) and p['Grasp'] != 1:
+                    checkReport.append(
+                        {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                         'Warn': WARN_GRASP_ERROR})
+
+                if len(pList) > 1:
+                    if p['ProcessId'] > 0 and p['Pose'] == 'Base' and p['Switch'] != 1:
+                        checkReport.append(
+                            {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                             'Warn': WARN_SWITCH_ERROR})
+                    if p['ProcessId'] == 0 and p['Switch'] == 1:
+                        checkReport.append(
+                            {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                             'Warn': WARN_SWITCH_ERROR})
+                    if p['Pose'] != 'Base' and p['Switch'] != 0:
+                        checkReport.append(
+                            {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                             'Warn': WARN_SWITCH_ERROR})
+                else:
+                    if p['Switch'] != 1:
+                        checkReport.append(
+                            {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                             'Warn': WARN_SWITCH_ERROR})
+
+            # Safe check
+            pList = self.__driver.sql.fetch_all("SELECT * FROM t_process WHERE Area = '" + area['AreaName'] +
+                                                "' AND ProcessType = 'Safe' ORDER BY 'ProcessId'")
+            index = 0
+            for p in pList:
+                if index >= len(checkProcessSafe):
+                    checkReport.append(
+                        {'Area': area['Description'], 'type': 'Safe', 'id': 0, 'Warn': WARN_SAFE_ERROR})
+                    break
+
+                if p['Pose'] != checkProcessSafe[index]['Pose']:
+                    checkReport.append(
+                        {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                         'Warn': WARN_POSS_ERROR})
+                if p['MotionType'] != checkProcessSafe[index]['MotionType']:
+                    checkReport.append(
+                        {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                         'Warn': WARN_MOTION_ERROR})
+                if p['VelRate'] > 10 or p['AccRate'] > 10:
+                    checkReport.append(
+                        {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                         'Warn': WARN_OVERSPEED})
+                if p['Grasp'] != 0:
+                    checkReport.append(
+                        {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                         'Warn': WARN_GRASP_ERROR})
+                if p['IsOffset'] != 0:
+                    checkReport.append(
+                        {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                         'Warn': WARN_ISOFFSET_ERROR})
+                if p['ProcessId'] != index:
+                    checkReport.append(
+                        {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                         'Warn': WARN_PROCESSID_ERROR})
+                if p['NextProcessId'] != (index + 1) and p['Pose'] != 'Base' and p['NextProcessId'] != 0:
+                    checkReport.append(
+                        {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
+                         'Warn': WARN_NEXTPROCESSID_ERROR})
+                index = index + 1
+
+            if index < len(checkProcessSafe):
+                checkReport.append({'Area': area['Description'], 'type': 'Safe', 'id': 0, 'Warn': WARN_SAFE_ERROR})
+
+            # Waypoint check
+            wPrepare = self.__driver.sql.fetch_one(
+                "SELECT * FROM t_waypoints WHERE Area = '" + area['AreaName'] + "' AND Pose = 'Prepare'")
+            wOut = self.__driver.sql.fetch_one(
+                "SELECT * FROM t_waypoints WHERE Area = '" + area['AreaName'] + "' AND Pose = 'Out'")
+            if wPrepare != None and wOut != None:
+                if abs(eval(wPrepare['Pos'])[2] - eval(wOut['Pos'])[2]) > 0.001:
+                    checkReport.append(
+                        {'Area': area['Description'], 'type': 'Waypoint', 'id': 0, 'Warn': WARN_OUTPREPARE_DIFF})
+
+        return checkReport
+
     # 2023.03.06 nyz add
     def FindLinksData(self, areaName1, areaName2):
         """
@@ -976,3 +1152,5 @@ class Database(object):
         else:
             return value
     # endregion
+
+

@@ -118,6 +118,8 @@ urlpatterns = [
     path('database/deleteLink/', DatabaseDeleteLink.as_view()),
     # 2023.03.11 nyz add
     path('database/updateLinkProcess/', DatabaseUpdateLinkProcess.as_view()),
+    # 2023.04.07 nyz add
+    path('database/checkProcess/', DatabaseCheckProcess.as_view()),
 
     ######################################################################
     # 2023.03.13 nyz add

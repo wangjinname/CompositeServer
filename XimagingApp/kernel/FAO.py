@@ -223,6 +223,45 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def RobotControlMove(self, waypoint, motion, vel, acc, response=None, equip_status=None):
         return self.__driver.robot_move(waypoint, motion, vel, acc)
+
+    # 2023.04.11 nyz add
+    @_checking_equip_status
+    def RobotControlSetMotion(self, waypoint, motion, vel, acc, response=None, equip_status=None):
+        return self.__driver.setMotion(waypoint, motion, vel, acc)
+
+    @_checking_equip_status
+    def RobotControlKeepMotionAlive(self, response=None, equip_status=None):
+        return self.__driver.keepMotion()
+
+    @_checking_equip_status
+    def RobotControlStopMotion(self, response=None, equip_status=None):
+        return self.__driver.stopMotion()
+
+    @_checking_equip_status
+    def RobotControlSetPoseTuning(self, directions, vel, acc, response=None, equip_status=None):
+        return self.__driver.setPoseTuning(directions, vel, acc)
+
+    @_checking_equip_status
+    def RobotControlKeepPoseTuningAlive(self, response=None, equip_status=None):
+        return self.__driver.keepPoseTuning()
+
+    @_checking_equip_status
+    def RobotControlStopPoseTuning(self, response=None, equip_status=None):
+        return self.__driver.stopPoseTuning()
+
+    @_checking_equip_status
+    def RobotControlSetJointsTuning(self, directions, vel, acc, response=None, equip_status=None):
+        return self.__driver.setJointsTuning(directions, vel, acc)
+
+    @_checking_equip_status
+    def RobotControlKeepJointsTuningAlive(self, response=None, equip_status=None):
+        return self.__driver.keepJointsTuningAlive()
+
+    @_checking_equip_status
+    def RobotControlStopJointsTuning(self, response=None, equip_status=None):
+        return self.__driver.stopJointsTuningAlive()
+    # 2023.04.11 nyz add end
+
     # endregion
 
     ####################################################################################################################

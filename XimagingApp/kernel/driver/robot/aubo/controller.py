@@ -1,9 +1,12 @@
 #! /usr/bin/env python
 # coding=utf-8
 import datetime
+import threading
 import time
 import platform
 from math import pi, radians
+import multiprocessing
+from multiprocessing import Queue
 
 sysstr = platform.system()
 if sysstr == "Windows":
@@ -109,7 +112,7 @@ class RobotEventType:
                RobotEvent_MoveEnterStopState,
                RobotEvent_CollisionLevelChange
                )
-               
+
     UserPostEvent = (RobotEvent_robotControllerError,
                      RobotEvent_safetyIoExternalSafeguardStope,
                      RobotEvent_safetyIoSystemStop
@@ -374,10 +377,62 @@ class Auboi5Robot:
         self.is_estop = False
         self.callback = None
 
+        # 2023.04.11 nyz add
+        self.motionQueue = Queue()
+        self.motionProcess = multiprocessing.Process(target=self.teachMotion, args=(self.motionQueue,))
+        self.motionProcess.daemon = True
+        self.motionRobotJoints = (0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000)
+        # 2023.04.11 nyz add end
+
+    # 2023.04.11 nyz add
+    def stopMotion(self):
+        self.move_pause()
+        self.move_faststop()
+        self.motionProcess.terminate()
+        return True
+
+    def teachMotionStart(self, joints, moveType):
+        """"
+        * FUNCTION:    teachMotionStart
+        * DESCRIPTION: 设置示教运动开始
+        * INPUTS:      moveType:示教运动类型  "MoveL"  or "MoveJ"
+        * OUTPUTS:
+        * RETURNS:     无
+        * NOTES:
+        """
+        self.motionRobotJoints = joints
+        if self.motionProcess.is_alive():
+            self.motionProcess.terminate()
+        self.motionProcess = multiprocessing.Process(target=self.teachMotion, args=(self.motionQueue,))
+        self.motionProcess.daemon = True
+        self.motionQueue.empty()
+        self.motionProcess.start()
+        self.motionQueue.put(moveType)
+
+    def teachMotion(self, queue):
+        """"
+        * FUNCTION:    teachMotion
+        * DESCRIPTION: 示教运动执行进程方法
+        * INPUTS:      queue:消息队列
+        * OUTPUTS:
+        * RETURNS:     无
+        * NOTES:
+        """
+        while True:
+            msg = queue.get()
+            if msg == "MoveL":
+                self.move_line(self.motionRobotJoints)
+            elif msg == "MoveJ":
+                self.move_joint(self.motionRobotJoints)
+
+    def motionProcessIsAlive(self):
+        return self.motionProcess.is_alive()
+    # 2023.04.11 nyz add end
+
     def __del__(self):
         Auboi5Robot.__client_count -= 1
         self.uninitialize()
-        # logger.info("client_count={0}".format(Auboi5Robot.__client_count))
+        #
 
     def __str__(self):
         return "RSHD={0}, connected={1}".format(self.rshd, self.connected)
@@ -1254,9 +1309,9 @@ class Auboi5Robot:
         * NOTES:
         """
         self.check_event()
-        if self.rshd >= 0 and self.connected:            
+        if self.rshd >= 0 and self.connected:
             return libpyauboi5.set_relative_offset_on_base(self.rshd, relative_pos, relative_ori)
-            
+
         else:
             logger.warn("RSHD uninitialized or not login!!!")
             return RobotErrorType.RobotError_NotLogin
@@ -1698,6 +1753,25 @@ class Auboi5Robot:
             logger.warn("RSHD uninitialized or not login!!!")
             return RobotErrorType.RobotError_NotLogin
 
+    # 2023.04.11 nyz add
+    def move_faststop(self):
+        """
+        * FUNCTION:    move_faststop
+        * DESCRIPTION: 快速停止机械臂运动
+        * INPUTS:
+        * OUTPUTS:
+        * RETURNS:     成功返回: RobotError.RobotError_SUCC
+        *              失败返回: 其他
+        * NOTES:
+        """
+        self.check_event()
+        if self.rshd >= 0 and self.connected:
+            return libpyauboi5.move_faststop(self.rshd)
+        else:
+            logger.warn("RSHD uninitialized or not login!!!")
+            return RobotErrorType.RobotError_NotLogin
+    # 2023.04.11 nyz add end
+
     def move_pause(self):
         """
         * FUNCTION:    move_pause
@@ -1786,7 +1860,7 @@ class Auboi5Robot:
             return libpyauboi5.enter_reduce_mode(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin   
+            return RobotErrorType.RobotError_NotLogin
 
     def exit_reduce_mode(self):
         """
@@ -1803,7 +1877,7 @@ class Auboi5Robot:
             return libpyauboi5.exit_reduce_mode(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin   
+            return RobotErrorType.RobotError_NotLogin
 
     def project_startup(self):
         """
@@ -1820,7 +1894,7 @@ class Auboi5Robot:
             return libpyauboi5.project_startup(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin     
+            return RobotErrorType.RobotError_NotLogin
 
     def project_stop(self):
         """
@@ -1837,7 +1911,7 @@ class Auboi5Robot:
             return libpyauboi5.rs_project_stop(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin                                   
+            return RobotErrorType.RobotError_NotLogin
 
     def set_work_mode(self, mode=0):
         """

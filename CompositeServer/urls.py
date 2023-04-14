@@ -72,6 +72,7 @@ urlpatterns = [
     path('robotControl/setPoseTuning/', RobotControlSetPoseTuningView.as_view()),
     path('robotControl/keepPoseTuningAlive/', RobotControlKeepPoseTuningAliveView.as_view()),
     path('robotControl/stopPoseTuning/', RobotControlStopPoseTuningView.as_view()),
+
     path('robotControl/setMotion/', RobotControlSetMotionView.as_view()),
     path('robotControl/keepMotionAlive/', RobotControlKeepMotionAliveView.as_view()),
     path('robotControl/stopMotion/', RobotControlStopMotionView.as_view()),

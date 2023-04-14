@@ -942,6 +942,7 @@ class RobotControlSetJointsTuningView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            data["success"] = fao.RobotControlSetJointsTuning(directions, velocity, acceleration)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -982,6 +983,7 @@ class RobotControlKeepJointsTuningAliveView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            data["success"] = fao.RobotControlKeepJointsTuningAlive()
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -1022,6 +1024,7 @@ class RobotControlStopJointsTuningView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            data["success"] = fao.RobotControlStopJointsTuning()
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -1080,6 +1083,7 @@ class RobotControlSetPoseTuningView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            data["success"] = fao.RobotControlSetPoseTuning(directions, velocity, acceleration)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -1120,6 +1124,7 @@ class RobotControlKeepPoseTuningAliveView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            data["success"] = fao.RobotControlKeepPoseTuningAlive()
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -1160,6 +1165,7 @@ class RobotControlStopPoseTuningView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            data["success"] = fao.RobotControlStopPoseTuning()
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -1191,12 +1197,12 @@ class RobotControlSetMotionView(APIView):
             type: string
             required: true
             location: form
-          - name: velocity
+          - name: vel
             desc: 末端调整速度
             type: number
             required: true
             location: form
-          - name: acceleration
+          - name: acc
             desc: 末端调整加速度
             type: number
             required: true
@@ -1216,14 +1222,15 @@ class RobotControlSetMotionView(APIView):
             post_data = request.data
             waypoint = post_data.get("waypoint")
             motion = post_data.get("motion")
-            velocity = post_data.get("velocity")
-            acceleration = post_data.get("acceleration")
+            vel = post_data.get("vel")
+            acc = post_data.get("acc")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            data["success"] = fao.RobotControlSetMotion(waypoint, motion, vel, acc)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -1264,6 +1271,7 @@ class RobotControlKeepMotionAliveView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            data["success"] = fao.RobotControlKeepMotionAlive()
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -1304,6 +1312,7 @@ class RobotControlStopMotionView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            data['success'] = fao.RobotControlStopMotion()
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)

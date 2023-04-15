@@ -2190,7 +2190,7 @@ class RobotDriver(object):
             if directions in ("z+", "z-", "x+", "x-", "y+", "y-"):
                 wpMax = self.getMaxValue(directions)
                 motion_vel_percent = vel / 1000
-                motion_acc_percent = acc / 1000
+                motion_acc_percent = acc / 100
                 robot_joints = wpMax['joint']
                 lvel = self.lvel * motion_vel_percent
                 lacc = self.lacc * motion_acc_percent
@@ -2210,21 +2210,21 @@ class RobotDriver(object):
                 normal_waypoint = aubo2normal(current_wp)
                 euler = normal_waypoint['pose'][3]
                 if directions == "rx+":
-                    euler[0] = 179.5
+                    euler[0] = euler[0] + 174.5
                 elif directions == "rx-":
-                    euler[0] = -179.5
+                    euler[0] = euler[0] - 174.5
                 elif directions == "ry+":
-                    euler[1] = 179.5
+                    euler[1] = euler[1] + 174.5
                 elif directions == "ry-":
-                    euler[1] = -179.5
+                    euler[1] = euler[1] - 174.5
                 elif directions == "rz+":
-                    euler[2] = 179.5
+                    euler[2] = euler[2] + 174.5
                 elif directions == "rz-":
-                    euler[2] = -179.5
+                    euler[2] = euler[2] - 174.5
                 normal_waypoint['pose'][3] = euler
                 waypoint = normal2aubo(normal_waypoint)
                 motion_vel_percent = vel / 1000
-                motion_acc_percent = acc / 1000
+                motion_acc_percent = acc / 100
                 logger.info("waypoint1['joint'] = {0}".format(waypoint['joint']))
                 waypoint = self.robot.inverse_kin(tuple(current_wp['joint']),
                                                   tuple(current_wp['pos']), tuple(waypoint['ori']))
@@ -2282,7 +2282,7 @@ class RobotDriver(object):
                         dir = dir * -1
                     wp['joint'][index] = dir
                     motion_vel_percent = vel / 1000
-                    motion_acc_percent = acc / 1000
+                    motion_acc_percent = acc / 100
                     jvel = self.jvel * motion_vel_percent
                     jacc = self.jacc * motion_acc_percent
                     # 设置关节最大加速度
@@ -2324,7 +2324,7 @@ class RobotDriver(object):
             waypoint = normal2aubo(waypoint)
             motion_mode = MotionType.check(motion)
             motion_vel_percent = vel / 1000
-            motion_acc_percent = acc / 1000
+            motion_acc_percent = acc / 100
             if self.base_mode != OFFLINE:
                 if motion_mode == MotionType.JMove:
                     robot_joints = waypoint['joint']
@@ -2382,8 +2382,8 @@ class RobotDriver(object):
             :param 无
             :return True
         """
-        self.motionTimestamp = datetime.datetime.now()
         if self.robot.motionProcessIsAlive():
+            self.motionTimestamp = datetime.datetime.now()
             return True
         else:
             return False

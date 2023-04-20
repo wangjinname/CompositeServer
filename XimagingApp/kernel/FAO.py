@@ -120,8 +120,7 @@ class FAO(metaclass=FAOSingleton):
         self.__driver.home()
 
     @_checking_equip_status
-    def Transfer(self, source, target, vel=None, acc=None, consumable=None, wait=False,
-                 response=None, equip_status=None):
+    def Transfer(self, source, target, vel=None, acc=None, consumable=None, wait=0, response=None, equip_status=None):
         self.__driver.transfer(source, target, vel, acc, consumable, wait)
 
     @_checking_equip_status

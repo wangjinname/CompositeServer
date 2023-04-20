@@ -382,6 +382,7 @@ class Auboi5Robot:
         self.motionProcess = multiprocessing.Process(target=self.teachMotion, args=(self.motionQueue,))
         self.motionProcess.daemon = True
         self.motionRobotJoints = (0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000)
+        self.rotate = None
         # 2023.04.11 nyz add end
 
     # 2023.04.11 nyz add
@@ -418,12 +419,43 @@ class Auboi5Robot:
         * RETURNS:     无
         * NOTES:
         """
+        user_coord = {
+            'coord_type': RobotCoordType.Robot_End_Coordinate,
+            'calibrate_method': 0,
+            'calibrate_points': {
+                "point1": (0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+                "point2": (0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+                "point3": (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+            },
+            'tool_desc': {
+                "pos": (0.0, 0.0, 0.0),
+                "ori": (1.0, 0.0, 0.0, 0.0)
+            }
+        }
         while True:
             msg = queue.get()
             if msg == "MoveL":
                 self.move_line(self.motionRobotJoints)
             elif msg == "MoveJ":
                 self.move_joint(self.motionRobotJoints)
+            elif msg == "rx+":
+                self.move_rotate(user_coord, (1, 0, 0), 0.5)
+            elif msg == "rx-":
+                self.move_rotate(user_coord, (1, 0, 0), -0.5)
+            elif msg == "ry+":
+                self.move_rotate(user_coord, (0, 1, 0), 0.5)
+            elif msg == "ry-":
+                self.move_rotate(user_coord, (0, 1, 0), -0.5)
+            elif msg == "rz+":
+                logger.info("user_coord={0}".format(user_coord))
+                logger.info("move_rotate rz+")
+                ret = self.move_rotate(user_coord, (0, 0, 1), 0.5)
+                logger.info("rz+ ret={0}".format(ret))
+            elif msg == "rz-":
+                logger.info("user_coord={0}".format(user_coord))
+                logger.info("move_rotate rz-")
+                self.move_rotate(user_coord, (0, 0, 1), -0.5)
+                logger.info("rz- ret={0}".format(ret))
 
     def motionProcessIsAlive(self):
         return self.motionProcess.is_alive()
@@ -488,6 +520,10 @@ class Auboi5Robot:
         """
         print("error={0}".format(event))
 
+        # 2023.04.11 nyz add
+        if self.rotate.isMove() == True and event['type'] == 1010:
+            return
+        # 2023.04.11 nyz add end
         if event['type'] == RobotEventType.RobotEvent_softEmergency \
                 or (event['type'] == 2403 and event['content'] == "Robot teachpendant emergency stop") \
                 or (event['type'] == 2401 and event['content'] == "Robot extern emergency stop"):
@@ -611,6 +647,8 @@ class Auboi5Robot:
                 if libpyauboi5.login(self.rshd, ip, port) == 0:
                     self.connected = True
                     time.sleep(0.5)
+                    self.rotate = RotateProcess(ip, port)
+                    self.rotate.ProcessStart()
                     return RobotErrorType.RobotError_SUCC
                 else:
                     logger.error("login failed!")
@@ -2296,6 +2334,108 @@ class Auboi5Robot:
             logger.warn("RSHD uninitialized or not login!!!")
             return RobotErrorType.RobotError_LOGIN_FAILED
 
+# 2023.04.11 nyz add
+class RotateProcess:
+
+    def __init__(self, ip, port):
+        self.rotateQueue = Queue()
+        self.stopQueue = Queue()
+        self.ip = ip
+        self.port = port
+        self.rotateProcess = None
+        self.stopProcess = None
+        self.moveStat = False
+
+    def ProcessStart(self):
+        self.rotateProcess = multiprocessing.Process(target=self.teachRotate, args=(self.rotateQueue,))
+        self.rotateProcess.daemon = True
+        self.rotateProcess.start()
+        self.stopProcess = multiprocessing.Process(target=self.stopRotate, args=(self.stopQueue,))
+        self.stopProcess.daemon = True
+        self.stopProcess.start()
+
+    def isMove(self):
+        return self.moveStat
+
+    def setRotate(self, direction, angle):
+        self.moveStat = True
+        self.rotateQueue.put(direction + "_" + str(angle))
+        logger.info("setRotate  direction={0}, angle={1}".format(direction, angle))
+
+    def setVelc(self, velc):
+        self.rotateQueue.put("velc_" + str(velc))
+
+    def stop(self):
+        self.moveStat = False
+        self.stopQueue.put("stop")
+
+    def stopRotate(self, stopQueue):
+        # 初始化机械臂控制库
+        libpyauboi5.initialize()
+        # 创建机械臂控制上下文句柄
+        rshd = libpyauboi5.create_context()
+        # 链接机械臂服务器
+        if libpyauboi5.login(rshd, self.ip, self.port) != 0:
+            logger.error("stopRotate process connect error. ")
+            return False
+        while True:
+            msg = stopQueue.get()
+            if msg == "stop":
+                libpyauboi5.move_pause(rshd)
+                libpyauboi5.move_faststop(rshd)
+
+    def teachRotate(self, rotateQueue):
+        # 初始化机械臂控制库
+        libpyauboi5.initialize()
+        # 创建机械臂控制上下文句柄
+        rshd = libpyauboi5.create_context()
+        # 链接机械臂服务器
+        if libpyauboi5.login(rshd, self.ip, self.port) != 0:
+            logger.error("stopRotate process connect error. ")
+            return False
+
+        user_coord = {
+            'coord_type': RobotCoordType.Robot_End_Coordinate,
+            'calibrate_method': 0,
+            'calibrate_points': {
+                "point1": (0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+                "point2": (0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+                "point3": (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+            },
+            'tool_desc': {
+                "pos": (0.0, 0.0, 0.0),
+                "ori": (1.0, 0.0, 0.0, 0.0)
+            }
+        }
+        libpyauboi5.set_end_max_line_velc(rshd, 0.01)
+        libpyauboi5.set_end_max_angle_acc(rshd, 0.1)
+
+        while True:
+            msg = rotateQueue.get()
+            try:
+                cmd = msg.split("_")
+                if cmd[0] in ("rx", "ry", "rz"):
+                    direction = (1, 0, 0) if cmd[0] == "rx" else ((0, 1, 0) if cmd[0] == "ry" else (0, 0, 1))
+                    angle = float(cmd[1])
+                    while True:
+                        ret = libpyauboi5.move_rotate(rshd, user_coord, direction, angle)
+                        if ret == 21010:
+                            if angle > 0.1:
+                                angle = angle - 0.1
+                            elif angle < -0.1:
+                                angle = angle + 0.1
+                            else:
+                                break
+                        else:
+                            break
+                elif cmd[0] == "velc":
+                    v = 0.1 if (float(cmd[1]) * 0.1) > 0.1 else (float(cmd[1]) * 0.1)
+                    libpyauboi5.set_end_max_line_velc(rshd, v)
+                    libpyauboi5.set_end_max_angle_acc(rshd, 0.1)
+            except:
+                pass
+
+# 2023.04.11 nyz add end
 
 if __name__ == '__main__':
     pass

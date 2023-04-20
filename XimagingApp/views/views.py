@@ -2726,6 +2726,11 @@ class CommandTransfer(APIView):
             type: string
             required: true
             location: form
+          - name: wait
+            desc: wait
+            type: string
+            required: true
+            location: form
           - name: token
             desc: Access token
             type: string
@@ -2743,6 +2748,7 @@ class CommandTransfer(APIView):
             consumable = post_data.get("consumable")
             vel = post_data.get("vel")
             acc = post_data.get("acc")
+            wait = post_data.get("wait")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
@@ -2751,9 +2757,9 @@ class CommandTransfer(APIView):
 
             # fao = FAO()
             if consumable == 0:
-                fao.Transfer(source, target, vel, acc)
+                fao.Transfer(source, target, vel, acc, None, wait)
             else:
-                fao.Transfer(source, target, vel, acc, consumable)
+                fao.Transfer(source, target, vel, acc, consumable, wait)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -2792,6 +2798,11 @@ class CommandPick(APIView):
             type: string
             required: true
             location: form
+          - name: wait
+            desc: wait
+            type: string
+            required: true
+            location: form
           - name: token
             desc: Access token
             type: string
@@ -2808,6 +2819,7 @@ class CommandPick(APIView):
             consumable = post_data.get("consumable")
             vel = post_data.get("vel")
             acc = post_data.get("acc")
+            wait = post_data.get("wait")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
@@ -2816,9 +2828,9 @@ class CommandPick(APIView):
 
             # fao = FAO()
             if consumable == 0:
-                fao.Pick(target, vel, acc)
+                fao.Pick(target, vel, acc, None, wait)
             else:
-                fao.Pick(target, vel, acc, consumable)
+                fao.Pick(target, vel, acc, consumable, wait)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -2856,6 +2868,11 @@ class CommandPlace(APIView):
             type: string
             required: true
             location: form
+          - name: wait
+            desc: wait
+            type: string
+            required: true
+            location: form
           - name: token
             desc: Access token
             type: string
@@ -2872,6 +2889,7 @@ class CommandPlace(APIView):
             consumable = post_data.get("consumable")
             vel = post_data.get("vel")
             acc = post_data.get("acc")
+            wait = post_data.get("wait")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
@@ -2880,9 +2898,9 @@ class CommandPlace(APIView):
 
             # fao = FAO()
             if consumable == 0:
-                fao.Place(target, vel, acc)
+                fao.Place(target, vel, acc, None, wait)
             else:
-                fao.Place(target, vel, acc, consumable)
+                fao.Place(target, vel, acc, consumable, wait)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -2920,6 +2938,11 @@ class CommandPerform(APIView):
             type: string
             required: true
             location: form
+          - name: wait
+            desc: wait
+            type: string
+            required: true
+            location: form
           - name: token
             desc: Access token
             type: string
@@ -2936,6 +2959,7 @@ class CommandPerform(APIView):
             consumable = post_data.get("consumable")
             vel = post_data.get("vel")
             acc = post_data.get("acc")
+            wait = post_data.get("wait")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
@@ -2944,9 +2968,9 @@ class CommandPerform(APIView):
 
             # fao = FAO()
             if consumable == 0:
-                fao.Perform(target, vel, acc)
+                fao.Perform(target, vel, acc, None, wait)
             else:
-                fao.Perform(target, vel, acc, consumable)
+                fao.Perform(target, vel, acc, consumable, wait)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)

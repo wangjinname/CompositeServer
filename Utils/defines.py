@@ -50,7 +50,7 @@ INITIALIZING = 1
 INITIALIZED = 2
 
 # 时间格式定义
-TIME_FORMAT = '%Y-%m-%d %H:%M:%S'
+TIME_FORMAT = '%Y-%m-%d %H:%M:%S.%f'
 
 # 消息等级定义
 DEBUG = 'DEBUG'         # 调试

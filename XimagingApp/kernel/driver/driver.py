@@ -230,7 +230,7 @@ class RobotDriver(object):
         # 2023.04.11 nyz add
         self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
         self.motionKeepThread.daemon = True
-        self.motionTimestamp = datetime.datetime.now()
+        self.motionTimestamp = time.time() # datetime.datetime.now()
         # 2023.04.11 nyz add end
 
         logger.info("Succeed to load")
@@ -2194,16 +2194,7 @@ class RobotDriver(object):
                 robot_joints = wpMax['joint']
                 lvel = self.lvel * motion_vel_percent
                 lacc = self.lacc * motion_acc_percent
-                # 获取机械臂末端最大线加速度(m/s)
-                self.robot.set_end_max_line_velc(lvel)
-                # 设置机械臂末端最大线加速度(m/s)
-                self.robot.set_end_max_line_acc(lacc)
-                # 开始示教运动
-                self.robot.teachMotionStart(tuple(robot_joints), "MoveL")
-                self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
-                self.motionKeepThread.daemon = True
-                self.motionTimestamp = datetime.datetime.now()
-                self.motionKeepThread.start()
+                self.motionStartMoveL(robot_joints, lvel, lacc)
                 return True
             elif directions in ("rz+", "rz-", "rx+", "rx-", "ry+", "ry-"):
                 Rotate_vel_percent = vel / 100
@@ -2218,7 +2209,7 @@ class RobotDriver(object):
 
                 self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
                 self.motionKeepThread.daemon = True
-                self.motionTimestamp = datetime.datetime.now()
+                self.motionTimestamp = time.time() # datetime.datetime.now()
                 self.motionKeepThread.start()
                 return True
             else:
@@ -2271,17 +2262,8 @@ class RobotDriver(object):
                     motion_acc_percent = acc / 100
                     jvel = self.jvel * motion_vel_percent
                     jacc = self.jacc * motion_acc_percent
-                    # 设置关节最大加速度
-                    self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
-                    # 设置关节最大加速度
-                    self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
                     robot_joints = wp['joint']
-                    # 开始示教运动
-                    self.robot.teachMotionStart(tuple(robot_joints), "MoveJ")
-                    self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
-                    self.motionKeepThread.daemon = True
-                    self.motionTimestamp = datetime.datetime.now()
-                    self.motionKeepThread.start()
+                    self.motionStartMoveJ(robot_joints, jvel, jacc)
                     return True
         except RobotError as err:
             logger.error(str(err))
@@ -2316,32 +2298,45 @@ class RobotDriver(object):
                     robot_joints = waypoint['joint']
                     jvel = self.jvel * motion_vel_percent
                     jacc = self.jacc * motion_acc_percent
-                    # 设置关节最大加速度
-                    self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
-                    # 设置关节最大加速度
-                    self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-                    # 开始示教运动
-                    self.robot.teachMotionStart(tuple(robot_joints), "MoveJ")
+                    self.motionStartMoveJ(robot_joints, jvel, jacc)
                 elif motion_mode == MotionType.LMove:
                     waypoint = self.robot.inverse_kin(tuple(waypoint['joint']),
                                                       tuple(waypoint['pos']), tuple(waypoint['ori']))
                     robot_joints = waypoint['joint']
                     lvel = self.lvel * motion_vel_percent
                     lacc = self.lacc * motion_acc_percent
-                    # 获取机械臂末端最大线加速度(m/s)
-                    self.robot.set_end_max_line_velc(lvel)
-                    # 设置机械臂末端最大线加速度(m/s)
-                    self.robot.set_end_max_line_acc(lacc)
-                    # 开始示教运动
-                    self.robot.teachMotionStart(tuple(robot_joints), "MoveL")
-                self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
-                self.motionKeepThread.daemon = True
-                self.motionTimestamp = datetime.datetime.now()
-                self.motionKeepThread.start()
+                    self.motionStartMoveL(robot_joints, lvel, lacc)
             return True
         except RobotError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
+
+    def motionStartMoveL(self, joints, lvel, lacc):
+        # 获取机械臂末端最大线加速度(m/s)
+        self.robot.set_end_max_line_velc(lvel)
+        # 设置机械臂末端最大线加速度(m/s)
+        self.robot.set_end_max_line_acc(lacc)
+        # 开始示教运动
+        self.robot.teachMotionStart(tuple(joints), "MoveL")
+        # 开始Keep线程
+        self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
+        self.motionKeepThread.daemon = True
+        self.motionTimestamp = time.time() # datetime.datetime.now()
+        self.motionKeepThread.start()
+
+    def motionStartMoveJ(self, joints, jvel, jacc):
+        logger.info("motionStartMoveJ start")
+        # 设置关节最大加速度
+        self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
+        # 设置关节最大加速度
+        self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
+        # 开始示教运动
+        self.robot.teachMotionStart(tuple(joints), "MoveJ")
+        # 开始Keep线程
+        self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
+        self.motionKeepThread.daemon = True
+        self.motionTimestamp = time.time() # datetime.datetime.now()
+        self.motionKeepThread.start()
 
     def keepMotionCheck(self):
         """
@@ -2351,18 +2346,17 @@ class RobotDriver(object):
             :return True
         """
         while True:
-            if self.robot.motionProcessIsAlive():
-                # 超时200毫秒没有收到keep，停止机械臂
-                now = datetime.datetime.now()
-                dtime = (now - self.motionTimestamp).microseconds
-                if dtime / 1000 > 300:
+            # 超时200毫秒没有收到keep，停止机械臂
+            now = time.time() # datetime.datetime.now()
+            if now > self.motionTimestamp:
+                dtime = now - self.motionTimestamp
+                if dtime > 0.5:
+                    logger.info("stop timeout dtime={0} now={1} stamp={2}".format(dtime, now, self.motionTimestamp))
                     if self.robot.rotate.isMove():
                         self.robot.rotate.stop()
                     else:
                         self.robot.stopMotion()
                     return
-            else:
-                return
 
     def keepMotion(self):
         """
@@ -2371,11 +2365,16 @@ class RobotDriver(object):
             :param 无
             :return True
         """
-        if self.robot.motionProcessIsAlive() or self.robot.rotate.isMove():
-            self.motionTimestamp = datetime.datetime.now()
-            return True
-        else:
-            return False
+        self.motionTimestamp = time.time()
+        return True
+        # logger.info("keepMotion st")
+        # if self.robot.motionProcessIsAlive() or self.robot.rotate.isMove():
+        #     self.motionTimestamp = time.time() # datetime.datetime.now()
+        #     logger.info("keepMotion True end")
+        #     return True
+        # else:
+        #     logger.info("keepMotion False end")
+        #     return False
 
     def stopMotion(self):
         """
@@ -2399,41 +2398,20 @@ class RobotDriver(object):
             :param direction: 方向
             :return 最大变化角度
         """
+        angle = 0.0
+        if direction == "rx+" or direction == "rx-":
+            angle = 0.3
+        elif direction == "ry+" or direction == "ry-":
+            angle = 0.5
+        elif direction == "rz+" or direction == "rz-":
+            angle = 0.8
+
         if direction == "rx+" or direction == "ry+" or direction == "rz+":
-            return 0.8
+            return angle
         elif direction == "rx-" or direction == "ry-" or direction == "rz-":
-            return -0.8
+            return -angle
         else:
             return 0
-        # # 获取当前位置
-        # current_wp = self.robot.get_current_waypoint()
-        # normal_waypoint = aubo2normal(current_wp)
-        # euler = normal_waypoint['pose'][3]
-        # maxAngle = 0
-        # dv = 0
-        # if direction == "rx+" or direction == "ry+" or direction == "rz+":
-        #     dv = 1
-        # elif direction == "rx-" or direction == "ry-" or direction == "rz-":
-        #     dv = -1
-        # else:
-        #     return 0
-        #
-        # for i in range(9):
-        #     if direction == "rx+" or direction == "rx-":
-        #         euler[0] = euler[0] + 4*(i+1)*dv
-        #     elif direction == "ry+" or direction == "ry-":
-        #         euler[1] = euler[1] + 4*(i+1)*dv
-        #     elif direction == "rz+" or direction == "rz-":
-        #         euler[1] = euler[2] + 4*(i+1)*dv
-        #     normal_waypoint['pose'][3] = euler
-        #     waypoint = normal2aubo(normal_waypoint)
-        #     ik = self.robot.inverse_kin(tuple(waypoint['joint']),
-        #                                 tuple(waypoint['pos']), tuple(waypoint['ori']))
-        #     logger.info("getMaxAngle  ik={0}, maxAngle={1}".format(ik, maxAngle))
-        #     if ik == None:
-        #         return math.radians(4*i*dv)
-        #
-        # return math.radians(4*9*dv)
 
     def getMaxValue(self, direction):
         """
@@ -2447,6 +2425,9 @@ class RobotDriver(object):
         x = current_wp['pos'][0]
         y = current_wp['pos'][1]
         z = current_wp['pos'][2]
+        offset_x = 0.0
+        offset_y = 0.0
+        offset_z = 0.0
         changeflg = -1  # 计算方向转换flg 起始是-1
         changeV = 0.1   # 步进值 起始是0.1米
         changeCnt = 0   # 计算方向转换累计次数 每次转换步进值除以10  最大3次转换 1分米/1厘米/1毫米
@@ -2455,21 +2436,27 @@ class RobotDriver(object):
         if direction == "x+":
             addflg = 1
             x = 0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(y, 2) - pow(z, 2)), 5)
+            offset_x = -0.005
         elif direction == "x-":
             addflg = -1
             x = -1 * (0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(y, 2) - pow(z, 2)), 5))
+            offset_x = 0.005
         elif direction == "y+":
             addflg = 1
             y = 0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(x, 2) - pow(z, 2)), 5)
+            offset_y = -0.005
         elif direction == "y-":
             addflg = -1
             y = -1 * (0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(x, 2) - pow(z, 2)), 5))
+            offset_y = 0.005
         elif direction == "z+":
             addflg = 1
             z = 0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(x, 2) - pow(y, 2)), 5)
+            offset_z = -0.005
         elif direction == "z-":
             addflg = -1
             z = -1 * (0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(x, 2) - pow(y, 2)), 5))
+            offset_z = 0.005
         # 迭代次数必须是奇数 精度要1mm 迭代3次/ 0.01mm 迭代5次
         while changeCnt < 3:
             if direction == "x+" or direction == "x-":
@@ -2483,7 +2470,7 @@ class RobotDriver(object):
                 changeCnt = changeCnt + 1
                 changeflg = changeflg * -1
                 changeV = changeV * 0.1
-        return self.robot.inverse_kin(current_wp['joint'], (x, y, z), current_wp['ori'])
+        return self.robot.inverse_kin(current_wp['joint'], (x + offset_x, y + offset_y, z + offset_z), current_wp['ori'])
 
     # 2023.04.11 nyz add end
 

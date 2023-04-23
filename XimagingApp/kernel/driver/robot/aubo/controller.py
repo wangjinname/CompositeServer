@@ -1,6 +1,8 @@
 #! /usr/bin/env python
 # coding=utf-8
 import datetime
+import os
+import signal
 import threading
 import time
 import platform
@@ -383,13 +385,16 @@ class Auboi5Robot:
         self.motionProcess.daemon = True
         self.motionRobotJoints = (0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000)
         self.rotate = None
+        self.moveStat = False
         # 2023.04.11 nyz add end
 
     # 2023.04.11 nyz add
     def stopMotion(self):
         self.move_pause()
         self.move_faststop()
+        # os.kill(self.motionProcess.pid, signal.SIGKILL)
         self.motionProcess.terminate()
+        self.moveStat = False
         return True
 
     def teachMotionStart(self, joints, moveType):
@@ -402,12 +407,11 @@ class Auboi5Robot:
         * NOTES:
         """
         self.motionRobotJoints = joints
-        if self.motionProcess.is_alive():
-            self.motionProcess.terminate()
         self.motionProcess = multiprocessing.Process(target=self.teachMotion, args=(self.motionQueue,))
         self.motionProcess.daemon = True
         self.motionQueue.empty()
         self.motionProcess.start()
+        self.moveStat = True
         self.motionQueue.put(moveType)
 
     def teachMotion(self, queue):
@@ -419,46 +423,15 @@ class Auboi5Robot:
         * RETURNS:     无
         * NOTES:
         """
-        user_coord = {
-            'coord_type': RobotCoordType.Robot_End_Coordinate,
-            'calibrate_method': 0,
-            'calibrate_points': {
-                "point1": (0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
-                "point2": (0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
-                "point3": (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
-            },
-            'tool_desc': {
-                "pos": (0.0, 0.0, 0.0),
-                "ori": (1.0, 0.0, 0.0, 0.0)
-            }
-        }
         while True:
             msg = queue.get()
             if msg == "MoveL":
                 self.move_line(self.motionRobotJoints)
             elif msg == "MoveJ":
                 self.move_joint(self.motionRobotJoints)
-            elif msg == "rx+":
-                self.move_rotate(user_coord, (1, 0, 0), 0.5)
-            elif msg == "rx-":
-                self.move_rotate(user_coord, (1, 0, 0), -0.5)
-            elif msg == "ry+":
-                self.move_rotate(user_coord, (0, 1, 0), 0.5)
-            elif msg == "ry-":
-                self.move_rotate(user_coord, (0, 1, 0), -0.5)
-            elif msg == "rz+":
-                logger.info("user_coord={0}".format(user_coord))
-                logger.info("move_rotate rz+")
-                ret = self.move_rotate(user_coord, (0, 0, 1), 0.5)
-                logger.info("rz+ ret={0}".format(ret))
-            elif msg == "rz-":
-                logger.info("user_coord={0}".format(user_coord))
-                logger.info("move_rotate rz-")
-                self.move_rotate(user_coord, (0, 0, 1), -0.5)
-                logger.info("rz- ret={0}".format(ret))
 
     def motionProcessIsAlive(self):
-        return self.motionProcess.is_alive()
+        return self.moveStat
     # 2023.04.11 nyz add end
 
     def __del__(self):
@@ -2360,7 +2333,6 @@ class RotateProcess:
     def setRotate(self, direction, angle):
         self.moveStat = True
         self.rotateQueue.put(direction + "_" + str(angle))
-        logger.info("setRotate  direction={0}, angle={1}".format(direction, angle))
 
     def setVelc(self, velc):
         self.rotateQueue.put("velc_" + str(velc))

@@ -2379,7 +2379,7 @@ class RotateProcess:
                 "ori": (1.0, 0.0, 0.0, 0.0)
             }
         }
-        libpyauboi5.set_end_max_line_velc(rshd, 0.01)
+        libpyauboi5.set_end_max_angle_velc(rshd, 0.01)
         libpyauboi5.set_end_max_angle_acc(rshd, 0.1)
 
         while True:
@@ -2402,7 +2402,7 @@ class RotateProcess:
                             break
                 elif cmd[0] == "velc":
                     v = 0.1 if (float(cmd[1]) * 0.1) > 0.1 else (float(cmd[1]) * 0.1)
-                    libpyauboi5.set_end_max_line_velc(rshd, v)
+                    libpyauboi5.set_end_max_angle_velc(rshd, v)
                     libpyauboi5.set_end_max_angle_acc(rshd, 0.1)
             except:
                 pass

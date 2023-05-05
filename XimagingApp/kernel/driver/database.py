@@ -204,7 +204,7 @@ class Database(object):
     # 2023.02.23 nyz add
     def GetCurrentWaypoint(self):
         """
-            路点转换
+            获取当前位置
 
             :return 当前路点信息
         """

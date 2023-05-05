@@ -81,6 +81,8 @@ urlpatterns = [
     path('robotControl/inverse/', RobotControlInverseView.as_view()),
     # 2023.04.01 nyz add
     path('robotControl/move/', RobotControlMoveView.as_view()),
+    # 2023.04.24 nyz add
+    path('robotControl/shutdown/', RobotControlShutdown.as_view()),
 
     ######################################################################
     # 2023.02.09 sjhunag add
@@ -126,6 +128,10 @@ urlpatterns = [
     # 2023.03.13 nyz add
     path('actionControl/peripheralControl/', PeripheralControl.as_view()),
     path('actionControl/gripControl/', GripControlView.as_view()),
+    path('actionControl/vehicleMove/', VehicleMoveView.as_view()),
+    path('actionControl/vehicleHome/', VehicleHomeView.as_view()),
+    path('actionControl/vehicleStop/', VehicleStopView.as_view()),
+    path('actionControl/vehicleReset/', VehicleResetView.as_view()),
 
     ######################################################################
     # 2023.03.30 nyz add
@@ -133,6 +139,7 @@ urlpatterns = [
     path('command/pick/', CommandPick.as_view()),
     path('command/place/', CommandPlace.as_view()),
     path('command/perform/', CommandPerform.as_view()),
+    path('command/returnToSafe/', CommandReturnToSafe.as_view()),
     path('command/teachArray/', CommandTeachArray.as_view()),
 
     ######################################################################

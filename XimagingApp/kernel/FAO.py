@@ -157,7 +157,7 @@ class FAO(metaclass=FAOSingleton):
         self.__driver.face(target, vel, acc, consumable)
 
     @_checking_equip_status
-    def GripAction(self, action_type, value, grasp, access=False, response=None, equip_status=None):
+    def GripAction(self, action_type, value='', grasp=0, access=False, response=None, equip_status=None):
         return self.__driver.grip_action(action_type, value, grasp, access)
 
     @_checking_equip_status
@@ -188,6 +188,12 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def VehicleReset(self, response=None, equip_status=None):
         self.__driver.vehicle_reset()
+
+    # 2023.04.26 nyz add
+    @_checking_equip_status
+    def VehicleStop(self, response=None, equip_status=None):
+        self.__driver.vehicle_stop()
+    # 2023.04.26 nyz add end
 
     @_checking_equip_status
     def TrySyncAreas(self, response=None, equip_status=None):
@@ -260,6 +266,10 @@ class FAO(metaclass=FAOSingleton):
     def RobotControlStopJointsTuning(self, response=None, equip_status=None):
         return self.__driver.stopJointsTuningAlive()
     # 2023.04.11 nyz add end
+
+    @_checking_equip_status
+    def RobotControlShutdown(self, response=None, equip_status=None):
+        return self.__driver.robot_shutdown()
 
     # endregion
 
@@ -465,7 +475,7 @@ class FAO(metaclass=FAOSingleton):
     ####################################################################################################################
     # region API
     @_checking_equip_status
-    def ScriptGripAction(self, action_type, value, grasp, access=False, response=None, equip_status=None):
+    def ScriptGripAction(self, action_type, value='', grasp=0, access=False, response=None, equip_status=None):
         return self.__driver.grip_action(action_type, value, grasp, access)
 
     @_checking_equip_status

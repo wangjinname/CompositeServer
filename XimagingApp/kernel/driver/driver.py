@@ -2060,6 +2060,30 @@ class RobotDriver(object):
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
+
+    # 2023.04.26 nyz add
+    @_initialized
+    def vehicle_stop(self):
+        """
+            下装停止移动
+
+            :return:
+        """
+        try:
+            if self.base_mode != OFFLINE and self.vehicle_enable:
+                if self.vehicle_model == "SEER":
+                    pass
+                else:
+                    self.vehicle.servo_stop()
+            else:
+                time.sleep(1)
+        except PLCError as err:
+            logger.error(str(err))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
+        
+    # 2023.04.26 nyz add end
+
+
     @_initialized
     def vehicle_reset(self):
         """
@@ -2473,6 +2497,15 @@ class RobotDriver(object):
         return self.robot.inverse_kin(current_wp['joint'], (x + offset_x, y + offset_y, z + offset_z), current_wp['ori'])
 
     # 2023.04.11 nyz add end
+
+    @_initialized
+    def robot_shutdown(self):
+        """
+            机械臂关机
+            :return:
+        """
+        self.robot.robot_shutdown()
+        return True
 
     @_initialized
     def robot_move(self, waypoint, motion, vel, acc):
@@ -3416,6 +3449,22 @@ class RobotDriver(object):
                     interface.steps(int(action_map[value.name]), None, timeout=timeout)
                     interface.wait_stepping(int(action_map["%sDone" % value.name]), timeout=timeout)
                     self.cache.set_rotation(value.name)
+        # 2023.05.04 nyz add
+        elif model == "ModbusTCP-Standard":
+            timeout = self.peripheral_group[peripheral]["timeout"]
+            action_map = self.peripheral_group[peripheral]["map"]
+            if action_type == PeripheralRotaryActionType.Home:
+                interface.home(int(action_map["Home"]))
+                interface.wait_homing(int(action_map["HomeDone"]))
+                self.cache.set_rotation(RotationType.Home.name)
+            else:
+                value = PeripheralRotaryValueType.check(value)
+                if value.name != self.cache.get_rotation().name:
+                    interface.setSteps(int(action_map["RotationSet"]), int(action_map[value.name]))
+                    interface.steps(int(action_map["Rotation"]), None, timeout=timeout)
+                    interface.wait_stepping(int(action_map["RotationDone"]), timeout=timeout)
+                    self.cache.set_rotation(value.name)
+        # 2023.05.04 nyz add end
         else:
             error_message = "Can not recognize rotary model"
             logger.error(error_message)

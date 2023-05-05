@@ -145,23 +145,37 @@ class Listener(threading.Thread):
     COUNT1 = 8
 
     ADDRESS2 = 24576
-    COUNT2 = 8
+    # COUNT2 = 8
+    COUNT2 = 30
 
     PAUSE = 0
     RESET = 1
     EMERGENCY_STOP = 2
-    SERVO_UPPER_LIMIT = 0
-    SERVO_ZERO = 1
+    # SERVO_UPPER_LIMIT = 0
+    SERVO_UPPER_LIMIT = 4
+    # SERVO_ZERO = 1
+    SERVO_ZERO = 3
     SERVO_LOWER_LIMIT = 0
-    WARNING = 2
-    DRIVER_READY = 3
+    # WARNING = 2
+    # DRIVER_READY = 3
+    WARNING = 6
+    DRIVER_READY = 7
+
+    # SERVO_PULSE = 8
+    # SERVO_DIRECTION = 9
+    # DRIVER_ENABLE = 12
+    # DRIVER_ERROR_RESET = 11
+    # REMOTE_START = 14
+    # REMOTE_SHUTDOWN = 15
+    # SAFETY_STOP = 14
+    # SAFETY_RESET = 15
 
     SERVO_PULSE = 8
     SERVO_DIRECTION = 9
-    DRIVER_ENABLE = 12
-    DRIVER_ERROR_RESET = 11
-    REMOTE_START = 14
-    REMOTE_SHUTDOWN = 15
+    DRIVER_ENABLE = 34
+    DRIVER_ERROR_RESET = 35
+    REMOTE_START = 32
+    REMOTE_SHUTDOWN = 33
     SAFETY_STOP = 14
     SAFETY_RESET = 15
 
@@ -243,6 +257,10 @@ class PLC(object):
     SERVO_VELOCITY = 41411
     SERVO_ACCELERATION = 41413
     SERVO_MANUAL_VEL = 41414
+    # 2023.04.26 nyz add
+    SERVO_STOP = 1201
+    ROBOT_POWER_ON_STATUS = 9401
+    # 2023.04.26 nyz add end
 
     NEW_SERVO_POSITION_INDEX = 41418
     NEW_SERVO_POSITION = 41419
@@ -259,8 +277,8 @@ class PLC(object):
     SERVO_CURRENT_POSITION = 47232
 
     LIGHT_CURTAIN_CLEAN = 300
-    REMOTE_POWER_ON = 301
-    REMOTE_POWER_OFF = 302
+    REMOTE_POWER_ON = 9301
+    REMOTE_POWER_OFF = 9302
 
     SERVO_RESET = 24579
 
@@ -341,6 +359,17 @@ class PLC(object):
             if cnt > 3:
                 break
 
+    # 2023.04.26 nyz add
+    @_connected
+    def servo_stop(self):
+        try:
+            self.__master.execute(1, md.WRITE_SINGLE_COIL, self.SERVO_STOP, output_value=1)
+            time.sleep(3)
+            self.__master.execute(1, md.WRITE_SINGLE_COIL, self.SERVO_STOP, output_value=0)
+        except Exception as err:
+            raise PLCError(PLCErrorType.PLCError_INTERACT, 1152, "Execute stop failed with error: " % str(err))
+    # 2023.04.26 nyz add end
+
     @_connected
     def servo_enable(self):
         self.__servo_interact(PLCServoFunction.ENABLE)
@@ -385,8 +414,8 @@ class PLC(object):
                                       output_value=self.write_dint(int(position)))
                 self.__master.execute(1, md.WRITE_MULTIPLE_REGISTERS, self.NEW_SERVO_VELOCITY,
                                       output_value=self.write_dint(int(velocity)))
-                self.__master.execute(1, md.WRITE_MULTIPLE_REGISTERS, self.NEW_SERVO_ACCELERATION,
-                                      output_value=self.write_dint(int(acceleration)))
+                # self.__master.execute(1, md.WRITE_MULTIPLE_REGISTERS, self.NEW_SERVO_ACCELERATION,
+                #                       output_value=self.write_dint(int(acceleration)))
             except Exception as err:
                 raise PLCError(PLCErrorType.PLCError_INTERACT, 1150, "Execute servo set position failed with error: " % str(err))
 
@@ -499,7 +528,8 @@ class PLC(object):
 
     @_connected
     def read_remote_power_on(self):
-        return self.__listener.get_status(Listener.REMOTE_START)
+        return self.__master.execute(1, md.READ_COILS, self.ROBOT_POWER_ON_STATUS, 1)
+        # return self.__listener.get_status(Listener.REMOTE_START)
 
     @_connected
     def read_remote_power_off(self):

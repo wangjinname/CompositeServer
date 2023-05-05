@@ -222,7 +222,10 @@ class Peripheral(object):
             elif self.__model == 'USER-IO':
                 if self.__parent is None:
                     raise Exception("Can not access Robot User IO.")
-            elif self.__model == 'ModbusTCP-Match':
+            # 2023.05.04 nyz update
+            # elif self.__model == 'ModbusTCP-Match':
+            elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
+            # 2023.05.04 nyz update end
                 ip = address["ip"]
                 port = address["port"]
                 timeout = address["timeout"]
@@ -247,7 +250,10 @@ class Peripheral(object):
                     self.__is_comm = False
             elif self.__model == "USER-IO":
                 pass
-            elif self.__model == 'ModbusTCP-Match':
+            # 2023.05.04 nyz update
+            # elif self.__model == 'ModbusTCP-Match':
+            elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
+            # 2023.05.04 nyz update end
                 if self.__mode == ONLINE:
                     if self.__comm:
                         self.__comm.close()
@@ -316,7 +322,10 @@ class Peripheral(object):
                         if not self.__parent.get_robot_board_io(RobotIOType.User_DI, user_i_name):
                             break
                         time.sleep(0.1)
-        elif self.__model == 'ModbusTCP-Match':
+        # 2023.05.04 nyz update
+        # elif self.__model == 'ModbusTCP-Match':
+        elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
+        # 2023.05.04 nyz update end
             self.__comm.execute(1, md.WRITE_SINGLE_COIL, arg, output_value=1)
             time.sleep(0.5)
 
@@ -344,7 +353,10 @@ class Peripheral(object):
                     if not self.__parent.get_robot_board_io(RobotIOType.User_DI, user_i_name):
                         break
                     time.sleep(0.1)
-        elif self.__model == 'ModbusTCP-Match':
+        # 2023.05.04 nyz update
+        # elif self.__model == 'ModbusTCP-Match':
+        elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
+        # 2023.05.04 nyz update end
             start = time.time()
             while self.__is_comm:
                 if time.time() - start > timeout:
@@ -354,6 +366,33 @@ class Peripheral(object):
                     break
                 time.sleep(0.1)
             time.sleep(0.5)
+
+    # 2023.05.04 nyz add
+    def write_dint(self, value, reverse=False):
+        y_bytes = struct.pack('!i', value)
+        # y_hex = bytes.hex(y_bytes)
+        y_hex = ''.join(['%02x' % i for i in y_bytes])
+        n, m = y_hex[:-4], y_hex[-4:]
+        n, m = int(n, 16), int(m, 16)
+        if reverse:
+            v = [n, m]
+        else:
+            v = [m, n]
+        return v
+
+    def setSteps(self, arg, steps):
+        if self.__mode == OFFLINE:
+            time.sleep(1)
+            return ""
+        if self.__model == 'Self-ModbusRTU':
+            return ""
+        elif self.__model == "USER-IO":
+            return ""
+        elif self.__model == 'ModbusTCP-Match':
+            return ""
+        elif self.__model == 'ModbusTCP-Standard':
+            self.__comm.execute(1, md.WRITE_MULTIPLE_REGISTERS, arg, output_value=self.write_dint(steps))
+    # 2023.05.04 nyz add end
 
     def steps(self, arg, steps, block=True, timeout=5):
         if self.__mode == OFFLINE:
@@ -418,7 +457,10 @@ class Peripheral(object):
                         if not self.__parent.get_robot_board_io(RobotIOType.User_DI, user_i_name):
                             break
                         time.sleep(0.1)
-        elif self.__model == 'ModbusTCP-Match':
+        # 2023.05.04 nyz update
+        # elif self.__model == 'ModbusTCP-Match':
+        elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
+        # 2023.05.04 nyz update end
             self.__comm.execute(1, md.WRITE_SINGLE_COIL, arg, output_value=1)
 
     def wait_stepping(self, arg, timeout=5):
@@ -445,7 +487,10 @@ class Peripheral(object):
                     if not self.__parent.get_robot_board_io(RobotIOType.User_DI, user_i_name):
                         break
                     time.sleep(0.1)
-        elif self.__model == 'ModbusTCP-Match':
+        # 2023.05.04 nyz update
+        # elif self.__model == 'ModbusTCP-Match':
+        elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
+        # 2023.05.04 nyz update end
             start = time.time()
             while self.__is_comm:
                 if time.time() - start > timeout:
@@ -497,7 +542,10 @@ class Peripheral(object):
                 return ""
             user_i_name = 'U_DI_' + self.__address["STATUS_I"]["id"][arg]
             return self.__parent.get_robot_board_io(RobotIOType.User_DI, user_i_name)
-        elif self.__model == 'ModbusTCP-Match':
+        # 2023.05.04 nyz update
+        # elif self.__model == 'ModbusTCP-Match':
+        elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
+        # 2023.05.04 nyz update end
             return self.__comm.execute(1, md.READ_COILS, arg, 1)[0]
 
 

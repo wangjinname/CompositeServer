@@ -1047,7 +1047,7 @@ class Database(object):
                         maxWaypointsPoseid = maxWaypointsPoseid + 1
                         sqltxt = "INSERT INTO t_waypoints (PoseId, Area, Pose, Description, Joints, Pos, Ori, Location) " \
                                  "VALUES (%d, '%s', '%s', '', '%s', '%s', '%s', '%s')" % (maxWaypointsPoseid,
-                                 areaData.AreaName, p, safePose[0], safePose[1], safePose[2], safePose[3])
+                                 areaData["areaName"], p, safePose[0], safePose[1], safePose[2], safePose[3])
                         sqlTxtList.append(sqltxt)
                 # endregion
             # endregion

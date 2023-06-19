@@ -6,6 +6,7 @@ import math
 import threading
 
 from .robot.aubo.controller import *
+from .robot.jaka.controller import *
 from .vehicle.plc.controller import *
 from .vehicle.SEER.netprotocol import *
 
@@ -87,7 +88,10 @@ class RobotDriver(object):
 
     @property
     def robot(self):
-        return self.aubo
+        if "Aubo" in self.robot_model:
+            return self.aubo
+        elif "Jaka" in self.robot_model:
+            return self.jaka
 
     @property
     def grip(self):
@@ -169,6 +173,25 @@ class RobotDriver(object):
         # 2023.04.11 nyz add
         self.work_radius = float(self.config_loader.get_config("ROBOT", "work_radius"))
         # 2023.04.11 nyz add end
+
+        # 机械臂
+        if "Aubo" in self.robot_model:
+            # Aubo机械臂
+            self.aubo = Auboi5Robot()
+            # 连接机器人
+            if Auboi5Robot.initialize() != RobotErrorType.RobotError_SUCC:
+                error_message = "Robot RSHD init failed"
+                logger.error(error_message)
+                raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
+            self.aubo_handle = self.aubo.create_context()
+        elif "Jaka" in self.robot_model:
+            # Jaka
+            self.jaka = JakaRobot()
+            # 连接机器人
+            if self.jaka.initialize(self.robot_ip) != True:
+                error_message = "Robot RSHD init failed"
+                logger.error(error_message)
+                raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
 
         # 摄像头配置
         self.camera_enable = int(self.config_loader.get_config("CAMERA", "enable"))
@@ -3007,29 +3030,29 @@ class RobotDriver(object):
 
         offset_grip = 0.0
         offset = self.cache.get_offset_z()
-        if area not in SpecialArea.names():
-            area_data = self.sql.fetch_one("SELECT * FROM t_areas WHERE AreaName='%s'" % area)
-            if area_data is None:
-                error_message = "Can not find area %s" % area
+        # if area not in SpecialArea.names():
+        area_data = self.sql.fetch_one("SELECT * FROM t_areas WHERE AreaName='%s'" % area)
+        if area_data is None:
+            error_message = "Can not find area %s" % area
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+
+        if consumable is not None:
+            consumable_data = self.sql.fetch_one("SELECT * FROM t_consumable WHERE id='%s'" % consumable)
+            if consumable_data is None:
+                error_message = "Can not find consumable %s" % consumable
                 logger.error(error_message)
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-
-            if consumable is not None:
-                consumable_data = self.sql.fetch_one("SELECT * FROM t_consumable WHERE id='%s'" % consumable)
-                if consumable_data is None:
-                    error_message = "Can not find consumable %s" % consumable
-                    logger.error(error_message)
-                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-                if motion_type == ProcessType.Pick:
-                    offset_bottom = consumable_data["offset_bottom"]
-                    offset_grip = offset_bottom - area_data["OffsetZ"]
-                    offset = offset_bottom
-                else:
-                    offset_bottom = self.cache.get_offset_z()
-                    offset_grip = offset_bottom - area_data["OffsetZ"]
+            if motion_type == ProcessType.Pick:
+                offset_bottom = consumable_data["offset_bottom"]
+                offset_grip = offset_bottom - area_data["OffsetZ"]
+                offset = offset_bottom
             else:
-                if motion_type == ProcessType.Pick:
-                    self.cache.set_offset_z(area_data["OffsetZ"])
+                offset_bottom = self.cache.get_offset_z()
+                offset_grip = offset_bottom - area_data["OffsetZ"]
+        else:
+            if motion_type == ProcessType.Pick:
+                self.cache.set_offset_z(area_data["OffsetZ"])
 
         try:
             position = waypoint_data

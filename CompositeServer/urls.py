@@ -79,10 +79,16 @@ urlpatterns = [
     # 2023.02.24 sjhunag add
     path('robotControl/forward/', RobotControlForwardView.as_view()),
     path('robotControl/inverse/', RobotControlInverseView.as_view()),
-    # 2023.04.01 nyz add
-    path('robotControl/move/', RobotControlMoveView.as_view()),
     # 2023.04.24 nyz add
     path('robotControl/shutdown/', RobotControlShutdown.as_view()),
+    # 2023.06.13 nyz add
+    path('robotControl/separateAdjustPoseLevel/', RobotControlSeparateAdjustPoseLevel.as_view()),
+    path('robotControl/integratedAdjustPoseLevel/', RobotControlIntegratedAdjustPoseLevel.as_view()),
+    path('robotControl/getNowRxRy/', RobotControlGetNowRxRy.as_view()),
+    path('robotControl/setRelativeZero/', RobotControlSetRelativeZero.as_view()),
+    path('robotControl/setAbsoluteZero/', RobotControlSetAbsoluteZero.as_view()),
+    path('robotControl/robotToRxRyZero/', RobotControlToRxRyZero.as_view()),
+
 
     ######################################################################
     # 2023.02.09 sjhunag add

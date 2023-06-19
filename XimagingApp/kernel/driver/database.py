@@ -2,10 +2,11 @@ import copy
 import math
 
 from ..utils.defines import *
-from ..utils.tools import aubo2normal, normal2aubo
+from ..utils.tools import robot2normal, normal2robot
 
 from Utils.unit import *
-
+from Utils.logger import LoggerManager, Sink
+logger = LoggerManager().getLogger('database')
 
 class Database(object):
     def __init__(self, driver):
@@ -179,9 +180,13 @@ class Database(object):
             ori = eval(waypoint['Ori'])
             # 6关节 弧度转角度
             value["joint"] = [math.degrees(joint) for joint in joints]
-            # 4原数转欧拉角 (以矩阵为中介)
-            rotation_matrix = OrientationMethod.quaternion_matrix([ori[1], ori[2], ori[3], ori[0]])
-            euler = OrientationMethod.euler_from_matrix(rotation_matrix)
+            if len(ori) == 3:
+                euler = [math.degrees(deg) for deg in ori]
+            elif len(ori) == 4:
+                # 4原数转欧拉角 (以矩阵为中介)
+                rotation_matrix = OrientationMethod.quaternion_matrix([ori[1], ori[2], ori[3], ori[0]])
+                euler = OrientationMethod.euler_from_matrix(rotation_matrix)
+
             # 位置和欧拉角 打包成pose格式要求
             value["pose"] = [pos[0], pos[1], pos[2], euler]
             value["location"] = waypoint['Location']
@@ -216,9 +221,13 @@ class Database(object):
         ori = position['ori']
         # 6关节 弧度转角度
         value["joint"] = [math.degrees(joint) for joint in joints]
-        # 4原数转欧拉角 (以矩阵为中介)
-        rotation_matrix = OrientationMethod.quaternion_matrix([ori[1], ori[2], ori[3], ori[0]])
-        euler = OrientationMethod.euler_from_matrix(rotation_matrix)
+        euler = []
+        if len(ori) == 3:
+            euler = [math.degrees(degrees) for degrees in ori]
+        elif len(ori) == 4:
+            # 4原数转欧拉角 (以矩阵为中介)
+            rotation_matrix = OrientationMethod.quaternion_matrix([ori[1], ori[2], ori[3], ori[0]])
+            euler = OrientationMethod.euler_from_matrix(rotation_matrix)
         # 位置和欧拉角 打包成pose格式要求
         value["pose"] = [pos[0], pos[1], pos[2], euler]
         value["location"] = position['location']
@@ -616,7 +625,7 @@ class Database(object):
         value = {'joint': "", 'pos': "", 'ori': "", 'location': None}
         location = waypoint['location']
         waypoint.pop("location")
-        waypoint = normal2aubo(waypoint)
+        waypoint = normal2robot(waypoint, self.__driver.robot_model)
         value = copy.deepcopy(waypoint)
         value["location"] = location
 

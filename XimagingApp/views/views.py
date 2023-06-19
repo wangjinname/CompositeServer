@@ -1132,6 +1132,279 @@ class RobotControlShutdown(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+# 2023.06.13 nyz add
+class RobotControlSeparateAdjustPoseLevel(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 分离式调水平. 可能需要多次调整
+
+        ret:
+
+        input:
+          - name: sourceRx
+            desc: 当前水平仪 rx度数
+            type: string
+            required: true
+            location: form
+          - name: sourceRy
+            desc: 当前水平仪 ry度数
+            type: string
+            required: true
+            location: form
+          - name: targetRx
+            desc: 目标水平仪值 rx
+            type: string
+            required: true
+            location: form
+          - name: targetRy
+            desc: 目标水平仪值 ry
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            source_rx = float(post_data.get("sourceRx"))
+            source_ry = float(post_data.get("sourceRy"))
+            target_rx = float(post_data.get("targetRx"))
+            target_ry = float(post_data.get("targetRy"))
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data["success"] = fao.RobotControlAutoAdjustPoseLevel(source_rx, source_ry, target_rx, target_ry)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+class RobotControlIntegratedAdjustPoseLevel(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 一体式调水平. 自动迭代多次调整
+
+        ret:
+
+        input
+          - name: targetRx
+            desc: 目标水平仪值 rx
+            type: string
+            required: true
+            location: form
+          - name: targetRy
+            desc: 目标水平仪值 ry
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            target_rx = float(post_data.get("targetRx"))
+            target_ry = float(post_data.get("targetRy"))
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data["success"] = fao.RobotControlAutoAdjustPoseLevel(target_rx, target_ry)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+class RobotControlGetNowRxRy(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 一体式水平仪. 读取当前 rx ry 数据
+
+        ret:
+
+        input
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data["data"] = fao.RobotControlGetRxRy()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+class RobotControlSetRelativeZero(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 一体式水平仪. 设置相对0位置
+
+        ret:
+
+        input
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data["success"] = fao.RobotControlSetRelativeZero()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+class RobotControlSetAbsoluteZero(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 一体式水平仪. 读取当前 rx ry 数据
+
+        ret:
+
+        input
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data["success"] = fao.RobotControlSetAbsoluteZero()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+class RobotControlToRxRyZero(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 一体式水平仪. 读取当前 rx ry 数据
+
+        ret:
+
+        input
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            # get request data.
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data["success"] = fao.RobotControlToRxRyZero()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+# 2023.06.13 nyz end
+
 # 2023.02.21 sjhunag add
 class RobotControlKeepPoseTuningAliveView(APIView):
     schema = CustomSchema()
@@ -1463,72 +1736,6 @@ class RobotControlInverseView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-# 2023.04.01 nyz add
-class RobotControlMoveView(APIView):
-    schema = CustomSchema()
-
-    def post(self, request, *args, **kwargs):
-        """
-        ---
-        desc: Script API - Move - 控制机械臂运动.
-        ret:
-        err: 404
-        input:
-          - name: waypoint
-            desc: 机械臂位姿参数
-            type: array
-            required: true
-            location: form
-          - name: motion
-            desc: 运动模式
-            type: string
-            required: true
-            location: form
-          - name: vel
-            desc: 运动速度
-            type: number
-            required: true
-            location: form
-          - name: acc
-            desc: 运动加速度
-            type: number
-            required: true
-            location: form
-          - name: token
-            desc: Access token
-            type: string
-            required: true
-            location: form
-        ...
-        """
-
-        response = XimagingRes()
-        data = {}
-        try:
-            post_data = request.data
-            waypoint = post_data.get("waypoint")
-            motion = post_data.get("motion")
-            vel = post_data.get("vel")
-            acc = post_data.get("acc")
-            token = post_data.get("token")
-            access_token = AccessToken()
-            if not access_token.isController(token):
-                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
-                return Response(response.dict)
-
-            # fao = FAO()
-            fao.RobotControlMove(waypoint, motion, vel, acc)
-            response.Success(data=data)
-        except BaseError as err:
-            response.Failure(err.message_code, err.message_text, data)
-        except Exception as err:
-            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
-            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
-        return Response(response.dict)
-
-# endregion
-
 
 ########################################################################################################################
 #                                                 Database                                                             #

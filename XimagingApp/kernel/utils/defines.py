@@ -197,12 +197,14 @@ class PeripheralType(int, BaseEnum):
     Scanner = 1         # 扫码位
     PlateSite = 2       # 普通带定位装置板位
     Slider = 3          # 导轨板位
+    Sensing = 4         # 北微电子水平仪
 
 
 # 外围设备通讯类
 class PeripheralClassType(str, BaseEnum):
     Peripheral = 'Peripheral'
     ScanCode = 'ScanCode'
+    BWSensing = 'BWSensing'
 
 
 # 抓手动作类型枚举

@@ -210,6 +210,10 @@ class FAO(metaclass=FAOSingleton):
     ####################################################################################################################
     # region 机械臂控制
     @_checking_equip_status
+    def SetRobotIO(self, io_type, io_name, io_value):
+        return self.__driver.set_io_status(io_type, io_name, io_value)
+
+    @_checking_equip_status
     def RobotControlInverse(self, waypoint, response=None, equip_status=None):
         return self.__driver.inverse(waypoint)
 
@@ -224,10 +228,6 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def RobotControlSetPoseStepping(self, steps, vel, acc, response=None, equip_status=None):
         return self.__driver.SetPoseStepping(steps, vel, acc)
-
-    @_checking_equip_status
-    def RobotControlMove(self, waypoint, motion, vel, acc, response=None, equip_status=None):
-        return self.__driver.robot_move(waypoint, motion, vel, acc)
 
     # 2023.04.11 nyz add
     @_checking_equip_status
@@ -271,6 +271,29 @@ class FAO(metaclass=FAOSingleton):
     def RobotControlShutdown(self, response=None, equip_status=None):
         return self.__driver.robot_shutdown()
 
+    @_checking_equip_status
+    def RobotControlAdjustPoseLevel(self, source_rx, source_ry, target_rx, target_ry, response=None, equip_status=None):
+        return self.__driver.adjustPoseLevel(source_rx, source_ry, target_rx, target_ry)
+
+    @_checking_equip_status
+    def RobotControlAutoAdjustPoseLevel(self, target_rx, target_ry, response=None, equip_status=None):
+        return self.__driver.autoAdjustPoseLevel(target_rx, target_ry)
+
+    @_checking_equip_status
+    def RobotControlGetRxRy(self):
+        return self.__driver.getRxRy()
+
+    @_checking_equip_status
+    def RobotControlSetRelativeZero(self):
+        return self.__driver.setRelativeZero()
+
+    @_checking_equip_status
+    def RobotControlSetAbsoluteZero(self):
+        return self.__driver.setAbsoluteZero()
+
+    @_checking_equip_status
+    def RobotControlToRxRyZero(self):
+        return self.__driver.toRxRyZero()
     # endregion
 
     ####################################################################################################################

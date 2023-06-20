@@ -15,6 +15,7 @@ from .cache import Cache
 from .database import Database
 
 from ..peripherals.Ximaging.barcode_scanner import ScanCode
+from ..peripherals.Ximaging.bewis_sensing import BWSensing
 from ..peripherals.Ximaging.peripheral import Peripheral
 from ..peripherals.DHRobotics.dh485_api import *
 from ..peripherals.Realsense.realsense_localization import RealsenseLocalization
@@ -24,7 +25,7 @@ from ..utils.defines import *
 from ..utils.configureloader import ConfigureLoader
 from ..utils.mysql import *
 from ..utils.tools import *
-
+from .robot.robotDefine import *
 from Utils.tools import OrientationFilter, GetUUID
 from Utils.error import *
 from Utils.defines import *
@@ -117,16 +118,6 @@ class RobotDriver(object):
         # 数据库
         self.sql = Mysql()
 
-        # 机械臂
-        # Aubo机械臂
-        self.aubo = Auboi5Robot()
-        # 连接机器人
-        if Auboi5Robot.initialize() != RobotErrorType.RobotError_SUCC:
-            error_message = "Robot RSHD init failed"
-            logger.error(error_message)
-            raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
-        self.aubo_handle = self.aubo.create_context()
-
         # 下装移动工具
         # 仙工
         self.seer = SEER()
@@ -188,6 +179,7 @@ class RobotDriver(object):
             # Jaka
             self.jaka = JakaRobot()
             # 连接机器人
+            logger.info("jaka.initialize")
             if self.jaka.initialize(self.robot_ip) != True:
                 error_message = "Robot RSHD init failed"
                 logger.error(error_message)
@@ -459,6 +451,12 @@ class RobotDriver(object):
                 self.robot.set_tool_io_type(RobotToolIoAddr.TOOL_DIGITAL_IO_1, RobotToolDigitalIoDir.IO_OUT)
                 # 初始化全局配置文件
                 self.robot.init_profile()
+            elif "Jaka" in self.robot_model:
+                # 上电
+                tool_dynamics = RobotDefaultParameters.tool_dynamics
+                tool_dynamics["payload"] = self.robot_payload
+                tool_dynamics["position"] = self.robot_COM
+                self.robot.robot_startup(self.robot_collision, tool_dynamics)
             self.is_robot_startup = True
             logger.info("Robot Startup")
 
@@ -552,6 +550,10 @@ class RobotDriver(object):
                     self.peripherals[name] = interface
                 if interface_class == PeripheralClassType.ScanCode.name:
                     interface = ScanCode()
+                    interface.initialize(model, address, enable)
+                    self.peripherals[name] = interface
+                if interface_class == PeripheralClassType.BWSensing.name:
+                    interface = BWSensing()
                     interface.initialize(model, address, enable)
                     self.peripherals[name] = interface
             for peripheral in self.peripheral_group.keys():
@@ -940,7 +942,7 @@ class RobotDriver(object):
             :param percent: 平均分割比
             :return:
         """
-        calc = [0.0, 0.0, 0.0, 0.0]
+        calc = []
         cosa = 0.0
         for i in range(len(source)):
             cosa += source[i] * target[i]
@@ -957,7 +959,7 @@ class RobotDriver(object):
             k0 = math.sin((1.0 - percent) * a) / sina
             k1 = math.sin(percent * a) / sina
         for i in range(len(source)):
-            calc[i] = source[i] * k0 + target[i] * k1
+            calc.append(source[i] * k0 + target[i] * k1)
         return calc
 
     @staticmethod
@@ -2199,7 +2201,7 @@ class RobotDriver(object):
         waypoint["joint"] = eval(waypoint_data["Joints"])
         waypoint["pos"] = eval(waypoint_data["Pos"])
         waypoint["ori"] = eval(waypoint_data["Ori"])
-        return aubo2normal(waypoint)
+        return robot2normal(waypoint)
 
     @_initialized
     def get_current_pose(self, model):
@@ -2210,18 +2212,13 @@ class RobotDriver(object):
             :return:
         """
         model = PoseModelType.check(model)
-        if "Aubo" in self.robot_model:
-            if self.base_mode != OFFLINE:
-                robot_waypoint = self.robot.get_current_waypoint()
-                waypoint = copy.deepcopy(robot_waypoint)
-            else:
-                waypoint = {'joint': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0],
-                            'pos': [0.0, 0.0, 0.0]}
-            return aubo2normal(waypoint)
+        if self.base_mode != OFFLINE:
+            robot_waypoint = self.robot.get_current_waypoint()
+            waypoint = copy.deepcopy(robot_waypoint)
         else:
-            error_message = "Unrecognized robot model"
-            logger.error(error_message)
-            raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+            waypoint = {'joint': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0],
+                        'pos': [0.0, 0.0, 0.0]}
+        return robot2normal(waypoint)
 
     # 2023.04.11 nyz add
     def setPoseTuning(self, directions, vel, acc):
@@ -2238,10 +2235,9 @@ class RobotDriver(object):
                 wpMax = self.getMaxValue(directions)
                 motion_vel_percent = vel / 1000
                 motion_acc_percent = acc / 100
-                robot_joints = wpMax['joint']
                 lvel = self.lvel * motion_vel_percent
                 lacc = self.lacc * motion_acc_percent
-                self.motionStartMoveL(robot_joints, lvel, lacc)
+                self.motionStartMoveL(wpMax['joint'], wpMax['pos'], wpMax['ori'], lvel, lacc)
                 return True
             elif directions in ("rz+", "rz-", "rx+", "rx-", "ry+", "ry-"):
                 Rotate_vel_percent = vel / 100
@@ -2295,15 +2291,15 @@ class RobotDriver(object):
                 if item != 0:
                     wp = self.robot.get_current_waypoint()
                     dir = 0.0
-                    if index >= 1 and index <= 4:
-                        dir = 3.0543
-                    else:
-                        dir = (math.pi - 0.001) * 2
+                    # if index >= 1 and index <= 4:
+                    #     dir = 3.0543
+                    # else:
+                    #     dir = (math.pi - 0.001) * 2
 
                     if item > 0:
-                        dir = dir * 1
+                        dir = math.radians(self.robot_upper[index] - 6.0)
                     else:
-                        dir = dir * -1
+                        dir = math.radians(self.robot_lower[index] + 6.0)
                     wp['joint'][index] = dir
                     motion_vel_percent = vel / 1000
                     motion_acc_percent = acc / 100
@@ -2336,7 +2332,7 @@ class RobotDriver(object):
             waypoint = eval(waypoint)
 
         try:
-            waypoint = normal2aubo(waypoint)
+            waypoint = normal2robot(waypoint, self.robot_model)
             motion_mode = MotionType.check(motion)
             motion_vel_percent = vel / 1000
             motion_acc_percent = acc / 100
@@ -2347,24 +2343,24 @@ class RobotDriver(object):
                     jacc = self.jacc * motion_acc_percent
                     self.motionStartMoveJ(robot_joints, jvel, jacc)
                 elif motion_mode == MotionType.LMove:
-                    waypoint = self.robot.inverse_kin(tuple(waypoint['joint']),
+                    now_wp = self.robot.get_current_waypoint()
+                    waypoint_kin = self.robot.inverse_kin(tuple(now_wp['joint']),
                                                       tuple(waypoint['pos']), tuple(waypoint['ori']))
-                    robot_joints = waypoint['joint']
                     lvel = self.lvel * motion_vel_percent
                     lacc = self.lacc * motion_acc_percent
-                    self.motionStartMoveL(robot_joints, lvel, lacc)
+                    self.motionStartMoveL(waypoint_kin['joint'], waypoint['pos'], waypoint['ori'], lvel, lacc)
             return True
         except RobotError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
-    def motionStartMoveL(self, joints, lvel, lacc):
+    def motionStartMoveL(self, joints, pos, ori, lvel, lacc):
         # 获取机械臂末端最大线加速度(m/s)
         self.robot.set_end_max_line_velc(lvel)
         # 设置机械臂末端最大线加速度(m/s)
         self.robot.set_end_max_line_acc(lacc)
         # 开始示教运动
-        self.robot.teachMotionStart(tuple(joints), "MoveL")
+        self.robot.teachMotionStart("MoveL", tuple(joints), pos, ori)
         # 开始Keep线程
         self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
         self.motionKeepThread.daemon = True
@@ -2372,13 +2368,13 @@ class RobotDriver(object):
         self.motionKeepThread.start()
 
     def motionStartMoveJ(self, joints, jvel, jacc):
-        logger.info("motionStartMoveJ start")
         # 设置关节最大加速度
         self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
         # 设置关节最大加速度
         self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
         # 开始示教运动
-        self.robot.teachMotionStart(tuple(joints), "MoveJ")
+        logger.info("motionStartMoveJ joints = {0}".format(joints))
+        self.robot.teachMotionStart("MoveJ", tuple(joints))
         # 开始Keep线程
         self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
         self.motionKeepThread.daemon = True
@@ -2430,12 +2426,7 @@ class RobotDriver(object):
             :param 无
             :return True
         """
-        if self.robot.rotate.isMove():
-            self.robot.rotate.stop()
-            logger.info("stopMotion rotate.stop")
-        else:
-            self.robot.stopMotion()
-            logger.info("stopMotion stopMotion")
+        self.robot.stopMotion()
         self.motionKeepThread.join(0.1)
 
     def getMaxAngle(self, direction):
@@ -2476,8 +2467,8 @@ class RobotDriver(object):
         offset_y = 0.0
         offset_z = 0.0
         changeflg = -1  # 计算方向转换flg 起始是-1
-        changeV = 0.1   # 步进值 起始是0.1米
-        changeCnt = 0   # 计算方向转换累计次数 每次转换步进值除以10  最大3次转换 1分米/1厘米/1毫米
+        changeV = 0.1  # 步进值 起始是0.1米
+        changeCnt = 0  # 计算方向转换累计次数 每次转换步进值除以10  最大3次转换 1分米/1厘米/1毫米
         addflg = 1
         # 分类
         if direction == "x+":
@@ -2517,7 +2508,8 @@ class RobotDriver(object):
                 changeCnt = changeCnt + 1
                 changeflg = changeflg * -1
                 changeV = changeV * 0.1
-        return self.robot.inverse_kin(current_wp['joint'], (x + offset_x, y + offset_y, z + offset_z), current_wp['ori'])
+        joint = self.robot.inverse_kin(current_wp['joint'], (x + offset_x, y + offset_y, z + offset_z), current_wp['ori'])
+        return {'joint': joint, 'pos': (x + offset_x, y + offset_y, z + offset_z), 'ori': current_wp['ori']}
 
     # 2023.04.11 nyz add end
 
@@ -2545,7 +2537,7 @@ class RobotDriver(object):
             waypoint = eval(waypoint)
 
         try:
-            waypoint = normal2aubo(waypoint)
+            waypoint = normal2robot(waypoint, self.robot_model)
             motion_mode = MotionType.check(motion)
             motion_vel_percent = vel / 100
             motion_acc_percent = acc / 100
@@ -2579,7 +2571,7 @@ class RobotDriver(object):
                     self.robot.set_end_max_line_velc(lvel)
                     # 设置机械臂末端最大线加速度(m/s)
                     self.robot.set_end_max_line_acc(lacc)
-                    self.robot.move_line(tuple(robot_joints))
+                    self.robot.move_line(tuple(robot_joints), tuple(waypoint['pos']), tuple(waypoint['ori']))
             else:
                 time.sleep(1)
         except RobotError as err:
@@ -2600,9 +2592,9 @@ class RobotDriver(object):
             error_message = "key 'joint' not in waypoint"
             logger.error(error_message)
             raise ParamError(XIMAGING_ERROR_PARAMS, error_message)
-        waypoint = normal2aubo(waypoint)
+        waypoint = normal2robot(waypoint, self.robot_model)
         waypoint_forward = self.robot.forward_kin(tuple(waypoint['joint']))
-        return aubo2normal(waypoint_forward)
+        return robot2normal(waypoint_forward)
 
     @_initialized
     def inverse(self, waypoint):
@@ -2618,10 +2610,10 @@ class RobotDriver(object):
             error_message = "key 'pose' not in waypoint"
             logger.error(error_message)
             raise ParamError(XIMAGING_ERROR_PARAMS, error_message)
-        waypoint = normal2aubo(waypoint)
+        waypoint = normal2robot(waypoint, self.robot_model)
         waypoint_inverse = self.robot.inverse_kin(tuple(waypoint["joint"]),
                                                   tuple(waypoint["pos"]), tuple(waypoint["ori"]))
-        return aubo2normal(waypoint_inverse)
+        return robot2normal(waypoint_inverse)
     # endregion
 
     # region 外围设备
@@ -3148,7 +3140,7 @@ class RobotDriver(object):
                         self.robot.set_end_max_line_velc(lvel)
                         # 设置机械臂末端最大线加速度(m/s)
                         self.robot.set_end_max_line_acc(lacc)
-                        self.robot.move_line(tuple(robot_joints))
+                        self.robot.move_line(tuple(robot_joints), tuple(robot_pos), tuple(robot_ori))
                 else:
                     if motion_mode == MotionType.JMoveFirst:
                         jvel = self.jvel * motion_vel_percent
@@ -3169,7 +3161,7 @@ class RobotDriver(object):
                         self.robot.set_end_max_line_velc(lvel)
                         # 设置机械臂末端最大线加速度(m/s)
                         self.robot.set_end_max_line_acc(lacc)
-                        self.robot.move_line(tuple(robot_joints))
+                        self.robot.move_line(tuple(robot_joints), tuple(robot_pos), tuple(robot_ori))
 
                     # vehicle
                     if vehicle and self.vehicle_enable:
@@ -3778,6 +3770,9 @@ class RobotDriver(object):
         except RobotError as err:
             logger.error(repr(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, repr(err))
+
+    def set_io_status(self, io_type, io_name, io_value):
+        self.robot.set_board_io_status(io_type, io_name, io_value)
     # endregion
 
     ####################################################################################################################
@@ -3974,12 +3969,14 @@ class RobotDriver(object):
             event_type = event['type']
             event_code = event['code']
             event_content = event['content']
-            if event_type not in RobotEventType.NoError:
+            logger.info("robot_callback event_type:{0}".format(event_type))
+            if event_type not in self.robot.getEventTypeNoError():
                 # 检查事件，清除30天前事件
                 sql_time = self.sql.fetch_one("SELECT MIN(Timestamp) AS timestamp FROM t_events;")['timestamp']
                 before_time = datetime.datetime.now() - datetime.timedelta(days=30)
-                if before_time > sql_time:
-                    self.sql.commit("DELETE FROM t_events WHERE Timestamp < '%s'" % before_time)
+                if sql_time is not None:
+                    if before_time > sql_time:
+                        self.sql.commit("DELETE FROM t_events WHERE Timestamp < '%s'" % before_time)
                 # 记录事件
                 event_obj = Event(datetime.datetime.now().strftime(TIME_FORMAT), self.robot_model,
                                   ERROR, event_type, event_content)
@@ -4048,35 +4045,30 @@ class RobotDriver(object):
         motion_vel_percent = velocity / 100
         motion_acc_percent = acceleration / 100
         if self.base_mode != OFFLINE:
-            if "Aubo" in self.robot_model:
-                jvel = self.jvel * motion_vel_percent
-                jacc = self.jacc * motion_acc_percent
-                waypoint = self.robot.get_current_waypoint()
-                robot_joints = list(waypoint['joint'])
-                if len(steps) != len(robot_joints):
-                    error_message = "'steps' is not match number of axis"
-                    logger.error(error_message)
-                    raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-                joints = [math.radians(steps[i]) + robot_joints[i] for i in range(0, len(robot_joints))]
-                for i in range(0, len(joints)):
-                    if math.radians(self.robot_lower[i]) > joints[i] \
-                            or math.radians(self.robot_upper[i]) < joints[i]:
-                        error_message = "The %s joint Out of range" % (i + 1)
-                        logger.error(error_message)
-                        raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-                # 设置关节最大加速度
-                self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
-                # 设置关节最大加速度
-                self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-                self.robot.move_joint(tuple(joints), issync=False)
-                while True:
-                    time.sleep(0.2)
-                    if self.robot.get_robot_state() != RobotStatus.Running:
-                        break
-            else:
-                error_message = "Unrecognized robot model"
+            jvel = self.jvel * motion_vel_percent
+            jacc = self.jacc * motion_acc_percent
+            waypoint = self.robot.get_current_waypoint()
+            robot_joints = list(waypoint['joint'])
+            if len(steps) != len(robot_joints):
+                error_message = "'steps' is not match number of axis"
                 logger.error(error_message)
                 raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+            joints = [math.radians(steps[i]) + robot_joints[i] for i in range(0, len(robot_joints))]
+            for i in range(0, len(joints)):
+                if math.radians(self.robot_lower[i]) > joints[i] \
+                        or math.radians(self.robot_upper[i]) < joints[i]:
+                    error_message = "The %s joint Out of range" % (i + 1)
+                    logger.error(error_message)
+                    raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+            # 设置关节最大加速度
+            self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
+            # 设置关节最大加速度
+            self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
+            self.robot.move_joint(tuple(joints), issync=False)
+            while True:
+                time.sleep(0.2)
+                if self.robot.get_robot_state() != RobotStatus.Running:
+                    break
         else:
             pass
 
@@ -4114,46 +4106,90 @@ class RobotDriver(object):
         motion_vel_percent = velocity / 100
         motion_acc_percent = acceleration / 100
         if self.base_mode != OFFLINE:
-            if "Aubo" in self.robot_model:
-                jvel = self.jvel * motion_vel_percent
-                jacc = self.jacc * motion_acc_percent
-                robot_waypoint = self.robot.get_current_waypoint()
-                normal_waypoint = aubo2normal(robot_waypoint)
-                if len(steps) != len(normal_waypoint) and len(steps) > 4:
-                    error_message = "'steps' is not match normal waypoint"
-                    logger.error(error_message)
-                    raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-                if not isinstance(steps[3], list) and len(steps[3]) != 3:
-                    error_message = "'steps' is not match normal waypoint"
-                    logger.error(error_message)
-                    raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-                normal_pose = normal_waypoint['pose']
-                position = [steps[i] + normal_pose[i] for i in range(len(normal_pose[:3]))]
-                orientation = [steps[3][i] + normal_pose[3][i] for i in range(len(normal_pose[3]))]
-                orientation = OrientationFilter(orientation)
-                pose = position
-                pose.append(orientation)
-                waypoint = dict()
-                waypoint['joint'] = normal_waypoint['joint']
-                waypoint['pose'] = pose
-                waypoint = normal2aubo(waypoint)
-                calc_waypoint = self.robot.inverse_kin(tuple(waypoint['joint']),
-                                                       tuple(waypoint['pos']), tuple(waypoint['ori']))
-                for i in range(0, len(calc_waypoint['joint'])):
-                    if math.radians(self.robot_lower[i]) > calc_waypoint['joint'][i] \
-                            or math.radians(self.robot_upper[i]) < calc_waypoint['joint'][i]:
-                        error_message = "The %s joint Out of range" % (i + 1)
-                        logger.error(error_message)
-                        raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-                # 设置关节最大加速度
-                self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
-                # 设置关节最大加速度
-                self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-                self.robot.move_line(tuple(calc_waypoint['joint']))
-            else:
-                error_message = "Unrecognized robot model"
+            jvel = self.jvel * motion_vel_percent
+            jacc = self.jacc * motion_acc_percent
+            robot_waypoint = self.robot.get_current_waypoint()
+            normal_waypoint = robot2normal(robot_waypoint)
+            if len(steps) != len(normal_waypoint) and len(steps) > 4:
+                error_message = "'steps' is not match normal waypoint"
                 logger.error(error_message)
                 raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+            if not isinstance(steps[3], list) and len(steps[3]) != 3:
+                error_message = "'steps' is not match normal waypoint"
+                logger.error(error_message)
+                raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+            normal_pose = normal_waypoint['pose']
+            position = [steps[i] + normal_pose[i] for i in range(len(normal_pose[:3]))]
+            orientation = [steps[3][i] + normal_pose[3][i] for i in range(len(normal_pose[3]))]
+            orientation = OrientationFilter(orientation)
+            pose = position
+            pose.append(orientation)
+            waypoint = dict()
+            waypoint['joint'] = normal_waypoint['joint']
+            waypoint['pose'] = pose
+            waypoint = normal2robot(waypoint, self.robot_model)
+            calc_waypoint = self.robot.inverse_kin(tuple(waypoint['joint']),
+                                                   tuple(waypoint['pos']), tuple(waypoint['ori']))
+            for i in range(0, len(calc_waypoint['joint'])):
+                if math.radians(self.robot_lower[i]) > calc_waypoint['joint'][i] \
+                        or math.radians(self.robot_upper[i]) < calc_waypoint['joint'][i]:
+                    error_message = "The %s joint Out of range" % (i + 1)
+                    logger.error(error_message)
+                    raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+            # 设置关节最大加速度
+            self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
+            # 设置关节最大加速度
+            self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
+            self.robot.move_line(tuple(calc_waypoint['joint'], tuple(waypoint['pos']), tuple(waypoint['ori'])))
         else:
             pass
+
+    # 2023.06.13 nyz add
+    @_initialized
+    def adjustPoseLevel(self, source_rx, source_ry, target_rx, target_ry):
+        jvel = self.jvel * 0.1
+        jacc = self.jacc * 0.1
+        return self.robot.adjustPoseLevel(source_rx, source_ry, target_rx, target_ry, jvel, jacc)
+
+    def findPeripheralByType(self, peripheralType):
+        for peripheral in self.peripheral_group.keys():
+            interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
+            peripheral_type = PeripheralType.check(self.peripheral_group[peripheral]["type"])  # 检查类型
+            if peripheral_type == peripheralType:
+                return interface
+        return None
+
+    @_initialized
+    def autoAdjustPoseLevel(self, target_rx, target_ry):
+        bw_sensing = self.findPeripheralByType(PeripheralType.Sensing)
+        now_rxry = bw_sensing.get_rxry()
+        cnt = 0
+        while (abs(now_rxry["rx"] - target_rx) > 0.04 or abs(now_rxry["ry"] - target_ry) > 0.04) and cnt < 4:
+            self.adjustPoseLevel(now_rxry["rx"], now_rxry["ry"], target_rx, target_ry)
+            now_rxry = bw_sensing.get_rxry()
+            cnt = cnt + 1
+        return True
+
+    @_initialized
+    def getRxRy(self):
+        bw_sensing = self.findPeripheralByType(PeripheralType.Sensing)
+        if bw_sensing == None:
+            raise Exception("Sensing is None.")
+        return bw_sensing.get_rxry()
+
+    @_initialized
+    def setRelativeZero(self):
+        bw_sensing = self.findPeripheralByType(PeripheralType.Sensing)
+        return bw_sensing.set_zero_relative()
+
+    @_initialized
+    def setAbsoluteZero(self):
+        bw_sensing = self.findPeripheralByType(PeripheralType.Sensing)
+        return bw_sensing.set_zero_absolute()
+
+    @_initialized
+    def toRxRyZero(self):
+        return self.robot.toRxRyZero()
+    # 2023.06.13 nyz add end
+
     # endregion

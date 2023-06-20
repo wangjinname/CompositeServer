@@ -1,6 +1,7 @@
 #! /usr/bin/env python
 # coding=utf-8
 import datetime
+import math
 import os
 import signal
 import threading
@@ -9,6 +10,8 @@ import platform
 from math import pi, radians
 import multiprocessing
 from multiprocessing import Queue
+from ..robotDefine import *
+from Utils.unit import OrientationMethod
 
 sysstr = platform.system()
 if sysstr == "Windows":
@@ -20,7 +23,7 @@ from Utils.logger import LoggerManager
 logger = LoggerManager().getLogger('aubo')
 
 
-class RobotEventType:
+class AuboEventType:
     RobotEvent_armCanbusError = 0  # 机械臂CAN总线错误
     RobotEvent_remoteHalt = 1  # 机械臂停止
     RobotEvent_remoteEmergencyStop = 2  # 机械臂远程急停
@@ -135,14 +138,14 @@ class RobotEventType:
         pass
 
 
-class RobotErrorType:
+class AuboErrorType:
     RobotError_SUCC = 0  # 无错误
     RobotError_Base = 2000
     RobotError_RSHD_INIT_FAILED = RobotError_Base + 1  # 库初始化失败
     RobotError_RSHD_UNINIT = RobotError_Base + 2  # 库未初始化
     RobotError_NoLink = RobotError_Base + 3  # 无链接
     RobotError_Move = RobotError_Base + 4  # 机械臂移动错误
-    RobotError_ControlError = RobotError_Base + RobotEventType.RobotEvent_robotControllerError
+    RobotError_ControlError = RobotError_Base + AuboEventType.RobotEvent_robotControllerError
     RobotError_LOGIN_FAILED = RobotError_Base + 5  # 机械臂登录失败
     RobotError_NotLogin = RobotError_Base + 6  # 机械臂未登录
     RobotError_ERROR_ARGS = RobotError_Base + 7  # 参数错误
@@ -150,218 +153,6 @@ class RobotErrorType:
     def __init__(self):
         pass
 
-
-class RobotEvent:
-    def __init__(self, event_type=RobotEventType.RobotEvent_None, event_code=0, event_msg=''):
-        self.event_type = event_type
-        self.event_code = event_code
-        self.event_msg = event_msg
-
-
-# noinspection SpellCheckingInspection
-class RobotError(Exception):
-    def __init__(self, error_type=RobotErrorType.RobotError_SUCC, error_code=0, error_msg=''):
-        self.error_type = error_type
-        self.error_cdoe = error_code
-        self.error_msg = error_msg
-
-    def __str__(self):
-        return "RobotError type{0} code={1} msg={2}".format(self.error_type, self.error_cdoe, self.error_msg)
-
-
-class RobotDefaultParameters:
-    # 缺省的动力学参数
-    tool_dynamics = {"position": (0.0, 0.0, 0.0), "payload": 1.0, "inertia": (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)}
-
-    # 缺省碰撞等级
-    collision_grade = 6
-
-    def __init__(self):
-        pass
-
-    def __str__(self):
-        return "Robot Default parameters, tool_dynamics:{0}, collision_grade:{1}".format(self.tool_dynamics,
-                                                                                         self.collision_grade)
-
-
-class RobotMoveTrackType:
-    # 圆弧
-    ARC_CIR = 2
-    # 轨迹
-    CARTESIAN_MOVEP = 3
-    # 以下四种三阶样条插值曲线都有起始和结束点加速度不连续的情况,不适合与新关节驱动版本
-    # 三次样条插值(过控制点),自动优化轨迹运行时间,目前不支持姿态变化
-    CARTESIAN_CUBICSPLINE = 4
-    # 需要设定三次均匀B样条插值(过控制点)的时间间隔,目前不支持姿态变化
-    CARTESIAN_UBSPLINEINTP = 5
-    # 三阶样条插值曲线
-    JIONT_CUBICSPLINE = 6
-    # 可用于轨迹回放
-    JOINT_UBSPLINEINTP = 7
-
-    def __init__(self):
-        pass
-
-
-class RobotIOType:
-    # 控制柜IO
-    ControlBox_DI = 0
-    ControlBox_DO = 1
-    ControlBox_AI = 2
-    ControlBox_AO = 3
-    # 用户IO
-    User_DI = 4
-    User_DO = 5
-    User_AI = 6
-    User_AO = 7
-
-    def __init__(self):
-        pass
-
-
-class RobotToolIoName:
-    tool_io_0 = "T_DI/O_00"
-    tool_io_1 = "T_DI/O_01"
-    tool_io_2 = "T_DI/O_02"
-    tool_io_3 = "T_DI/O_03"
-
-    tool_ai_0 = "T_AI_00"
-    tool_ai_1 = "T_AI_01"
-
-    def __init__(self):
-        pass
-
-
-class RobotUserIoName:
-    # 控制柜用户ＤＩ
-    user_di_00 = "U_DI_00"
-    user_di_01 = "U_DI_01"
-    user_di_02 = "U_DI_02"
-    user_di_03 = "U_DI_03"
-    user_di_04 = "U_DI_04"
-    user_di_05 = "U_DI_05"
-    user_di_06 = "U_DI_06"
-    user_di_07 = "U_DI_07"
-    user_di_10 = "U_DI_10"
-    user_di_11 = "U_DI_11"
-    user_di_12 = "U_DI_12"
-    user_di_13 = "U_DI_13"
-    user_di_14 = "U_DI_14"
-    user_di_15 = "U_DI_15"
-    user_di_16 = "U_DI_16"
-    user_di_17 = "U_DI_17"
-
-    # 控制柜用户ＤＯ
-    user_do_00 = "U_DO_00"
-    user_do_01 = "U_DO_01"
-    user_do_02 = "U_DO_02"
-    user_do_03 = "U_DO_03"
-    user_do_04 = "U_DO_04"
-    user_do_05 = "U_DO_05"
-    user_do_06 = "U_DO_06"
-    user_do_07 = "U_DO_07"
-    user_do_10 = "U_DO_10"
-    user_do_11 = "U_DO_11"
-    user_do_12 = "U_DO_12"
-    user_do_13 = "U_DO_13"
-    user_do_14 = "U_DO_14"
-    user_do_15 = "U_DO_15"
-    user_do_16 = "U_DO_16"
-    user_do_17 = "U_DO_17"
-
-    # 控制柜模拟量ＩＯ
-    user_ai_00 = "VI0"
-    user_ai_01 = "VI1"
-    user_ai_02 = "VI2"
-    user_ai_03 = "VI3"
-
-    user_ao_00 = "VO0"
-    user_ao_01 = "VO1"
-    user_ao_02 = "VO2"
-    user_ao_03 = "VO3"
-
-    def __init__(self):
-        pass
-
-
-class RobotStatus:
-    # 机械臂当前停止
-    Stopped = 0
-    # 机械臂当前运行
-    Running = 1
-    # 机械臂当前暂停
-    Paused = 2
-    # 机械臂当前恢复
-    Resumed = 3
-
-    def __init__(self):
-        pass
-
-
-class RobotRunningMode:
-    # 机械臂仿真模式
-    RobotModeSimulator = 0
-    # 机械臂真实模式
-    RobotModeReal = 1
-
-    def __init__(self):
-        pass
-
-
-class RobotToolPowerType:
-    OUT_0V = 0
-    OUT_12V = 1
-    OUT_24V = 2
-
-    def __init__(self):
-        pass
-
-
-class RobotToolIoAddr:
-    TOOL_DIGITAL_IO_0 = 0
-    TOOL_DIGITAL_IO_1 = 1
-    TOOL_DIGITAL_IO_2 = 2
-    TOOL_DIGITAL_IO_3 = 3
-
-    def __init__(self):
-        pass
-
-
-class RobotCoordType:
-    # 基座坐标系
-    Robot_Base_Coordinate = 0
-    # 末端坐标系
-    Robot_End_Coordinate = 1
-    # 用户坐标系
-    Robot_World_Coordinate = 2
-
-    def __init__(self):
-        pass
-
-
-class RobotCoordCalMethod:
-    CoordCalMethod_xOy = 0
-    CoordCalMethod_yOz = 1
-    CoordCalMethod_zOx = 2
-    CoordCalMethod_xOxy = 3
-    CoordCalMethod_xOxz = 4
-    CoordCalMethod_yOyx = 5
-    CoordCalMethod_yOyz = 6
-    CoordCalMethod_zOzx = 7
-    CoordCalMethod_zOzy = 8
-
-    def __init__(self):
-        pass
-
-
-class RobotToolDigitalIoDir:
-    # 输入
-    IO_IN = 0
-    # 输出
-    IO_OUT = 1
-
-    def __init__(self):
-        pass
 
 
 class Auboi5Robot:
@@ -390,14 +181,16 @@ class Auboi5Robot:
 
     # 2023.04.11 nyz add
     def stopMotion(self):
-        self.move_pause()
-        self.move_faststop()
-        # os.kill(self.motionProcess.pid, signal.SIGKILL)
-        self.motionProcess.terminate()
-        self.moveStat = False
+        if self.rotate.isMove():
+            self.rotate.stop()
+        else:
+            self.move_pause()
+            self.move_faststop()
+            self.motionProcess.terminate()
+            self.moveStat = False
         return True
 
-    def teachMotionStart(self, joints, moveType):
+    def teachMotionStart(self, moveType, joints, pos=[0, 0, 0], ori=[0, 0, 0]):
         """"
         * FUNCTION:    teachMotionStart
         * DESCRIPTION: 设置示教运动开始
@@ -492,19 +285,19 @@ class Auboi5Robot:
         * NOTES:
         """
         print("error={0}".format(event))
-
         # 2023.04.11 nyz add
         if self.rotate.isMove() == True and event['type'] == 1010:
+            logger.info("robot_event_controller isMove type 1010")
             return
         # 2023.04.11 nyz add end
-        if event['type'] == RobotEventType.RobotEvent_softEmergency \
+        if event['type'] == AuboEventType.RobotEvent_softEmergency \
                 or (event['type'] == 2403 and event['content'] == "Robot teachpendant emergency stop") \
                 or (event['type'] == 2401 and event['content'] == "Robot extern emergency stop"):
             self.is_estop = True
-        if event['type'] == RobotEventType.RobotEvent_exitSoftEmergency:
+        if event['type'] == AuboEventType.RobotEvent_exitSoftEmergency:
             self.is_estop = False
 
-        if event['type'] not in RobotEventType.NoError:
+        if event['type'] not in AuboEventType.NoError:
             self.last_error = RobotError(event['type'], event['code'], event['content'])
         else:
             self.last_event = RobotEvent(event['type'], event['code'], event['content'])
@@ -533,10 +326,10 @@ class Auboi5Robot:
         * RETURNS:     void
         * NOTES:       如果接收到的是异常事件，则函数抛出异常事件
         """
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+        if self.last_error.error_type != AuboErrorType.RobotError_SUCC:
             raise self.last_error
         if self.rshd == -1 or not self.connected:
-            self.raise_error(RobotErrorType.RobotError_NoLink, 0, "no socket link")
+            self.raise_error(AuboErrorType.RobotError_NoLink, 0, "no socket link")
 
     def reset_event(self):
         """"
@@ -546,7 +339,7 @@ class Auboi5Robot:
         * OUTPUTS:     output
         * RETURNS:     void
         """
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+        if self.last_error.error_type != AuboErrorType.RobotError_SUCC:
             self.last_error = RobotError()
 
     @staticmethod
@@ -561,10 +354,10 @@ class Auboi5Robot:
         * NOTES:
         """
         result = libpyauboi5.initialize()
-        if result == RobotErrorType.RobotError_SUCC:
-            return RobotErrorType.RobotError_SUCC
+        if result == AuboErrorType.RobotError_SUCC:
+            return AuboErrorType.RobotError_SUCC
         else:
-            return RobotErrorType.RobotError_RSHD_INIT_FAILED
+            return AuboErrorType.RobotError_RSHD_INIT_FAILED
 
     @staticmethod
     def uninitialize():
@@ -622,16 +415,16 @@ class Auboi5Robot:
                     time.sleep(0.5)
                     self.rotate = RotateProcess(ip, port)
                     self.rotate.ProcessStart()
-                    return RobotErrorType.RobotError_SUCC
+                    return AuboErrorType.RobotError_SUCC
                 else:
                     logger.error("login failed!")
-                    return RobotErrorType.RobotError_LOGIN_FAILED
+                    return AuboErrorType.RobotError_LOGIN_FAILED
             else:
                 logger.info("already connected.")
-                return RobotErrorType.RobotError_SUCC
+                return AuboErrorType.RobotError_SUCC
         else:
             logger.error("RSHD uninitialized!!!")
-            return RobotErrorType.RobotError_RSHD_UNINIT
+            return AuboErrorType.RobotError_RSHD_UNINIT
 
     def disconnect(self):
         """"
@@ -647,10 +440,10 @@ class Auboi5Robot:
             libpyauboi5.logout(self.rshd)
             self.connected = False
             time.sleep(0.5)
-            return RobotErrorType.RobotError_SUCC
+            return AuboErrorType.RobotError_SUCC
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def robot_startup(self, collision=RobotDefaultParameters.collision_grade,
                       tool_dynamics=RobotDefaultParameters.tool_dynamics):
@@ -675,7 +468,7 @@ class Auboi5Robot:
             return result
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def robot_shutdown(self):
         """
@@ -693,16 +486,16 @@ class Auboi5Robot:
             return result
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def enable_robot_event(self):
         self.check_event()
         if self.rshd >= 0 and self.connected:
             self.set_robot_event_callback(self.robot_event_callback)
-            return RobotErrorType.RobotError_SUCC
+            return AuboErrorType.RobotError_SUCC
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def init_profile(self):
         """"
@@ -720,7 +513,7 @@ class Auboi5Robot:
             return libpyauboi5.init_global_move_profile(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def set_joint_maxacc(self, joint_maxacc=(1.0, 1.0, 1.0, 1.0, 1.0, 1.0)):
         """
@@ -737,7 +530,7 @@ class Auboi5Robot:
             return libpyauboi5.set_joint_maxacc(self.rshd, joint_maxacc)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def get_joint_maxacc(self):
         """U_DO_00
@@ -771,7 +564,7 @@ class Auboi5Robot:
             return libpyauboi5.set_joint_maxvelc(self.rshd, joint_maxvelc)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def get_joint_maxvelc(self):
         """
@@ -805,7 +598,7 @@ class Auboi5Robot:
             return libpyauboi5.set_end_max_line_acc(self.rshd, end_maxacc)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def get_end_max_line_acc(self):
         """
@@ -839,7 +632,7 @@ class Auboi5Robot:
             return libpyauboi5.set_end_max_line_velc(self.rshd, end_maxvelc)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def get_end_max_line_velc(self):
         """
@@ -873,7 +666,7 @@ class Auboi5Robot:
             return libpyauboi5.set_end_max_angle_acc(self.rshd, end_maxacc)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def get_end_max_angle_acc(self):
         """
@@ -907,7 +700,7 @@ class Auboi5Robot:
             return libpyauboi5.set_end_max_line_velc(self.rshd, end_maxvelc)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def get_end_max_angle_velc(self):
         """
@@ -951,13 +744,13 @@ class Auboi5Robot:
 
             # 轴动到目标位置
             result = libpyauboi5.move_joint(self.rshd, ik_result["joint"])
-            if result != RobotErrorType.RobotError_SUCC:
-                self.raise_error(RobotErrorType.RobotError_Move, result, "move error")
+            if result != AuboErrorType.RobotError_SUCC:
+                self.raise_error(AuboErrorType.RobotError_Move, result, "move error")
             else:
-                return RobotErrorType.RobotError_SUCC
+                return AuboErrorType.RobotError_SUCC
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def move_joint(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000), issync=True):
         """
@@ -972,15 +765,15 @@ class Auboi5Robot:
         self.check_event()
         if self.rshd >= 0 and self.connected:
             result = libpyauboi5.move_joint(self.rshd, joint_radian, issync)
-            if result != RobotErrorType.RobotError_SUCC:
-                self.raise_error(RobotErrorType.RobotError_Move, result, "move error")
+            if result != AuboErrorType.RobotError_SUCC:
+                self.raise_error(AuboErrorType.RobotError_Move, result, "move error")
             else:
-                return RobotErrorType.RobotError_SUCC
+                return AuboErrorType.RobotError_SUCC
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
-    def move_line(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000)):
+    def move_line(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000), pos=(0, 0, 0), ori=(0, 0, 0, 0)):
         """
         * FUNCTION:    move_line
         * DESCRIPTION: 机械臂保持当前姿态直线运动
@@ -993,13 +786,13 @@ class Auboi5Robot:
         self.check_event()
         if self.rshd >= 0 and self.connected:
             result = libpyauboi5.move_line(self.rshd, joint_radian)
-            if result != RobotErrorType.RobotError_SUCC:
-                self.raise_error(RobotErrorType.RobotError_Move, result, "move error")
+            if result != AuboErrorType.RobotError_SUCC:
+                self.raise_error(AuboErrorType.RobotError_Move, result, "move error")
             else:
-                return RobotErrorType.RobotError_SUCC
+                return AuboErrorType.RobotError_SUCC
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def move_rotate(self, user_coord, rotate_axis, rotate_angle):
         """
@@ -1028,7 +821,7 @@ class Auboi5Robot:
             return libpyauboi5.move_rotate(self.rshd, user_coord, rotate_axis, rotate_angle)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def clear_offline_track(self):
         """
@@ -1045,7 +838,7 @@ class Auboi5Robot:
             return libpyauboi5.clear_offline_track(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def append_offline_track_waypoint(self, waypoints):
         """
@@ -1064,7 +857,7 @@ class Auboi5Robot:
             return libpyauboi5.append_offline_track_waypoint(self.rshd, waypoints)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def append_offline_track_file(self, track_file):
         """
@@ -1081,7 +874,7 @@ class Auboi5Robot:
             return libpyauboi5.append_offline_track_file(self.rshd, track_file)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def startup_offline_track(self):
         """
@@ -1098,7 +891,7 @@ class Auboi5Robot:
             return libpyauboi5.startup_offline_track(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def stop_offline_track(self):
         """
@@ -1115,7 +908,7 @@ class Auboi5Robot:
             return libpyauboi5.stop_offline_track(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def enter_tcp2canbus_mode(self):
         """
@@ -1132,7 +925,7 @@ class Auboi5Robot:
             return libpyauboi5.enter_tcp2canbus_mode(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def leave_tcp2canbus_mode(self):
         """
@@ -1149,7 +942,7 @@ class Auboi5Robot:
             return libpyauboi5.leave_tcp2canbus_mode(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def set_waypoint_to_canbus(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000)):
         """
@@ -1166,7 +959,7 @@ class Auboi5Robot:
             return libpyauboi5.set_waypoint_to_canbus(self.rshd, joint_radian)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def remove_all_waypoint(self):
         """
@@ -1183,7 +976,7 @@ class Auboi5Robot:
             return libpyauboi5.remove_all_waypoint(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def add_waypoint(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000)):
         """
@@ -1200,7 +993,7 @@ class Auboi5Robot:
             return libpyauboi5.add_waypoint(self.rshd, joint_radian)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def set_blend_radius(self, blend_radius=0.01):
         """
@@ -1218,10 +1011,10 @@ class Auboi5Robot:
                 return libpyauboi5.set_blend_radius(self.rshd, blend_radius)
             else:
                 logger.warn("blend radius value range must be 0.01~0.05")
-                return RobotErrorType.RobotError_ERROR_ARGS
+                return AuboErrorType.RobotError_ERROR_ARGS
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def set_circular_loop_times(self, circular_count=1):
         """
@@ -1240,7 +1033,7 @@ class Auboi5Robot:
             return libpyauboi5.set_circular_loop_times(self.rshd, circular_count)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def set_user_coord(self, user_coord):
         """
@@ -1267,7 +1060,7 @@ class Auboi5Robot:
             return libpyauboi5.set_user_coord(self.rshd, user_coord)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def set_base_coord(self):
         """
@@ -1284,7 +1077,7 @@ class Auboi5Robot:
             return libpyauboi5.set_base_coord(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def check_user_coord(self, user_coord):
         """
@@ -1325,7 +1118,7 @@ class Auboi5Robot:
 
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def set_relative_offset_on_user(self, relative_pos, relative_ori, user_coord):
         """
@@ -1354,7 +1147,7 @@ class Auboi5Robot:
             return libpyauboi5.set_relative_offset_on_user(self.rshd, relative_pos, relative_ori, user_coord)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def set_no_arrival_ahead(self):
         """
@@ -1371,12 +1164,12 @@ class Auboi5Robot:
         if self.rshd >= 0 and self.connected:
             result = libpyauboi5.set_no_arrival_ahead(self.rshd)
             if result != 0:
-                self.raise_error(RobotErrorType.RobotError_Move, result, "set no arrival ahead error")
+                self.raise_error(AuboErrorType.RobotError_Move, result, "set no arrival ahead error")
             else:
-                return RobotErrorType.RobotError_SUCC
+                return AuboErrorType.RobotError_SUCC
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def set_arrival_ahead_distance(self, distance=0.0):
         """
@@ -1393,12 +1186,12 @@ class Auboi5Robot:
         if self.rshd >= 0 and self.connected:
             result = libpyauboi5.set_arrival_ahead_distance(self.rshd, distance)
             if result != 0:
-                self.raise_error(RobotErrorType.RobotError_Move, result, "set arrival ahead distance error")
+                self.raise_error(AuboErrorType.RobotError_Move, result, "set arrival ahead distance error")
             else:
-                return RobotErrorType.RobotError_SUCC
+                return AuboErrorType.RobotError_SUCC
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def set_arrival_ahead_time(self, sec=0.0):
         """
@@ -1415,12 +1208,12 @@ class Auboi5Robot:
         if self.rshd >= 0 and self.connected:
             result = libpyauboi5.set_arrival_ahead_time(self.rshd, sec)
             if result != 0:
-                self.raise_error(RobotErrorType.RobotError_Move, result, "set arrival ahead time error")
+                self.raise_error(AuboErrorType.RobotError_Move, result, "set arrival ahead time error")
             else:
-                return RobotErrorType.RobotError_SUCC
+                return AuboErrorType.RobotError_SUCC
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def set_arrival_ahead_blend(self, distance=0.0):
         """
@@ -1437,12 +1230,12 @@ class Auboi5Robot:
         if self.rshd >= 0 and self.connected:
             result = libpyauboi5.set_arrival_ahead_blend(self.rshd, distance)
             if result != 0:
-                self.raise_error(RobotErrorType.RobotError_Move, result, "set arrival ahead blend error")
+                self.raise_error(AuboErrorType.RobotError_Move, result, "set arrival ahead blend error")
             else:
-                return RobotErrorType.RobotError_SUCC
+                return AuboErrorType.RobotError_SUCC
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def move_track(self, track):
         """
@@ -1461,12 +1254,12 @@ class Auboi5Robot:
         if self.rshd >= 0 and self.connected:
             result = libpyauboi5.move_track(self.rshd, track)
             if result != 0:
-                self.raise_error(RobotErrorType.RobotError_Move, result, "move error")
+                self.raise_error(AuboErrorType.RobotError_Move, result, "move error")
             else:
-                return RobotErrorType.RobotError_SUCC
+                return AuboErrorType.RobotError_SUCC
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def forward_kin(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000)):
         """
@@ -1762,7 +1555,7 @@ class Auboi5Robot:
             return libpyauboi5.move_stop(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     # 2023.04.11 nyz add
     def move_faststop(self):
@@ -1780,7 +1573,7 @@ class Auboi5Robot:
             return libpyauboi5.move_faststop(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
     # 2023.04.11 nyz add end
 
     def move_pause(self):
@@ -1798,7 +1591,7 @@ class Auboi5Robot:
             return libpyauboi5.move_pause(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def move_continue(self):
         """
@@ -1815,7 +1608,7 @@ class Auboi5Robot:
             return libpyauboi5.move_continue(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def collision_recover(self):
         """
@@ -1832,7 +1625,7 @@ class Auboi5Robot:
             return libpyauboi5.collision_recover(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def get_robot_state(self):
         """
@@ -1871,7 +1664,7 @@ class Auboi5Robot:
             return libpyauboi5.enter_reduce_mode(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def exit_reduce_mode(self):
         """
@@ -1888,7 +1681,7 @@ class Auboi5Robot:
             return libpyauboi5.exit_reduce_mode(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def project_startup(self):
         """
@@ -1905,7 +1698,7 @@ class Auboi5Robot:
             return libpyauboi5.project_startup(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def project_stop(self):
         """
@@ -1922,7 +1715,7 @@ class Auboi5Robot:
             return libpyauboi5.rs_project_stop(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def set_work_mode(self, mode=0):
         """
@@ -1941,7 +1734,7 @@ class Auboi5Robot:
             return libpyauboi5.set_work_mode(self.rshd, mode)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_LOGIN_FAILED
+            return AuboErrorType.RobotError_LOGIN_FAILED
 
     def get_work_mode(self):
         """
@@ -1980,7 +1773,7 @@ class Auboi5Robot:
             return libpyauboi5.set_collision_class(self.rshd, grade)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_LOGIN_FAILED
+            return AuboErrorType.RobotError_LOGIN_FAILED
 
     def is_have_real_robot(self):
         """
@@ -2135,7 +1928,7 @@ class Auboi5Robot:
             return libpyauboi5.set_board_io_status(self.rshd, io_type, io_name, io_value)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_LOGIN_FAILED
+            return AuboErrorType.RobotError_LOGIN_FAILED
 
     def set_tool_power_type(self, power_type=RobotToolPowerType.OUT_0V):
         """
@@ -2155,7 +1948,7 @@ class Auboi5Robot:
             return libpyauboi5.set_tool_power_type(self.rshd, power_type)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_LOGIN_FAILED
+            return AuboErrorType.RobotError_LOGIN_FAILED
 
     def get_tool_power_type(self):
         """
@@ -2200,7 +1993,7 @@ class Auboi5Robot:
             return libpyauboi5.set_tool_io_type(self.rshd, io_addr, io_type)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_LOGIN_FAILED
+            return AuboErrorType.RobotError_LOGIN_FAILED
 
     def get_tool_power_voltage(self):
         """
@@ -2255,7 +2048,7 @@ class Auboi5Robot:
             return libpyauboi5.set_tool_do_status(self.rshd, io_name, io_status)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_LOGIN_FAILED
+            return AuboErrorType.RobotError_LOGIN_FAILED
 
     def startup_excit_traj_track(self, track_file='', track_type=0, subtype=0):
         """
@@ -2272,7 +2065,7 @@ class Auboi5Robot:
             return libpyauboi5.startup_excit_traj_track(self.rshd, track_file, track_type, subtype)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            return AuboErrorType.RobotError_NotLogin
 
     def get_dynidentify_results(self):
         """
@@ -2305,7 +2098,82 @@ class Auboi5Robot:
             return libpyauboi5.set_robot_event_callback(self.rshd, callback)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_LOGIN_FAILED
+            return AuboErrorType.RobotError_LOGIN_FAILED
+
+
+# 2023.06.13 nyz add
+    def toRxRyZero(self):
+        now_position = libpyauboi5.get_current_waypoint(self.rshd)
+        joints = now_position['joint']
+        pos = now_position['pos']
+        ori = now_position['ori']
+        rotation_matrix = OrientationMethod.quaternion_matrix([ori[1], ori[2], ori[3], ori[0]])
+        euler = OrientationMethod.euler_from_matrix(rotation_matrix)
+        if euler[0] < 45.0 and euler[0] > -45.0:
+            euler[0] = 0.0
+        elif euler[0] > 135.0 and euler[0] <= 180.0:
+            euler[0] = 180.0
+        elif euler[0] < -135.0 and euler[0] >= -180.0:
+            euler[0] = -180.0
+        else:
+            raise Exception("The current angle deviation is too large.")
+        if euler[1] < 45.0 and euler[1] > -45.0:
+            euler[1] = 0.0
+        elif euler[1] > 135.0 and euler[1] <= 180.0:
+            euler[1] = 180.0
+        elif euler[1] < -135.0 and euler[1] >= -180.0:
+            euler[1] = -180.0
+        else:
+            raise Exception("The current angle deviation is too large.")
+        rotation_matrix = OrientationMethod.euler_matrix(euler[0], euler[1], euler[2])
+        qt = OrientationMethod.quaternion_from_matrix(rotation_matrix)
+        ori = [qt[3], qt[0], qt[1], qt[2]]
+        ik_result = libpyauboi5.inverse_kin(self.rshd, joints, pos, ori)
+        # 设置关节最大加速度
+        libpyauboi5.set_joint_maxvelc(self.rshd, (0.1, 0.1, 0.1, 0.1, 0.1, 0.1))
+        # 设置关节最大加速度
+        libpyauboi5.set_joint_maxacc(self.rshd, (0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
+        libpyauboi5.move_joint(self.rshd, tuple(ik_result['joint']), True)
+        return True
+
+    def adjustPoseLevel(self, source_rx, source_ry, target_rx, target_ry, jvel, jacc):
+        dx = target_rx - source_rx
+        dy = target_ry - source_ry
+        position = libpyauboi5.get_current_waypoint(self.rshd)
+        # 返回的路点信息格式
+        value = {'joint': None, 'pose': None, 'location': None}
+        joints = position['joint']
+        pos = position['pos']
+        ori = position['ori']
+        # 6关节 弧度转角度
+        value["joint"] = [math.degrees(joint) for joint in joints]
+        # 4原数转欧拉角 (以矩阵为中介)
+        rotation_matrix = OrientationMethod.quaternion_matrix([ori[1], ori[2], ori[3], ori[0]])
+        euler = OrientationMethod.euler_from_matrix(rotation_matrix)
+        logger.info("now euler ={0}".format(euler))
+        euler[0] = euler[0] - dx      # 电子水平仪安装方向和傲博的末端x坐标方向相反
+        euler[1] = euler[1] + dy
+        if euler[0] > 180.0:
+            euler[0] = euler[0] - 360.0
+        elif euler[0] < -180.0:
+            euler[0] = euler[0] + 360.0
+        logger.info("to euler ={0}".format(euler))
+        rotation_matrix = OrientationMethod.euler_matrix(euler[0], euler[1], euler[2])
+        qt = OrientationMethod.quaternion_from_matrix(rotation_matrix)
+        ori = [qt[3], qt[0], qt[1], qt[2]]
+        ik_result = libpyauboi5.inverse_kin(self.rshd, joints, pos, ori)
+        # 设置关节最大加速度
+        libpyauboi5.set_joint_maxvelc(self.rshd, (0.1, 0.1, 0.1, 0.1, 0.1, 0.1))
+        # 设置关节最大加速度
+        libpyauboi5.set_joint_maxacc(self.rshd, (0.5, 0.5, 0.5, 0.5, 0.5, 0.5))
+        libpyauboi5.move_joint(self.rshd, tuple(ik_result['joint']), True)
+        return True
+
+
+    def getEventTypeNoError(self):
+        return AuboEventType.NoError
+# 2023.06.13 nyz add end
+
 
 # 2023.04.11 nyz add
 class RotateProcess:
@@ -2408,6 +2276,7 @@ class RotateProcess:
                 pass
 
 # 2023.04.11 nyz add end
+
 
 if __name__ == '__main__':
     pass

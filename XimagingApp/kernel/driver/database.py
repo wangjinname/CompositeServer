@@ -680,7 +680,7 @@ class Database(object):
                 actionClose = "Gripper,Position," + str(int(self.__driver.grip_position["HClose"]))
             elif rotation == RotationType.Adapting:
                 actionOpen = "Gripper,Open,"
-                actionClose = "Gripper,Close"
+                actionClose = "Gripper,Close,"
 
             maxWaypointsPoseid = 0
             safePose = []

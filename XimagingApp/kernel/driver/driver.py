@@ -2394,7 +2394,6 @@ class RobotDriver(object):
             if now > self.motionTimestamp:
                 dtime = now - self.motionTimestamp
                 if dtime > 0.5:
-                    logger.info("stop timeout dtime={0} now={1} stamp={2}".format(dtime, now, self.motionTimestamp))
                     if self.robot.rotate.isMove():
                         self.robot.rotate.stop()
                     else:
@@ -2508,8 +2507,8 @@ class RobotDriver(object):
                 changeCnt = changeCnt + 1
                 changeflg = changeflg * -1
                 changeV = changeV * 0.1
-        joint = self.robot.inverse_kin(current_wp['joint'], (x + offset_x, y + offset_y, z + offset_z), current_wp['ori'])
-        return {'joint': joint, 'pos': (x + offset_x, y + offset_y, z + offset_z), 'ori': current_wp['ori']}
+        ik_result = self.robot.inverse_kin(current_wp['joint'], (x + offset_x, y + offset_y, z + offset_z), current_wp['ori'])
+        return {'joint': ik_result["joint"], 'pos': (x + offset_x, y + offset_y, z + offset_z), 'ori': current_wp['ori']}
 
     # 2023.04.11 nyz add end
 
@@ -3035,15 +3034,33 @@ class RobotDriver(object):
                 error_message = "Can not find consumable %s" % consumable
                 logger.error(error_message)
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-            if motion_type == ProcessType.Pick:
+            if motion_type == ProcessType.Pick or motion_type == ProcessType.Work:
                 offset_bottom = consumable_data["offset_bottom"]
-                offset_grip = offset_bottom - area_data["OffsetZ"]
-                offset = offset_bottom
+                if (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] < area_data["UplandZ"]):
+                    offset_grip = (offset_bottom - area_data["OffsetZ"]) + (area_data["TeachPlateInsideZ"] - consumable_data["offset_inside_z"])
+                    offset = offset_bottom
+                elif (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] >= area_data["UplandZ"]):
+                    offset_grip = (offset_bottom - area_data["OffsetZ"]) - (area_data["UplandZ"] - area_data["TeachPlateInsideZ"])
+                    offset = offset_bottom
+                else:
+                    offset_grip = offset_bottom - area_data["OffsetZ"]
+                    offset = offset_bottom
+            elif motion_type == ProcessType.Place:
+                offset_bottom = self.cache.get_offset_z()
+                if (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] < area_data["UplandZ"]):
+                    offset_grip = (offset_bottom - area_data["OffsetZ"]) + (area_data["TeachPlateInsideZ"] - consumable_data["offset_inside_z"])
+                elif (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] >= area_data["UplandZ"]):
+                    offset_grip = (offset_bottom - area_data["OffsetZ"]) - (area_data["UplandZ"] - area_data["TeachPlateInsideZ"])
+                else:
+                    offset_grip = offset_bottom - area_data["OffsetZ"]
             else:
                 offset_bottom = self.cache.get_offset_z()
-                offset_grip = offset_bottom - area_data["OffsetZ"]
+                if (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] < area_data["UplandZ"]):
+                    offset_grip = (offset_bottom - area_data["OffsetZ"]) + (area_data["TeachPlateInsideZ"] - consumable_data["offset_inside_z"])
+                else:
+                    offset_grip = offset_bottom - area_data["OffsetZ"]
         else:
-            if motion_type == ProcessType.Pick:
+            if motion_type == ProcessType.Pick or motion_type == ProcessType.Work:
                 self.cache.set_offset_z(area_data["OffsetZ"])
 
         try:
@@ -3969,7 +3986,6 @@ class RobotDriver(object):
             event_type = event['type']
             event_code = event['code']
             event_content = event['content']
-            logger.info("robot_callback event_type:{0}".format(event_type))
             if event_type not in self.robot.getEventTypeNoError():
                 # 检查事件，清除30天前事件
                 sql_time = self.sql.fetch_one("SELECT MIN(Timestamp) AS timestamp FROM t_events;")['timestamp']

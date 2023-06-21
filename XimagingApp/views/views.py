@@ -1990,8 +1990,13 @@ class DatabaseNewAreaView(APIView):
             type: string
             required: true
             location: form
-          - name: serial
-            desc: 区域序列号
+          - name: uplandZ
+            desc: 板位内台高度
+            type: string
+            required: true
+            location: form
+          - name: teachPlateInsideZ
+            desc: 该区域示教板内底边到底边的高度
             type: string
             required: true
             location: form
@@ -2011,6 +2016,8 @@ class DatabaseNewAreaView(APIView):
             pose = post_data.get("pose")
             rotation = post_data.get("rotation")
             offsetZ = post_data.get("offsetZ")
+            uplandZ = post_data.get("uplandZ")
+            teachPlateInsideZ = post_data.get("teachPlateInsideZ")
             type = post_data.get("type")
             token = post_data.get("token")
             access_token = AccessToken()
@@ -2019,7 +2026,7 @@ class DatabaseNewAreaView(APIView):
                 return Response(response.dict)
 
             # fao = FAO()
-            data["success"] = fao.DatabaseNewArea(nameList, eoat, pose, rotation, offsetZ, type)
+            data["success"] = fao.DatabaseNewArea(nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ, type)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)

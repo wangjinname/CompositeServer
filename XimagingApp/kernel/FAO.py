@@ -395,8 +395,8 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.database.GetLogData(startDate, endDate, level)
 
     # 2023.02.27 nyz add
-    def DatabaseNewArea(self, nameList, eoat, pose, rotation, offsetZ, type, response=None, equip_status=None):
-        return self.__driver.database.CreateNewArea(nameList, eoat, pose, rotation, offsetZ, type)
+    def DatabaseNewArea(self, nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ, type, response=None, equip_status=None):
+        return self.__driver.database.CreateNewArea(nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ, type)
 
     # 2023.03.01 nyz add
     def DatabaseUpdateProcess(self, areaName, processType, processList, response=None, equip_status=None):

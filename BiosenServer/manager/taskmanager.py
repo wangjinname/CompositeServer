@@ -593,11 +593,14 @@ class TaskManager(threading.Thread):
         try:
             if task.loads(msg):
                 # 队列过滤
-                if task.message_id not in self.__records:
-                    self.__records.append(task.message_id)
-                    if len(self.__records) > 100:
-                        self.__records.pop(0)
+                if task.message_id not in self.__records or task.message_id == "T0000":
+                    if task.message_id != "T0000":
+                        self.__records.append(task.message_id)
+                        if len(self.__records) > 100:
+                            self.__records.pop(0)
                     self.__tasks.put(task)
+                else:
+                    logger.warning("加载相同任务并过滤：%s" % msg)
         except Exception as err:
             logger.info("Load task error: " + str(err))
 

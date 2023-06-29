@@ -1,3 +1,5 @@
+import logging
+
 import serial
 import threading
 import random
@@ -116,6 +118,7 @@ class ScanCode(object):
             return ""
 
         if not self.__is_scan:
+            self.__comm.recv(clear=True)
             self.__comm.send("04E40400FF14")
             time.sleep(0.1)
             self.__is_scan = True
@@ -151,8 +154,12 @@ class ScanCode(object):
                     time.sleep(0.1)
                 else:
                     data = self.__comm.recv(clear=True)
+                    if "5c7830345c7864305c7830305c7830305c7866662c" in data:
+                        data = data.replace("5c7830345c7864305c7830305c7830305c7866662c", "")
                     recv = HEXS2STR(data)
                     recv = recv.strip()
+                    # add by NYZ for 翔耀杂交瘤项目
+                    recv = recv[recv.index(0x2c):].strip(0x2c)
                     break
             time.sleep(0.01)
         return recv

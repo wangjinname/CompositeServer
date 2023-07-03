@@ -158,8 +158,6 @@ class ScanCode(object):
                         data = data.replace("5c7830345c7864305c7830305c7830305c7866662c", "")
                     recv = HEXS2STR(data)
                     recv = recv.strip()
-                    # add by NYZ for 翔耀杂交瘤项目
-                    recv = recv[recv.index(0x2c):].strip(0x2c)
                     break
             time.sleep(0.01)
         return recv

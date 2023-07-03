@@ -1029,7 +1029,7 @@ class RobotDriver(object):
         area_data = self.sql.fetch_all("SELECT * FROM t_areas %s" % area_sql)
         if area_data is None:
             return areas
-        for area in areas:
+        for area in area_data:
             areas[area["AreaName"]] = area
         return areas
 

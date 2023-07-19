@@ -3057,6 +3057,130 @@ class VehicleResetView(APIView):
         return Response(response.dict)
 # 2023.04.26 nyz add end
 
+# 2023.07.06 nyz add
+class UncoverView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 开盖
+
+        input:
+          - name: uncoverArea
+            desc: 开盖的位置
+            type: string
+            required: true
+            location: form
+          - name: storeLidArea
+            desc: 存放盖子的位置
+            type: string
+            required: true
+            location: form
+          - name: consumableID
+            desc: 开盖耗材ID
+            type: string
+            required: true
+            location: form
+          - name: wait
+            desc: wait
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            uncoverArea = post_data.get("uncoverArea")
+            storeLidArea = post_data.get("storeLidArea")
+            consumableID = post_data.get("consumableID")
+            wait = post_data.get("wait")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            result = fao.Uncover(uncoverArea, storeLidArea, consumableID, wait=wait)
+            data['result'] = result
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+class CoverView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 开盖
+
+        input:
+          - name: storeLidArea
+            desc: 取盖的位置
+            type: string
+            required: true
+            location: form
+          - name: coverArea
+            desc: 合盖的位置
+            type: string
+            required: true
+            location: form
+          - name: consumableID
+            desc: 开盖耗材ID
+            type: string
+            required: true
+            location: form
+          - name: wait
+            desc: wait
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            storeLidArea = post_data.get("storeLidArea")
+            coverArea = post_data.get("coverArea")
+            consumableID = post_data.get("consumableID")
+            wait = post_data.get("wait")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            result = fao.Cover(storeLidArea, coverArea, consumableID, wait=wait)
+            data['result'] = result
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# 2023.07.06 nyz add end
+
 # 2023.03.14 nyz add
 class GripControlView(APIView):
     schema = CustomSchema()
@@ -3149,6 +3273,11 @@ class CommandTransfer(APIView):
             type: string
             required: true
             location: form
+          - name: covered
+            desc: covered
+            type: string
+            required: true
+            location: form
           - name: token
             desc: Access token
             type: string
@@ -3167,6 +3296,7 @@ class CommandTransfer(APIView):
             vel = post_data.get("vel")
             acc = post_data.get("acc")
             wait = post_data.get("wait")
+            covered = post_data.get("covered")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
@@ -3177,7 +3307,7 @@ class CommandTransfer(APIView):
             if consumable == 0:
                 fao.Transfer(source, target, vel, acc, None, wait)
             else:
-                fao.Transfer(source, target, vel, acc, consumable, wait)
+                fao.Transfer(source, target, vel, acc, consumable, wait, covered)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -3221,6 +3351,11 @@ class CommandPick(APIView):
             type: string
             required: true
             location: form
+          - name: covered
+            desc: covered
+            type: string
+            required: true
+            location: form
           - name: token
             desc: Access token
             type: string
@@ -3238,6 +3373,7 @@ class CommandPick(APIView):
             vel = post_data.get("vel")
             acc = post_data.get("acc")
             wait = post_data.get("wait")
+            covered = post_data.get("covered")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
@@ -3248,7 +3384,7 @@ class CommandPick(APIView):
             if consumable == 0:
                 fao.Pick(target, vel, acc, None, wait)
             else:
-                fao.Pick(target, vel, acc, consumable, wait)
+                fao.Pick(target, vel, acc, consumable, wait, covered)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -3291,6 +3427,11 @@ class CommandPlace(APIView):
             type: string
             required: true
             location: form
+          - name: covered
+            desc: covered
+            type: string
+            required: true
+            location: form
           - name: token
             desc: Access token
             type: string
@@ -3308,6 +3449,7 @@ class CommandPlace(APIView):
             vel = post_data.get("vel")
             acc = post_data.get("acc")
             wait = post_data.get("wait")
+            covered = post_data.get("covered")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
@@ -3318,7 +3460,7 @@ class CommandPlace(APIView):
             if consumable == 0:
                 fao.Place(target, vel, acc, None, wait)
             else:
-                fao.Place(target, vel, acc, consumable, wait)
+                fao.Place(target, vel, acc, consumable, wait, covered)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)

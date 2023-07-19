@@ -469,6 +469,7 @@ class Peripheral(object):
             return ""
 
         if self.__model == 'Self-ModbusRTU':
+            time.sleep(0.1)
             start = time.time()
             while self.__is_comm:
                 if time.time() - start > timeout:
@@ -479,6 +480,7 @@ class Peripheral(object):
                 time.sleep(0.01)
         elif self.__model == "USER-IO":
             if self.__parent is not None:
+                time.sleep(0.1)
                 start = time.time()
                 while self.__is_comm:
                     if time.time() - start > timeout:
@@ -491,6 +493,7 @@ class Peripheral(object):
         # elif self.__model == 'ModbusTCP-Match':
         elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
         # 2023.05.04 nyz update end
+            time.sleep(0.1)
             start = time.time()
             while self.__is_comm:
                 if time.time() - start > timeout:

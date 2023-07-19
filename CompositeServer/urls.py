@@ -147,6 +147,12 @@ urlpatterns = [
     path('command/perform/', CommandPerform.as_view()),
     path('command/returnToSafe/', CommandReturnToSafe.as_view()),
     path('command/teachArray/', CommandTeachArray.as_view()),
+    # 2023.07.06 nyz add
+    # 开盖
+    path('command/uncover/', UncoverView.as_view()),
+    # 关盖
+    path('command/cover/', CoverView.as_view()),
+    # 2023.07.06 nyz end
 
     ######################################################################
     # 2023.02.21 sjhunag add

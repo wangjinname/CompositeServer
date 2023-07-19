@@ -644,7 +644,7 @@ class Database(object):
         return True
 
     # 2023.02.27 nyz add
-    def CreateNewArea(self, nameList, eoat, pose, rotation, offsetZ, areaType):
+    def CreateNewArea(self, nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ, areaType):
         """
             新建区域信息
 
@@ -653,6 +653,8 @@ class Database(object):
             :param pose:pose ['Base','Prepare','On']等
             :param rotation:区域方向
             :param offsetZ:区域纵向便宜量
+            :param uplandZ:板位内台高度
+            :param teachPlateInsideZ:该区域示教板内底边到底边的高度
             :param areaType:区域类型
             :param serial:区域序号
         """
@@ -705,10 +707,10 @@ class Database(object):
                 sqltxt = "DELETE FROM t_areas WHERE AreaName='%s'" % (areaData["areaName"])
                 sqlTxtList.append(sqltxt)
                 sqltxt = "INSERT INTO t_areas (AreaId, Type, Name, RealName, AreaName, Alias, Description, Rotation, " \
-                         "Poses, EOAT, OffsetZ, Modify) VALUES ({}, '{}', '{}', '{}', '{}', '{}', '{}', '{}', '{}', " \
-                         "'{}', {}, {})".format(areaID, aType, areaData["name"], areaData["realName"],
+                         "Poses, EOAT, OffsetZ, uplandZ, teachPlateInsideZ, Modify) VALUES ({}, '{}', '{}', '{}', '{}', '{}', '{}', '{}', '{}', " \
+                         "'{}', {}, {}, {}, {})".format(areaID, aType, areaData["name"], areaData["realName"],
                                                areaData["areaName"], areaData["alias"], areaData["description"],
-                                               rotation.name, str(pose).replace("'", "\\'"), eoat, offsetZ, 0)
+                                               rotation.name, str(pose).replace("'", "\\'"), eoat, offsetZ, uplandZ, teachPlateInsideZ, 0)
                 sqlTxtList.append(sqltxt)
                 # endregion
 

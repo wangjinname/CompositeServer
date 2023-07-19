@@ -163,6 +163,13 @@ class ProcessType(int, BaseEnum):
     Work = 3
     Link = 4
 
+# 2023.07.06 nyz add
+# 开关盖动作类型枚举
+class CoverType(int, BaseEnum):
+    Normal = 0
+    Uncover = 1
+    Cover = 2
+# 2023.07.06 nyz end
 
 # 机械臂运动类型枚举
 class MotionType(int, BaseEnum):

@@ -354,12 +354,12 @@ class RobotDriver(object):
                                     logger.warning(error_message)
                                     raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
                                 else:
+                                    # 加载机器人
+                                    self.load_robot()
                                     # 设置状态回调
                                     self.events.clear()
                                     self.robot.enable_robot_event()
                                     self.robot.robot_register_callback(self.robot_callback)
-                            # 加载机器人
-                            self.load_robot()
                             # 初始化成功
                             self.is_robot_connected = True
                         except RobotError as err:
@@ -435,7 +435,6 @@ class RobotDriver(object):
 
             :return:
         """
-        logger.info("robot_startup: %s" % self.is_robot_startup)
         if not self.is_robot_startup:
             logger.info("Loading Robot")
             if "Aubo" in self.robot_model:
@@ -1220,7 +1219,7 @@ class RobotDriver(object):
                     break
 
     @_initialized
-    def transfer(self, source, target, vel=None, acc=None, consumable=None, wait=0):
+    def transfer(self, source, target, vel=None, acc=None, consumable=None, wait=0, cover_type=CoverType.Normal, covered=0):
         """
             机器人转运
 
@@ -1278,7 +1277,7 @@ class RobotDriver(object):
                     link, link_direction_type = self.__get_link(source)  # 获取当前关联的捷径路线
                     # 有捷径
                     if link is not None:
-                        self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable)
+                        self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable, cover_type=cover_type, covered=covered)
                         next_process_type = ProcessType.Safe
                     # 无捷径
                     else:
@@ -1289,11 +1288,11 @@ class RobotDriver(object):
                                                 vel=vel, acc=acc, consumable=consumable)
                         else:
                             # 当前在安全位，去向source区域
-                            self.__exec_process(source, ProcessType.Pick, vel=vel, acc=acc, consumable=consumable)
+                            self.__exec_process(source, ProcessType.Pick, vel=vel, acc=acc, consumable=consumable, cover_type=cover_type, covered=covered)
                 # 到达初始工作区域
                 if self.cache.get_area() == source:
                     # 执行初始工作区域抓动作流程
-                    self.__exec_process(source, ProcessType.Pick, vel=vel, acc=acc, consumable=consumable)
+                    self.__exec_process(source, ProcessType.Pick, vel=vel, acc=acc, consumable=consumable, cover_type=cover_type, covered=covered)
                     # 判断后续的工作区域是否有捷径
                     if self.__is_link():
                         if origin != rotation and rotation != RotationType.Adapting:
@@ -1305,7 +1304,7 @@ class RobotDriver(object):
                                 to_source = True
                                 # 执行捷径流程
                                 self.__exec_link_process(link, link_direction_type,
-                                                         vel=vel, acc=acc, consumable=consumable)
+                                                         vel=vel, acc=acc, consumable=consumable, cover_type=cover_type, covered=covered)
                                 next_process_type = ProcessType.Work
                         else:
                             # 当前动作到初始工作区域是否有捷径
@@ -1316,7 +1315,7 @@ class RobotDriver(object):
                                 to_source = True
                                 # 执行捷径流程
                                 self.__exec_link_process(link, link_direction_type,
-                                                         vel=vel, acc=acc, consumable=consumable)
+                                                         vel=vel, acc=acc, consumable=consumable, cover_type=cover_type, covered=covered)
                                 next_process_type = ProcessType.Place
                     # 完成初始工作区域动作
                     if self.cache.get_switch():
@@ -1325,12 +1324,12 @@ class RobotDriver(object):
                         if origin != rotation and rotation != RotationType.Adapting:
                             # 转板
                             self.__exec_process(SpecialArea.ROTATION.name, ProcessType.Work,
-                                                vel=vel, acc=acc, consumable=consumable)
+                                                vel=vel, acc=acc, consumable=consumable, cover_type=cover_type, covered=covered)
                         else:
-                            self.__exec_process(target, ProcessType.Place, vel=vel, acc=acc, consumable=consumable)
+                            self.__exec_process(target, ProcessType.Place, vel=vel, acc=acc, consumable=consumable, cover_type=cover_type, covered=covered)
                 # 到达目标工作区域，执行目标工作区域相关流程
                 if self.cache.get_area() == target and to_source:
-                    self.__exec_process(target, ProcessType.Place, vel=vel, acc=acc, consumable=consumable)
+                    self.__exec_process(target, ProcessType.Place, vel=vel, acc=acc, consumable=consumable, cover_type=cover_type, covered=covered)
                     # 非安全位等待
                     if wait:
                         if self.__is_link():
@@ -1343,25 +1342,25 @@ class RobotDriver(object):
                         and source != SpecialArea.ROTATION.name and target != SpecialArea.ROTATION.name:
                     self.__exec_process(SpecialArea.ROTATION.name, ProcessType.Work,
                                         vel=vel, acc=acc, consumable=consumable,
-                                        rotation=rotation)
+                                        rotation=rotation, cover_type=cover_type, covered=covered)
                     # 当前动作到初始工作区域是否有捷径
                     link, link_direction_type = self.__get_link(target)  # 获取当前关联的捷径路线
                     # 有捷径
                     if link is not None:
-                        self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable)
+                        self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable, cover_type=cover_type, covered=covered)
                         next_process_type = ProcessType.Place
                     # 无捷径
                     else:
                         # 完成转板动作
                         if self.cache.get_switch():
                             # 前往目标工作区域
-                            self.__exec_process(target, ProcessType.Place, vel=vel, acc=acc, consumable=consumable)
+                            self.__exec_process(target, ProcessType.Place, vel=vel, acc=acc, consumable=consumable, cover_type=cover_type, covered=covered)
             # 捷径流程
             if self.cache.get_process_type() == ProcessType.Link:
                 # 判断捷径是否规范
                 if link is not None:
                     # 走捷径流程
-                    self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable)
+                    self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable, cover_type=cover_type, covered=covered)
                     # 当走到捷径流程的目标工作区域
                     if link_direction_type == LinkDirectionType.FORWARD:
                         area_to = link["AreaTo"]
@@ -1373,14 +1372,39 @@ class RobotDriver(object):
                         # 回到目标工作区域流程中
                         self.__exec_link_process(link, link_direction_type,
                                                  target_process=next_process_type, end=True,
-                                                 vel=vel, acc=acc, consumable=consumable)
+                                                 vel=vel, acc=acc, consumable=consumable, cover_type=cover_type, covered=covered)
                 else:
                     error_message = "Illegal link"
                     logger.error(error_message)
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
 
+    # 2023.07.06 nyz add
+    def uncover(self, uncoverArea, storeLidArea, consumable, wait=0):
+        """
+            机器人转运
+
+            :param uncoverArea: 开盖位置
+            :param storeLidArea: 存盖位置
+            :param consumableID: 耗材ID
+            :return:
+        """
+        self.transfer(uncoverArea, storeLidArea, None, None, consumable=consumable, wait=wait, cover_type=CoverType.Uncover, covered=0)
+
+    def cover(self, storeLidArea, coverArea, consumable, wait=0):
+        """
+            机器人转运
+
+            :param storeLidArea: 存盖位置
+            :param coverArea: 合盖位置
+            :param consumableID: 耗材ID
+            :return:
+        """
+        self.transfer(storeLidArea, coverArea, None, None, consumable=consumable, wait=wait, cover_type=CoverType.Cover, covered=0)
+
+    # 2023.07.06 nyz end
+
     @_initialized
-    def execute(self, target, process_type, vel=None, acc=None, consumable=None, wait=0):
+    def execute(self, target, process_type, vel=None, acc=None, consumable=None, wait=0, covered=0):
         """
             执行目标工作区域的流程动作
 
@@ -1445,7 +1469,7 @@ class RobotDriver(object):
                         # 有捷径
                         if link is not None:
                             self.__exec_link_process(link, link_direction_type,
-                                                     vel=vel, acc=acc, consumable=consumable)
+                                                     vel=vel, acc=acc, consumable=consumable, covered=covered)
                             next_process_type = target_process_type
                         # 无捷径
                         else:
@@ -1457,10 +1481,10 @@ class RobotDriver(object):
                             else:
                                 # 当前在安全位，去向target区域
                                 self.__exec_process(target, target_process_type,
-                                                    vel=vel, acc=acc, consumable=consumable)
+                                                    vel=vel, acc=acc, consumable=consumable, covered=covered)
                     else:
                         # 抓板目标若为转板位。不需要转板。直接抓取
-                        self.__exec_process(target, target_process_type, vel=vel, acc=acc, consumable=consumable)
+                        self.__exec_process(target, target_process_type, vel=vel, acc=acc, consumable=consumable, covered=covered)
                         # 非安全位等待
                         if wait:
                             if self.__is_link():
@@ -1475,13 +1499,13 @@ class RobotDriver(object):
                         if self.cache.get_area() == SpecialArea.ROTATION.name and rotating:
                             self.__exec_process(SpecialArea.ROTATION.name, ProcessType.Work,
                                                 vel=vel, acc=acc, consumable=consumable,
-                                                rotation=rotation)
+                                                rotation=rotation, covered=covered)
                             # 当前动作到初始工作区域是否有捷径
                             link, link_direction_type = self.__get_link(target)  # 获取当前关联的捷径路线
                             # 有捷径
                             if link is not None:
                                 self.__exec_link_process(link, link_direction_type,
-                                                         vel=vel, acc=acc, consumable=consumable)
+                                                         vel=vel, acc=acc, consumable=consumable, covered=covered)
                                 next_process_type = target_process_type
                                 rotating = False
                             # 无捷径
@@ -1490,7 +1514,7 @@ class RobotDriver(object):
                                 if self.cache.get_switch():
                                     # 前往目标工作区域
                                     self.__exec_process(target, target_process_type,
-                                                        vel=vel, acc=acc, consumable=consumable)
+                                                        vel=vel, acc=acc, consumable=consumable, covered=covered)
                                     rotating = False
                         # 当前区域不在旋转板位区域
                         else:
@@ -1502,7 +1526,7 @@ class RobotDriver(object):
                                 # 有捷径
                                 if link is not None:
                                     self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc,
-                                                             consumable=consumable)
+                                                             consumable=consumable, covered=covered)
                                     next_process_type = ProcessType.Work
                                     rotating = True
                                 # 无捷径
@@ -1511,11 +1535,11 @@ class RobotDriver(object):
                                     if not self.cache.get_switch():
                                         # 从当前工作区域回安全位
                                         self.__exec_process(self.cache.get_area(), ProcessType.Safe,
-                                                            vel=vel, acc=acc, consumable=consumable, action=False)
+                                                            vel=vel, acc=acc, consumable=consumable, action=False, covered=covered)
                                     else:
                                         # 当前在安全位，去向转板位
                                         self.__exec_process(SpecialArea.ROTATION.name, ProcessType.Work,
-                                                            vel=vel, acc=acc, consumable=consumable)
+                                                            vel=vel, acc=acc, consumable=consumable, covered=covered)
                                         rotating = True
                             else:
                                 # 当前动作到转板位区域是否有捷径
@@ -1523,7 +1547,7 @@ class RobotDriver(object):
                                 # 有捷径
                                 if link is not None:
                                     self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc,
-                                                             consumable=consumable)
+                                                             consumable=consumable, covered=covered)
                                     next_process_type = target_process_type
                                 # 无捷径
                                 else:
@@ -1535,7 +1559,7 @@ class RobotDriver(object):
                                     else:
                                         # 当前在安全位，去向转板位
                                         self.__exec_process(target, target_process_type,
-                                                            vel=vel, acc=acc, consumable=consumable)
+                                                            vel=vel, acc=acc, consumable=consumable, covered=covered)
                     # 当前位置在目标区域
                     else:
                         # 当前板位方向与目标区域板位方向不同
@@ -1546,7 +1570,7 @@ class RobotDriver(object):
                             # 有捷径
                             if link is not None:
                                 self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc,
-                                                         consumable=consumable)
+                                                         consumable=consumable, covered=covered)
                                 next_process_type = ProcessType.Work
                                 rotating = True
                             # 无捷径
@@ -1559,12 +1583,12 @@ class RobotDriver(object):
                                 else:
                                     # 当前在安全位，去向转板位
                                     self.__exec_process(SpecialArea.ROTATION.name, ProcessType.Work,
-                                                        vel=vel, acc=acc, consumable=consumable)
+                                                        vel=vel, acc=acc, consumable=consumable, covered=covered)
                                     rotating = True
                         else:
                             # 执行流程
                             result = self.__exec_process(target, target_process_type,
-                                                         vel=vel, acc=acc, consumable=consumable)
+                                                         vel=vel, acc=acc, consumable=consumable, covered=covered)
                             if result is not None:
                                 exec_result = result
                             # 非安全位等待
@@ -1578,7 +1602,7 @@ class RobotDriver(object):
                 # 判断捷径是否规范
                 if link is not None:
                     # 走捷径流程
-                    self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable)
+                    self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable, covered=covered)
                     # 当走到捷径流程的目标工作区域
                     if link_direction_type == LinkDirectionType.FORWARD:
                         area_to = link["AreaTo"]
@@ -1590,7 +1614,7 @@ class RobotDriver(object):
                         # 回到目标工作区域流程中
                         self.__exec_link_process(link, link_direction_type,
                                                  target_process=next_process_type, end=True,
-                                                 vel=vel, acc=acc, consumable=consumable)
+                                                 vel=vel, acc=acc, consumable=consumable, covered=covered)
                 else:
                     error_message = "Illegal link"
                     logger.error(error_message)
@@ -2719,7 +2743,7 @@ class RobotDriver(object):
     ####################################################################################################################
     # region 流程相关
     def __exec_process(self, area, process_type, vel=None, acc=None, consumable=None, rotation=None,
-                       vehicle=True, action=True, force_check=True):
+                       vehicle=True, action=True, force_check=True, cover_type=CoverType.Normal, covered=0):
         """
             流程动作执行
 
@@ -2732,17 +2756,31 @@ class RobotDriver(object):
             :param vehicle: 是否控制下装移动工具
             :param action: 是否执行action
             :param force_check: 是否开启力控检测
+            :param cover_type: 是否开关盖动作
             :return:
         """
         result = None
         process = self.__process(area, process_type)
-        self.__motion(process, process_type, vel=vel, acc=acc, consumable=consumable, vehicle=vehicle)
+        self.__motion(process, process_type, vel=vel, acc=acc, consumable=consumable, vehicle=vehicle, cover_type=cover_type, covered=covered)
         if action:
             try:
-                result = self.__action(process.action, set_value=rotation, grasp=process.grasp)
+                if cover_type == CoverType.Normal:
+                    result = self.__action(process.action, set_value=rotation, grasp=process.grasp)
+                else:
+                    act = self.__get_cover_action(process.action, consumable, process.grasp)
+                    result = self.__action(act, set_value=rotation, grasp=process.grasp)
             except ExecuteError as err:
                 if "Close Gripper error" in err.message_text or "Object Falling" in err.message_text:
                     if force_check:
+                        # update by nyz 2023.07.13
+                        process = self.__process(process.area, ProcessType.Safe)
+                        peripheral, action_type, value = process.action.split(COMMA)
+                        peripheral = peripheral.strip()
+                        action_type = action_type.strip()
+                        value = value.strip()
+                        if peripheral == ActionDeviceType.Gripper.name:
+                            self.__gripper_action(action_type, value, 0, False)
+                        # update by nyz 2023.07.13 end
                         self.face(process.area)
                         raise err
                 else:
@@ -2753,7 +2791,7 @@ class RobotDriver(object):
         return result
 
     def __exec_link_process(self, link, link_direction_type, target_process=ProcessType.Safe, end=False,
-                            vel=None, acc=None, consumable=None, rotation=None, action=True, force_check=True):
+                            vel=None, acc=None, consumable=None, rotation=None, action=True, force_check=True, cover_type=CoverType.Normal, covered=0):
         """
             执行捷径流程
 
@@ -2764,17 +2802,32 @@ class RobotDriver(object):
             :param vel: 速度
             :param acc: 加速度
             :param consumable: 耗材类型
+            :param cover_type: 是否开关盖动作
             :return:
         """
         result = None
         process = self.__link_process(link, link_direction_type, target_process, end)
-        self.__motion(process, process.process_type, vel=vel, acc=acc, consumable=consumable)
+        self.__motion(process, process.process_type, vel=vel, acc=acc, consumable=consumable, cover_type=cover_type, covered=covered)
         if action:
             try:
-                result = self.__action(process.action, set_value=rotation, grasp=process.grasp)
+                if cover_type == CoverType.Normal:
+                    result = self.__action(process.action, set_value=rotation, grasp=process.grasp)
+                else:
+                    act = self.__get_cover_action(process.action, consumable, process.grasp)
+                    result = self.__action(act, set_value=rotation, grasp=process.grasp)
+
             except ExecuteError as err:
                 if "Close Gripper error" in err.message_text or "Object Falling" in err.message_text:
                     if force_check:
+                        # update by nyz 2023.07.13
+                        process = self.__process(process.area, ProcessType.Safe)
+                        peripheral, action_type, value = process.action.split(COMMA)
+                        peripheral = peripheral.strip()
+                        action_type = action_type.strip()
+                        value = value.strip()
+                        if peripheral == ActionDeviceType.Gripper.name:
+                            self.__gripper_action(action_type, value, 0, False)
+                        # update by nyz 2023.07.13 end
                         self.face(process.area)
                         raise err
                 else:
@@ -2783,6 +2836,22 @@ class RobotDriver(object):
         self.cache.set_switch(process.switch)
         self.cache.set_process_id(process.next_process_id)
         return result
+
+    def __get_cover_action(self, process_action, consumable, grasp):
+        if grasp != 1:
+            return process_action
+        if consumable is None:
+            return process_action
+        cur_rotation = RotationType.check(self.cache.get_rotation())    # 获取当前转板位角度
+        index = 0
+        if cur_rotation == RotationType.Forward90 or cur_rotation == RotationType.Forward270:
+            index = 1
+        consumable_data = self.sql.fetch_one("SELECT * FROM t_consumable WHERE id='%s'" % consumable)
+        if consumable_data["cover_squeexe"] != "":
+            return "Gripper,Position," + consumable_data["cover_squeexe"].split(COMMA)[index]
+        else:
+            return process_action
+
 
     def __to_safe(self, area, vel=None, acc=None, consumable=None):
         """
@@ -2995,7 +3064,7 @@ class RobotDriver(object):
         logger.error(error_message)
         raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
 
-    def __motion(self, process, motion_type, vel, acc, consumable, vehicle=True):
+    def __motion(self, process, motion_type, vel, acc, consumable, vehicle=True, cover_type=CoverType.Normal, covered=0):
         """
             执行流程动作
 
@@ -3005,6 +3074,8 @@ class RobotDriver(object):
             :param acc: 加速度
             :param consumable: 耗材类型
             :param vehicle: 是否控制下装移动工具
+            :param cover_type: 是否开关盖动作
+            :param covered: 是否带着盖子 默认不带盖
             :return:
         """
         process_id = process.process_id
@@ -3012,7 +3083,7 @@ class RobotDriver(object):
         motion = process.motion
         pose = process.pose
         is_offset = process.is_offset
-
+        motion_type = ProcessType.check(motion_type)
         waypoint_data = self.sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (area, pose))
         if waypoint_data is None:
             error_message = "Can not find waypoint %s in %s" % (pose, area)
@@ -3036,23 +3107,49 @@ class RobotDriver(object):
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
             if motion_type == ProcessType.Pick or motion_type == ProcessType.Work:
                 offset_bottom = consumable_data["offset_bottom"]
+                if covered == 1:
+                    offset_bottom = consumable_data["offset_covered"]
+                # 内部凸起的点位，耗材内底边着陆
                 if (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] < area_data["UplandZ"]):
                     offset_grip = (offset_bottom - area_data["OffsetZ"]) + (area_data["TeachPlateInsideZ"] - consumable_data["offset_inside_z"])
                     offset = offset_bottom
+                # 内部凸起的点位，但耗材底边着陆
                 elif (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] >= area_data["UplandZ"]):
                     offset_grip = (offset_bottom - area_data["OffsetZ"]) - (area_data["UplandZ"] - area_data["TeachPlateInsideZ"])
                     offset = offset_bottom
+                # 正常平面点位
                 else:
                     offset_grip = offset_bottom - area_data["OffsetZ"]
                     offset = offset_bottom
+
+                # 开盖、关盖 动作
+                if cover_type == CoverType.Uncover:
+                    uncover_z = consumable_data["offset_uncover_z"]
+                    offset_grip = (uncover_z - offset_bottom) + offset_grip
+                elif cover_type == CoverType.Cover:
+                    lid_bottom = consumable_data["offset_lid_bottom"]
+                    offset_grip = (lid_bottom - offset_bottom) + offset_grip
+                    # offset = (lid_bottom - offset_bottom)
+
             elif motion_type == ProcessType.Place:
                 offset_bottom = self.cache.get_offset_z()
+                # 内部凸起的点位，耗材内底边着陆
                 if (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] < area_data["UplandZ"]):
                     offset_grip = (offset_bottom - area_data["OffsetZ"]) + (area_data["TeachPlateInsideZ"] - consumable_data["offset_inside_z"])
+                # 内部凸起的点位，但耗材底边着陆
                 elif (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] >= area_data["UplandZ"]):
                     offset_grip = (offset_bottom - area_data["OffsetZ"]) - (area_data["UplandZ"] - area_data["TeachPlateInsideZ"])
+                # 正常平面点位
                 else:
                     offset_grip = offset_bottom - area_data["OffsetZ"]
+                # 开盖、关盖 动作
+                if cover_type == CoverType.Uncover:
+                    lid_bottom = consumable_data["offset_lid_bottom"]
+                    offset_grip = (lid_bottom - offset_bottom) + offset_grip
+                elif cover_type == CoverType.Cover:
+                    uncover_z = consumable_data["offset_uncover_z"]
+                    offset_grip = (uncover_z - offset_bottom) + offset_grip
+
             else:
                 offset_bottom = self.cache.get_offset_z()
                 if (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] < area_data["UplandZ"]):
@@ -3343,6 +3440,24 @@ class RobotDriver(object):
                         try:
                             status = self.grip.set_position(int(self.grip_position["VClose"]),
                                                             block=not access, timeout=self.grip_timeout)
+                            if grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
+                                error_message = ""
+                                if status == STATUS_GRIP_NO_CATCH:
+                                    cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
+                                    if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:  # 纵板
+                                        error_message = "Close Gripper error：Grip catch nothing"
+                                    else:
+                                        error_message = "Close Gripper error：The direction of the plate is incorrect. Or Grip catch nothing"
+                                if status == STATUS_GRIP_CATCH:
+                                    position_now = self.grip.get_position_status()
+                                    if position_now - int(self.grip_position["VClose"]) > 200:
+                                        error_message = "Close Gripper error：The direction of the plate is incorrect."
+                                if status == STATUS_GRIP_FALL:
+                                    error_message = "Close Gripper error：The plate Dropped."
+                                if error_message != "":
+                                    logger.error(error_message)
+                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+
                         except Exception as err:
                             # TODO 打开抓手
                             # self.grip.set_position(int(self.grip_position["VOpen"]))
@@ -3351,7 +3466,7 @@ class RobotDriver(object):
                             # raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                             pass
                 self.cache.set_grip(GripStatus.InHand)
-                # 横板
+            # 横板
             elif cur_rotation == RotationType.Forward90 \
                     or cur_rotation == RotationType.Forward270 \
                     or cur_rotation == RotationType.HAdapting:
@@ -3369,6 +3484,23 @@ class RobotDriver(object):
                         try:
                             status = self.grip.set_position(int(self.grip_position["HClose"]),
                                                             block=not access, timeout=self.grip_timeout)
+                            if grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
+                                error_message = ""
+                                if status == STATUS_GRIP_NO_CATCH:
+                                    cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
+                                    if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:  # 纵板
+                                        error_message = "Close Gripper error：Grip catch nothing"
+                                    else:
+                                        error_message = "Close Gripper error：The direction of the plate is incorrect. Or Grip catch nothing"
+                                if status == STATUS_GRIP_CATCH:
+                                    position_now = self.grip.get_position_status()
+                                    if position_now - int(self.grip_position["HClose"]) > 200:
+                                        error_message = "Close Gripper error：The direction of the plate is incorrect."
+                                if status == STATUS_GRIP_FALL:
+                                    error_message = "Close Gripper error：The plate Dropped."
+                                if error_message != "":
+                                    logger.error(error_message)
+                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                         except Exception as err:
                             # TODO 打开抓手
                             # self.grip.set_position(int(self.grip_position["VOpen"]))
@@ -3392,7 +3524,26 @@ class RobotDriver(object):
                         self.cache.set_offset_z(0.0)
                         return
                     try:
-                        self.grip.set_position(int(value), block=not access, timeout=self.grip_timeout)
+                        # update by nyz 2023.07.12
+                        # self.grip.set_position(int(value), block=not access, timeout=self.grip_timeout)
+                        status = self.grip.set_position(int(value), block=not access, timeout=self.grip_timeout)
+                        if grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
+                            error_message = ""
+                            if status == STATUS_GRIP_NO_CATCH:
+                                cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
+                                if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:    # 纵板
+                                    error_message = "Close Gripper error：Grip catch nothing"
+                                else:
+                                    error_message = "Close Gripper error：The direction of the plate is incorrect. Or Grip catch nothing"
+                            if status == STATUS_GRIP_CATCH:
+                                position_now = self.grip.get_position_status()
+                                if position_now - int(value) > 200:
+                                    error_message = "Close Gripper error：The direction of the plate is incorrect."
+                            if status == STATUS_GRIP_FALL:
+                                error_message = "Close Gripper error：The plate Dropped."
+                            if error_message != "":
+                                logger.error(error_message)
+                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                         if grasp:
                             self.cache.set_grip(GripStatus.InHand)
                         else:
@@ -4156,7 +4307,7 @@ class RobotDriver(object):
             self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
             # 设置关节最大加速度
             self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-            self.robot.move_line(tuple(calc_waypoint['joint'], tuple(waypoint['pos']), tuple(waypoint['ori'])))
+            self.robot.move_line(tuple(calc_waypoint['joint']), tuple(waypoint['pos']), tuple(waypoint['ori']))
         else:
             pass
 

@@ -1,4 +1,5 @@
 import json
+import logging
 import time
 
 from .utils.defines import *
@@ -120,20 +121,20 @@ class FAO(metaclass=FAOSingleton):
         self.__driver.home()
 
     @_checking_equip_status
-    def Transfer(self, source, target, vel=None, acc=None, consumable=None, wait=0, response=None, equip_status=None):
-        self.__driver.transfer(source, target, vel, acc, consumable, wait)
+    def Transfer(self, source, target, vel=None, acc=None, consumable=None, wait=0, covered=0, response=None, equip_status=None):
+        self.__driver.transfer(source, target, vel, acc, consumable, wait, cover_type=CoverType.Normal, covered=covered)
 
     @_checking_equip_status
-    def Pick(self, target, vel=None, acc=None, consumable=None, wait=0, response=None, equip_status=None):
-        self.__driver.execute(target, ProcessType.Pick, vel, acc, consumable, wait)
+    def Pick(self, target, vel=None, acc=None, consumable=None, wait=0, covered=0, response=None, equip_status=None):
+        self.__driver.execute(target, ProcessType.Pick, vel, acc, consumable, wait, covered=covered)
 
     @_checking_equip_status
-    def Place(self, target, vel=None, acc=None, consumable=None, wait=0, response=None, equip_status=None):
-        self.__driver.execute(target, ProcessType.Place, vel, acc, consumable, wait)
+    def Place(self, target, vel=None, acc=None, consumable=None, wait=0, covered=0, response=None, equip_status=None):
+        self.__driver.execute(target, ProcessType.Place, vel, acc, consumable, wait, covered=covered)
 
     @_checking_equip_status
-    def Perform(self, target, vel=None, acc=None, consumable=None, wait=0, response=None, equip_status=None):
-        result = self.__driver.execute(target, ProcessType.Work, vel, acc, consumable, wait)
+    def Perform(self, target, vel=None, acc=None, consumable=None, wait=0, covered=0, response=None, equip_status=None):
+        result = self.__driver.execute(target, ProcessType.Work, vel, acc, consumable, wait, covered=covered)
         return {"result": result}
 
     @_checking_equip_status
@@ -194,6 +195,17 @@ class FAO(metaclass=FAOSingleton):
     def VehicleStop(self, response=None, equip_status=None):
         self.__driver.vehicle_stop()
     # 2023.04.26 nyz add end
+
+    # 2023.07.06 nyz add
+    @_checking_equip_status
+    def Uncover(self, uncoverArea, storeLidArea, consumableID, wait=0, response=None, equip_status=None):
+        self.__driver.uncover(uncoverArea, storeLidArea, consumableID, wait=wait)
+
+    @_checking_equip_status
+    def Cover(self, storeLidArea, coverArea, consumableID, wait=0, response=None, equip_status=None):
+        self.__driver.cover(storeLidArea, coverArea, consumableID, wait=wait)
+
+    # 2023.07.06 nyz end
 
     @_checking_equip_status
     def TrySyncAreas(self, response=None, equip_status=None):

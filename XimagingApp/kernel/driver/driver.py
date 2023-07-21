@@ -1381,7 +1381,7 @@ class RobotDriver(object):
     # 2023.07.06 nyz add
     def uncover(self, uncoverArea, storeLidArea, consumable, wait=0):
         """
-            机器人转运
+            机器人开盖
 
             :param uncoverArea: 开盖位置
             :param storeLidArea: 存盖位置
@@ -1392,7 +1392,7 @@ class RobotDriver(object):
 
     def cover(self, storeLidArea, coverArea, consumable, wait=0):
         """
-            机器人转运
+            机器人合盖
 
             :param storeLidArea: 存盖位置
             :param coverArea: 合盖位置

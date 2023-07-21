@@ -38,6 +38,7 @@ def _checking_equip_status(func):
     """
         设备状态变更修饰器
     """
+
     def _wrapped_func(*args, **kwargs):
         _self = args[0]
         if "equip_status" not in kwargs:
@@ -55,6 +56,7 @@ def _checking_equip_status(func):
         except Exception as err:
             raise FAOError(XIMAGING_ERROR_UNKNOWN, "'%s' raise an unexpected error: %s" % (func.__name__, repr(err)),
                            TS_IGNORE_OR_RETRY_OR_ABORT)
+
     return _wrapped_func
 
 
@@ -64,7 +66,7 @@ class FAO(metaclass=FAOSingleton):
     ####################################################################################################################
     block_function = ["initialize", "finalize", "ResetRobot",
                       "Home", "Transfer", "Perform", "Pick", "Place", "Move",
-                      "BarcodeScan", "BarcodeScanEx", "SwitchEOAT",
+                      "BarcodeScan", "BarcodeScanEx", "SwitchEOAT", "Uncover", "Cover", "GetMethods",
                       "ReturnToSafe", "GripAction", "PeripheralAction",
                       "VehicleHome", "VehicleSetPosition", "VehicleReset",
                       "ExecScript", "ExecScriptByName", "StopScript", "SaveScript", "DeleteScript",
@@ -79,9 +81,9 @@ class FAO(metaclass=FAOSingleton):
         self.__equip_status = EQUIP_STATUS_READY
         self.__driver = RobotDriver()
 
-########################################################################################################################
-#                                                  Biosen                                                              #
-########################################################################################################################
+    ########################################################################################################################
+    #                                                  Biosen                                                              #
+    ########################################################################################################################
     def status_recover(self):
         pass
 
@@ -96,6 +98,323 @@ class FAO(metaclass=FAOSingleton):
     @equip_status.setter
     def equip_status(self, status):
         self.__equip_status = status
+
+    # 2023.07.21 nyz add
+    @_checking_equip_status
+    def GetMethods(self):
+        return {"methods": [
+            {
+                "method_name": "initialize",
+                "method_des": "机器人初始化.",
+                "method_parameters": [
+                    {
+                        "homed": 0,
+                        "type": "int",                      # 参数类型:"int/string"
+                        "selected": 1,                      # 0:非必填 1:必填
+                        "description": "是否到全局安全位"
+                    },
+                    {
+                        "forced": 0,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "是否强制初始化"
+                    },
+                ],
+            },
+            {
+                "method_name": "ResetRobot",
+                "method_des": "重置机器人错误",
+                "method_parameters": [
+                    {
+                        "recover": 0,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "是否自动回安全位"
+                    },
+                    {
+                        "clear": 1,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "是否清除当前点位姿态记录"
+                    },
+                ],
+            },
+            {
+                "method_name": "Home",
+                "method_des": "机器人复位，根据SAFE流程使机器人回安全位",
+                "method_parameters": [],
+            },
+            {
+                "method_name": "Transfer",
+                "method_des": "机器人转运",
+                "method_parameters": [
+                    {
+                        "source": "",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "起始抓取板位"
+                    },
+                    {
+                        "target": "",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "目标放置板位"
+                    },
+                    {
+                        "consumable": 1,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "被搬运的耗材类型，影响抓板位置"
+                    },
+                    {
+                        "wait": 0,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 0,  # 0:非必填 1:必填
+                        "description": "是否在捷径点等待 0不等待 1等待 默认0"
+                    },
+                    {
+                        "covered": 0,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 0,  # 0:非必填 1:必填
+                        "description": "是否带盖 0不带该 1带盖 默认0"
+                    }
+                ],
+            },
+            {
+                "method_name": "Perform",
+                "method_des": "执行区域work流程",
+                "method_parameters": [
+                    {
+                        "target": "",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "目标放置板位"
+                    },
+                    {
+                        "consumable": 1,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 0,  # 0:非必填 1:必填
+                        "description": "耗材类型"
+                    },
+                    {
+                        "covered": 0,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 0,  # 0:非必填 1:必填
+                        "description": "是否带盖 0不带该 1带盖 默认0"
+                    }
+                ],
+            },
+            {
+                "method_name": "Pick",
+                "method_des": "执行区域work流程",
+                "method_parameters": [
+                    {
+                        "target": "",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "目标放置板位"
+                    },
+                    {
+                        "consumable": 1,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 0,  # 0:非必填 1:必填
+                        "description": "耗材类型"
+                    },
+                    {
+                        "wait": 0,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 0,  # 0:非必填 1:必填
+                        "description": "是否在捷径点等待 0不等待 1等待 默认0"
+                    },
+                    {
+                        "covered": 0,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 0,  # 0:非必填 1:必填
+                        "description": "是否带盖 0不带该 1带盖 默认0"
+                    }
+                ],
+            },
+            {
+                "method_name": "Place",
+                "method_des": "拿取耗材",
+                "method_parameters": [
+                    {
+                        "target": "",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "目标拿取板位"
+                    },
+                    {
+                        "consumable": 1,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "耗材类型"
+                    },
+                    {
+                        "wait": 0,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 0,  # 0:非必填 1:必填
+                        "description": "是否在捷径点等待 0不等待 1等待 默认0"
+                    },
+                    {
+                        "covered": 0,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 0,  # 0:非必填 1:必填
+                        "description": "是否带盖 0不带该 1带盖 默认0"
+                    }
+                ],
+            },
+            {
+                "method_name": "barcode_scan_ex",
+                "method_des": "抓取板，去指定位置扫码，后放置到目标位置",
+                "method_parameters": [
+                    {
+                        "source": "",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "抓取板的工作区域"
+                    },
+                    {
+                        "target": "",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "放置板的工作区域"
+                    },
+                    {
+                        "scanner": "",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "扫码位置点"
+                    },
+                    {
+                        "barcode": "",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "需要验证的条码"
+                    },
+                    {
+                        "error_target": "",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "扫码不匹配后的工作区域（有实际动作）"
+                    },
+                    {
+                        "consumable": 1,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 0,  # 0:非必填 1:必填
+                        "description": "耗材类型"
+                    }
+                ],
+            },
+            {
+                "method_name": "SwitchEOAT",
+                "method_des": "切换末端工具",
+                "method_parameters": [
+                    {
+                        "name": "",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "工具名称"
+                    }
+                ],
+            },
+            {
+                "method_name": "Uncover",
+                "method_des": "机器人开盖",
+                "method_parameters": [
+                    {
+                        "uncoverArea": "",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "开盖位置"
+                    },
+                    {
+                        "storeLidArea": "",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "存盖位置"
+                    },
+                    {
+                        "consumable": 1,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "耗材ID"
+                    },
+                    {
+                        "wait": 0,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 0,  # 0:非必填 1:必填
+                        "description": "是否在捷径点等待 0不等待 1等待 默认0"
+                    }
+                ],
+            },
+            {
+                "method_name": "Cover",
+                "method_des": "机器人关盖",
+                "method_parameters": [
+                    {
+                        "storeLidArea": "",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "存盖位置"
+                    },
+                    {
+                        "coverArea": "",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "合盖位置"
+                    },
+                    {
+                        "consumable": 1,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "耗材ID"
+                    },
+                    {
+                        "wait": 0,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 0,  # 0:非必填 1:必填
+                        "description": "是否在捷径点等待 0不等待 1等待 默认0"
+                    }
+                ],
+            },
+            {
+                "method_name": "ReturnToSafe",
+                "method_des": "到目标位置安全位",
+                "method_parameters": [
+                    {
+                        "target": "",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "目标位置"
+                    },
+                    {
+                        "consumable": 1,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 0,  # 0:非必填 1:必填
+                        "description": "耗材类型"
+                    }
+                ],
+            },
+            {
+                "method_name": "GripAction",
+                "method_des": "抓手动作控制",
+                "method_parameters": [
+                    {
+                        "action_type": "Open",
+                        "type": "string",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "抓手动作名称, Open/Close/Position"
+                    },
+                    {
+                        "value": 1000,
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 1,  # 0:非必填 1:必填
+                        "description": "抓手动作参数, 如果action_type为Open/Close时，该值无效"
+                    }
+                ],
+            }
+        ]}
 
     @_checking_equip_status
     def initialize(self, homed=0, forced=0, response=None, equip_status=None):
@@ -121,7 +440,8 @@ class FAO(metaclass=FAOSingleton):
         self.__driver.home()
 
     @_checking_equip_status
-    def Transfer(self, source, target, vel=None, acc=None, consumable=None, wait=0, covered=0, response=None, equip_status=None):
+    def Transfer(self, source, target, vel=None, acc=None, consumable=None, wait=0, covered=0, response=None,
+                 equip_status=None):
         self.__driver.transfer(source, target, vel, acc, consumable, wait, cover_type=CoverType.Normal, covered=covered)
 
     @_checking_equip_status
@@ -194,6 +514,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def VehicleStop(self, response=None, equip_status=None):
         self.__driver.vehicle_stop()
+
     # 2023.04.26 nyz add end
 
     # 2023.07.06 nyz add
@@ -277,6 +598,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def RobotControlStopJointsTuning(self, response=None, equip_status=None):
         return self.__driver.stopJointsTuningAlive()
+
     # 2023.04.11 nyz add end
 
     @_checking_equip_status
@@ -306,6 +628,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def RobotControlToRxRyZero(self):
         return self.__driver.toRxRyZero()
+
     # endregion
 
     ####################################################################################################################
@@ -336,6 +659,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def ConfigurationGetActionDeviceConfiguration(self, response=None, equip_status=None):
         return self.__driver.GetActionDeviceConfiguration()
+
     # endregion
 
     ####################################################################################################################
@@ -354,7 +678,8 @@ class FAO(metaclass=FAOSingleton):
 
     # 2023.02.15 nyz add
     @_checking_equip_status
-    def DatabaseUpdateArea(self, editAreaEOAT, areaForward, areaNameList, areaOffsetZ, response=None,equip_status=None):
+    def DatabaseUpdateArea(self, editAreaEOAT, areaForward, areaNameList, areaOffsetZ, response=None,
+                           equip_status=None):
         return self.__driver.database.UpdateArea(editAreaEOAT, areaForward, areaNameList, areaOffsetZ)
 
     # 2023.02.15 nyz add
@@ -407,8 +732,10 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.database.GetLogData(startDate, endDate, level)
 
     # 2023.02.27 nyz add
-    def DatabaseNewArea(self, nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ, type, response=None, equip_status=None):
-        return self.__driver.database.CreateNewArea(nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ, type)
+    def DatabaseNewArea(self, nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ, type, response=None,
+                        equip_status=None):
+        return self.__driver.database.CreateNewArea(nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ,
+                                                    type)
 
     # 2023.03.01 nyz add
     def DatabaseUpdateProcess(self, areaName, processType, processList, response=None, equip_status=None):
@@ -488,6 +815,7 @@ class FAO(metaclass=FAOSingleton):
     def GetScriptStatus(self, response=None, equip_status=None):
         script_exec = ScriptExec()
         return script_exec.GetStatus()
+
     # endregion
 
     ####################################################################################################################
@@ -501,7 +829,6 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def GripControl(self, actionType, value, response=None, equip_status=None):
         return self.__driver.grip_action(actionType, value)
-
 
     # endregion
 
@@ -576,6 +903,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def ScriptGetConsumable(self, consumable, response=None, equip_status=None):
         return self.__driver.get_consumable(consumable)
+
     # endregion
 
     ####################################################################################################################

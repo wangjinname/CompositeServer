@@ -4016,6 +4016,10 @@ class RobotDriver(object):
             peripheral_configuration = {}
             for peripheral in self.peripheral_group.keys():
                 peripheral_configuration[peripheral] = self.peripheral_group[peripheral]
+                if self.peripheral_interface[peripheral_configuration[peripheral]["interface"]]["enable"] == 1:
+                    peripheral_configuration[peripheral]["enable"] = "1"
+                else:
+                    peripheral_configuration[peripheral]["enable"] = "0"
 
         configuration["base"] = base_configuration
         configuration["robot"] = robot_configuration

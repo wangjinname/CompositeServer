@@ -147,6 +147,11 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
     def isAlive(self):
         return self.__isAlive
 
+    # 2023.07.10 sjhuang add
+    @property
+    def clients(self):
+        return self.__clientmanager.clients()
+
     def run(self):
         """
             服务线程
@@ -393,6 +398,11 @@ class BiosenDebug(threading.Thread, metaclass=BiosenServerSingleton):
     @property
     def isAlive(self):
         return self.__isAlive
+
+    # 2023.07.10 sjhuang add
+    @property
+    def clients(self):
+        return self.__clientmanager.clients(server="debug")
 
     def run(self):
         """

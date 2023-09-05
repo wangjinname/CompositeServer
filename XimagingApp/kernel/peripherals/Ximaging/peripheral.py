@@ -124,14 +124,16 @@ def toFrame(dev_id, code, address, length, param, param_len=0):
         key_frame = INT2HEXS(dev_id) + INT2HEXS(code) + INT2HEXS(address, byte_num=2) + INT2HEXS(length, byte_num=2)
     elif code == WRITE_SINGLE_REGISTER:
         address = address - HOLDING_REGISTERS_ADDRESS
-        key_frame = INT2HEXS(dev_id) + INT2HEXS(code) + INT2HEXS(address, byte_num=2) + INT2HEXS(param, unsigned=False, byte_num=param_len)
+        key_frame = INT2HEXS(dev_id) + INT2HEXS(code) + INT2HEXS(address, byte_num=2) \
+                    + INT2HEXS(param, unsigned=False, byte_num=param_len)
     elif code == WRITE_MULTIPLE_COILS:
         address = address - COILS_ADDRESS
         key_frame = INT2HEXS(dev_id) + INT2HEXS(code) + INT2HEXS(address, byte_num=2) + INT2HEXS(length, byte_num=2)
     elif code == WRITE_MULTIPLE_REGISTERS:
         address = address - HOLDING_REGISTERS_ADDRESS
-        key_frame = INT2HEXS(dev_id) + INT2HEXS(code) + INT2HEXS(address, byte_num=length) + INT2HEXS(length, byte_num=2) \
-                    + INT2HEXS(param_len) + INT2HEXS(param, unsigned=False, byte_num=param_len)
+        key_frame = INT2HEXS(dev_id) + INT2HEXS(code) + INT2HEXS(address, byte_num=length) \
+                    + INT2HEXS(length, byte_num=2) + INT2HEXS(param_len) \
+                    + INT2HEXS(param, unsigned=False, byte_num=param_len)
     else:
         raise Exception("Unsupported function code.")
 
@@ -174,7 +176,6 @@ class Communication(threading.Thread):
 
     def send(self, command):
         if self.__isAlive:
-            print(command)
             self.clear()
             self.__serial.write(bytes.fromhex(command))
 
@@ -237,6 +238,20 @@ class Peripheral(object):
                 self.__address = address
                 self.__mode = mode
                 self.__is_comm = True
+            # 2023.07.10 sjhuang add
+            elif self.__model == 'ModbusTCP-Action':
+                ip = address["ip"]
+                port = address["port"]
+                timeout = address["timeout"]
+                if mode == ONLINE:
+                    if not self.__comm:
+                        self.__comm = mt.TcpMaster(ip, port, timeout_in_sec=timeout)
+                        self.__comm.set_timeout(timeout)
+                        time.sleep(0.5)
+                self.__address = address
+                self.__mode = mode
+                self.__is_comm = True
+            # 2023.07.10 sjhuang add end
             else:
                 raise Exception("Unexception model.")
 
@@ -259,6 +274,14 @@ class Peripheral(object):
                         self.__comm.close()
                         self.__comm = None
                     self.__is_comm = False
+            # 2023.07.10 sjhuang add
+            elif self.__model == 'ModbusTCP-Action':
+                if self.__mode == ONLINE:
+                    if self.__comm:
+                        self.__comm.close()
+                        self.__comm = None
+                    self.__is_comm = False
+            # 2023.07.10 sjhuang add end
             else:
                 raise Exception("Unexception model.")
 
@@ -289,12 +312,10 @@ class Peripheral(object):
                         if data[-4:len(data)].upper() != crc16_modbus(data[:-4], True):
                             self.__comm.send(cmd)
                             length = 0
-                            print("**************************************************************")
                             continue
                         if rtn not in data.upper():
                             raise Exception("Unexception return.")
                         recv = data
-                        print("recv home command:" + recv)
                         break
                 time.sleep(0.01)
 
@@ -328,6 +349,11 @@ class Peripheral(object):
         # 2023.05.04 nyz update end
             self.__comm.execute(1, md.WRITE_SINGLE_COIL, arg, output_value=1)
             time.sleep(0.5)
+        # 2023.07.10 sjhuang add
+        elif self.__model == 'ModbusTCP-Action':
+            self.__comm.execute(1, md.WRITE_MULTIPLE_REGISTERS, arg['Action'], output_value=write_dint(arg['Steps']))
+            time.sleep(0.5)
+        # 2023.07.10 sjhuang add end
 
     def wait_homing(self, arg, timeout=20):
         if self.__mode == OFFLINE:
@@ -366,20 +392,20 @@ class Peripheral(object):
                     break
                 time.sleep(0.1)
             time.sleep(0.5)
+        # 2023.07.10 sjhuang add
+        elif self.__model == 'ModbusTCP-Action':
+            start = time.time()
+            while self.__is_comm:
+                if time.time() - start > timeout:
+                    raise Exception("homing timed out.")
+                value = self.__comm.execute(1, md.READ_COILS, arg, 1)
+                if value[0]:
+                    break
+                time.sleep(0.1)
+            time.sleep(0.5)
+        # 2023.07.10 sjhuang add end
 
     # 2023.05.04 nyz add
-    def write_dint(self, value, reverse=False):
-        y_bytes = struct.pack('!i', value)
-        # y_hex = bytes.hex(y_bytes)
-        y_hex = ''.join(['%02x' % i for i in y_bytes])
-        n, m = y_hex[:-4], y_hex[-4:]
-        n, m = int(n, 16), int(m, 16)
-        if reverse:
-            v = [n, m]
-        else:
-            v = [m, n]
-        return v
-
     def setSteps(self, arg, steps):
         if self.__mode == OFFLINE:
             time.sleep(1)
@@ -424,12 +450,10 @@ class Peripheral(object):
                         if data[-4:len(data)].upper() != crc16_modbus(data[:-4], True):
                             self.__comm.send(cmd)
                             length = 0
-                            print("**************************************************************")
                             continue
                         if rtn not in data.upper():
                             raise Exception("Unexception return.")
                         recv = data
-                        print("recv steps command:" + recv)
                         break
                 time.sleep(0.01)
 
@@ -462,6 +486,11 @@ class Peripheral(object):
         elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
         # 2023.05.04 nyz update end
             self.__comm.execute(1, md.WRITE_SINGLE_COIL, arg, output_value=1)
+        # 2023.07.10 sjhuang add
+        elif self.__model == 'ModbusTCP-Action':
+            self.__comm.execute(1, md.WRITE_MULTIPLE_REGISTERS, arg, output_value=write_dint(steps))
+            time.sleep(0.5)
+        # 2023.07.10 sjhuang add end
 
     def wait_stepping(self, arg, timeout=5):
         if self.__mode == OFFLINE:
@@ -497,12 +526,25 @@ class Peripheral(object):
             start = time.time()
             while self.__is_comm:
                 if time.time() - start > timeout:
-                    raise Exception("homing timed out.")
+                    # 2023.07.10 sjhuang update
+                    raise Exception("stepping timed out.")
                 value = self.__comm.execute(1, md.READ_COILS, arg, 1)
                 if value[0]:
                     break
                 time.sleep(0.1)
             time.sleep(0.5)
+        # 2023.07.10 sjhuang add
+        elif self.__model == 'ModbusTCP-Action':
+            start = time.time()
+            while self.__is_comm:
+                if time.time() - start > timeout:
+                    raise Exception("stepping timed out.")
+                value = self.__comm.execute(1, md.READ_COILS, arg, 1)
+                if value[0]:
+                    break
+                time.sleep(0.1)
+            time.sleep(0.5)
+        # 2023.07.10 sjhuang add end
 
     def get_status(self, arg, timeout=5):
         if self.__mode == OFFLINE:
@@ -531,12 +573,10 @@ class Peripheral(object):
                         if data[-4:len(data)].upper() != crc16_modbus(data[:-4], True):
                             self.__comm.send(cmd)
                             length = 0
-                            print("**************************************************************")
                             continue
                         if rtn not in data.upper():
                             raise Exception("Unexception return.")
                         recv = data
-                        print("recv status command:" + recv)
                         break
                 time.sleep(0.01)
             return recv
@@ -550,6 +590,10 @@ class Peripheral(object):
         elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
         # 2023.05.04 nyz update end
             return self.__comm.execute(1, md.READ_COILS, arg, 1)[0]
+        # 2023.07.10 sjhuang add
+        elif self.__model == 'ModbusTCP-Action':
+            return self.__comm.execute(1, md.READ_COILS, arg, 1)[0]
+        # 2023.07.10 sjhuang add end
 
 
 if __name__ == "__main__":

@@ -212,6 +212,37 @@ def GetUUID(timestamp=True):
         return get_random_number_uuid
 
 
+# IP检查
+def CheckIP(ipAddr):
+    compile_ip = re.compile('^(1\d{2}|2[0-4]\d|25[0-5]|[1-9]\d|[1-9])\.(1\d{2}|2[0-4]\d|25[0-5]|[1-9]\d|\d)\.'
+                            '(1\d{2}|2[0-4]\d|25[0-5]|[1-9]\d|\d)\.(1\d{2}|2[0-4]\d|25[0-5]|[1-9]\d|\d)$')
+    if compile_ip.match(ipAddr):
+        return True
+    else:
+        return False
+
+
+# 整型转换为子网掩码
+def ExchangeMaskint(mask_int):
+    bin_arr = ['0' for i in range(32)]
+    for i in range(mask_int):
+        bin_arr[i] = '1'
+    tmpmask = [''.join(bin_arr[i * 8:i * 8 + 8]) for i in range(4)]
+    tmpmask = [str(int(tmpstr, 2)) for tmpstr in tmpmask]
+    return '.'.join(tmpmask)
+
+
+# 子网掩码转换为整型
+def ExchangeMask(mask):
+    # 计算二进制字符串中 ‘1’ 的个数
+    count_bit = lambda bin_str: len([i for i in bin_str if i == '1'])
+    # 分割字符串格式的子网掩码为四段列表
+    mask_splited = mask.split('.')
+    # 转换各段子网掩码为二进制, 计算十进制
+    mask_count = [count_bit(bin(int(i))) for i in mask_splited]
+    return sum(mask_count)
+
+
 if __name__ == "__main__":
     import time
     time_format = '%Y-%m-%d %H:%M:%S'

@@ -62,6 +62,19 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
     def debug_isLogin(self):
         return self.__debug_isLogin
 
+    # 2023.07.10 sjhuang add
+    def clients(self, server="socket"):
+        if server == "socket":
+            socket_client = dict()
+            if self.__socket is not None:
+                socket_client = {'ip': self.__addr[0], 'port': self.__addr[1]}
+            return socket_client
+        else:
+            debug_client = dict()
+            if self.__debug is not None:
+                debug_client = {'ip': self.__debug_addr[0], 'port': self.__debug_addr[1]}
+            return debug_client
+
     def login(self, socket, addr, server="socket"):
         """
             客户端登录

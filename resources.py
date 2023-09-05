@@ -16,6 +16,9 @@ KERNEL_CONFIG_PATH = os.path.abspath(os.path.join(APP_PATH, 'XimagingApp', 'kern
 LOG_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'logs'))     # 弃用
 DATA_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'data'))
 
+# 2023.07.10 sjhuang add
+NETPLAN_PATH = os.path.abspath(os.path.join('etc', 'netplay', '01-network-manager-all.yaml'))
+
 try:
     with open(DIRECT_PATH, 'r', encoding='UTF-8') as direct_file:
         content = direct_file.readlines()
@@ -34,6 +37,9 @@ try:
                         LOG_PATH = value
                     if key == "DATA_PATH":
                         DATA_PATH = value
+                    # 2023.07.10 sjhuang add
+                    if key == "NETPLAN_PATH":
+                        NETPLAN_PATH = value
 except Exception as e:
     print(e)
 

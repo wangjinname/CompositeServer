@@ -89,7 +89,6 @@ urlpatterns = [
     path('robotControl/setAbsoluteZero/', RobotControlSetAbsoluteZero.as_view()),
     path('robotControl/robotToRxRyZero/', RobotControlToRxRyZero.as_view()),
 
-
     ######################################################################
     # 2023.02.09 sjhunag add
     path('database/findAreas/', DatabaseFindAreasView.as_view()),
@@ -159,6 +158,16 @@ urlpatterns = [
     path('access/enum/', AccessGetEnumView.as_view()),
     # 2023.03.04 sjhunag add
     path('access/resetRobot/', AccessResetRobotView.as_view()),
+
+    ######################################################################
+    # 2023.03.09 sjhunag add
+    path('network/ifconfig/', NetworkIfconfigView.as_view()),
+    path('network/ping/', NetworkPingView.as_view()),
+    # 2023.07.10 sjhuang add
+    path('network/netcards/', NetworkNetcardsView.as_view()),
+    path('network/setNetcardToDHCP/', NetworkSetNetcardToDHCPView.as_view()),
+    path('network/setNetcard/', NetworkSetNetcardView.as_view()),
+    path('network/clients/', NetworkClientsView.as_view()),
 
     ######################################################################
     # TODO 测试接口

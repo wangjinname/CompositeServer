@@ -1,5 +1,4 @@
 import json
-import logging
 import time
 
 from .utils.defines import *
@@ -38,7 +37,6 @@ def _checking_equip_status(func):
     """
         设备状态变更修饰器
     """
-
     def _wrapped_func(*args, **kwargs):
         _self = args[0]
         if "equip_status" not in kwargs:
@@ -56,7 +54,6 @@ def _checking_equip_status(func):
         except Exception as err:
             raise FAOError(XIMAGING_ERROR_UNKNOWN, "'%s' raise an unexpected error: %s" % (func.__name__, repr(err)),
                            TS_IGNORE_OR_RETRY_OR_ABORT)
-
     return _wrapped_func
 
 
@@ -81,9 +78,12 @@ class FAO(metaclass=FAOSingleton):
         self.__equip_status = EQUIP_STATUS_READY
         self.__driver = RobotDriver()
 
-    ########################################################################################################################
-    #                                                  Biosen                                                              #
-    ########################################################################################################################
+        # 2023.07.10 sjhuang add
+        self.__lock = threading.Lock()
+
+########################################################################################################################
+#                                                  Biosen                                                              #
+########################################################################################################################
     def status_recover(self):
         pass
 
@@ -97,7 +97,10 @@ class FAO(metaclass=FAOSingleton):
 
     @equip_status.setter
     def equip_status(self, status):
+        # 2023.07.10 sjhuang add
+        self.__lock.acquire()
         self.__equip_status = status
+        self.__lock.release()
 
     # 2023.07.21 nyz add
     @_checking_equip_status
@@ -514,7 +517,6 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def VehicleStop(self, response=None, equip_status=None):
         self.__driver.vehicle_stop()
-
     # 2023.04.26 nyz add end
 
     # 2023.07.06 nyz add
@@ -598,7 +600,6 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def RobotControlStopJointsTuning(self, response=None, equip_status=None):
         return self.__driver.stopJointsTuningAlive()
-
     # 2023.04.11 nyz add end
 
     @_checking_equip_status
@@ -628,7 +629,6 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def RobotControlToRxRyZero(self):
         return self.__driver.toRxRyZero()
-
     # endregion
 
     ####################################################################################################################
@@ -659,7 +659,6 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def ConfigurationGetActionDeviceConfiguration(self, response=None, equip_status=None):
         return self.__driver.GetActionDeviceConfiguration()
-
     # endregion
 
     ####################################################################################################################
@@ -815,7 +814,6 @@ class FAO(metaclass=FAOSingleton):
     def GetScriptStatus(self, response=None, equip_status=None):
         script_exec = ScriptExec()
         return script_exec.GetStatus()
-
     # endregion
 
     ####################################################################################################################
@@ -830,7 +828,18 @@ class FAO(metaclass=FAOSingleton):
     def GripControl(self, actionType, value, response=None, equip_status=None):
         return self.__driver.grip_action(actionType, value)
 
-    # endregion
+    # # 2023.07.10 sjhuang add
+    # # 规范命名的接口
+    # @_checking_equip_status
+    # def ActionPeripheralAction(self, peripheral, actionType, value, response=None, equip_status=None):
+    #     return self.__driver.peripheral_action(peripheral, actionType, value)
+    #
+    # # 2023.07.10 sjhuang add
+    # # 规范命名的接口
+    # @_checking_equip_status
+    # def ActionGripAction(self, actionType, value, response=None, equip_status=None):
+    #     return self.__driver.grip_action(actionType, value)
+    # # endregion
 
     ####################################################################################################################
     #                                                Script API                                                        #
@@ -903,20 +912,24 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def ScriptGetConsumable(self, consumable, response=None, equip_status=None):
         return self.__driver.get_consumable(consumable)
-
     # endregion
 
     ####################################################################################################################
     #                                                  Access                                                          #
     ####################################################################################################################
+    # 2023.07.10 sjhuang adjust
+    # 实时数据
     @property
     def current_pose(self):
         return self.__driver.status_listener.simulator.current_pose
 
-    @staticmethod
-    def GetEnum(key=None):
-        return GetEnumDict(key)
-
+    # 推送
     @property
     def events(self):
         return self.__driver.events
+
+    # 相关接口
+    @staticmethod
+    def GetEnum(key=None):
+        return GetEnumDict(key)
+    # 2023.07.10 sjhuang adjust

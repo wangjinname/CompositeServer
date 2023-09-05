@@ -93,9 +93,6 @@ venv.bak/
 # pycharm
 .idea/
 
-cache/
-database/
-
 */build/
 */dist/
 

@@ -1,5 +1,6 @@
 import pyrealsense2 as rs
 import numpy
+import math
 import cv2
 import apriltag
 import os
@@ -14,7 +15,7 @@ logger = LoggerManager().getLogger('ext.RealsenseLocalization')
 class RealsenseLocalization(object):
     width = 640
     height = 480
-    DEFAULT_TIMES = 5
+    DEFAULT_TIMES = 3
 
     def __init__(self, times=None):
         """
@@ -34,11 +35,24 @@ class RealsenseLocalization(object):
         self.color_intrin = None
 
         # Apriltags识别句柄
-        self.at_detector = apriltag.Detector(apriltag.DetectorOptions(families='tag36h11'))
+        self.at_detector = apriltag.Detector(apriltag.DetectorOptions(families="tag36h11",
+                                                                      nthreads=1,
+                                                                      quad_decimate=1.0,
+                                                                      refine_edges=1,
+                                                                      debug=0))
 
     @property
     def is_connected(self):
         return self.__is_connected
+
+    @staticmethod
+    def rotate_filter(r):
+        if r > 180:
+            return r - 360
+        elif r < -180:
+            return r + 360
+        else:
+            return r
 
     def initialize(self, mode, db=None):
         """
@@ -83,9 +97,6 @@ class RealsenseLocalization(object):
             :param area: 校准区域
             :return:
         """
-        # if self.__db is None:
-        #     raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_DB, "Illegal Database.")
-
         record = self.get_location()
         if record is None:
             raise ExecuteError(XIMAGING_ERROR_LOC_CALIBRATE, "Calibrate Realsense Apriltags Localization failed.")
@@ -104,7 +115,7 @@ class RealsenseLocalization(object):
             else:
                 logger.info("UPDATE t_location SET Value='%s' WHERE Area='%s';" % (str(record), area))
 
-    def get_offset(self, area, timeout=10):
+    def get_offset(self, area, timeout=20):
         """
             获取定位偏差
             :param area: 区域名称
@@ -114,20 +125,21 @@ class RealsenseLocalization(object):
         if self.__db is None:
             raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_DB, "Illegal Database.")
 
-        current = self.get_location(timeout)
-        if current is None:
-            raise ExecuteError(XIMAGING_ERROR_LOC_CALIBRATE, "Get Realsense Apriltags Localization Offset failed.")
-
         location_data = self.__db.fetch_one("SELECT * FROM t_location WHERE Area='%s';" % area)
         if location_data is None:
             raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "Illegal Location.")
-
         record = eval(location_data["Value"])
+
+        current = self.get_location(fixed_depth=record[3], timeout=timeout)
+        if current is None:
+            raise ExecuteError(XIMAGING_ERROR_LOC_CALIBRATE, "Get Realsense Apriltags Localization Offset failed.")
+
         return [current[i] - record[i] for i in range(len(record))]
 
-    def get_location(self, timeout=15):
+    def get_location(self, fixed_depth=None, timeout=15):
         """
             获取定位数据
+            :param fixed_depth: 固定深度
             :param timeout: 获取定位的超时时间
             :return:
         """
@@ -144,7 +156,7 @@ class RealsenseLocalization(object):
             start = time.time()
             while self.__is_connected:
                 try:
-                    frame = self.pipeline.wait_for_frames(1000)
+                    frame = self.pipeline.wait_for_frames(100)
                 except Exception as err:
                     logger.warning("Get Realsense frames error: %s" % repr(err))
                 else:
@@ -170,7 +182,7 @@ class RealsenseLocalization(object):
                                 res = res_list[0]
                                 x = res[2][0]
                                 y = res[2][1]
-                                rotate = int(res[3])
+                                rotate = res[3]
                                 d = res[-1]
                                 if d < 100: # 深度范围外
                                     continue
@@ -185,13 +197,16 @@ class RealsenseLocalization(object):
 
                 if time.time() - start > timeout:
                     return None
-                time.sleep(0.01)
+                time.sleep(0.001)
 
             if self.__is_connected:
                 avg_x = avg_x / self.__times
                 avg_y = avg_y / self.__times
                 avg_rotate = avg_rotate / self.__times
-                avg_d = avg_d / self.__times
+                if fixed_depth is not None:
+                    avg_d = fixed_depth
+                else:
+                    avg_d = avg_d / self.__times
                 target = [(avg_x - self.color_intrin.ppx) * avg_d / self.color_intrin.fx,
                           (avg_y - self.color_intrin.ppy) * avg_d / self.color_intrin.fy,
                           avg_rotate,
@@ -217,7 +232,6 @@ class RealsenseLocalization(object):
                        [int(tag.corners[3][0]), int(tag.corners[3][1])]]  # left-top
             center = [int(tag.center[0]), int(tag.center[1])]
             rotate = numpy.rad2deg(numpy.pi / 4 + numpy.arctan2(center[1] - corners[0][1], center[0] - corners[0][0]))
-
             code_set.append([tag.tag_id, corners, center, rotate])
         return code_set
 

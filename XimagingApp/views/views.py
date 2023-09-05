@@ -15,6 +15,7 @@ from Utils.error import *
 from .utils.response import XimagingRes
 from .utils.schema import CustomSchema
 from .utils.accesstoken import AccessToken
+from .utils.network import Network
 from .utils.version import *
 
 from BiosenServer.biosen_server import BiosenServer, BiosenDebug
@@ -4982,6 +4983,233 @@ class AccessResetRobotView(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 # endregion
+
+
+########################################################################################################################
+#                                                 Network                                                              #
+########################################################################################################################
+# 2023.03.08 sjhunag add
+class NetworkIfconfigView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Ifconfig指令.
+
+        ret:
+          - name: ifconfig
+            desc: 执行返回的消息
+            type: string
+
+        input:
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            result = Network.ifconfig()
+            data["ifconfig"] = result
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class NetworkPingView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Ping指令.
+
+        ret:
+          - name: ping
+            desc: 执行返回的消息
+            type: string
+
+        input:
+          - name: ip
+            desc: 目标ip
+            type: integer
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            ip = post_data.get("ip")
+            result = Network.ping(ip)
+            data["ping"] = result
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+# 2023.03.08 sjhunag add end
+
+
+# 2023.07.10 sjhunag add
+class NetworkNetcardsView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取网卡信息.
+
+        ret:
+          - name: netcards
+            desc: 包含网卡信息的json内容
+            type: array
+
+        input:
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            result = Network.netcards()
+            data["netcards"] = result
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class NetworkSetNetcardToDHCPView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 设置网卡为默认DHCP模式
+
+        ret:
+
+        input:
+          - name: netcard
+            desc: 网卡名称
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            netcard = post_data.get("netcard")
+            Network.set_netcard_to_dhcp(netcard)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class NetworkSetNetcardView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 设置网卡信息（地址，网关）
+
+        ret:
+
+        input:
+          - name: netcard
+            desc: 网卡名称
+            type: string
+            required: true
+            location: form
+          - name: ip
+            desc: IP地址
+            type: string
+            required: true
+            location: form
+          - name: mask
+            desc: 子网掩码
+            type: string
+            required: true
+            location: form
+          - name: gateway
+            desc: 网关地址
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            netcard = post_data.get("netcard")
+            ip = post_data.get("ip")
+            mask = post_data.get("mask")
+            gateway = post_data.get("gateway")
+            Network.set_netcard(netcard, ip, mask, gateway)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+# 2023.07.10 sjhunag add end
+
+
+# 2023.07.11 sjhunag add
+class NetworkClientsView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取当前客户端信息
+
+        ret:
+          - name: clients
+            desc: 范围当前连接的客户端信息 {‘ip’: 'XXX.XXX.XXX.XXX', 'port': XXXX}
+            type: string
+
+        input:
+
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            data['clients'] = biosen_server.clients
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
 
 
 ########################################################################################################################

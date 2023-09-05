@@ -1,5 +1,3 @@
-import logging
-
 import serial
 import threading
 import random

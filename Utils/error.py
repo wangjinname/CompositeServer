@@ -45,6 +45,11 @@ XIMAGING_ERROR_MYSQL_CONN                       = "EC-24-1241" # MySQL数据库�
 XIMAGING_ERROR_MYSQL_COMMIT                     = "EC-24-1242" # 提交MySQL指令错误
 XIMAGING_ERROR_MYSQL_FETCH                      = "EC-24-1243" # 查询MySQL指令错误
 
+# 2023.07.10 sjhuang add
+XIMAGING_ERROR_NETWORK_ILLEGAL_NETPLAN          = "EC-24-1260" # Netplan无效设置
+XIMAGING_ERROR_NETWORK_ILLEGAL_NETCARD          = "EC-24-1261" # 网卡不存在
+XIMAGING_ERROR_NETWORK_ILLEGAL_IP_FORMAT        = "EC-24-1262" # IP格式不正确
+
 # 第三方
 XIMAGING_ERROR_SEER_INIT                        = "EC-24-5200" # 仙工AGV 无法初始化
 XIMAGING_ERROR_SEER_INACTIVE                    = "EC-24-5205" # 仙工AGV SEER未使能

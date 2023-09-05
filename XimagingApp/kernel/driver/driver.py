@@ -676,48 +676,55 @@ class RobotDriver(object):
         logger.info("Vehicle homing")
         if self.base_mode != OFFLINE and self.vehicle_enable:
             if self.vehicle_model == "SEER":
-                logger.info("Vehicle Reloc")
-                # 判断控制权
-                need_to_reloc = False
-                cur_lock = self.vehicle.GetCurLock()
-                if not cur_lock["locked"]:
-                    need_to_reloc = True
-                    logger.info("Vehicle unlocked")
+                if self.__seer.GetReloc() != RELOC_STATUS_SUCCESS:
+                    error_message = "Vehicle is not relocated."
+                    logger.error(error_message)
+                    raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
                 else:
-                    logger.info("Vehicle current lock, nick_name: %s, ip: %s, port: %s, type: %s"
-                                % (cur_lock["nick_name"], cur_lock["ip"],
-                                   str(cur_lock["port"]), str(cur_lock["type"])))
-                    if cur_lock["type"] == CURRENT_LOCK_RDS_CORE:
-                        pass
-                    else:
-                        need_to_reloc = True
+                    logger.info("Vehicle is relocated.")
 
-                if need_to_reloc:
-                    logger.info("Vehicle need to relocate")
-                    waypoint_data = self.sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'"
-                                                       % (self.SAFE_AREA, self.SAFE_POSE))
-                    if waypoint_data is None:
-                        error_message = "Can not find waypoint Base in SAFE"
-                        logger.error(error_message)
-                        raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
-                    # 上电位进行重定位
-                    if self.vehicle.GetReloc() != RELOC_STATUS_SUCCESS:
-                        logger.info("Vehicle is relocating")
-                        location = str(waypoint_data["Location"])
-                        stations = self.vehicle.GetStations()
-                        station = None
-                        for s in stations:
-                            if s["id"] == location:
-                                station = s
-                        if station is None:
-                            error_message = "Can not find relocating station"
-                            logger.error(error_message)
-                            raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
-                        else:
-                            self.vehicle.Reloc(x=station["x"], y=station["y"], angle=station["r"])
-                            # 清除当前定位信息
-                            self.__clear_cur_location_offset()
-                    logger.info("Vehicle is relocated")
+                # logger.info("Vehicle Reloc")
+                # # 判断控制权
+                # need_to_reloc = False
+                # cur_lock = self.vehicle.GetCurLock()
+                # if not cur_lock["locked"]:
+                #     need_to_reloc = True
+                #     logger.info("Vehicle unlocked")
+                # else:
+                #     logger.info("Vehicle current lock, nick_name: %s, ip: %s, port: %s, type: %s"
+                #                 % (cur_lock["nick_name"], cur_lock["ip"],
+                #                    str(cur_lock["port"]), str(cur_lock["type"])))
+                #     if cur_lock["type"] == CURRENT_LOCK_RDS_CORE:
+                #         pass
+                #     else:
+                #         need_to_reloc = True
+                #
+                # if need_to_reloc:
+                #     logger.info("Vehicle need to relocate")
+                #     waypoint_data = self.sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'"
+                #                                        % (self.SAFE_AREA, self.SAFE_POSE))
+                #     if waypoint_data is None:
+                #         error_message = "Can not find waypoint Base in SAFE"
+                #         logger.error(error_message)
+                #         raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
+                #     # 上电位进行重定位
+                #     if self.vehicle.GetReloc() != RELOC_STATUS_SUCCESS:
+                #         logger.info("Vehicle is relocating")
+                #         location = str(waypoint_data["Location"])
+                #         stations = self.vehicle.GetStations()
+                #         station = None
+                #         for s in stations:
+                #             if s["id"] == location:
+                #                 station = s
+                #         if station is None:
+                #             error_message = "Can not find relocating station"
+                #             logger.error(error_message)
+                #             raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
+                #         else:
+                #             self.vehicle.Reloc(x=station["x"], y=station["y"], angle=station["r"])
+                #             # 清除当前定位信息
+                #             self.__clear_cur_location_offset()
+                #     logger.info("Vehicle is relocated")
             else:
                 # if self.vehicle.read_emergency_stop() != PLCServerStatus.EMERGENCY_STOP:
                 #     if not self.vehicle.read_driver_ready():
@@ -4185,9 +4192,11 @@ class RobotDriver(object):
         if log is not None:
             # 检查日志，清除30天前日志
             sql_time = self.sql.fetch_one("SELECT MIN(Timestamp) AS timestamp FROM t_logs;")['timestamp']
-            before_time = datetime.datetime.now() - datetime.timedelta(days=30)
-            if before_time > sql_time:
-                self.sql.commit("DELETE FROM t_logs WHERE Timestamp < '%s'" % before_time)
+            # 2023.07.10 sjhuang update
+            if sql_time is not None:
+                before_time = datetime.datetime.now() - datetime.timedelta(days=30)
+                if before_time > sql_time:
+                    self.sql.commit("DELETE FROM t_logs WHERE Timestamp < '%s'" % before_time)
             # 记录日志
             record = log.record
             timestamp = record['time'].strftime(TIME_FORMAT)

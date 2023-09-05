@@ -42,6 +42,8 @@ class HeatBeat(object):
         """
         self.message_id = ""
         self.message_type = MT_HEART_BEAT
+        # 2023.07.10 sjhuang add
+        self.equipment_status = EQUIP_STATUS_READY
         self.equipment_id = ""
         self.timestamp = ""
         self.connected = 0
@@ -52,9 +54,10 @@ class HeatBeat(object):
 
             :return: 消息字符串
         """
+        # 2023.07.10 sjhuang update
         return json.dumps({"message_id": self.message_id, "message_type": self.message_type,
-                           "equipment_id": self.equipment_id, "connected": self.connected,
-                           "timestamp": self.timestamp})
+                           "equipment_id": self.equipment_id, "equipment_status": self.equipment_status,
+                           "connected": self.connected, "timestamp": self.timestamp})
 
 
 class Ack(object):

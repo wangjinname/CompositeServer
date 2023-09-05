@@ -1,3 +1,4 @@
+import json
 from enum import Enum
 from Utils.error import *
 
@@ -93,9 +94,11 @@ class Event(object):
         self.code = code
         self.message = message
 
+    # 2023.07.10 sjhuang update
     def __str__(self):
-        return "{\"timestamp\": %s, \"model\": %s, \"level\": %s, \"code\": %s, \"message\": %s}" \
-               % (self.timestamp, self.model, self.level, self.code, self.message)
+        return json.dumps({"timestamp": self.timestamp, "model": self.model,
+                           "level": self.level, "code": self.code,
+                           "message": self.message})
 
 
 # *********************************************************************************************************************#
@@ -163,6 +166,7 @@ class ProcessType(int, BaseEnum):
     Work = 3
     Link = 4
 
+
 # 2023.07.06 nyz add
 # 开关盖动作类型枚举
 class CoverType(int, BaseEnum):
@@ -170,6 +174,7 @@ class CoverType(int, BaseEnum):
     Uncover = 1
     Cover = 2
 # 2023.07.06 nyz end
+
 
 # 机械臂运动类型枚举
 class MotionType(int, BaseEnum):
@@ -325,6 +330,7 @@ def GetEnumDict(e=None):
     if e == "LinkDirectionType" or e is None:
         enum_dict["LinkDirectionType"] = LinkDirectionType.names()
     return enum_dict
+
 
 # check用 警报类型定义
 WARN_ISOFFSET_ERROR = 'IsOffsetError'               # IsOffset可能有误

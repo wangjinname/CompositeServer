@@ -87,9 +87,9 @@ class Cache(object):
     # 流程类型
     def set_process_type(self, process_type):
         """
-            设置转板方向（t_cache ProcessType字段）
+            设置流程类型（t_cache ProcessType字段）
 
-            :param process_type: 转板方向
+            :param process_type: 流程类型
             :return:
         """
         process_type = ProcessType.check(process_type)
@@ -97,7 +97,7 @@ class Cache(object):
 
     def get_process_type(self):
         """
-            获取转板方向（t_cache ProcessType字段）
+            获取流程类型（t_cache ProcessType字段）
 
             :return:
         """

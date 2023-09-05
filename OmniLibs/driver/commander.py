@@ -965,7 +965,7 @@ class Commander:
                 if isinstance(error, CommError):
                     logger.error("Communication error happened: %s" % error.message_text)
                     # 通信错误超过3秒判断为连接中断
-                    t = time.time()
+                    t = time.monotonic()
                     # 单次错误间隔超过3秒判断为偶发连接中断
                     if len(self.__error_list) > 0 and t - self.__error_list[-1] > DISCONNECT_TIME:
                         self.__error_list.clear()

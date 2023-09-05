@@ -288,7 +288,7 @@ class EpsonRobot:
     def reset_event(self):
         pass
         # self.epson_client.sendData(CMD_RESET)
-        # st_time = time.time()
+        # st_time = time.monotonic()
         # while True:
         #     if self.cmddata_reset is not None:
         #         logger.info("reset_event :{0}".format(self.cmddata_reset))
@@ -298,7 +298,7 @@ class EpsonRobot:
         #             self.raise_error(EpsonErrorType.EpsonError_Move, ret, "robot reset error")
         #         else:
         #             return EpsonErrorType.EpsonError_SUCC
-        #     if (time.time() - st_time) > TIME_OUT:
+        #     if (time.monotonic() - st_time) > TIME_OUT:
         #         self.raise_error(EpsonErrorType.EpsonError_Move, EpsonErrorType.EpsonError_Move, "robot communication timeout")
         #     time.sleep(0.1)
 
@@ -359,7 +359,7 @@ class EpsonRobot:
             acc = 100
         self.cmddata_setMoveJAccel = None
         self.epson_client.sendData(CMD_MOVE_J_ACC, str(acc))
-        st_time = time.time()
+        st_time = time.monotonic()
         while True:
             if self.cmddata_setMoveJAccel is not None:
                 # 数据check
@@ -370,7 +370,7 @@ class EpsonRobot:
                     self.raise_error(EpsonErrorType.EpsonError_Move, ret, "robot state error")
                 else:
                     return EpsonErrorType.EpsonError_SUCC
-            if (time.time() - st_time) > TIME_OUT:
+            if (time.monotonic() - st_time) > TIME_OUT:
                 self.raise_error(EpsonErrorType.EpsonError_COMMUNICATION_ERR, EpsonErrorType.EpsonError_COMMUNICATION_ERR, "robot communication timeout")
 
     def set_joint_maxvelc(self, joint_maxvelc=(0.50, 0.50, 0.50, 0.50, 0.50, 0.50)):
@@ -388,7 +388,7 @@ class EpsonRobot:
             velc = 100
         self.cmddata_setMoveJSpeed = None
         self.epson_client.sendData(CMD_MOVE_J_SPEED, str(velc))
-        st_time = time.time()
+        st_time = time.monotonic()
         # return EpsonErrorType.EpsonError_SUCC
         while True:
             if self.cmddata_setMoveJSpeed is not None:
@@ -403,7 +403,7 @@ class EpsonRobot:
                 else:
                     logger.info("set_joint_maxvelc OK")
                     return EpsonErrorType.EpsonError_SUCC
-            if (time.time() - st_time) > TIME_OUT:
+            if (time.monotonic() - st_time) > TIME_OUT:
                 self.raise_error(EpsonErrorType.EpsonError_COMMUNICATION_ERR, EpsonErrorType.EpsonError_COMMUNICATION_ERR, "robot communication timeout")
 
     def set_end_max_line_velc(self, end_maxvelc=0.50):
@@ -421,7 +421,7 @@ class EpsonRobot:
             velc = 100
         self.cmddata_setMoveLSpeed = None
         self.epson_client.sendData(CMD_MOVE_L_SPEED, str(velc))
-        st_time = time.time()
+        st_time = time.monotonic()
         while True:
             if self.cmddata_setMoveLSpeed is not None:
                 # 数据check
@@ -432,7 +432,7 @@ class EpsonRobot:
                     self.raise_error(EpsonErrorType.EpsonError_Move, ret, "robot state error")
                 else:
                     return EpsonErrorType.EpsonError_SUCC
-            if (time.time() - st_time) > TIME_OUT:
+            if (time.monotonic() - st_time) > TIME_OUT:
                 self.raise_error(EpsonErrorType.EpsonError_COMMUNICATION_ERR, EpsonErrorType.EpsonError_COMMUNICATION_ERR, "robot communication timeout")
 
     def set_end_max_line_acc(self, end_maxacc=50):
@@ -450,7 +450,7 @@ class EpsonRobot:
             acc = 100
         self.cmddata_setMoveLAccel = None
         self.epson_client.sendData(CMD_MOVE_L_ACC, str(acc))
-        st_time = time.time()
+        st_time = time.monotonic()
         while True:
             if self.cmddata_setMoveLAccel is not None:
                 # 数据check
@@ -461,7 +461,7 @@ class EpsonRobot:
                     self.raise_error(EpsonErrorType.EpsonError_Move, ret, "robot state error")
                 else:
                     return EpsonErrorType.EpsonError_SUCC
-            if (time.time() - st_time) > TIME_OUT:
+            if (time.monotonic() - st_time) > TIME_OUT:
                 self.raise_error(EpsonErrorType.EpsonError_COMMUNICATION_ERR, EpsonErrorType.EpsonError_COMMUNICATION_ERR, "robot communication timeout")
 
     def setVelc(self, velc):
@@ -491,7 +491,7 @@ class EpsonRobot:
         """
         self.cmddata_getRobotState = None
         self.epson_client.sendData(CMD_GET_ROBOT_STATE)
-        st_time = time.time()
+        st_time = time.monotonic()
         while True:
             if self.cmddata_getRobotState is not None:
                 # 数据check
@@ -506,7 +506,7 @@ class EpsonRobot:
                         return RobotStatus.Running
                     else:
                         self.raise_error(EpsonErrorType.EpsonError_Move, ret, "robot state error")
-            if (time.time() - st_time) > TIME_OUT:
+            if (time.monotonic() - st_time) > TIME_OUT:
                 self.raise_error(EpsonErrorType.EpsonError_COMMUNICATION_ERR, EpsonErrorType.EpsonError_COMMUNICATION_ERR, "robot communication timeout")
 
     def move_joint(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000), pos=(0, 0, 0), ori=(0, 0, 0), issync=True):
@@ -527,7 +527,7 @@ class EpsonRobot:
         self.cmddata_moveJ = None
         if issync == True:
             self.epson_client.sendData(CMD_MOVE_J, parameter)
-            st_time = time.time()
+            st_time = time.monotonic()
             while True:
                 if self.cmddata_moveJ is not None:
                     # 数据check
@@ -538,7 +538,7 @@ class EpsonRobot:
                         self.raise_error(EpsonErrorType.EpsonError_Move, ret, "robot state error")
                     else:
                         return EpsonErrorType.EpsonError_SUCC
-                if (time.time() - st_time) > 60000:
+                if (time.monotonic() - st_time) > 60000:
                     self.raise_error(EpsonErrorType.EpsonError_Move, EpsonErrorType.EpsonError_Move, "robot communication timeout")
                 time.sleep(0.1)
         else:
@@ -560,7 +560,7 @@ class EpsonRobot:
         self.cmddata_moveJA = None
         if issync == True:
             self.epson_client.sendData(CMD_MOVE_JA, parameter)
-            st_time = time.time()
+            st_time = time.monotonic()
             while True:
                 if self.cmddata_moveJA is not None:
                     # 数据check
@@ -571,7 +571,7 @@ class EpsonRobot:
                         self.raise_error(EpsonErrorType.EpsonError_Move, ret, "robot state error")
                     else:
                         return EpsonErrorType.EpsonError_SUCC
-                if (time.time() - st_time) > 60000:
+                if (time.monotonic() - st_time) > 60000:
                     self.raise_error(EpsonErrorType.EpsonError_Move, EpsonErrorType.EpsonError_Move, "robot communication timeout")
                 time.sleep(0.1)
         else:
@@ -593,7 +593,7 @@ class EpsonRobot:
         self.cmddata_moveL = None
         if issync == True:
             self.epson_client.sendData(CMD_MOVE_L, parameter)
-            st_time = time.time()
+            st_time = time.monotonic()
             while True:
                 if self.cmddata_moveL is not None:
                     # 数据check
@@ -604,7 +604,7 @@ class EpsonRobot:
                         self.raise_error(EpsonErrorType.EpsonError_Move, ret, "robot state error")
                     else:
                         return EpsonErrorType.EpsonError_SUCC
-                if (time.time() - st_time) > 60000:
+                if (time.monotonic() - st_time) > 60000:
                     self.raise_error(EpsonErrorType.EpsonError_Move, EpsonErrorType.EpsonError_Move, "robot communication timeout")
         else:
             self.epson_client.sendData(CMD_MOVE_L, parameter)
@@ -627,7 +627,7 @@ class EpsonRobot:
                     str(math.degrees(joint_radian[3])) + PARA_SPLIT_TXT + str(math.degrees(joint_radian[4])) + PARA_SPLIT_TXT + str(math.degrees(joint_radian[5]))
         self.cmddata_forwardKin = None
         self.epson_client.sendData(CMD_FORWARD_KIN, parameter)
-        st_time = time.time()
+        st_time = time.monotonic()
         while True:
             if self.cmddata_forwardKin is not None:
                 # 数据check
@@ -642,7 +642,7 @@ class EpsonRobot:
                            'ori': [math.radians(float(pos_ori[3])), math.radians(float(pos_ori[4])), math.radians(float(pos_ori[5]))]}
                     logger.info("正解结果：{0}".format(json.dumps(kin)))
                     return kin
-            if (time.time() - st_time) > TIME_OUT:
+            if (time.monotonic() - st_time) > TIME_OUT:
                 self.raise_error(EpsonErrorType.EpsonError_COMMUNICATION_ERR, EpsonErrorType.EpsonError_COMMUNICATION_ERR, "robot communication timeout")
 
     def get_current_waypoint(self):
@@ -659,7 +659,7 @@ class EpsonRobot:
         """
         self.cmddata_getCurrentWP = None
         self.epson_client.sendData(CMD_GET_CURRENT_WP)
-        st_time = time.time()
+        st_time = time.monotonic()
         while True:
             if self.cmddata_getCurrentWP is not None:
                 # 数据check
@@ -674,7 +674,7 @@ class EpsonRobot:
                     rpy = [math.radians(float(wp[3])), math.radians(float(wp[4])), math.radians(float(wp[5]))]
                     joint = [math.radians(float(wp[6])), math.radians(float(wp[7])), math.radians(float(wp[8])), math.radians(float(wp[9])), math.radians(float(wp[10])), math.radians(float(wp[11]))]
                     return {'joint': joint, 'pos': pos, 'ori': rpy}
-            if (time.time() - st_time) > TIME_OUT:
+            if (time.monotonic() - st_time) > TIME_OUT:
                 self.raise_error(EpsonErrorType.EpsonError_COMMUNICATION_ERR, EpsonErrorType.EpsonError_COMMUNICATION_ERR, "robot communication timeout")
             time.sleep(0.1)
 
@@ -694,7 +694,7 @@ class EpsonRobot:
                     str(math.degrees(ori[0])) + PARA_SPLIT_TXT + str(math.degrees(ori[1])) + PARA_SPLIT_TXT + str(math.degrees(ori[2]))
         self.cmddata_inverseKin = None
         self.epson_client.sendData(CMD_INVERSE_KIN, parameter)
-        st_time = time.time()
+        st_time = time.monotonic()
         while True:
             if self.cmddata_inverseKin is not None:
                 # 数据check
@@ -708,7 +708,7 @@ class EpsonRobot:
 
                     logger.info("逆解结果：{0}".format(json.dumps(ik)))
                     return ik
-            if (time.time() - st_time) > TIME_OUT:
+            if (time.monotonic() - st_time) > TIME_OUT:
                 self.raise_error(EpsonErrorType.EpsonError_COMMUNICATION_ERR, EpsonErrorType.EpsonError_COMMUNICATION_ERR, "robot communication timeout")
 
     def teachMotionStart(self, moveType, joints, pos=[0, 0, 0], ori=[0, 0, 0]):

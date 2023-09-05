@@ -297,9 +297,9 @@ class Peripheral(object):
 
             recv = ""
             length = 0
-            start = time.time()
+            start = time.monotonic()
             while self.__is_comm:
-                if time.time() - start > timeout:
+                if time.monotonic() - start > timeout:
                     raise Exception("send home command timed out.")
 
                 data = self.__comm.recv()
@@ -320,9 +320,9 @@ class Peripheral(object):
                 time.sleep(0.01)
 
             if block:
-                start = time.time()
+                start = time.monotonic()
                 while self.__is_comm:
-                    if time.time() - start > timeout:
+                    if time.monotonic() - start > timeout:
                         raise Exception("homing timed out.")
                     status = HEXS2INT(self.get_status(arg)[14:18])
                     if status:
@@ -335,9 +335,9 @@ class Peripheral(object):
                 self.__parent.set_robot_board_io(RobotIOType.User_DO, user_o_name, 0)
                 time.sleep(0.5)
                 if block:
-                    start = time.time()
+                    start = time.monotonic()
                     while self.__is_comm:
-                        if time.time() - start > timeout:
+                        if time.monotonic() - start > timeout:
                             raise Exception("homing timed out.")
                         user_i_name = 'U_DI_' + self.__address["STATUS_I"]["id"][arg]
                         if not self.__parent.get_robot_board_io(RobotIOType.User_DI, user_i_name):
@@ -361,9 +361,9 @@ class Peripheral(object):
             return ""
 
         if self.__model == 'Self-ModbusRTU':
-            start = time.time()
+            start = time.monotonic()
             while self.__is_comm:
-                if time.time() - start > timeout:
+                if time.monotonic() - start > timeout:
                     raise Exception("homing timed out.")
                 status = HEXS2INT(self.get_status(arg)[14:18])
                 if status:
@@ -371,9 +371,9 @@ class Peripheral(object):
                 time.sleep(0.01)
         elif self.__model == "USER-IO":
             if self.__parent is not None:
-                start = time.time()
+                start = time.monotonic()
                 while self.__is_comm:
-                    if time.time() - start > timeout:
+                    if time.monotonic() - start > timeout:
                         raise Exception("homing timed out.")
                     user_i_name = 'U_DI_' + self.__address["STATUS_I"]["id"][arg]
                     if not self.__parent.get_robot_board_io(RobotIOType.User_DI, user_i_name):
@@ -383,9 +383,9 @@ class Peripheral(object):
         # elif self.__model == 'ModbusTCP-Match':
         elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
         # 2023.05.04 nyz update end
-            start = time.time()
+            start = time.monotonic()
             while self.__is_comm:
-                if time.time() - start > timeout:
+                if time.monotonic() - start > timeout:
                     raise Exception("homing timed out.")
                 value = self.__comm.execute(1, md.READ_COILS, arg, 1)
                 if value[0]:
@@ -394,9 +394,9 @@ class Peripheral(object):
             time.sleep(0.5)
         # 2023.07.10 sjhuang add
         elif self.__model == 'ModbusTCP-Action':
-            start = time.time()
+            start = time.monotonic()
             while self.__is_comm:
-                if time.time() - start > timeout:
+                if time.monotonic() - start > timeout:
                     raise Exception("homing timed out.")
                 value = self.__comm.execute(1, md.READ_COILS, arg, 1)
                 if value[0]:
@@ -435,9 +435,9 @@ class Peripheral(object):
 
             recv = ""
             length = 0
-            start = time.time()
+            start = time.monotonic()
             while self.__is_comm:
-                if time.time() - start > timeout:
+                if time.monotonic() - start > timeout:
                     raise Exception("send steps command timed out.")
 
                 data = self.__comm.recv()
@@ -458,9 +458,9 @@ class Peripheral(object):
                 time.sleep(0.01)
 
             if block:
-                start = time.time()
+                start = time.monotonic()
                 while self.__is_comm:
-                    if time.time() - start > timeout:
+                    if time.monotonic() - start > timeout:
                         raise Exception("stepping timed out.")
                     status = HEXS2INT(self.get_status(arg)[14:18])
                     if status:
@@ -473,9 +473,9 @@ class Peripheral(object):
                 self.__parent.set_robot_board_io(RobotIOType.User_DO, user_o_name, steps)
                 time.sleep(0.5)
                 if block:
-                    start = time.time()
+                    start = time.monotonic()
                     while self.__is_comm:
-                        if time.time() - start > timeout:
+                        if time.monotonic() - start > timeout:
                             raise Exception("homing timed out.")
                         user_i_name = 'U_DI_' + self.__address["STATUS_I"]["id"][arg]
                         if not self.__parent.get_robot_board_io(RobotIOType.User_DI, user_i_name):
@@ -499,9 +499,9 @@ class Peripheral(object):
 
         if self.__model == 'Self-ModbusRTU':
             time.sleep(0.1)
-            start = time.time()
+            start = time.monotonic()
             while self.__is_comm:
-                if time.time() - start > timeout:
+                if time.monotonic() - start > timeout:
                     raise Exception("stepping timed out.")
                 status = HEXS2INT(self.get_status(arg)[14:18])
                 if status:
@@ -510,9 +510,9 @@ class Peripheral(object):
         elif self.__model == "USER-IO":
             if self.__parent is not None:
                 time.sleep(0.1)
-                start = time.time()
+                start = time.monotonic()
                 while self.__is_comm:
-                    if time.time() - start > timeout:
+                    if time.monotonic() - start > timeout:
                         raise Exception("homing timed out.")
                     user_i_name = 'U_DI_' + self.__address["STATUS_I"]["id"][arg]
                     if not self.__parent.get_robot_board_io(RobotIOType.User_DI, user_i_name):
@@ -523,9 +523,9 @@ class Peripheral(object):
         elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
         # 2023.05.04 nyz update end
             time.sleep(0.1)
-            start = time.time()
+            start = time.monotonic()
             while self.__is_comm:
-                if time.time() - start > timeout:
+                if time.monotonic() - start > timeout:
                     # 2023.07.10 sjhuang update
                     raise Exception("stepping timed out.")
                 value = self.__comm.execute(1, md.READ_COILS, arg, 1)
@@ -535,9 +535,9 @@ class Peripheral(object):
             time.sleep(0.5)
         # 2023.07.10 sjhuang add
         elif self.__model == 'ModbusTCP-Action':
-            start = time.time()
+            start = time.monotonic()
             while self.__is_comm:
-                if time.time() - start > timeout:
+                if time.monotonic() - start > timeout:
                     raise Exception("stepping timed out.")
                 value = self.__comm.execute(1, md.READ_COILS, arg, 1)
                 if value[0]:
@@ -558,9 +558,9 @@ class Peripheral(object):
 
             recv = ""
             length = 0
-            start = time.time()
+            start = time.monotonic()
             while self.__is_comm:
-                if time.time() - start > timeout:
+                if time.monotonic() - start > timeout:
                     raise Exception("send status command timed out.")
 
                 data = self.__comm.recv()

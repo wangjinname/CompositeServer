@@ -752,21 +752,21 @@ class YASKAWAEthernet(object):
 if __name__ == "__main__":
     yaskawa = YASKAWAEthernet("192.168.6.50", 80)
 
-    # start_time = time.time()
+    # start_time = time.monotonic()
     # print("COMMAND_RALARM: ", yaskawa.interact(COMMAND_RALARM, with_return=True))
-    # print(time.time() - start_time)
+    # print(time.monotonic() - start_time)
     #
-    # start_time = time.time()
+    # start_time = time.monotonic()
     # print("COMMAND_RPOSJ: ", yaskawa.interact(COMMAND_RPOSJ, with_return=True))
-    # print(time.time() - start_time)
+    # print(time.monotonic() - start_time)
     #
-    # start_time = time.time()
+    # start_time = time.monotonic()
     # print("COMMAND_RPOSC: ", yaskawa.interact(COMMAND_RPOSC, "0,0", with_return=True))
-    # print(time.time() - start_time)
+    # print(time.monotonic() - start_time)
 
-    start_time = time.time()
+    start_time = time.monotonic()
     print("COMMAND_HOLD: ", yaskawa.interact(COMMAND_HOLD, "0"))
-    print(time.time() - start_time)
+    print(time.monotonic() - start_time)
 
     yaskawa.finalize()
 

@@ -103,10 +103,10 @@ class Context:
             self.last_position[id] = 0.0
             self.velocity_estimation_timings[id] = [0, 0]
 
-        start = time.time()
+        start = time.monotonic()
         while not self.discovery_thread.report:
             time.sleep(0.01)
-            if time.time() - start > 3:
+            if time.monotonic() - start > 3:
                 logger.warning("Wait for context startup timed out")
                 break
 

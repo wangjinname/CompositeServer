@@ -85,10 +85,10 @@ class Communication(threading.Thread):
 
     def recvData(self, mode, command, length, timeout=None):
         data = None
-        start = time.time()
+        start = time.monotonic()
         while self.__isAlive:
             if timeout is not None:
-                timepass = time.time() - start
+                timepass = time.monotonic() - start
                 if timepass > timeout:
                     return data
 
@@ -151,18 +151,18 @@ class DHRobotics485Controller(object):
         if self.get_init_status() == STATUS_NO_INIT or forced:
             self.__comm.sendData(FUNC_CODE_WRITE, ADDRESS_INIT, FUNC_INIT)
             self.__comm.recvData(FUNC_CODE_WRITE, ADDRESS_INIT, 16, timeout)
-            start = time.time()
+            start = time.monotonic()
             while self.get_init_status() != STATUS_INIT:
-                if time.time() - start > timeout:
+                if time.monotonic() - start > timeout:
                     raise Exception("Initialize gripper failed")
                 time.sleep(0.1)
             time.sleep(1)
         elif self.get_init_status() == STATUS_INIT:
             pass
         else:
-            start = time.time()
+            start = time.monotonic()
             while self.get_init_status() != STATUS_INIT:
-                if time.time() - start > timeout:
+                if time.monotonic() - start > timeout:
                     raise Exception("Initialize gripper failed")
                 time.sleep(0.1)
 
@@ -176,9 +176,9 @@ class DHRobotics485Controller(object):
             self.__comm.recvData(FUNC_CODE_WRITE, ADDRESS_POSITION, 16, timeout)
             time.sleep(0.2)
             if block:
-                start = time.time()
+                start = time.monotonic()
                 while self.get_grip_status() == STATUS_GRIPING:
-                    if time.time() - start > timeout:
+                    if time.monotonic() - start > timeout:
                         raise Exception("Gripper execute set position timed out")
                     time.sleep(0.1)
             return self.get_grip_status()

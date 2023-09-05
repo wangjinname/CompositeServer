@@ -161,7 +161,7 @@ class DahengLocalization(object):
             avg_y = 0
             avg_rotate = 0
             avg_d = 0
-            start = time.time()
+            start = time.monotonic()
             while self.__is_connected:
                 try:
                     # 获取未加工图像
@@ -202,7 +202,7 @@ class DahengLocalization(object):
                                 if cnt > self.__times - 1:
                                     break
 
-                if time.time() - start > timeout:
+                if time.monotonic() - start > timeout:
                     return None
                 time.sleep(0.01)
 

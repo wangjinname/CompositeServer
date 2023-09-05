@@ -257,7 +257,7 @@ class RobotDriver(object):
         # 2023.04.11 nyz add
         self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
         self.motionKeepThread.daemon = True
-        self.motionTimestamp = time.time() # datetime.datetime.now()
+        self.motionTimestamp = time.monotonic() # datetime.datetime.now()
         # 2023.04.11 nyz add end
 
         logger.info("Succeed to load")
@@ -2305,7 +2305,7 @@ class RobotDriver(object):
 
                 self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
                 self.motionKeepThread.daemon = True
-                self.motionTimestamp = time.time() # datetime.datetime.now()
+                self.motionTimestamp = time.monotonic() # datetime.datetime.now()
                 self.motionKeepThread.start()
                 return True
             else:
@@ -2423,7 +2423,7 @@ class RobotDriver(object):
         # 开始Keep线程
         self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
         self.motionKeepThread.daemon = True
-        self.motionTimestamp = time.time()
+        self.motionTimestamp = time.monotonic()
         self.motionKeepThread.start()
 
     def motionStartMoveJ(self, joints, pos, ori, jvel, jacc):
@@ -2436,7 +2436,7 @@ class RobotDriver(object):
         # 开始Keep线程
         self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
         self.motionKeepThread.daemon = True
-        self.motionTimestamp = time.time() # datetime.datetime.now()
+        self.motionTimestamp = time.monotonic() # datetime.datetime.now()
         self.motionKeepThread.start()
 
     def keepMotionCheck(self):
@@ -2448,7 +2448,7 @@ class RobotDriver(object):
         """
         while True:
             # 超时200毫秒没有收到keep，停止机械臂
-            now = time.time() # datetime.datetime.now()
+            now = time.monotonic() # datetime.datetime.now()
             if now > self.motionTimestamp:
                 dtime = now - self.motionTimestamp
                 if dtime > 0.5:
@@ -2465,7 +2465,7 @@ class RobotDriver(object):
             :param 无
             :return True
         """
-        self.motionTimestamp = time.time()
+        self.motionTimestamp = time.monotonic()
         return True
 
     def stopMotion(self):
@@ -3898,9 +3898,9 @@ class RobotDriver(object):
             self.robot.set_board_io_status(RobotIOType.User_DO, first_io, first_status)
             self.robot.set_board_io_status(RobotIOType.User_DO, second_io, second_status)
             if block:
-                start = time.time()
+                start = time.monotonic()
                 while True:
-                    if time.time() - start > timeout:
+                    if time.monotonic() - start > timeout:
                         return False
                     if self.robot.get_board_io_status(RobotIOType.User_DI, check_io) == check_status:
                         return True
@@ -3950,8 +3950,8 @@ class RobotDriver(object):
                     time.sleep(interval)
                 time.sleep(ratio * 2)
                 if out_type is not None and out_name is not None:
-                    start = time.time()
-                    while time.time() - start < max_time:
+                    start = time.monotonic()
+                    while time.monotonic() - start < max_time:
                         status = self.robot.get_board_io_status(out_type, out_name)
                         if status is not None:
                             if int(status) != 1:

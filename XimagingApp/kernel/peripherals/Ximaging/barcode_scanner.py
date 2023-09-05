@@ -140,9 +140,9 @@ class ScanCode(object):
 
         recv = ""
         length = 0
-        start = time.time()
+        start = time.monotonic()
         while self.__is_comm and self.__is_scan:
-            if time.time() - start > timeout:
+            if time.monotonic() - start > timeout:
                 return ""
 
             data = self.__comm.recv()

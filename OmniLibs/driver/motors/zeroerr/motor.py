@@ -450,7 +450,7 @@ class ZeroErr(MotorBase):
                             break
                         time.sleep(0.1)
             self.motion_time = motion_time
-            self.motion_start_time = time.time()
+            self.motion_start_time = time.monotonic()
             self.motion_position = position
         except BaseError as err:
             raise err
@@ -573,7 +573,7 @@ class ZeroErr(MotorBase):
                 raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_FAULT, error_message)
 
             # 超时检查
-            run_time = time.time() - self.motion_start_time
+            run_time = time.monotonic() - self.motion_start_time
             if run_time > self.motion_time:
                 error_message = "Failed in wait for motors when Joint %s motion timed out, " \
                                 "run_time: %s, motion_time: %s" \

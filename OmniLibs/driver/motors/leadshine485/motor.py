@@ -87,9 +87,9 @@ class LeadShine485(MotorBase):
                             raise Exception(response.message)
                     break
                 time.sleep(0.5)
-                start_power_on_time = time.time()
+                start_power_on_time = time.monotonic()
                 while True:
-                    if time.time() - start_power_on_time > 3:
+                    if time.monotonic() - start_power_on_time > 3:
                         error_message = self.message_filter("Power on motor timed out")
                         logger.error(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
@@ -174,6 +174,9 @@ class LeadShine485(MotorBase):
 
             :return:
         """
+        if self.mode == OFFLINE:
+            return
+
         calibration_mode = self.config.get('calibration_mode')
         calibration_direction = self.config.get('calibration_direction')
         calibration_factor = self.config.get('calibration_factor')
@@ -495,7 +498,7 @@ class LeadShine485(MotorBase):
             logger.error(error_message)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-        self.motion_start_time = time.time()
+        self.motion_start_time = time.monotonic()
 
     def run_velocity_trapezoidal(self, velocity, acceleration):
         """
@@ -670,7 +673,7 @@ class LeadShine485(MotorBase):
 
         if self.motion_mode == MOTION_PP:
             # 超时检查
-            run_time = time.time() - self.motion_start_time
+            run_time = time.monotonic() - self.motion_start_time
             if run_time > self.motion_time:
                 self.motion_event = MOTION_TIMEOUT
                 error_message = "Failed in wait for motors when Joint %s motion timed out, " \

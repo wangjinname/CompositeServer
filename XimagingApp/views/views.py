@@ -5295,7 +5295,7 @@ def WebSocketLogger(request):
     uwsgi.websocket_handshake()
     logger = LoggerManager()
     random_payload = random.sample(string.ascii_letters + string.digits, 8)
-    payload = "%s#%s" % (str(time.time()), random_payload)
+    payload = "%s#%s" % (str(time.monotonic()), random_payload)
     uid = base64.b64encode(payload.encode("utf-8")).decode("utf-8")
     try:
         logger.tail.register(uid)

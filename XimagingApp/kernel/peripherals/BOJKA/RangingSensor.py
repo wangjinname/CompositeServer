@@ -399,9 +399,9 @@ class RangingSensor(object):
             ExecuteError(XIMAGING_ERROR_RANGING_SEND_MEASURE, "Send measure command failed with error: %s." % repr(err))
         else:
             length = 0
-            start = time.time()
+            start = time.monotonic()
             while self.__is_comm:
-                if time.time() - start > timeout:
+                if time.monotonic() - start > timeout:
                     ExecuteError(XIMAGING_ERROR_RANGING_MEASURE_TIMEOUT, "Send measure command timed out.")
 
                 data = self.__comm.recv()
@@ -432,7 +432,7 @@ class RangingSensor(object):
 if __name__ == "__main__":
     sc = RangingSensor()
     sc.initialize({'port': '/dev/ttyRanging', 'baudrate': 115200, 'timeout': 3}, ONLINE)
-    t = time.time()
+    t = time.monotonic()
     print(sc.measure(0x01), "测量")
-    print(time.time() - t)
+    print(time.monotonic() - t)
     sc.finalize()

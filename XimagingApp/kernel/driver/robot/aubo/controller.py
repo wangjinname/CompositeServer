@@ -245,7 +245,7 @@ class Auboi5Robot:
         * RETURNS:     输出系统当前时间字符串
         * NOTES:
         """
-        return time.strftime("%b %d %Y %H:%M:%S", time.localtime(time.time()))
+        return time.strftime("%b %d %Y %H:%M:%S", time.localtime(time.monotonic()))
 
     @staticmethod
     def deg_to_rad(deg):

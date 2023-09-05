@@ -60,7 +60,7 @@ class SEER(object):
             self.wait_for_navigation(timeout)
 
     def wait_for_navigation(self, timeout=0):
-        start = time.time()
+        start = time.monotonic()
         while True:
             response = self.__seer_status.robot_status_task(simple=True)
             if response["task_status"] == 4:
@@ -71,10 +71,10 @@ class SEER(object):
             time.sleep(0.5)
             response = self.__seer_status.robot_status_block()
             if response["blocked"]:
-                if time.time() - start > timeout > 0:
+                if time.monotonic() - start > timeout > 0:
                     raise ExecuteError(XIMAGING_ERROR_SEER_API_NAVI_BLOCKED, "Navigation blocked and timeout")
             else:
-                start = time.time()
+                start = time.monotonic()
             time.sleep(0.5)
 
     def Reloc(self, x=None, y=None, angle=None, length=None, home=None):
@@ -2688,9 +2688,9 @@ class NetProtocol(threading.Thread):
                     print("Queue error: " + repr(err))
             finally:
                 if task is not None:
-                    start = time.time()
+                    start = time.monotonic()
                     while self.__isAlive:
-                        if time.time() - start > self.__TIMEOUT:
+                        if time.monotonic() - start > self.__TIMEOUT:
                             create_on = datetime.datetime.now().isoformat(timespec="milliseconds") + "Z"
                             response = IResponse(task.index, CMDMAP[task.cmd]["res"], "", create_on,
                                                  SEER_SEND_TIMED_OUT, "Send request error")
@@ -2859,10 +2859,10 @@ if __name__ == "__main__":
     # seer_status = SEERStatus("192.168.193.5")
     # seer_status.initialize()
     # time.sleep(1)
-    # start_ = time.time()
+    # start_ = time.monotonic()
     # print(seer_status.robot_status_battery(simple=True))
     # print(seer_status.robot_status_battery(simple=False))
-    # print(time.time() - start_)
+    # print(time.monotonic() - start_)
     # seer_status.finalize()
     # time.sleep(1)
 

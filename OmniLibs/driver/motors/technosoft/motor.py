@@ -278,9 +278,9 @@ class Technosoft(MotorBase):
 
         count = 0
         success, sAxiOn_flag = tp.TS_ReadStatus(tp.REG_SRL)
-        start = time.time()
+        start = time.monotonic()
         while not success or sAxiOn_flag & 32768 == 0:
-            if time.time() - start > 3:
+            if time.monotonic() - start > 3:
                 error_message = self.message_filter("power stage could not be enabled")
                 raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
             success, sAxiOn_flag = tp.TS_ReadStatus(tp.REG_SRL)
@@ -481,7 +481,7 @@ class Technosoft(MotorBase):
                 error_message = self.message_filter("could not send SetEventOnMotionComplete command", last_err=True)
                 raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
         self.motion_time = motion_time
-        self.motion_start_time = time.time()
+        self.motion_start_time = time.monotonic()
         self.motion_position = position
         self.motion_mode = MOTION_PP
 
@@ -563,7 +563,7 @@ class Technosoft(MotorBase):
 
         if self.motion_mode == MOTION_PP:
             # 超时检查
-            run_time = time.time() - self.motion_start_time
+            run_time = time.monotonic() - self.motion_start_time
             if run_time > self.motion_time:
                 error_message = "Failed in wait for motors when Joint %s motion timed out, " \
                                 "run_time: %s, motion_time: %s" \

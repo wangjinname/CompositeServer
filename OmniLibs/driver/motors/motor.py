@@ -560,8 +560,8 @@ class MotorBase(threading.Thread):
         # 运动控制模式
         self.motion_mode = MOTION_PP
         # 运动控制相关参数
-        self.motion_time = time.time()
-        self.motion_start_time = time.time()
+        self.motion_time = time.monotonic()
+        self.motion_start_time = time.monotonic()
         self.motion_position = 0.0
         # 运动控制事件
         self.motion_event = MOTION_NONE

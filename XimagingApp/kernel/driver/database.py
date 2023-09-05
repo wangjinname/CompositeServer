@@ -664,6 +664,7 @@ class Database(object):
                 rotation != RotationType.Forward180 and rotation != RotationType.Forward270 and
                 rotation != RotationType.Adapting):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported forward type")
+
         try:
             if isinstance(nameList, str):
                 nameList = eval(nameList)
@@ -1124,10 +1125,12 @@ class Database(object):
             :param grasp:grasp
             :param isOffset:isOffset
         """
+        next_id = prdId + 1
+        if pose == "Base" and prdId != 0:
+            next_id = 0
         txt = "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate," \
               "Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d," \
-              "'%s', %d, %d, %d)" % (processType, areaName, prdId, pose, motionType, Vel, Acc, switch, action, (prdId + 1),
-            grasp, isOffset)
+              "'%s', %d, %d, %d)" % (processType, areaName, prdId, pose, motionType, Vel, Acc, switch, action, next_id, grasp, isOffset)
         return txt
 
     # 2023.02.27 nyz add

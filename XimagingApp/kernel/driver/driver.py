@@ -7,6 +7,7 @@ import threading
 
 from .robot.aubo.controller import *
 from .robot.jaka.controller import *
+from .robot.epson.controller import *
 from .vehicle.plc.controller import *
 from .vehicle.SEER.netprotocol import *
 
@@ -93,6 +94,8 @@ class RobotDriver(object):
             return self.aubo
         elif "Jaka" in self.robot_model:
             return self.jaka
+        elif "Epson" in self.robot_model:
+            return self.epson
 
     @property
     def grip(self):
@@ -184,6 +187,14 @@ class RobotDriver(object):
                 error_message = "Robot RSHD init failed"
                 logger.error(error_message)
                 raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
+        elif "Epson" in self.robot_model:
+            # Epson
+            self.epson = EpsonRobot()
+            logger.info("jaka.initialize")
+            if self.epson.initialize(self.robot_ip) != True:
+                error_message = "Robot RSHD init failed"
+                logger.error(error_message)
+                raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
 
         # 摄像头配置
         self.camera_enable = int(self.config_loader.get_config("CAMERA", "enable"))
@@ -195,6 +206,7 @@ class RobotDriver(object):
         self.grip_enable = int(self.config_loader.get_config("GRIPPER", "enable"))
         self.grip_model = self.config_loader.get_config("GRIPPER", "model")
         self.grip_timeout = float(self.config_loader.get_config("GRIPPER", "timeout"))
+        self.grip_force_induction = int(self.config_loader.get_config("GRIPPER", "force_induction"))
         if self.grip_model == "DH485":
             self.grip_port = self.config_loader.get_config("GRIPPER", "port")
             self.grip_baudrate = self.config_loader.get_config("GRIPPER", "baudrate")
@@ -456,6 +468,13 @@ class RobotDriver(object):
                 tool_dynamics["payload"] = self.robot_payload
                 tool_dynamics["position"] = self.robot_COM
                 self.robot.robot_startup(self.robot_collision, tool_dynamics)
+            elif "Epson" in self.robot_model:
+                # 上电
+                tool_dynamics = RobotDefaultParameters.tool_dynamics
+                tool_dynamics["payload"] = self.robot_payload
+                tool_dynamics["position"] = self.robot_COM
+                self.robot.robot_startup(self.robot_collision, tool_dynamics)
+
             self.is_robot_startup = True
             logger.info("Robot Startup")
 
@@ -1028,6 +1047,7 @@ class RobotDriver(object):
         area_data = self.sql.fetch_all("SELECT * FROM t_areas %s" % area_sql)
         if area_data is None:
             return areas
+        # for area in areas:
         for area in area_data:
             areas[area["AreaName"]] = area
         return areas
@@ -1392,7 +1412,7 @@ class RobotDriver(object):
 
     def cover(self, storeLidArea, coverArea, consumable, wait=0):
         """
-            机器人合盖
+            机器人关盖
 
             :param storeLidArea: 存盖位置
             :param coverArea: 合盖位置
@@ -2256,8 +2276,8 @@ class RobotDriver(object):
         """
         try:
             if directions in ("z+", "z-", "x+", "x-", "y+", "y-"):
-                wpMax = self.getMaxValue(directions)
-                motion_vel_percent = vel / 1000
+                wpMax = self.robot.getMaxValue(directions, self.work_radius, vel)
+                motion_vel_percent = vel / 100
                 motion_acc_percent = acc / 100
                 lvel = self.lvel * motion_vel_percent
                 lacc = self.lacc * motion_acc_percent
@@ -2321,16 +2341,18 @@ class RobotDriver(object):
                     #     dir = (math.pi - 0.001) * 2
 
                     if item > 0:
-                        dir = math.radians(self.robot_upper[index] - 6.0)
+                        dir = math.radians(self.robot_upper[index] - 2.0)
                     else:
-                        dir = math.radians(self.robot_lower[index] + 6.0)
+                        dir = math.radians(self.robot_lower[index] + 2.0)
                     wp['joint'][index] = dir
-                    motion_vel_percent = vel / 1000
+                    motion_vel_percent = vel / 100
                     motion_acc_percent = acc / 100
                     jvel = self.jvel * motion_vel_percent
                     jacc = self.jacc * motion_acc_percent
                     robot_joints = wp['joint']
-                    self.motionStartMoveJ(robot_joints, jvel, jacc)
+                    pos = wp['pos']
+                    ori = wp['ori']
+                    self.motionStartMoveJ(robot_joints, pos, ori, jvel, jacc)
                     return True
         except RobotError as err:
             logger.error(str(err))
@@ -2358,14 +2380,16 @@ class RobotDriver(object):
         try:
             waypoint = normal2robot(waypoint, self.robot_model)
             motion_mode = MotionType.check(motion)
-            motion_vel_percent = vel / 1000
+            motion_vel_percent = vel / 100
             motion_acc_percent = acc / 100
             if self.base_mode != OFFLINE:
                 if motion_mode == MotionType.JMove:
                     robot_joints = waypoint['joint']
+                    robot_pos = waypoint['pos']
+                    robot_ori = waypoint['ori']
                     jvel = self.jvel * motion_vel_percent
                     jacc = self.jacc * motion_acc_percent
-                    self.motionStartMoveJ(robot_joints, jvel, jacc)
+                    self.motionStartMoveJ(robot_joints, robot_pos, robot_ori, jvel, jacc)
                 elif motion_mode == MotionType.LMove:
                     now_wp = self.robot.get_current_waypoint()
                     waypoint_kin = self.robot.inverse_kin(tuple(now_wp['joint']),
@@ -2373,32 +2397,33 @@ class RobotDriver(object):
                     lvel = self.lvel * motion_vel_percent
                     lacc = self.lacc * motion_acc_percent
                     self.motionStartMoveL(waypoint_kin['joint'], waypoint['pos'], waypoint['ori'], lvel, lacc)
+            else:
+                logger.info("base_mode is offline")
             return True
         except RobotError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
     def motionStartMoveL(self, joints, pos, ori, lvel, lacc):
-        # 获取机械臂末端最大线加速度(m/s)
+        # 获取机械臂末端最大线速度(m/s)
         self.robot.set_end_max_line_velc(lvel)
-        # 设置机械臂末端最大线加速度(m/s)
+        # 设置机械臂末端最大加速度(m/s)
         self.robot.set_end_max_line_acc(lacc)
         # 开始示教运动
         self.robot.teachMotionStart("MoveL", tuple(joints), pos, ori)
         # 开始Keep线程
         self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
         self.motionKeepThread.daemon = True
-        self.motionTimestamp = time.time() # datetime.datetime.now()
+        self.motionTimestamp = time.time()
         self.motionKeepThread.start()
 
-    def motionStartMoveJ(self, joints, jvel, jacc):
-        # 设置关节最大加速度
+    def motionStartMoveJ(self, joints, pos, ori, jvel, jacc):
+        # 设置关节最大速度
         self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
         # 设置关节最大加速度
         self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
         # 开始示教运动
-        logger.info("motionStartMoveJ joints = {0}".format(joints))
-        self.robot.teachMotionStart("MoveJ", tuple(joints))
+        self.robot.teachMotionStart("MoveJ", tuple(joints), pos, ori)
         # 开始Keep线程
         self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
         self.motionKeepThread.daemon = True
@@ -2433,14 +2458,6 @@ class RobotDriver(object):
         """
         self.motionTimestamp = time.time()
         return True
-        # logger.info("keepMotion st")
-        # if self.robot.motionProcessIsAlive() or self.robot.rotate.isMove():
-        #     self.motionTimestamp = time.time() # datetime.datetime.now()
-        #     logger.info("keepMotion True end")
-        #     return True
-        # else:
-        #     logger.info("keepMotion False end")
-        #     return False
 
     def stopMotion(self):
         """
@@ -2466,7 +2483,6 @@ class RobotDriver(object):
             angle = 0.5
         elif direction == "rz+" or direction == "rz-":
             angle = 0.8
-
         if direction == "rx+" or direction == "ry+" or direction == "rz+":
             return angle
         elif direction == "rx-" or direction == "ry-" or direction == "rz-":
@@ -2474,65 +2490,65 @@ class RobotDriver(object):
         else:
             return 0
 
-    def getMaxValue(self, direction):
-        """
-            计算 机械臂XYZ平移最大值时 关节角度
-
-            :param direction: 方向
-            :return 最大值时关节角度
-        """
-        # 获取当前位置
-        current_wp = self.robot.get_current_waypoint()
-        x = current_wp['pos'][0]
-        y = current_wp['pos'][1]
-        z = current_wp['pos'][2]
-        offset_x = 0.0
-        offset_y = 0.0
-        offset_z = 0.0
-        changeflg = -1  # 计算方向转换flg 起始是-1
-        changeV = 0.1  # 步进值 起始是0.1米
-        changeCnt = 0  # 计算方向转换累计次数 每次转换步进值除以10  最大3次转换 1分米/1厘米/1毫米
-        addflg = 1
-        # 分类
-        if direction == "x+":
-            addflg = 1
-            x = 0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(y, 2) - pow(z, 2)), 5)
-            offset_x = -0.005
-        elif direction == "x-":
-            addflg = -1
-            x = -1 * (0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(y, 2) - pow(z, 2)), 5))
-            offset_x = 0.005
-        elif direction == "y+":
-            addflg = 1
-            y = 0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(x, 2) - pow(z, 2)), 5)
-            offset_y = -0.005
-        elif direction == "y-":
-            addflg = -1
-            y = -1 * (0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(x, 2) - pow(z, 2)), 5))
-            offset_y = 0.005
-        elif direction == "z+":
-            addflg = 1
-            z = 0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(x, 2) - pow(y, 2)), 5)
-            offset_z = -0.005
-        elif direction == "z-":
-            addflg = -1
-            z = -1 * (0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(x, 2) - pow(y, 2)), 5))
-            offset_z = 0.005
-        # 迭代次数必须是奇数 精度要1mm 迭代3次/ 0.01mm 迭代5次
-        while changeCnt < 3:
-            if direction == "x+" or direction == "x-":
-                x = x + (changeflg * addflg * changeV)
-            elif direction == "y+" or direction == "y-":
-                y = y + (changeflg * addflg * changeV)
-            elif direction == "z+" or direction == "z-":
-                z = z + (changeflg * addflg * changeV)
-            ik = self.robot.inverse_kin(current_wp['joint'], (x, y, z), current_wp['ori'])
-            if (changeflg < 0 and ik != None) or (changeflg > 0 and ik == None):
-                changeCnt = changeCnt + 1
-                changeflg = changeflg * -1
-                changeV = changeV * 0.1
-        ik_result = self.robot.inverse_kin(current_wp['joint'], (x + offset_x, y + offset_y, z + offset_z), current_wp['ori'])
-        return {'joint': ik_result["joint"], 'pos': (x + offset_x, y + offset_y, z + offset_z), 'ori': current_wp['ori']}
+    # def getMaxValue(self, direction):
+    #     """
+    #         计算 机械臂XYZ平移最大值时 关节角度
+    #
+    #         :param direction: 方向
+    #         :return 最大值时关节角度
+    #     """
+    #     # 获取当前位置
+    #     current_wp = self.robot.get_current_waypoint()
+    #     x = current_wp['pos'][0]
+    #     y = current_wp['pos'][1]
+    #     z = current_wp['pos'][2]
+    #     offset_x = 0.0
+    #     offset_y = 0.0
+    #     offset_z = 0.0
+    #     changeflg = -1  # 计算方向转换flg 起始是-1
+    #     changeV = 0.1  # 步进值 起始是0.1米
+    #     changeCnt = 0  # 计算方向转换累计次数 每次转换步进值除以10  最大3次转换 1分米/1厘米/1毫米
+    #     addflg = 1
+    #     # 分类
+    #     if direction == "x+":
+    #         addflg = 1
+    #         x = 0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(y, 2) - pow(z, 2)), 5)
+    #         offset_x = -0.005
+    #     elif direction == "x-":
+    #         addflg = -1
+    #         x = -1 * (0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(y, 2) - pow(z, 2)), 5))
+    #         offset_x = 0.005
+    #     elif direction == "y+":
+    #         addflg = 1
+    #         y = 0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(x, 2) - pow(z, 2)), 5)
+    #         offset_y = -0.005
+    #     elif direction == "y-":
+    #         addflg = -1
+    #         y = -1 * (0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(x, 2) - pow(z, 2)), 5))
+    #         offset_y = 0.005
+    #     elif direction == "z+":
+    #         addflg = 1
+    #         z = 0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(x, 2) - pow(y, 2)), 5)
+    #         offset_z = -0.005
+    #     elif direction == "z-":
+    #         addflg = -1
+    #         z = -1 * (0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(x, 2) - pow(y, 2)), 5))
+    #         offset_z = 0.005
+    #     # 迭代次数必须是奇数 精度要1mm 迭代3次/ 0.01mm 迭代5次
+    #     while changeCnt < 3:
+    #         if direction == "x+" or direction == "x-":
+    #             x = x + (changeflg * addflg * changeV)
+    #         elif direction == "y+" or direction == "y-":
+    #             y = y + (changeflg * addflg * changeV)
+    #         elif direction == "z+" or direction == "z-":
+    #             z = z + (changeflg * addflg * changeV)
+    #         ik = self.robot.inverse_kin(current_wp['joint'], (x, y, z), current_wp['ori'])
+    #         if (changeflg < 0 and ik != None) or (changeflg > 0 and ik == None):
+    #             changeCnt = changeCnt + 1
+    #             changeflg = changeflg * -1
+    #             changeV = changeV * 0.1
+    #     ik_result = self.robot.inverse_kin(current_wp['joint'], (x + offset_x, y + offset_y, z + offset_z), current_wp['ori'])
+    #     return {'joint': ik_result["joint"], 'pos': (x + offset_x, y + offset_y, z + offset_z), 'ori': current_wp['ori']}
 
     # 2023.04.11 nyz add end
 
@@ -2579,15 +2595,15 @@ class RobotDriver(object):
                     self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
                     # 设置关节最大加速度
                     self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-                    self.robot.move_joint(tuple(robot_joints), issync=False)
+                    self.robot.move_joint(tuple(robot_joints), tuple(waypoint['pos']), tuple(waypoint['ori']), issync=False)
                     while True:
                         time.sleep(0.2)
                         if self.robot.get_robot_state() != RobotStatus.Running:
                             break
                 elif motion_mode == MotionType.LMove:
-                    waypoint = self.robot.inverse_kin(tuple(waypoint['joint']),
+                    kin = self.robot.inverse_kin(tuple(waypoint['joint']),
                                                       tuple(waypoint['pos']), tuple(waypoint['ori']))
-                    robot_joints = waypoint['joint']
+                    robot_joints = kin['joint']
                     lvel = self.lvel * motion_vel_percent
                     lacc = self.lacc * motion_acc_percent
                     # 获取机械臂末端最大线加速度(m/s)
@@ -2768,7 +2784,7 @@ class RobotDriver(object):
                     result = self.__action(process.action, set_value=rotation, grasp=process.grasp)
                 else:
                     act = self.__get_cover_action(process.action, consumable, process.grasp)
-                    result = self.__action(act, set_value=rotation, grasp=process.grasp)
+                    result = self.__action(act, set_value=rotation)
             except ExecuteError as err:
                 if "Close Gripper error" in err.message_text or "Object Falling" in err.message_text:
                     if force_check:
@@ -3242,7 +3258,7 @@ class RobotDriver(object):
                         self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
                         # 设置关节最大加速度
                         self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-                        self.robot.move_joint(tuple(robot_joints), issync=False)
+                        self.robot.move_joint(tuple(robot_joints), tuple(robot_pos), tuple(robot_ori), issync=False)
                         while True:
                             time.sleep(0.2)
                             if self.robot.get_robot_state() != RobotStatus.Running:
@@ -3263,7 +3279,7 @@ class RobotDriver(object):
                         self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
                         # 设置关节最大加速度
                         self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-                        self.robot.move_joint(tuple(robot_joints), issync=False)
+                        self.robot.move_joint(tuple(robot_joints), tuple(robot_pos), tuple(robot_ori), issync=False)
                         while True:
                             time.sleep(0.2)
                             if self.robot.get_robot_state() != RobotStatus.Running:
@@ -3440,7 +3456,7 @@ class RobotDriver(object):
                         try:
                             status = self.grip.set_position(int(self.grip_position["VClose"]),
                                                             block=not access, timeout=self.grip_timeout)
-                            if grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
+                            if self.grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
                                 error_message = ""
                                 if status == STATUS_GRIP_NO_CATCH:
                                     cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
@@ -3484,7 +3500,7 @@ class RobotDriver(object):
                         try:
                             status = self.grip.set_position(int(self.grip_position["HClose"]),
                                                             block=not access, timeout=self.grip_timeout)
-                            if grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
+                            if self.grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
                                 error_message = ""
                                 if status == STATUS_GRIP_NO_CATCH:
                                     cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
@@ -3527,7 +3543,7 @@ class RobotDriver(object):
                         # update by nyz 2023.07.12
                         # self.grip.set_position(int(value), block=not access, timeout=self.grip_timeout)
                         status = self.grip.set_position(int(value), block=not access, timeout=self.grip_timeout)
-                        if grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
+                        if self.grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
                             error_message = ""
                             if status == STATUS_GRIP_NO_CATCH:
                                 cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
@@ -4155,7 +4171,9 @@ class RobotDriver(object):
                                 "Timestamp='%s', Model='%s', Level='%s', Code='%s', Message='%s';"
                                 % (event_obj.timestamp, event_obj.model, event_obj.level,
                                    event_obj.code, pymysql.converters.escape_string(event_obj.message)))
+                logger.info("event_obj :{0}".format(str(event_obj)))
                 self.events[GetUUID()] = str(event_obj)
+                logger.info("set event over")
 
     def logs_record(self, log):
         """
@@ -4225,6 +4243,7 @@ class RobotDriver(object):
                 logger.error(error_message)
                 raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
             joints = [math.radians(steps[i]) + robot_joints[i] for i in range(0, len(robot_joints))]
+
             for i in range(0, len(joints)):
                 if math.radians(self.robot_lower[i]) > joints[i] \
                         or math.radians(self.robot_upper[i]) < joints[i]:
@@ -4235,7 +4254,7 @@ class RobotDriver(object):
             self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
             # 设置关节最大加速度
             self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-            self.robot.move_joint(tuple(joints), issync=False)
+            self.robot.move_joint(joint_radian=tuple(joints), issync=False)
             while True:
                 time.sleep(0.2)
                 if self.robot.get_robot_state() != RobotStatus.Running:
@@ -4277,8 +4296,7 @@ class RobotDriver(object):
         motion_vel_percent = velocity / 100
         motion_acc_percent = acceleration / 100
         if self.base_mode != OFFLINE:
-            jvel = self.jvel * motion_vel_percent
-            jacc = self.jacc * motion_acc_percent
+            moveL_flg = False
             robot_waypoint = self.robot.get_current_waypoint()
             normal_waypoint = robot2normal(robot_waypoint)
             if len(steps) != len(normal_waypoint) and len(steps) > 4:
@@ -4289,6 +4307,10 @@ class RobotDriver(object):
                 error_message = "'steps' is not match normal waypoint"
                 logger.error(error_message)
                 raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+            if steps[0] == 0 and steps[1] == 0 and steps[2] == 0:
+                moveL_flg = False
+            else:
+                moveL_flg = True
             normal_pose = normal_waypoint['pose']
             position = [steps[i] + normal_pose[i] for i in range(len(normal_pose[:3]))]
             orientation = [steps[3][i] + normal_pose[3][i] for i in range(len(normal_pose[3]))]
@@ -4307,11 +4329,20 @@ class RobotDriver(object):
                     error_message = "The %s joint Out of range" % (i + 1)
                     logger.error(error_message)
                     raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-            # 设置关节最大加速度
-            self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
-            # 设置关节最大加速度
-            self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-            self.robot.move_line(tuple(calc_waypoint['joint']), tuple(waypoint['pos']), tuple(waypoint['ori']))
+            if moveL_flg == False:
+                jvel = self.jvel * motion_vel_percent
+                jacc = self.jacc * motion_acc_percent
+                # 设置关节最大加速度
+                self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
+                # 设置关节最大加速度
+                self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
+                self.robot.move_joint(tuple(calc_waypoint['joint']), tuple(waypoint['pos']), tuple(waypoint['ori']))
+            else:
+                lvel = self.lvel * motion_vel_percent
+                lacc = self.lacc * motion_acc_percent
+                self.robot.set_end_max_line_velc(lvel)
+                self.robot.set_end_max_line_acc(lacc)
+                self.robot.move_line(tuple(calc_waypoint['joint']), tuple(waypoint['pos']), tuple(waypoint['ori']))
         else:
             pass
 

@@ -2026,6 +2026,13 @@ class DatabaseNewAreaView(APIView):
                 return Response(response.dict)
 
             # fao = FAO()
+            if offsetZ is None:
+                offsetZ = 0.0
+            if uplandZ is None:
+                uplandZ = 0.0
+            if teachPlateInsideZ is None:
+                teachPlateInsideZ = 0.0
+
             data["success"] = fao.DatabaseNewArea(nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ, type)
             response.Success(data=data)
         except BaseError as err:

@@ -154,6 +154,7 @@ class ScanCode(object):
                     time.sleep(0.1)
                 else:
                     data = self.__comm.recv(clear=True)
+                    logging.info("get_scan data:{0}".format(data))
                     if "5c7830345c7864305c7830305c7830305c7866662c" in data:
                         data = data.replace("5c7830345c7864305c7830305c7830305c7866662c", "")
                     recv = HEXS2STR(data)

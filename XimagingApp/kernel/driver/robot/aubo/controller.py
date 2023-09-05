@@ -407,7 +407,7 @@ class Auboi5Robot:
         *
         * NOTES:
         """
-        logger.info("ip={0}, port={1}".format(ip, port))
+        logger.info("connect ip={0}, port={1}".format(ip, port))
         if self.rshd >= 0:
             if not self.connected:
                 if libpyauboi5.login(self.rshd, ip, port) == 0:
@@ -752,7 +752,7 @@ class Auboi5Robot:
             logger.warn("RSHD uninitialized or not login!!!")
             return AuboErrorType.RobotError_NotLogin
 
-    def move_joint(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000), issync=True):
+    def move_joint(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000), pos=(0, 0, 0), ori=(0, 0, 0, 0), issync=True):
         """
         * FUNCTION:    move_joint
         * DESCRIPTION: 机械臂轴动
@@ -1260,6 +1260,66 @@ class Auboi5Robot:
         else:
             logger.warn("RSHD uninitialized or not login!!!")
             return AuboErrorType.RobotError_NotLogin
+
+    def getMaxValue(self, direction, work_radius, vel):
+        """
+            计算 机械臂XYZ平移最大值时 位点信息
+
+            :param direction: 方向
+            :return 最大值时的位点信息
+        """
+        # 获取当前位置
+        current_wp = self.get_current_waypoint()
+        x = current_wp['pos'][0]
+        y = current_wp['pos'][1]
+        z = current_wp['pos'][2]
+        offset_x = 0.0
+        offset_y = 0.0
+        offset_z = 0.0
+        changeflg = -1  # 计算方向转换flg 起始是-1
+        changeV = 0.1  # 步进值 起始是0.1米
+        changeCnt = 0  # 计算方向转换累计次数 每次转换步进值除以10  最大3次转换 1分米/1厘米/1毫米
+        addflg = 1
+        # 分类
+        if direction == "x+":
+            addflg = 1
+            x = 0.05 + round(math.sqrt(pow(work_radius, 2) - pow(y, 2) - pow(z, 2)), 5)
+            offset_x = -0.005
+        elif direction == "x-":
+            addflg = -1
+            x = -1 * (0.05 + round(math.sqrt(pow(work_radius, 2) - pow(y, 2) - pow(z, 2)), 5))
+            offset_x = 0.005
+        elif direction == "y+":
+            addflg = 1
+            y = 0.05 + round(math.sqrt(pow(work_radius, 2) - pow(x, 2) - pow(z, 2)), 5)
+            offset_y = -0.005
+        elif direction == "y-":
+            addflg = -1
+            y = -1 * (0.05 + round(math.sqrt(pow(work_radius, 2) - pow(x, 2) - pow(z, 2)), 5))
+            offset_y = 0.005
+        elif direction == "z+":
+            addflg = 1
+            z = 0.05 + round(math.sqrt(pow(work_radius, 2) - pow(x, 2) - pow(y, 2)), 5)
+            offset_z = -0.005
+        elif direction == "z-":
+            addflg = -1
+            z = -1 * (0.05 + round(math.sqrt(pow(work_radius, 2) - pow(x, 2) - pow(y, 2)), 5))
+            offset_z = 0.005
+        # 迭代次数必须是奇数 精度要1mm 迭代3次/ 0.01mm 迭代5次
+        while changeCnt < 3:
+            if direction == "x+" or direction == "x-":
+                x = x + (changeflg * addflg * changeV)
+            elif direction == "y+" or direction == "y-":
+                y = y + (changeflg * addflg * changeV)
+            elif direction == "z+" or direction == "z-":
+                z = z + (changeflg * addflg * changeV)
+            ik = self.inverse_kin(current_wp['joint'], (x, y, z), current_wp['ori'])
+            if (changeflg < 0 and ik != None) or (changeflg > 0 and ik == None):
+                changeCnt = changeCnt + 1
+                changeflg = changeflg * -1
+                changeV = changeV * 0.1
+        ik_result = self.inverse_kin(current_wp['joint'], (x + offset_x, y + offset_y, z + offset_z), current_wp['ori'])
+        return {'joint': ik_result["joint"], 'pos': (x + offset_x, y + offset_y, z + offset_z), 'ori': current_wp['ori']}
 
     def forward_kin(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000)):
         """

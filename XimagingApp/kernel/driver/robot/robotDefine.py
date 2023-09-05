@@ -1,5 +1,4 @@
 
-
 class RobotErrorType:
     RobotError_SUCC = 0  # 无错误
     RobotError_Error = -1  # 错误
@@ -146,6 +145,8 @@ class RobotStatus:
     Paused = 2
     # 机械臂当前恢复
     Resumed = 3
+    # 机械臂异常
+    Error = 4
 
     def __init__(self):
         pass

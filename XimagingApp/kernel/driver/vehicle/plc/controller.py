@@ -488,7 +488,12 @@ class PLC(object):
 
     @_connected
     def read_emergency_stop(self):
-        return self.__listener.get_status(Listener.EMERGENCY_STOP)
+        ret = self.__listener.get_status(Listener.EMERGENCY_STOP)
+        if ret == 1:
+            ret = 0
+        else:
+            ret = 1
+        return ret
 
     @_connected
     def read_servo_upper_limit(self):

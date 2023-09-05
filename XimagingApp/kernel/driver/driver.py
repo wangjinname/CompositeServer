@@ -1412,10 +1412,13 @@ class RobotDriver(object):
 
             :param uncoverArea: 开盖位置
             :param storeLidArea: 存盖位置
-            :param consumableID: 耗材ID
+            :param consumable: 耗材ID
+            :param wait: 是否在捷径点等待
+
             :return:
         """
-        self.transfer(uncoverArea, storeLidArea, None, None, consumable=consumable, wait=wait, cover_type=CoverType.Uncover, covered=0)
+        self.transfer(uncoverArea, storeLidArea, None, None, consumable=consumable, wait=wait,
+                      cover_type=CoverType.Uncover, covered=0)
 
     def cover(self, storeLidArea, coverArea, consumable, wait=0):
         """
@@ -1423,11 +1426,13 @@ class RobotDriver(object):
 
             :param storeLidArea: 存盖位置
             :param coverArea: 合盖位置
-            :param consumableID: 耗材ID
+            :param consumable: 耗材ID
+            :param wait: 是否在捷径点等待
+
             :return:
         """
-        self.transfer(storeLidArea, coverArea, None, None, consumable=consumable, wait=wait, cover_type=CoverType.Cover, covered=0)
-
+        self.transfer(storeLidArea, coverArea, None, None, consumable=consumable, wait=wait,
+                      cover_type=CoverType.Cover, covered=0)
     # 2023.07.06 nyz end
 
     @_initialized
@@ -2136,7 +2141,6 @@ class RobotDriver(object):
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
-
     # 2023.04.26 nyz add
     @_initialized
     def vehicle_stop(self):
@@ -2156,9 +2160,7 @@ class RobotDriver(object):
         except PLCError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
-        
     # 2023.04.26 nyz add end
-
 
     @_initialized
     def vehicle_reset(self):
@@ -2725,8 +2727,8 @@ class RobotDriver(object):
 
             :return:
         """
-        # if self.vehicle_model == "SEER":
-        if True:
+        # TODO AGV类型的点位推送
+        if self.vehicle_model == "SEER":
             poses_data = self.sql.fetch_all("SELECT * FROM t_waypoints")
             areas_data = self.sql.fetch_all("SELECT * FROM t_areas")
             areas = list()
@@ -2874,7 +2876,6 @@ class RobotDriver(object):
             return "Gripper,Position," + consumable_data["cover_squeexe"].split(COMMA)[index]
         else:
             return process_action
-
 
     def __to_safe(self, area, vel=None, acc=None, consumable=None):
         """
@@ -4404,3 +4405,10 @@ class RobotDriver(object):
     # 2023.06.13 nyz add end
 
     # endregion
+
+    # Add by sjhuang 2023.09.05
+    ####################################################################################################################
+    # region 脚本控制接口
+
+    # endregion
+    # Add by sjhuang 2023.09.05 end

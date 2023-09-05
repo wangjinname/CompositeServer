@@ -839,7 +839,7 @@ class FAO(metaclass=FAOSingleton):
     # @_checking_equip_status
     # def ActionGripAction(self, actionType, value, response=None, equip_status=None):
     #     return self.__driver.grip_action(actionType, value)
-    # # endregion
+    # endregion
 
     ####################################################################################################################
     #                                                Script API                                                        #

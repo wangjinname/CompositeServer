@@ -6,6 +6,7 @@ class OrientationMethod:
     def euler_from_matrix(matrix, axes='xyz'):
         """
             Return Euler angles from rotation matrix for specified axis sequence.
+            :return Rz, Ry, Rx (Yaw, Pitch, Roll)
         """
         rotation_matrix = R.from_matrix(matrix)
         return rotation_matrix.as_euler(axes, degrees=True).tolist()

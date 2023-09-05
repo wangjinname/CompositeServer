@@ -1,0 +1,19 @@
+[DETAIL]
+name                = LSCL2C57-ST3CSL20
+version             = LeadShine485
+
+loop_control        = CLOSE
+
+# (ratio = 360 / (helical pitch * motor ratio)) in SLIDE
+# (ratio = 360 / (pitch line * motor ratio)) in SLIDE
+transmission_ratio  = 18
+resolution          = 10000
+
+encoder_type        = RELATIVE
+encoder_resolution  = 10000
+encoder_direction   = 1
+
+current_limit       = 4.8
+
+i_max_ps            = 5.4
+ts_s                = 1

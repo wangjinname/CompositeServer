@@ -1,0 +1,18 @@
+[DETAIL]
+name                = 3MST60UV14-LS57CME13-03E8-FOL-256MS
+version             = Technosoft
+
+loop_control        = OPEN
+
+# (ratio = 360 / helical pitch) in SLIDE
+transmission_ratio  = 18
+resolution          = 51200
+
+encoder_type        = RELATIVE
+encoder_resolution  = 4000
+encoder_direction   = 1
+
+current_limit       = 4.8
+
+i_max_ps            = 10.0
+ts_s                = 0.001

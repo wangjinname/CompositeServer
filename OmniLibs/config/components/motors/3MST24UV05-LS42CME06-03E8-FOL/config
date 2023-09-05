@@ -1,0 +1,18 @@
+[DETAIL]
+name                = 3MST24UV05-LS42CME06-03E8-FOL
+version             = Technosoft
+
+loop_control        = OPEN
+
+# (ratio = 360 / helical pitch) in SLIDE
+transmission_ratio  = 5
+resolution          = 102400
+
+encoder_type        = RELATIVE
+encoder_resolution  = 4000
+encoder_direction   = 1
+
+current_limit       = 2.5
+
+i_max_ps            = 10.0
+ts_s                = 0.001

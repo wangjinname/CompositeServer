@@ -1,0 +1,1015 @@
+# Thirdparty
+import os
+import time
+from math import pi
+
+# Location
+from OmniLibs.driver.motors.leadshine485.defines import *
+
+# Utils
+from OmniLibs.driver.motors.motor import MotorBase
+from OmniLibs.driver.motors.defines import *
+from OmniLibs.utils.tools import write_dint, read_hex_dint, read_dint
+
+from OmniLibs.utils.error import *
+
+from OmniLibs import logger
+
+
+# /********************************************************************************************************************/
+# /********************************************      Motor LeadShine      *********************************************/
+# /********************************************************************************************************************/
+class LeadShine485(MotorBase):
+    def __init__(self, aid, model, connection, mode=ONLINE, resources=None, config=None):
+        MotorBase.__init__(self, aid, model, connection, mode, resources, config)
+        # 轴ID (Modbus-ID)
+        self.axis_id = self.config.get('id')
+
+    # ///////////////////////////////////////////////////////////
+    # Main function declarations
+    # ///////////////////////////////////////////////////////////
+    def initialize(self):
+        """
+            Initialize the motor,
+            Opening comm channel, checking variable and register and power on motor.
+
+            :return
+        """
+        if self.mode == OFFLINE:
+            self.enabled = True
+            return
+        # 上使能
+        self.power_on()
+        self.enabled = True
+
+    def finalize(self):
+        """
+            Disconnect with driver
+
+            :return:
+        """
+        self.shutdown()
+
+    def power_on(self, set_mode=True):
+        """
+            Set motor power on, and set operation mode to Profile Position Mode
+            as the same time, will reset driver fault status
+
+            :param set_mode: Set operation mode to Profile Position Mode or not
+            :return:
+        """
+        if self.mode == OFFLINE:
+            time.sleep(0.1)
+            return
+
+        # 读取错误状态
+        status = self.__read_running_status()
+        if status & STATUS_ERROR:
+            logger.warning(self.message_filter("in fault status, Error register: %s" % str(status)))
+            # 复位错误
+            self.reset_fault_status()
+        # 读取使能状态
+        status = self.__read_running_status()
+        if not status & STATUS_ENABLE:
+            # 使能电机
+            try:
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=BASE_REGISTER_FORCED_ENABLE,
+                                                              value=FORCED_ENABLE, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Power on motor, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+                time.sleep(0.5)
+                start_power_on_time = time.time()
+                while True:
+                    if time.time() - start_power_on_time > 3:
+                        error_message = self.message_filter("Power on motor timed out")
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                    # 读取使能状态
+                    status = self.__read_running_status()
+                    if status & STATUS_ENABLE:
+                        break
+                    time.sleep(0.1)
+            except Exception as err:
+                error_message = self.message_filter("failed to power on motor with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def reset_fault_status(self):
+        """
+            Reset fault status on controlboard.
+
+            :return:
+        """
+        if self.mode == OFFLINE:
+            return
+        else:
+            try:
+                # 清除错误
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=CONTROL_WORD_RESET_CURRENT_ERROR,
+                                                              value=FORCED_ENABLE, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Clear error, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to clear error with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+            # 重新检查驱动器错误
+            self.check_error_status()
+
+    # ///////////////////////////////////////////////////////////
+    # Motion control function declarations
+    # ///////////////////////////////////////////////////////////
+    def stop(self, set_mode=True):
+        """
+            Stop the motion
+
+            :param set_mode: Set operation mode to Profile Position Mode or not
+            :return:
+        """
+        if self.mode == OFFLINE:
+            self.simulator.stop()
+            return
+        try:
+            # 急停
+            attempt = 0
+            while True:
+                response = self.connection.write_register(address=PR_TRIGGER_REGISTER,
+                                                          value=TRIGGER_ESTOP, unit=self.axis_id)
+                if response.isError():
+                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning("Stop motor, %s attempt" % attempt)
+                        continue
+                    else:
+                        raise Exception(response.message)
+                break
+        except Exception as err:
+            error_message = self.message_filter("failed to stop motor with error: %s" % str(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def calibrate(self):
+        """
+            Motor Homing
+
+            :return:
+        """
+        calibration_mode = self.config.get('calibration_mode')
+        calibration_direction = self.config.get('calibration_direction')
+        calibration_factor = self.config.get('calibration_factor')
+        calibration_vel1 = self.config.get('calibration_vel1')
+        calibration_vel2 = self.config.get('calibration_vel2')
+
+        velocity_limit_in_deg = self.config.get('velocity_limit')
+        if calibration_vel1 is None:
+            calibration_vel1 = self.config.get('velocity_in_deg')
+        else:
+            if calibration_vel1 > velocity_limit_in_deg:
+                error_message = self.message_filter("velocity out of range")
+                logger.error(error_message)
+                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+        if calibration_vel2 is None:
+            calibration_vel2 = self.config.get('velocity_in_deg')
+        else:
+            if calibration_vel2 > velocity_limit_in_deg:
+                error_message = self.message_filter("velocity out of range")
+                logger.error(error_message)
+                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+        unit_position = int(round(self.deg_to_enc(calibration_factor)))
+        unit_velocity1 = abs(self.deg_to_enc(calibration_vel1))
+        unit_velocity1 = self.enc_to_viu(unit_velocity1)
+        unit_velocity2 = abs(self.deg_to_enc(calibration_vel2))
+        unit_velocity2 = self.enc_to_viu(unit_velocity2)
+
+        try:
+            # 设置高速
+            attempt = 0
+            while True:
+                response = self.connection.write_register(address=PR_HOMING_FIRST_VELOCITY,
+                                                          value=abs(unit_velocity2), unit=self.axis_id)
+                if response.isError():
+                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning("Set high velocity, %s attempt" % attempt)
+                        continue
+                    else:
+                        raise Exception(response.message)
+                break
+        except Exception as err:
+            error_message = self.message_filter("failed to set high velocity with error: %s" % str(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+        try:
+            # 设置低速
+            attempt = 0
+            while True:
+                response = self.connection.write_register(address=PR_HOMING_SECOND_VELOCITY,
+                                                          value=abs(unit_velocity1), unit=self.axis_id)
+                if response.isError():
+                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning("Set low velocity, %s attempt" % attempt)
+                        continue
+                    else:
+                        raise Exception(response.message)
+                break
+        except Exception as err:
+            error_message = self.message_filter("failed to set low velocity with error: %s" % str(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+        try:
+            # 设置位置
+            attempt = 0
+            while True:
+                response = self.connection.write_registers(address=PR_HOMING_ZERO_POSITION_H,
+                                                           values=write_dint(unit_position, reverse=True),
+                                                           unit=self.axis_id)
+                if response.isError():
+                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning("Set zero position, %s attempt" % attempt)
+                        continue
+                    else:
+                        raise Exception(response.message)
+                break
+        except Exception as err:
+            error_message = self.message_filter("failed to set zero position with error: %s" % str(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+        try:
+            # 设置回零模式
+            homing_direction = 1 if calibration_direction == 1 else 0
+            homing_is_rest = 0 << 1
+            homing_mode = calibration_mode << 2
+            homing_zero = 0 << 5
+            homing_z = 0 << 8
+            mode = 0
+            mode = mode | homing_direction
+            mode = mode | homing_is_rest
+            mode = mode | homing_mode
+            mode = mode | homing_zero
+            mode = mode | homing_z
+            attempt = 0
+            while True:
+                response = self.connection.write_register(address=PR_HOMING_MODE,
+                                                          value=mode, unit=self.axis_id)
+                if response.isError():
+                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning("Set set homing, %s attempt" % attempt)
+                        continue
+                    else:
+                        raise Exception(response.message)
+                break
+        except Exception as err:
+            error_message = self.message_filter("failed to set set homing mode with error: %s" % str(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+        try:
+            # 触发运动
+            attempt = 0
+            while True:
+                response = self.connection.write_register(address=PR_TRIGGER_REGISTER,
+                                                          value=TRIGGER_HOMING, unit=self.axis_id)
+                if response.isError():
+                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning("Set motion trigger, %s attempt" % attempt)
+                        continue
+                    else:
+                        raise Exception(response.message)
+                break
+        except Exception as err:
+            error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+        time.sleep(0.5)
+        while True:
+            running_status = self.__read_running_status()
+            if not running_status & STATUS_RUNNING and running_status & STATUS_HOMING_COMPELETE:
+                break
+            time.sleep(0.1)
+
+    def run_position_trapezoidal(self, position, velocity, acceleration):
+        """
+            Move with trapezoidal speed profile.
+            This function allows you to program a position profile with a trapezoidal shape of the speed.
+
+            :param position: final position of motor in degrees [\xb0].
+            :param velocity: final velocity at final position in degrees per second [\xb0/s].
+            :param acceleration: time the motor takes to get to the final position in seconds [s].
+            :return:
+        """
+        velocity_limit_in_deg = self.config.get('velocity_limit')
+        acceleration_limit_in_deg = self.config.get('acceleration_limit')
+        if velocity is None:
+            velocity = self.config.get('velocity_in_deg')
+        else:
+            if velocity > velocity_limit_in_deg:
+                error_message = self.message_filter("velocity out of range")
+                logger.error(error_message)
+                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+        if acceleration is None:
+            acceleration = self.config.get('acceleration_in_deg')
+        else:
+            if acceleration > acceleration_limit_in_deg:
+                error_message = self.message_filter("acceleration out of range")
+                logger.error(error_message)
+                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+        self.motion_mode = MOTION_PP
+        control_error_time = self.config.get('control_error_time')
+        motion_complete_ratio = self.config.get('motion_complete_ratio')
+        current_position = self.read("read_position")
+        position_range = abs(current_position - position)
+        motion_time = ((position_range * 2 / abs(velocity))
+                       + control_error_time) * motion_complete_ratio
+        unit_position = int(round(self.deg_to_enc(position)))
+        unit_velocity = self.deg_to_enc(velocity)
+        unit_velocity = abs(self.enc_to_viu(unit_velocity))
+        unit_acceleration = self.deg_to_enc(acceleration)
+        unit_acceleration = abs(self.enc_to_aiu(unit_acceleration))
+
+        if self.mode == OFFLINE:
+            self.simulator.move_absolute(unit_position, unit_velocity, unit_acceleration)
+        else:
+            try:
+                # 设置位置控制
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=PR_PATH0_MOTION_MODE,
+                                                              value=MOTION_MODE_TYPE_POSITION,
+                                                              unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set position control mode, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set position control mode with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+            try:
+                # 设置位置
+                attempt = 0
+                while True:
+                    response = self.connection.write_registers(address=PR_PATH0_POSITION_H,
+                                                               values=write_dint(unit_position, reverse=True),
+                                                               unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set position, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set position with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+            try:
+                # 设置速度
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=PR_PATH0_VELOCITY,
+                                                              value=unit_velocity, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set velocity, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+            try:
+                # 设置加速度
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=PR_PATH0_ACCELERATION,
+                                                              value=unit_acceleration, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set acceleration, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+            try:
+                # 设置减速度
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=PR_PATH0_DECELERATION,
+                                                              value=unit_acceleration, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set deceleration, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+        self.motion_time = motion_time
+        self.motion_position = position
+        self.motion_mode = MOTION_PP
+
+    def run_position_trigger(self):
+        try:
+            # 触发运动
+            if self.mode == OFFLINE:
+                return
+            else:
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=PR_TRIGGER_REGISTER,
+                                                              value=TRIGGER_PATH0, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set motion trigger, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+        except Exception as err:
+            error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+        self.motion_start_time = time.time()
+
+    def run_velocity_trapezoidal(self, velocity, acceleration):
+        """
+            Profile Velocity Mode.
+            Move with trapezoidal speed profile.
+            This function allows you to program a position profile with a trapezoidal shape of the speed.
+
+            :param velocity: final velocity at final position in degrees per second [\xb0/s].
+            :param acceleration: time the motor takes to get to the final position in seconds [s].
+            :return:
+        """
+        velocity_limit_in_deg = self.config.get('velocity_limit')
+        acceleration_limit_in_deg = self.config.get('acceleration_limit')
+        if velocity is None:
+            velocity = self.config.get('velocity_in_deg')
+        else:
+            if velocity > velocity_limit_in_deg:
+                error_message = self.message_filter("velocity out of range")
+                logger.error(error_message)
+                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+        if acceleration is None:
+            acceleration = self.config.get('acceleration_in_deg')
+        else:
+            if acceleration > acceleration_limit_in_deg:
+                error_message = self.message_filter("acceleration out of range")
+                logger.error(error_message)
+                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+        self.motion_mode = MOTION_PV
+        unit_velocity = self.deg_to_enc(velocity)
+        unit_velocity = self.enc_to_viu(unit_velocity)
+        unit_acceleration = self.deg_to_enc(acceleration)
+        unit_acceleration = abs(self.enc_to_aiu(unit_acceleration))
+
+        if self.mode == OFFLINE:
+            self.simulator.move_velocity(unit_velocity, unit_acceleration)
+        else:
+            try:
+                # 设置速度模式
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=PR_PATH0_MOTION_MODE,
+                                                              value=MOTION_MODE_TYPE_VELOCITY,
+                                                              unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set velocity control mode, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set velocity control mode with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+            try:
+                # 设置速度
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=PR_PATH0_VELOCITY,
+                                                              value=unit_velocity, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set velocity, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+            try:
+                # 设置加速度
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=PR_PATH0_ACCELERATION,
+                                                              value=unit_acceleration, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set acceleration, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+            try:
+                # 设置减速度
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=PR_PATH0_DECELERATION,
+                                                              value=unit_acceleration, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set deceleration, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+            try:
+                # 触发运动
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=PR_TRIGGER_REGISTER,
+                                                              value=TRIGGER_PATH0, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set motion trigger, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        self.motion_mode = MOTION_PV
+
+    def wait_for_motor(self, io_bit=None, io_status=None):
+        """
+            Wait for motion stop. Only used for Profile Position Mode.
+
+            :param io_bit: list or integer of input bit that are to be waited for.
+            :param io_status: list or integer of input bit that are to be matching.
+            :return: flag on whether motion is stopped.
+        """
+        event_status = self.read("read_event_status")
+        if event_status:
+            if self.motion_mode == MOTION_PP:
+                # check control error in open loop
+                if self.config.get('loop_control') == OPEN:
+                    position = self.read("read_position")
+                    motion_complete_limit = self.config.get('motion_complete_limit')
+                    error = abs(position - self.motion_position)
+                    if error > motion_complete_limit:
+                        self.motion_event = MOTION_LOST_TIMING
+                        error_message = "Failed in wait for motors when Joint %s motion losing timing, " \
+                                        "current: %s, target: %s" \
+                                        % (str(self.id), position, self.motion_position)
+                        logger.error(error_message)
+                        raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_LOST_TIMING, error_message)
+            return True
+
+        fault_status = self.read("read_fault_status")
+        if fault_status['fault']:
+            self.motion_event = MOTION_FAULT
+            error_message = "Failed in wait for motors when Joint %s in fault status(%s)" \
+                            % (self.id, fault_status)
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_FAULT, error_message)
+
+        if self.motion_mode == MOTION_PP:
+            # 超时检查
+            run_time = time.time() - self.motion_start_time
+            if run_time > self.motion_time:
+                self.motion_event = MOTION_TIMEOUT
+                error_message = "Failed in wait for motors when Joint %s motion timed out, " \
+                                "run_time: %s, motion_time: %s" \
+                                % (str(self.id), run_time, self.motion_time)
+                logger.error(error_message)
+                raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_TIMEOUT, error_message)
+        return False
+
+    # ///////////////////////////////////////////////////////////
+    # Setting function declarations
+    # ///////////////////////////////////////////////////////////
+    def set_position(self, position):
+        """
+            Changing simultaneously the load position (APOS) and the target position values (TPOS),
+            while keeping the same position error.
+            Position is measured in ENC.
+
+            :param position: Buffer status
+            :return:
+        """
+        if position != 0.0:
+            error_message = self.message_filter("support setting position to zero only")
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+
+        unit_position = int(round(self.deg_to_enc(position)))
+        if self.mode == OFFLINE:
+            self.simulator.set_position(unit_position)
+        else:
+            try:
+                # 设置当前位置为零位
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=PR_TRIGGER_REGISTER,
+                                                              value=TRIGGER_MANUAL_HOMING, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set position to zero, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set position to zero with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def set_output(self, signal):
+        """
+            Set output signal.
+
+            :param signal: Output signal
+            :return:
+        """
+        if self.mode == OFFLINE:
+            return
+        else:
+            # TODO 设置输出
+            pass
+
+    # ///////////////////////////////////////////////////////////
+    # Reading function declarations
+    # ///////////////////////////////////////////////////////////
+    def read_input(self):
+        IO_input = 0
+        if self.mode == OFFLINE:
+            return IO_input
+        else:
+            try:
+                # 读取输入
+                response = self.connection.read_holding_registers(address=BASE_REGISTER_INPUT_IO_STATUS,
+                                                                  count=1, unit=self.axis_id)
+                if response.isError():
+                    raise Exception(response.message)
+                return response.registers[0]
+            except Exception as err:
+                error_message = self.error_message_filter("failed to read input with error: %s" % str(err))
+                logger.error(error_message)
+                raise CommError(XIMAGING_ERROR_LS_DRIVER_COMM, error_message)
+
+    def read_position(self):
+        """
+            Get current load position measured in ENC.
+            Note that load_position = motor_position / transmission_ratio,
+            where transmission_ratio is calculated using parameters read from parameters.cfg.
+
+            :return: Position <float>
+        """
+        if self.mode == OFFLINE:
+            position = self.simulator.get_position()
+            position = self.enc_to_deg(position)
+            return position
+        else:
+            try:
+                response = self.connection.read_holding_registers(address=PR_FUNCTION_MOTOR_POSITION_H,
+                                                                  count=2, unit=self.axis_id)
+                if response.isError():
+                    raise Exception(response.message)
+                position = read_dint(response.registers, reverse=True)
+                position = self.enc_to_deg(position)
+                return position
+            except Exception as err:
+                error_message = self.message_filter("failed to read position with error: %s" % str(err))
+                logger.error(error_message)
+                raise CommError(XIMAGING_ERROR_DRIVER_COMM, error_message)
+
+    def read_velocity(self):
+        """
+            Get current load speed measured in ENC.
+            Note that load_speed = motor_speed / transmission_ratio,
+            where transmission_ratio is calculated using parameters read from parameters.cfg.
+
+            :return : Velocity <float>
+        """
+        if self.mode == OFFLINE:
+            velocity = self.simulator.get_velocity()
+            velocity = self.viu_to_enc(velocity)
+            velocity = self.enc_to_deg(velocity)
+            return velocity
+        else:
+            # 速度接口
+            error_message = self.message_filter("can not read velocity")
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+
+    def read_fault_status(self):
+        """
+            Get fault status
+            fault status is a 15 bit integer
+
+            :return: fault status <integer>
+        """
+        status = {"fault": 0}
+        if self.mode == OFFLINE:
+            return status
+        else:
+            error_status = self.__read_error_status()
+            status["fault"] = error_status
+            return status
+
+    def read_buffer_status(self):
+        """
+            Get buffer status
+            buffer status is a 15 bit integer
+            it includes much information including the buffer_low condition and the integrity count.
+
+            :return: Buffer status <integer>
+        """
+        if self._mode == OFFLINE:
+            return self.simulator.get_buffer_status()
+        else:
+            # 无PVT控制接口
+            error_message = self.message_filter("can not work in PVT motion mode")
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+
+    def read_event_status(self):
+        """
+            Get event status. Return a flag on whether event has occurred or not
+
+            :return : Event status
+        """
+        if self.mode == OFFLINE:
+            return self.simulator.get_event_status()
+        else:
+            running_status = self.__read_running_status()
+            return not running_status & STATUS_RUNNING and running_status & STATUS_PATH_COMPELETE
+
+    def __read_running_status(self):
+        try:
+            response = self.connection.read_holding_registers(address=STATUS_REGISTER_RUNNING_STATUS,
+                                                              count=1, unit=self.axis_id)
+            if response.isError():
+                raise Exception(response.message)
+            return response.registers[0]
+        except Exception as err:
+            error_message = self.message_filter("failed to read running status with error: %s" % str(err))
+            logger.error(error_message)
+            raise CommError(XIMAGING_ERROR_DRIVER_COMM, error_message)
+
+    def __read_error_status(self):
+        try:
+            response = self.connection.read_holding_registers(address=ERROR_REGISTER,
+                                                              count=1, unit=self.axis_id)
+            if response.isError():
+                raise Exception(response.message)
+            return response.registers[0]
+        except Exception as err:
+            error_message = self.message_filter("failed to read error status with error: %s" % repr(err))
+            logger.error(error_message)
+            raise CommError(XIMAGING_ERROR_DRIVER_COMM, error_message)
+
+    def __check_error_status(self):
+        status = self.__read_error_status()
+        if status & ERROR_OVER_CURRENT:
+            error_message = self.message_filter('over current')
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_LS_DRIVER_EXECUTE, error_message)
+        if status & ERROR_OVER_VOLTAGE:
+            error_message = self.message_filter('over voltage')
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+        if status & ERROR_CURRENT_SAMPLE_LOOP:
+            error_message = self.message_filter('current sample loop error')
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+        if status & ERROR_LOCK_LOSS_PHASE:
+            error_message = self.message_filter('lock loss phase')
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+        if status & ERROR_EEPROM:
+            error_message = self.message_filter('EEPROM error')
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+        if status & ERROR_AUTO_ADJUST:
+            error_message = self.message_filter('auto adjust error')
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+        if status & ERROR_OVER_TOLERANCE:
+            error_message = self.message_filter('over tolerance')
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+        # if status & ERROR_ENCODER_BROKEN_WIRE:
+        #     error_message = self.message_filter('encoder wire broken')
+        #     logger.error(error_message)
+        #     raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+        # if status & ERROR_INPUT_IO_SETUP:
+        #     error_message = self.message_filter('input IO setup error')
+        #     logger.error(error_message)
+        #     raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+
+    # ///////////////////////////////////////////////////////////
+    # Unit function declarations
+    # ///////////////////////////////////////////////////////////
+    # Velocity unit conversion
+    def viu_to_enc(self, value):
+        """
+            Convert speed unit from [Internal Unit] to [enc/s],
+            for Brushless / DC brushed motor with quadrature encoder on motor only.
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        value = self.deg_to_enc(value * 6 / self.config.get('transmission_ratio'))  # rpm to °/s
+        return int(value)
+
+    def enc_to_viu(self, value):
+        """
+            Convert speed unit from [enc/s] to [Internal Unit],
+            for Brushless / DC brushed motor with quadrature encoder on motor only.
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        value = self.config.get('transmission_ratio') * self.enc_to_deg(value) / 6      # °/s to rpm
+        if 0 < abs(value) < 1:
+            value = 1 * value / abs(value)
+        return int(value)
+
+    # Acceleration/Deceleration unit conversion
+    def enc_to_aiu(self, value):
+        """
+            Convert acceleration unit from [enc/s2] to [ms/1000rpm],
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        value = 1000 / (self.enc_to_deg(value) / 6)  # °/s2 to ms/1000rpm
+        return int(value)
+
+    # Current/Torque unit conversion
+    def ciu_to_amp(self, value):
+        """
+            Convert current unit from [Internal Unit] to [A].
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        # value /= self.config.get('mounting_direction')
+        # value /= 32767.0 / self.config.get('i_max_ps')
+        return int(value)
+
+    def amp_to_ciu(self, value):
+        """
+            Convert current unit from [A] to [Internal Unit].
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        # value *= self.config.get('mounting_direction')
+        # value *= 32767.0 / self.config.get('i_max_ps')
+        return int(value)
+
+    # Time unit conversion
+    def sec_to_tiu(self, value):
+        """
+            Convert time from [s] to [Internal Unit].
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        # return round(value / self.config.get('ts_s'))
+        return int(value * 1000)
+
+    # Position unit conversion
+    def deg_to_enc(self, value, encoder=False):
+        """
+            Convert degrees into encoder units.
+
+            :param value: The value need to convert
+            :param encoder: Convert mode
+            :return : The value after convert
+        """
+        if not encoder:
+            value *= self.config.get('epc') / 360.0
+        else:
+            value *= (self.config.get('encoder_direction') * self.config.get('encoder_epc')) / 360.0
+        value *= self.config.get('mounting_direction')
+        return int(value)
+
+    def enc_to_deg(self, value, encoder=False):
+        """
+            Convert degrees into encoder units.
+
+            :param value: The value need to convert
+            :param encoder: Convert mode
+            :return : The value after convert
+        """
+        value = int(value)
+        if value > 0 and value & 0x80000000 > 0:
+            value = value - 0xFFFFFFFF - 1
+        if not encoder:
+            # 判断补码情况
+            value /= self.config.get('epc') / 360.0
+        else:
+            # 判断补码情况
+            value /= (self.config.get('encoder_direction') * self.config.get('encoder_epc')) / 360.0
+        value /= self.config.get('mounting_direction')
+        return value

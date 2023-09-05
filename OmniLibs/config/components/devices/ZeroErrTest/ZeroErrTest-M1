@@ -1,0 +1,31 @@
+[DETAIL]
+name                    = ZeroErrTest-M1
+id                      = 10
+motor                   = eRob70H100I-FHM-18CT
+type                    = WRIST
+
+lower_angle_limit       = -600.0
+upper_angle_limit       = 600.0
+velocity_limit          = 180
+acceleration_limit      = 180
+motion_complete_limit   = 0.1
+motion_complete_ratio   = 1.5
+control_error_time      = 3
+
+mounting_direction      = 1
+mechanical_stop         = 1
+
+host_callback_mode      = 1
+
+calibration_mode        = 0
+calibration_direction   = -1
+calibration_bit         = 3
+calibration_factor      = 0.0
+calibration_isrest      = 0
+calibration_rest        = 0.0
+calibration_vel1        = 15.0
+calibration_acc1        = 30.0
+calibration_vel2        = 5.0
+calibration_acc2        = 30.0
+calibration_vel_rest    = 80.0
+calibration_acc_rest    = 120.0

@@ -1,0 +1,36 @@
+[DETAIL]
+name                    = PALRobot-M3
+id                      = 3
+motor                   = LSCL2C57-ST3CSL10
+type                    = SLIDE
+
+lower_angle_limit       = -0.5
+upper_angle_limit       = 220.0
+velocity_limit          = 300
+acceleration_limit      = 360
+
+kinematics_flip         = 1
+kinematics_offset       = 0.0
+
+motion_complete_limit   = 0.1
+motion_complete_ratio   = 1.5
+control_error_time      = 3
+
+mounting_direction      = 1
+mechanical_stop         = 1
+
+host_callback_mode      = 0
+
+calibration_mode        = 1
+calibration_direction   = -1
+# None sense
+calibration_bit         = 3
+calibration_factor      = 0.0
+calibration_isrest      = 0
+calibration_rest        = 0.0
+calibration_vel1        = 5.0
+calibration_acc1        = 10.0
+calibration_vel2        = 10.0
+calibration_acc2        = 20.0
+calibration_vel_rest    = 60.0
+calibration_acc_rest    = 60.0

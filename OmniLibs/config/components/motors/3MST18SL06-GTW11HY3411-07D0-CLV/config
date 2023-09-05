@@ -1,0 +1,18 @@
+[DETAIL]
+name                = 3MST18SL06-GTW11HY3411-07D0-CLV
+version             = Technosoft
+
+loop_control        = CLOSE
+
+# (ratio = 360 / helical pitch) in SLIDE
+transmission_ratio  = 60.0
+resolution          = 8000
+
+encoder_type        = RELATIVE
+encoder_resolution  = 8000
+encoder_direction   = 1
+
+current_limit       = 1.2
+
+i_max_ps            = 10.0
+ts_s                = 0.001

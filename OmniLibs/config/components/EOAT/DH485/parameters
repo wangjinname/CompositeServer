@@ -1,0 +1,18 @@
+[CONNECTION]
+bus = LeadShine485
+connections = {"id": 10, "port": "COM26", "baudrate": 115200,
+               "bytesize": 8, "parity": "N", "stopbits": 1, "timeout": 3}
+
+[KINEMATICS]
+x = 0
+y = 0
+z = 0
+roll = 0
+pitch = 0
+yaw = 0
+
+[DYNAMICS]
+mass = 0.0
+com_x = 0
+com_y = 0
+com_z = 0

@@ -1,0 +1,1094 @@
+# ThirdParty
+import configparser
+import os
+import time
+import threading
+from queue import Queue
+
+# Location
+from OmniLibs.driver.motors.defines import *
+
+from OmniLibs.utils.error import *
+
+from OmniLibs import logger
+
+
+# /********************************************************************************************************************/
+# /************************************************      Simulator      ***********************************************/
+# /********************************************************************************************************************/
+class Simulator(threading.Thread):
+    interval = 0.01
+
+    def __init__(self, motor):
+        threading.Thread.__init__(self)
+        self.setDaemon(True)
+        self.motor = motor
+
+        # Simulation params
+        self.position = 0.0
+        self.velocity = 0.0
+        self.acceleration = 0.0
+        # Target params
+        self.target_position = 0.0
+        self.event_status = 1
+        # Active flag
+        self.active = False
+        self.start()
+
+    # ///////////////////////////////////////////////////////////
+    # Main function declarations
+    # ///////////////////////////////////////////////////////////
+    def run(self):
+        """
+            Main simulation loop
+        """
+        self.active = True
+        while self.motor.mode == OFFLINE and self.active:
+            # Profile position mode
+            if self.motor.motion_mode == MOTION_PP:
+                while not self.event_status and self.active:
+                    error_posiiton = self.target_position - self.position
+                    if abs(self.motor.enc_to_deg(error_posiiton)) < 0.001:
+                        self.velocity = 0.0
+                        self.acceleration = 0.0
+                        self.event_status = 1
+                        break
+                    velocity = self.motor.enc_to_deg(self.motor.viu_to_enc(abs(self.velocity)))
+                    delta_position = (1 if error_posiiton > 0 else -1) * (velocity * self.interval)
+                    # Calc target offset
+                    if abs(delta_position) > abs(self.motor.enc_to_deg(error_posiiton)):
+                        delta_position = self.motor.enc_to_deg(error_posiiton)
+                    # Execute and delay
+                    time.sleep(self.interval)
+                    # Set to simulation params
+                    self.position = int(self.motor.deg_to_enc(self.motor.enc_to_deg(self.position) + delta_position))
+            # Profile velocity mode
+            if self.motor.motion_mode == MOTION_PV:
+                while self.motor.motion_mode == MOTION_PV and self.active:
+                    # Calc target offset
+                    velocity = self.motor.enc_to_deg(self.motor.viu_to_enc(abs(self.velocity)))
+                    delta_position = (1 if self.velocity > 0 else -1) * (velocity * self.interval)
+                    # Execute and delay
+                    time.sleep(self.interval)
+                    # Set to simulation params
+                    self.position = int(self.motor.deg_to_enc(self.motor.enc_to_deg(self.position) + delta_position))
+            time.sleep(0.01)
+
+    def move_absolute(self, position, velocity, acceleration):
+        """
+            Move with trapezoidal speed profile.
+
+            :param position: final position of motor in degrees.
+            :param velocity: final velocity at final position in degrees per second.
+            :param acceleration: time the motor takes to get to the final position in seconds.
+
+            :return:
+        """
+        self.target_position = position
+        self.velocity = velocity
+        self.acceleration = acceleration
+        self.event_status = 0
+
+    def move_velocity(self, velocity, acceleration):
+        """
+            Move with trapezoidal speed profile.
+
+            :param velocity: final velocity at final position in degrees per second.
+            :param acceleration: time the motor takes to get to the final position in seconds.
+
+            :return:
+        """
+        self.velocity = velocity
+        self.acceleration = acceleration
+        self.event_status = 1
+
+    def pvt_setup(self, position, velocity, duration, count, initial_position):
+        """
+            Setup PVT motion
+            and add a first PVT point to the motor buffer.
+
+            :param position: final position of motor in degrees.
+            :param velocity: final velocity at final position in degrees per second.
+            :param duration: time the motor takes to get to the final position in seconds.
+            :param count: calculator number of PVT point.
+            :param initial_position: initial position of the PVT motion.
+
+            :return:
+        """
+        pass
+
+    def send_pvt_point(self, position, velocity, duration, count):
+        """
+            Add a PVT point to the motor buffer.
+            PVT points can be added dynamically, while path is being executed.
+
+            :param position: final position of motor in degrees.
+            :param duration: time the motor takes to get to the final position in seconds.
+            :param velocity: final velocity at final position in degrees per second.
+            :param count: calculator number of PVT point.
+            :return: flag on whether point was successfully sent.
+        """
+        pass
+
+    def pt_setup(self, position, duration, count, initial_position):
+        """
+            Setup PT motion
+            and add a first PT point to the motor buffer.
+
+            :param position: final position of motor in degrees.
+            :param duration: time the motor takes to get to the final position in seconds.
+            :param count: calculator number of PT point.
+            :param initial_position: initial position of the PT motion.
+
+            :return:
+        """
+        pass
+
+    def send_pt_point(self, position, duration, count):
+        """
+            Add a PT point to the motor buffer.
+            PT points can be added dynamically, while path is being executed.
+
+            :param position: final position of motor in degrees.
+            :param duration: time the motor takes to get to the final position in seconds.
+            :param count: calculator number of PT point.
+
+            :return:
+        """
+        pass
+
+    def set_position(self, position):
+        """
+            Changing simultaneously the load position,
+            Position is measured in ENC.
+
+            :param position: Load position value
+            :return:
+        """
+        self.position = position
+
+    def set_buffer_length(self, buffer_length):
+        """
+            Set buffer length for this simulation.
+
+            :param buffer_length: Buffer length
+
+            :return:
+        """
+        pass
+
+    def set_buffer(self, buffer_status):
+        """
+            Set buffer status for this simulation.
+
+            :param buffer_status: Buffer status
+
+            :return:
+        """
+        pass
+
+    def get_position(self):
+        """
+            Get current load position measured in ENC.
+
+            :return: Position
+        """
+        return self.position
+
+    def get_velocity(self):
+        """
+            Get current load speed measured in ENC.
+
+            :return : Velocity
+        """
+        return self.velocity
+
+    def get_buffer_status(self):
+        """
+            Get buffer status
+
+            :return: Buffer status
+        """
+        pass
+
+    def get_event_status(self):
+        """
+            Get event status. Return a flag on whether event has occurred or not
+
+            :return: Event status
+        """
+        return self.event_status
+
+    def stop(self):
+        """
+            Stop the motion
+        """
+        self.velocity = 0.0
+        self.acceleration = 0.0
+        self.event_status = 1
+
+    def finalize(self):
+        """
+            Simulator finalize
+        """
+        self.active = False
+        self.join()
+
+
+# /********************************************************************************************************************/
+# /*******************************************      Motor Config Loader      ******************************************/
+# /********************************************************************************************************************/
+class MotorConfig:
+    DETAIL = 'DETAIL'
+
+    def __init__(self, name, resources):
+        self.__name = name
+        # Load resources
+        if resources is None:
+            self.__resources = os.getcwd()
+        else:
+            self.__resources = resources
+        # Get robot name and set path
+        self.__robot_name = self.__name.split("-")[0]
+        self.__robot_config_path = os.path.join(self.__resources, 'devices', self.__robot_name)
+        self.__motor_config_path = os.path.join(self.__resources, 'motors')
+        self.__parameters = {}
+        self.__setup_file = None
+
+    @property
+    def setup_file(self):
+        return self.__setup_file
+
+    @staticmethod
+    def read_parameter(config_type, config_parameter, config_file):
+        """
+            Read parameters for config file
+
+            :param config_type: Section name for config file
+            :param config_parameter: Parameter name for config file
+            :param config_file: Config file handle
+
+            :return: config parameter
+        """
+        if config_type not in config_file.sections():
+            error_message = "Config file %s doesn't contain section %s" % (config_file, config_type)
+            raise Exception(error_message)
+        if config_parameter not in config_file[config_type]:
+            error_message = "Parameter '%s' in [%s] could not be read" % (str(config_parameter), str(config_type))
+            raise Exception(error_message)
+        return config_file[config_type][config_parameter]
+
+    # ///////////////////////////////////////////////////////////
+    # Main function declarations
+    # ///////////////////////////////////////////////////////////
+    def load(self):
+        """
+            Load motor parameters for config file
+
+            :return:
+        """
+        # Load joint parameters
+        try:
+            model_path = os.path.normpath(os.path.join(self.__robot_config_path, self.__name))
+            model_config_file = configparser.ConfigParser(strict=True)
+            model_config_file.read(model_path)
+            self.__read_base_parameters(model_config_file)
+        except Exception as err:
+            raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, "Read base parameters with error: %s" % repr(err))
+        except configparser.DuplicateOptionError:
+            error_message = "Two parameters in '%s' have the same name" % self.__name
+            raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, error_message)
+        except configparser.DuplicateSectionError:
+            error_message = "Two parameter sections in '%s' have the same name" % self.__name
+            raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, error_message)
+        except configparser.MissingSectionHeaderError:
+            error_message = "A section in '%s' is missing" % self.__name
+            raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, error_message)
+
+        # Load motor parameters
+        try:
+            self.__setup_file = os.path.join(self.__motor_config_path,
+                                             self.__parameters['motor'], self.__parameters['motor'] + '.t.zip')
+            motor_path = os.path.normpath(os.path.join(self.__motor_config_path,
+                                                       self.__parameters['motor'], 'config'))
+            motor_config_file = configparser.ConfigParser(strict=True)
+            motor_config_file.read(motor_path)
+            self.__read_motor_parameters(motor_config_file)
+        except Exception as err:
+            raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, "Read motor parameters with error: %s" % repr(err))
+        except configparser.DuplicateOptionError:
+            error_message = "Two parameters in '%s' have the same name" % self.__name
+            raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, error_message)
+        except configparser.DuplicateSectionError:
+            error_message = "Two parameter sections in '%s' have the same name" % self.__name
+            raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, error_message)
+        except configparser.MissingSectionHeaderError:
+            error_message = "A section in '%s' is missing" % self.__name
+            raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, error_message)
+        return self
+
+    def __read_base_parameters(self, file):
+        """
+            Load joint parameters
+
+            :param file: Config file handle
+
+            :return:
+        """
+        # Get joint id
+        self.__parameters['id'] = int(self.read_parameter(self.DETAIL, 'id', file))
+        # Get motor name
+        self.__parameters['motor'] = self.read_parameter(self.DETAIL, 'motor', file)
+        # Get limit
+        lower_angle_limit = float(self.read_parameter(self.DETAIL, 'lower_angle_limit', file))
+        upper_angle_limit = float(self.read_parameter(self.DETAIL, 'upper_angle_limit', file))
+        if lower_angle_limit > upper_angle_limit:
+            error_message = "'lower_angle_limit' of component '%s' " \
+                            "has to be smaller than 'upper_angle_limit'" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['lower_angle_limit'] = lower_angle_limit
+        self.__parameters['upper_angle_limit'] = upper_angle_limit
+        velocity_limit = float(self.read_parameter(self.DETAIL, 'velocity_limit', file))
+        self.__parameters['velocity_limit'] = velocity_limit
+        acceleration_limit = float(self.read_parameter(self.DETAIL, 'acceleration_limit', file))
+        self.__parameters['acceleration_limit'] = acceleration_limit
+        # Get kinematics params
+        kinematics_flip = 0
+        if 'kinematics_flip' in file[self.DETAIL]:
+            kinematics_flip = int(self.read_parameter(self.DETAIL, 'kinematics_flip', file))
+            if kinematics_flip != 0 and kinematics_flip != 1:
+                error_message = "'kinematics_flip' of component '%s' has to be either 0 or 1" % self.DETAIL
+                raise Exception(error_message)
+        self.__parameters['kinematics_flip'] = kinematics_flip
+        kinematics_offset = 0
+        if 'kinematics_offset' in file[self.DETAIL]:
+            kinematics_offset = float(self.read_parameter(self.DETAIL, 'kinematics_offset', file))
+        self.__parameters['kinematics_offset'] = kinematics_offset
+        # Get motion params
+        self.__parameters['motion_complete_limit'] = float(
+            self.read_parameter(self.DETAIL, 'motion_complete_limit', file))
+        self.__parameters['motion_complete_ratio'] = float(
+            self.read_parameter(self.DETAIL, 'motion_complete_ratio', file))
+        self.__parameters['control_error_time'] = float(self.read_parameter(self.DETAIL, 'control_error_time', file))
+        # Get mechanical params
+        mounting_direction = int(self.read_parameter(self.DETAIL, 'mounting_direction', file))
+        if abs(mounting_direction) != 1:
+            error_message = "'mounting_direction' of component '%s' has to be either 1 or -1" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['mounting_direction'] = mounting_direction
+        mechanical_stop = int(self.read_parameter(self.DETAIL, 'mechanical_stop', file))
+        if abs(mechanical_stop) != 1:
+            error_message = "'mechanical_stop' of component '%s' has to be either 1 or -1" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['mechanical_stop'] = mechanical_stop
+        # Get host callback mode
+        host_callback_mode = int(self.read_parameter(self.DETAIL, 'host_callback_mode', file))
+        if host_callback_mode != 0 and host_callback_mode != 1:
+            error_message = "'host_callback_mode' of component '%s' has to be either 0 or 1" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['host_callback_mode'] = host_callback_mode
+        # Get calibration params
+        # calibration_mode: calibration mode, how to calibrate
+        # calibration_direction: motion direction in calibration process
+        # calibration_bit: joint IO bit check, connect to sensor
+        # calibration_factor: position setting after calibration
+        # calibration_isrest: is going to rest position or not
+        # calibration_rest: rest position
+        # calibration_vel1: fast velocity for calibration
+        # calibration_acc1: fast acceleration for calibration
+        # calibration_vel2: slow velocity for calibration
+        # calibration_acc2: slow acceleration for calibration
+        # calibration_vel2: velocity for moving to rest position
+        # calibration_acc2: acceleration for moving to rest position
+        self.__parameters['calibration_mode'] = int(self.read_parameter(self.DETAIL, 'calibration_mode', file))
+        calibration_direction = int(self.read_parameter(self.DETAIL, 'calibration_direction', file))
+        if abs(calibration_direction) != 1:
+            error_message = "'calibration_direction' of component '%s' has to be either 1 or -1" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['calibration_direction'] = calibration_direction
+        self.__parameters['calibration_bit'] = int(self.read_parameter(self.DETAIL, 'calibration_bit', file))
+        calibration_bit = float(self.read_parameter(self.DETAIL, 'calibration_bit', file))
+        if calibration_bit < 0:
+            error_message = "'calibration_bit' limit of component '%s' has to be a positive float" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['calibration_bit'] = calibration_bit
+        self.__parameters['calibration_factor'] = float(self.read_parameter(self.DETAIL, 'calibration_factor', file))
+        calibration_isrest = int(self.read_parameter(self.DETAIL, 'calibration_isrest', file))
+        if calibration_isrest != 0 and calibration_isrest != 1:
+            error_message = "'calibration_isrest' of component '%s' has to be either 0 or 1" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['calibration_isrest'] = calibration_isrest
+        calibration_rest = float(self.read_parameter(self.DETAIL, 'calibration_rest', file))
+        self.__parameters['calibration_rest'] = calibration_rest
+        calibration_vel1 = float(self.read_parameter(self.DETAIL, 'calibration_vel1', file))
+        if calibration_vel1 < 0:
+            error_message = "'calibration_vel1' limit of component '%s' has to be a positive float" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['calibration_vel1'] = calibration_vel1
+        calibration_acc1 = float(self.read_parameter(self.DETAIL, 'calibration_acc1', file))
+        if calibration_acc1 < 0:
+            error_message = "'calibration_acc1' limit of component '%s' has to be a positive float" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['calibration_acc1'] = calibration_acc1
+        calibration_vel2 = float(self.read_parameter(self.DETAIL, 'calibration_vel2', file))
+        if calibration_vel2 < 0:
+            error_message = "'calibration_vel2' limit of component '%s' has to be a positive float" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['calibration_vel2'] = calibration_vel2
+        calibration_acc2 = float(self.read_parameter(self.DETAIL, 'calibration_acc2', file))
+        if calibration_acc2 < 0:
+            error_message = "'calibration_acc2' limit of component '%s' has to be a positive float" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['calibration_acc2'] = calibration_acc2
+        calibration_vel_rest = float(self.read_parameter(self.DETAIL, 'calibration_vel_rest', file))
+        if calibration_vel_rest < 0:
+            error_message = "'calibration_vel_rest' limit of component '%s' has to be a positive float" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['calibration_vel_rest'] = calibration_vel_rest
+        calibration_acc_rest = float(self.read_parameter(self.DETAIL, 'calibration_acc_rest', file))
+        if calibration_acc_rest < 0:
+            error_message = "'calibration_acc_rest' limit of component '%s' has to be a positive float" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['calibration_acc_rest'] = calibration_acc_rest
+
+    def __read_motor_parameters(self, file):
+        """
+            Load motor parameters
+
+            :param file: Config file handle
+
+            :return:
+        """
+        # Get version, type of motor controller
+        self.__parameters['version'] = self.read_parameter(self.DETAIL, 'version', file)
+        # Get control loop mode
+        self.__parameters['loop_control'] = self.read_parameter(self.DETAIL, 'loop_control', file)
+        # Get transmission ratio
+        transmission_ratio = float(self.read_parameter(self.DETAIL, 'transmission_ratio', file))
+        if transmission_ratio < 0:
+            error_message = "'transmission ratio' limit of component '%s' has to be a positive float" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['transmission_ratio'] = transmission_ratio
+        # Get open loop resolution or load end resolution
+        resolution = float(self.read_parameter(self.DETAIL, 'resolution', file))
+        if resolution < 0:
+            error_message = "'resolution' limit of component '%s' has to be a positive float" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['resolution'] = resolution
+        # Get encoder type, absolute or relative
+        encoder_type = self.read_parameter(self.DETAIL, 'encoder_type', file)
+        self.__parameters['encoder_type'] = encoder_type
+        # Get encoder resolution or motor end resolution
+        encoder_resolution = float(self.read_parameter(self.DETAIL, 'encoder_resolution', file))
+        if encoder_resolution < 0:
+            error_message = "'encoder_resolution' limit of component '%s' has to be a positive float" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['encoder_resolution'] = encoder_resolution
+        # Get encoder direction
+        encoder_direction = int(self.read_parameter(self.DETAIL, 'encoder_direction', file))
+        if abs(encoder_direction) != 1:
+            error_message = "'encoder_direction' of component '%s' has to be either 1 or -1" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['encoder_direction'] = encoder_direction
+        # Get current limit
+        current_limit = float(self.read_parameter(self.DETAIL, 'current_limit', file))
+        if current_limit < 0:
+            error_message = "'current_limit' of component '%s' has to be a positive float" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['current_limit'] = current_limit
+        # Get unit calc param
+        i_max_ps = float(self.read_parameter(self.DETAIL, 'i_max_ps', file))
+        if i_max_ps < 0:
+            error_message = "'i_max_ps' limit of component '%s' has to be a positive float" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['i_max_ps'] = i_max_ps
+        ts_s = float(self.read_parameter(self.DETAIL, 'ts_s', file))
+        if ts_s < 0:
+            error_message = "'ts_s' limit of component '%s' has to be a positive float" % self.DETAIL
+            raise Exception(error_message)
+        self.__parameters['ts_s'] = ts_s
+        # Calc epc for unit calc
+        self.__parameters['epc'] = self.__parameters['transmission_ratio'] * self.__parameters['resolution']
+        self.__parameters['encoder_epc'] = \
+            self.__parameters['transmission_ratio'] * self.__parameters['encoder_resolution']
+
+    def get(self, param_name):
+        """
+            Get params from config
+
+            :param param_name: name of param
+
+            :return: Param value
+        """
+        if param_name not in self.__parameters.keys():
+            raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG,
+                              "Unrecognized config key '%s' in Joint %s" % (param_name, self.__parameters['id']))
+        return self.__parameters[param_name]
+
+
+# /********************************************************************************************************************/
+# /***********************************************      Motor Base      ***********************************************/
+# /********************************************************************************************************************/
+# 线程锁
+OMNI_ML = threading.Lock()
+
+
+# 关节基类
+class MotorBase(threading.Thread):
+    def __init__(self, aid, model, connection, mode, resources, config=None):
+        self.thread_name = 'Motor' + str(aid)
+        threading.Thread.__init__(self, name=self.thread_name)
+        self.setDaemon(True)
+        # 身份识别
+        self.id = str(aid)
+        self.model = model
+        self.mode = mode
+        # 连接参数
+        self.connection = connection
+        # 配置文件
+        if config is None:
+            self.config = MotorConfig(model, resources).load()
+        else:
+            self.config = config
+        # 交互队列
+        self.request = Queue()
+        self.response = {}
+        # 状态
+        self.enabled = False
+        # 运动控制状态
+        self.is_released = False
+        # 运动控制模式
+        self.motion_mode = MOTION_PP
+        # 运动控制相关参数
+        self.motion_time = time.time()
+        self.motion_start_time = time.time()
+        self.motion_position = 0.0
+        # 运动控制事件
+        self.motion_event = MOTION_NONE
+        # 仿真模拟器
+        self.simulator = Simulator(self)
+
+    # ///////////////////////////////////////////////////////////
+    # Format error message function declarations
+    # ///////////////////////////////////////////////////////////
+    # Virtual Function
+    def message_filter(self, msg, last_err=False):
+        """
+            Format error message.
+            adding motor name and driver last error text if getting error API existed.
+            Need define get_last_error_text, if the last error can get from motor driver.
+
+            :return: error message after format
+        """
+        if last_err and hasattr(self, get_last_error_text):
+            return "%s %s, Last error text: %s" % (self.thread_name, msg, get_last_error_text())
+        else:
+            return "%s %s" % (self.thread_name, msg)
+
+    # ///////////////////////////////////////////////////////////
+    # Thread working function declarations
+    # ///////////////////////////////////////////////////////////
+    def run(self):
+        """
+            Thread working function. First initialize the motor,
+            then begin the main loop, periodically executing the first command in the command queue.
+
+            :return:
+        """
+        try:
+            self.initialize()
+            answer = [0, None]
+        except Exception as error:
+            answer = [0, error]
+        global OMNI_ML
+        self.response['initialize'].put(answer)
+        while self.enabled:
+            self.execute()
+            time.sleep(0.001)
+        self.simulator.finalize()
+
+    def prepare_for_execute(self):
+        """
+            This function used for selecting axis before executing command.
+
+            :return:
+        """
+        pass
+
+    def execute(self):
+        """
+            Execute command
+
+            :return:
+        """
+        global OMNI_ML
+        current_request = self.request.get()
+        function_name = current_request[0]
+        function_arguments = current_request[1]
+        thread_id = current_request[2]
+        answer = [0, None]
+        if hasattr(self, function_name):
+            current_function = getattr(self, function_name)
+            if OMNI_ML.acquire():
+                try:
+                    self.prepare_for_execute()
+                    answer = [current_function(*function_arguments), None]
+                except Exception as error:
+                    answer = [0, error]
+                OMNI_ML.release()
+        else:
+            assertion_message = self.message_filter('does not have a function called "%s"' % str(function_name))
+            answer = [0, AssertError(XIMAGING_ERROR_DRIVER_ILLFUNC, assertion_message)]
+        self.response[thread_id].put(answer)
+
+    # ///////////////////////////////////////////////////////////
+    # Main function declarations
+    # ///////////////////////////////////////////////////////////
+    # Virtual Function
+    def initialize(self):
+        """
+            Initialize the motor,
+            Opening comm channel, checking variable and register and power on motor.
+
+            :return
+        """
+        if self.mode == OFFLINE:
+            self.enabled = True
+            return
+
+    # Virtual Function
+    def finalize(self):
+        """
+            Disconnect with driver
+
+            :return:
+        """
+        self.shutdown()
+
+    def shutdown(self):
+        """
+            Shutdown motor components
+
+            :return:
+        """
+        self.enabled = False
+        self.request.empty()
+        if self.simulator.active:
+            self.simulator.finalize()
+
+    # Virtual Function
+    def power_on(self, set_mode=True):
+        """
+            Set motor power on, and set operation mode to Profile Position Mode
+            as the same time, will reset driver fault status
+
+            :param set_mode: Set operation mode to Profile Position Mode or not
+            :return:
+        """
+        pass
+
+    # Virtual Function
+    def power_off(self):
+        """
+            Set motor power off
+
+            :return:
+        """
+        pass
+
+    # Virtual Function
+    def check_unrequested_messages(self):
+        """
+            Check the unrequested drive message
+            as the same time, the driver will be post message to host
+            check callback function
+
+            :return:
+        """
+        pass
+
+    # ///////////////////////////////////////////////////////////
+    # Torque control function declarations
+    # ///////////////////////////////////////////////////////////
+    # Virtual Function
+    def release(self):
+        """
+            Setup torque motion.
+            motor will turn into release status
+
+            :return:
+        """
+        if not self.is_released:
+            self.is_released = True
+
+    # Virtual Function
+    def hold(self):
+        """
+            Stop the motion
+            motor will turn into hold status
+
+            :return:
+        """
+        if self.is_released:
+            self.is_released = False
+
+    # Virtual Function
+    def set_up_torque_motion(self, initial):
+        """
+            Setup torque motion and set initial torque
+
+            :param initial: initial torque
+            :return:
+        """
+        pass
+
+    # ///////////////////////////////////////////////////////////
+    # Motion control function declarations
+    # ///////////////////////////////////////////////////////////
+    # Virtual Function
+    def stop(self, set_mode=False):
+        """
+            Stop the motion
+
+            :param set_mode: Set operation mode to Profile Position Mode or not
+            :return:
+        """
+        pass
+
+    # Virtual Function
+    def calibrate(self):
+        """
+            Motor Homing
+
+            :return:
+        """
+        pass
+
+    # Virtual Function
+    def run_position_trapezoidal(self, position, velocity, acceleration):
+        """
+            Profile Position Mode.
+            Move with trapezoidal speed profile.
+            This function allows you to program a position profile with a trapezoidal shape of the speed.
+
+            :param position: final position of motor in degrees [\xb0].
+            :param velocity: final velocity at final position in degrees per second [\xb0/s].
+            :param acceleration: time the motor takes to get to the final position in seconds [s].
+            :return:
+        """
+        pass
+
+    # Virtual Function
+    def run_position_trigger(self):
+        """
+            Profile Position Mode.
+            Move with trapezoidal speed profile.
+            Trigger motion starting
+
+            :return:
+        """
+        pass
+
+    # Virtual Function
+    def run_velocity_trapezoidal(self, velocity, acceleration):
+        """
+            Profile Velocity Mode.
+            Move with trapezoidal speed profile.
+            This function allows you to program a position profile with a trapezoidal shape of the speed.
+
+            :param velocity: final velocity at final position in degrees per second [\xb0/s].
+            :param acceleration: time the motor takes to get to the final position in seconds [s].
+            :return:
+        """
+        pass
+
+    # Virtual Function
+    def wait_for_motor(self, io_bit=None, io_status=None):
+        """
+            Wait for motion stop. Only used for Profile Position Mode.
+
+            :param io_bit: list or integer of input bit that are to be waited for.
+            :param io_status: list or integer of input bit that are to be matching.
+            :return: flag on whether motion is stopped.
+        """
+        pass
+
+    # Virtual Function
+    def reset_fault_status(self):
+        """
+            Reset fault status on controlboard.
+
+            :return:
+        """
+        pass
+
+    # Virtual Function
+    def set_up_pvt_motion(self, initial_position, position, velocity, duration):
+        """
+            Setup PVT motion
+            and add a first PVT point to the motor buffer.
+
+            :param initial_position: initial position of the PVT motion [\xb0].
+            :param position: final position of motor in degrees [\xb0].
+            :param velocity: final velocity at final position in degrees per second [\xb0/s].
+            :param duration: time the motor takes to get to the final position in seconds [s].
+            :return: flag on whether point was successfully sent.
+        """
+        pass
+
+    # Virtual Function
+    def send_pvt_point(self, position, velocity, duration):
+        """
+            Add a PVT point to the motor buffer.
+            PVT points can be added dynamically, while path is being executed.
+
+            :param position: final position of motor in degrees [\xb0].
+            :param duration: time the motor takes to get to the final position in seconds [s].
+            :param velocity: final velocity at final position in degrees per second [\xb0/s].
+            :return: flag on whether point was successfully sent.
+        """
+        pass
+
+    # Virtual Function
+    def set_up_pt_motion(self, initial_position, position, duration):
+        """
+            Setup PT motion
+            and add a first PT point to the motor buffer.
+
+            :param initial_position: initial position of the PT motion [\xb0].
+            :param position: final position of motor in degrees [\xb0].
+            :param duration: time the motor takes to get to the final position in seconds [s].
+            :return: flag on whether point was successfully sent.
+        """
+        pass
+
+    # Virtual Function
+    def send_pt_point(self, position, duration):
+        """
+            Add a PT point to the motor buffer.
+            PT points can be added dynamically, while path is being executed.
+
+            :param position: final position of motor in degrees [\xb0].
+            :param duration: time the motor takes to get to the final position in seconds [s].
+            :return: flag on whether point was successfully sent.
+        """
+        pass
+
+    # Virtual Function
+    def update_motion(self):
+        """
+            Update to PVT motion, the PVT motion start
+
+            :return:
+        """
+        pass
+
+    # ///////////////////////////////////////////////////////////
+    # Setting function declarations
+    # ///////////////////////////////////////////////////////////
+    def set_current(self, current):
+        """
+            Set current in torque motion, this function is only effective in torque motion
+
+            :param current: Current will be setting
+            :return:
+        """
+        pass
+
+    def set_position(self, position):
+        """
+            Changing position, only used in relative encoder.
+            Not effective in ZeroErr driver
+            while keeping the same position error.
+            Position is measured in ENC.
+
+            :param position: Buffer status
+            :return:
+        """
+        pass
+
+    def set_buffer_status(self, buffer_status):
+        """
+            Set buffer status for this motor.
+
+            :param buffer_status: Buffer status
+            :return:
+        """
+        pass
+
+    def set_output(self, signal):
+        """
+            Set output signal.
+
+            :param signal: Output signal
+            :return:
+        """
+        pass
+
+    # ///////////////////////////////////////////////////////////
+    # Reading function declarations
+    # ///////////////////////////////////////////////////////////
+    def read(self, method):
+        if hasattr(self, method) and 'read' in method:
+            current_function = getattr(self, method)
+            times = 0
+            while True:
+                try:
+                    answer = current_function()
+                    return answer
+                except CommError as err:
+                    times += 1
+                    if times >= 3:
+                        error_message = self.message_filter("failed to catch data in method '%s'" % method)
+                        logger.warning(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        else:
+            assertion_message = self.message_filter("does not have '%s' function called" % str(method))
+            raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, assertion_message)
+
+    def read_input(self):
+        """
+            Get current IO signal state.
+
+            :return : IO signal state
+        """
+        pass
+
+    def read_position(self):
+        """
+            Get current load position measured in ENC.
+            Note that load_position = motor_position / transmission_ratio,
+            where transmission_ratio is calculated using parameters read from parameters.cfg.
+
+            :return: Position <float>
+        """
+        pass
+
+    def read_velocity(self):
+        """
+            Get current load speed measured in ENC.
+
+            :return : Velocity
+        """
+        pass
+
+    def read_current(self):
+        """
+            Get current.
+
+            :return: Current
+        """
+        pass
+
+    def read_fault_status(self):
+        """
+            Get fault status
+            fault status is a 15 bit integer
+
+            :return: fault status <integer>
+        """
+        pass
+
+    def read_buffer_status(self):
+        """
+            Get buffer status
+            buffer status is a 15 bit integer
+            it includes much information including the buffer_low condition and the integrity count.
+
+            :return: Buffer status <integer>
+        """
+        pass
+
+    def read_event_status(self):
+        """
+            Get event status. Return a flag on whether event has occurred or not
+
+            :return: Event status
+        """
+        pass
+
+    # ///////////////////////////////////////////////////////////
+    # Unit function declarations
+    # ///////////////////////////////////////////////////////////
+    # Velocity unit conversion
+    def viu_to_enc(self, value):
+        """
+            Convert speed unit from [Internal Unit] to [enc/s],
+            for Brushless / DC brushed motor with quadrature encoder on motor only.
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        return value
+
+    # Acceleration/Deceleration unit conversion
+    def enc_to_viu(self, value):
+        """
+            Convert speed unit from [enc/s] to [Internal Unit],
+            for Brushless / DC brushed motor with quadrature encoder on motor only.
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        return value
+
+    def enc_to_aiu(self, value):
+        """
+            Convert acceleration unit from [enc/s2] to [Internal Unit],
+            for Brushless / DC brushed motor with quadrature encoder on motor only.
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        return value
+
+    # Current/Torque unit conversion
+    def ciu_to_amp(self, value):
+        """
+            Convert current unit from [Internal Unit] to [A].
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        return value
+
+    def amp_to_ciu(self, value):
+        """
+            Convert current unit from [A] to [Internal Unit].
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        return value
+
+    # Time unit conversion
+    def sec_to_tiu(self, value):
+        """
+            Convert time from [s] to [Internal Unit].
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        return value
+
+    # Position unit conversion
+    def deg_to_enc(self, value, encoder=False):
+        """
+            Convert degrees into encoder units.
+
+            :param value: The value need to convert
+            :param encoder: Convert mode
+            :return : The value after convert
+        """
+        return value
+
+    def enc_to_deg(self, value, encoder=False):
+        """
+            Convert degrees into encoder units.
+
+            :param value: The value need to convert
+            :param encoder: Convert mode
+            :return : The value after convert
+        """
+        return value
+

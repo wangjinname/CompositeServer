@@ -1,0 +1,31 @@
+[DETAIL]
+name                    = STACK-M4
+id                      = 74
+motor                   = 3MST60UV14-LS57CME13-03E8-FOL-256MS
+type                    = WRIST
+
+lower_angle_limit       = -360.0
+upper_angle_limit       = 360.0
+velocity_limit          = 150
+acceleration_limit      = 300
+motion_complete_limit   = 0.1
+motion_complete_ratio   = 1.5
+control_error_time      = 3
+
+mounting_direction      = 1
+mechanical_stop         = -1
+
+host_callback_mode      = 0
+
+calibration_mode        = 0
+calibration_direction   = -1
+calibration_bit         = 3
+calibration_factor      = 0.0
+calibration_isrest      = 0
+calibration_rest        = 0.0
+calibration_vel1        = 10.0
+calibration_acc1        = 15.0
+calibration_vel2        = 2.0
+calibration_acc2        = 4.0
+calibration_vel_rest    = 80.0
+calibration_acc_rest    = 120.0

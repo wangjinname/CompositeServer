@@ -1,0 +1,771 @@
+# Thirdparty
+import os
+import time
+
+# Location
+from OmniLibs.driver.motors.zeroerrcustom.zeroerr_custom import *
+
+# Utils
+from OmniLibs.driver.motors.motor import MotorBase
+from OmniLibs.driver.motors.defines import *
+from OmniLibs.driver.motors.callback import Callback
+
+from OmniLibs.utils.error import *
+
+from OmniLibs import logger
+
+
+# /********************************************************************************************************************/
+# /*********************************************      Motor ZeroErr      **********************************************/
+# /********************************************************************************************************************/
+class ZeroErrCustom(MotorBase):
+    TIMEOUT = 2.0
+
+    def __init__(self, aid, model, connection, mode=ONLINE, resources=None):
+        MotorBase.__init__(self, aid, model, connection, mode, resources)
+        # 轴ID (Node-ID)
+        self.axis_id = self.config.get('id')
+        # CAN网络节点句柄
+        self.bus = CANBusCustom(self.axis_id, self.connection['bus'], self.connection['notifier'])
+
+    # ///////////////////////////////////////////////////////////
+    # Main function declarations
+    # ///////////////////////////////////////////////////////////
+    def initialize(self):
+        """
+            Initialize the motor,
+            Checking variable, register and power on motor.
+
+            :return
+        """
+        try:
+            if self.mode == OFFLINE:
+                self.enabled = True
+                return
+
+            # Initialized CAN Bus custom
+            self.bus.initialize()
+            # Check error code
+            error_code = self.bus.transmit(OD.OD_ERROR_CODE)
+            if error_code != ErrorCode.READY:
+                error_message = self.message_filter("initialized failed with error code: %s" % hex(error_code))
+                logger.warning(error_message)
+                # Power off motor
+                self.power_off()
+            # Power on motor and set motion to PP mode
+            self.power_on()
+            self.enabled = True
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("initialized failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def finalize(self):
+        """
+            Disconnect with driver
+
+            :return:
+        """
+        try:
+            self.shutdown()
+            self.power_off()
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("finalized failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def power_on(self, set_mode=True):
+        """
+            Set motor power on, and set operation mode to Profile Position Mode
+            as the same time, will reset driver fault status
+
+            :param set_mode: Set operation mode to Profile Position Mode or not
+            :return:
+        """
+        try:
+            if self.mode == OFFLINE:
+                time.sleep(0.1)
+                return
+
+            if set_mode:
+                # Make sure switching in the power off state
+                # Before switching from another operation mode to position mode (PP, CSP)
+                # Clear related parameters
+                self.power_off()
+                # Set operation mode
+                self.bus.transmit(OD.OD_OPERATION_MODE, OperationMode.POSITION_MODE)
+                self.bus.transmit(OD.OD_MOTION_MODE, MotionMode.TARGET_POSITIOM_MODE)
+                self.bus.transmit(OD.OD_RELATIVE_POSITION, 0)
+                self.bus.transmit(OD.OD_TARGET_POSITION, 0)
+                self.motion_mode = MOTION_PP
+            # Power on
+            self.bus.transmit(OD.OD_POWER_ON, 1)
+            # Make sure power on
+            timeout = time.monotonic() + self.TIMEOUT
+            while True:
+                if time.monotonic() > timeout:
+                    logger.warning(self.message_filter("power on timed out"))
+                    break
+                state = self.bus.transmit(OD.OD_TARGET_REACH_STATE)
+                if state != TargetReachState.MOTOR_OFF:
+                    break
+                time.sleep(0.1)
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("power on failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def power_off(self):
+        """
+            Set motor power off
+
+            :return:
+        """
+        try:
+            if self.mode == OFFLINE:
+                time.sleep(0.1)
+                return
+            # Power off
+            self.bus.transmit(OD.OD_POWER_ON, 0)
+            # Make sure power off
+            timeout = time.monotonic() + self.TIMEOUT
+            while True:
+                if time.monotonic() > timeout:
+                    logger.warning(self.message_filter("power off timed out"))
+                    break
+                state = self.bus.transmit(OD.OD_TARGET_REACH_STATE)
+                if state == TargetReachState.MOTOR_OFF:
+                    break
+                time.sleep(0.1)
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("power off failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def reset_fault_status(self):
+        """
+            Reset fault status on controlboard.
+
+            :return:
+        """
+        try:
+            if self.mode == OFFLINE:
+                return
+            else:
+                # ZeroErr custom will reset fault when motor power on
+                self.power_off()
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("reset fault status failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    # ///////////////////////////////////////////////////////////
+    # Torque control function declarations
+    # ///////////////////////////////////////////////////////////
+    def release(self):
+        """
+            Setup torque motion.
+            motor will turn into release status
+
+            :return:
+        """
+        if not self.is_released:
+            # Setup torque motion
+            self.set_up_torque_motion(0)
+            self.is_released = True
+
+    def hold(self):
+        """
+            Stop the motion
+            motor will turn into hold status
+
+            :return:
+        """
+        if self.is_released:
+            self.stop(set_mode=True)
+            self.is_released = False
+
+    def set_up_torque_motion(self, initial):
+        """
+            Setup torque motion and set initial torque
+
+            :param initial: initial torque
+            :return:
+        """
+        try:
+            if self.mode == OFFLINE:
+                return
+            else:
+                # Operation mode not match
+                if self.motion_mode != MOTION_PT:
+                    # Make sure switching in the power off state
+                    # Before switching from another operation mode to torque mode (PT)
+                    self.power_off()
+                    # Set operation mode to torque mode (PT)
+                    self.bus.transmit(OD.OD_OPERATION_MODE, OperationMode.TORQUE_MODE)
+                    self.bus.transmit(OD.OD_CONTROL_RESOURCE, ControlResource.NONE)
+                    # TODO 设置模拟量类型为内部使用
+                    self.bus.transmit(OD.OD_ANALOG_TYPE, 0x00)
+                # Set initial torque
+                # TODO 设置初始电流值
+                initial = self.amp_to_ciu(initial)
+                self.bus.transmit(OD.OD_SET_ANALOG_VALUE, initial)
+                # Power on and take torque effect
+                self.power_on(set_mode=False)
+                # Set max velocity limit in torque operation mode, generally 80% max velocity
+                max_velocity = self.bus.transmit(OD.OD_MAX_VELOCITY)
+                self.bus.transmit(OD.OD_MAX_VELOCITY_LIMIT, 0.8 * max_velocity)
+                self.motion_mode = MOTION_PT
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("set up torque motion failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    # ///////////////////////////////////////////////////////////
+    # Motion control function declarations
+    # ///////////////////////////////////////////////////////////
+    def stop(self, set_mode=False):
+        """
+            Stop the motion
+
+            :param set_mode: Set operation mode to Profile Position Mode or not
+            :return:
+        """
+        try:
+            if self.mode == OFFLINE:
+                self.simulator.stop()
+                return
+
+            # Quick stop
+            self.bus.transmit(OD.OD_MOTION_STOP)
+            # Make sure quick stop is done
+            # TODO 需要判断急停是否结束
+            timeout = time.monotonic() + self.TIMEOUT
+            while True:
+                if time.monotonic() > timeout:
+                    break
+                state = self.bus.transmit(OD.OD_TARGET_REACH_STATE)
+                if state == TargetReachState.TARGET_REACH:
+                    break
+                time.sleep(0.1)
+            # Re-power on
+            self.power_on(set_mode)
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("finalized failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def run_position_trapezoidal(self, position, velocity, acceleration):
+        """
+            Profile Position Mode.
+            Move with trapezoidal speed profile.
+            This function allows you to program a position profile with a trapezoidal shape of the speed.
+
+            :param position: final position of motor in degrees [\xb0].
+            :param velocity: final velocity at final position in degrees per second [\xb0/s].
+            :param acceleration: time the motor takes to get to the final position in seconds [s].
+            :return:
+        """
+        try:
+            velocity_limit_in_deg = self.config.get('velocity_limit')
+            acceleration_limit_in_deg = self.config.get('acceleration_limit')
+            if velocity is None:
+                velocity = self.config.get('velocity_in_deg')
+            else:
+                if velocity > velocity_limit_in_deg:
+                    error_message = self.message_filter("velocity out of range")
+                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            if acceleration is None:
+                acceleration = self.config.get('acceleration_in_deg')
+            else:
+                if acceleration > acceleration_limit_in_deg:
+                    error_message = self.message_filter("acceleration out of range")
+                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+            control_error_time = self.config.get('control_error_time')
+            motion_complete_ratio = self.config.get('motion_complete_ratio')
+            current_position = self.read("read_position")
+            position_range = abs(current_position - position)
+            motion_time = ((position_range * 2 / abs(velocity))
+                           + control_error_time) * motion_complete_ratio
+            unit_position = int(round(self.deg_to_enc(position)))
+            unit_velocity = abs(self.deg_to_enc(velocity))
+            unit_velocity = self.enc_to_viu(unit_velocity)
+            unit_acceleration = abs(self.deg_to_enc(acceleration))
+            unit_acceleration = self.enc_to_aiu(unit_acceleration)
+
+            if self.mode == OFFLINE:
+                self.simulator.move_absolute(unit_position, unit_velocity, unit_acceleration)
+            else:
+                # Operation mode not match
+                if self.motion_mode != MOTION_PP:
+                    # Make sure switching in the power off state
+                    # Before switching from another operation mode to position mode (PP)
+                    self.power_off()
+                    # Set operation mode to position mode (PP)
+                    self.bus.transmit(OD.OD_OPERATION_MODE, OperationMode.POSITION_MODE)
+                    self.bus.transmit(OD.OD_MOTION_MODE, MotionMode.TARGET_POSITIOM_MODE)
+                    # Set initial variables
+                    self.bus.transmit(OD.OD_RELATIVE_POSITION, 0)
+                    self.bus.transmit(OD.OD_TARGET_POSITION, 0)
+                    self.motion_mode = MOTION_PP
+                # Set acceleration and deceleration
+                self.bus.transmit(OD.OD_PROFILE_ACCELERATION, unit_acceleration)
+                self.bus.transmit(OD.OD_PROFILE_DECELERATION, unit_acceleration)
+                # Set velocity
+                self.bus.transmit(OD.OD_PROFILE_VELOCITY, unit_velocity)
+                # Set target position
+                self.bus.transmit(OD.OD_TARGET_POSITION, unit_position)
+                # Check power state
+                state = self.bus.transmit(OD.OD_TARGET_REACH_STATE)
+                if state == TargetReachState.MOTOR_OFF:
+                    # Power on
+                    self.power_on(set_mode=False)
+                # Records motion variables
+                self.motion_time = motion_time
+                self.motion_position = position
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("run position trapezoidal failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def run_position_trigger(self):
+        try:
+            # Trigger motion start
+            self.bus.transmit(OD.OD_MOTION_START)
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        # Records motion variables
+        self.motion_start_time = time.monotonic()
+
+    def run_velocity_trapezoidal(self, velocity, acceleration):
+        """
+            Profile Velocity Mode.
+            Move with trapezoidal speed profile.
+            This function allows you to program a position profile with a trapezoidal shape of the speed.
+
+            :param velocity: final velocity at final position in degrees per second [\xb0/s].
+            :param acceleration: time the motor takes to get to the final position in seconds [s].
+            :return:
+        """
+        try:
+            velocity_limit_in_deg = self.config.get('velocity_limit')
+            acceleration_limit_in_deg = self.config.get('acceleration_limit')
+            if velocity is None:
+                velocity = self.config.get('velocity_in_deg')
+            else:
+                if velocity > velocity_limit_in_deg:
+                    error_message = self.message_filter("velocity out of range", last_err=False)
+                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            if acceleration is None:
+                acceleration = self.config.get('acceleration_in_deg')
+            else:
+                if acceleration > acceleration_limit_in_deg:
+                    error_message = self.message_filter("acceleration out of range", last_err=False)
+                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+            unit_velocity = self.deg_to_enc(velocity)
+            unit_velocity = self.enc_to_viu(unit_velocity)
+            unit_acceleration = abs(self.deg_to_enc(acceleration))
+            unit_acceleration = self.enc_to_aiu(unit_acceleration)
+            if self.mode == OFFLINE:
+                self.simulator.move_velocity(unit_velocity, unit_acceleration)
+            else:
+                # Operation mode not match
+                if self.motion_mode != MOTION_PV:
+                    # Make sure switching in the power off state
+                    # Before switching from another operation mode to velocity mode (PV)
+                    self.power_off()
+                    # Set operation mode to velocity mode (PV)
+                    self.bus.transmit(OD.OD_OPERATION_MODE, OperationMode.VELOCITY_MODE)
+                    self.bus.transmit(OD.OD_MOTION_MODE, ControlResource.NONE)
+                    # TODO 设置模拟量类型为内部使用
+                    self.bus.transmit(OD.OD_ANALOG_TYPE, 0x00)
+                    # Set initial variables
+                    # TODO 设置初始速度为 0
+                    self.bus.transmit(OD.OD_SET_ANALOG_VALUE, 0)
+                    self.motion_mode = MOTION_PV
+                # Set acceleration and deceleration
+                self.bus.transmit(OD.OD_PROFILE_ACCELERATION, unit_acceleration)
+                self.bus.transmit(OD.OD_PROFILE_DECELERATION, unit_acceleration)
+                # Set velocity
+                # TODO 设置目标速度
+                self.bus.transmit(OD.OD_SET_ANALOG_VALUE, unit_velocity)
+                # Check power state
+                state = self.bus.transmit(OD.OD_TARGET_REACH_STATE)
+                if state == TargetReachState.MOTOR_OFF:
+                    # Power on
+                    self.power_on(set_mode=False)
+                # TODO 确认速度已到达目标速度
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("run velocity trapezoidal failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def wait_for_motor(self, io_bit=None, io_status=None):
+        """
+            Wait for motion stop. Only used for Profile Position Mode.
+
+            :param io_bit: list or integer of input bit that are to be waited for.
+            :param io_status: list or integer of input bit that are to be matching.
+            :return: flag on whether motion is stopped.
+        """
+        try:
+            if self.motion_mode != MOTION_PP:
+                logger.warning(self.message_filter("is unable to wait for motion stop in %s mode" % self.motion_mode))
+                return False
+
+            bit_checking = False
+            if io_bit is not None and io_status is not None:
+                bit_checking = True
+
+            event_status = self.read("read_event_status")
+            if event_status:
+                if not bit_checking:
+                    # check control error in open loop
+                    if self.config.get('loop_control') == OPEN:
+                        position = self.read("read_position")
+                        motion_complete_limit = self.config.get('motion_complete_limit')
+                        error = abs(position - self.motion_position)
+                        if error > motion_complete_limit:
+                            error_message = "Failed in wait for motors when Joint %s motion losing timing, " \
+                                            "current: %s, target: %s" \
+                                            % (str(self.id), position, self.motion_position)
+                            self.motion_event = MOTION_LOST_TIMING
+                            raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_LOST_TIMING, error_message)
+                return True
+
+            fault_status = self.read("read_fault_status")
+            if fault_status['fault']:
+                error_message = "Failed in wait for motors when Joint %s in fault status(%s)" \
+                                % (self.id, fault_status)
+                self.motion_event = MOTION_FAULT
+                raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_FAULT, error_message)
+
+            # 超时检查
+            run_time = time.monotonic() - self.motion_start_time
+            if run_time > self.motion_time:
+                error_message = "Failed in wait for motors when Joint %s motion timed out, " \
+                                "run_time: %s, motion_time: %s" \
+                                % (str(self.id), run_time, self.motion_time)
+                self.motion_event = MOTION_TIMEOUT
+                raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_TIMEOUT, error_message)
+
+            # 检查IO
+            if bit_checking:
+                result = self.read("read_input")
+                bit = int(io_bit)
+                status = int(io_status)
+                if ((result & (1 << bit)) >> bit) == status:
+                    self.stop()
+            return False
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("wait for motor failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    # ///////////////////////////////////////////////////////////
+    # Setting function declarations
+    # ///////////////////////////////////////////////////////////
+    def set_current(self, current):
+        """
+            Set current in torque motion, this function is only effective in torque motion
+
+            :param current: Current will be setting
+            :return:
+        """
+        try:
+            # Check operation mode
+            if self.motion_mode != MOTION_PT:
+                error_message = self.message_filter("set current function is only supported in torque motion")
+                logger.error(error_message)
+                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+
+            if self.mode == OFFLINE:
+                return
+            else:
+                # Set target torque
+                # TODO 设置目标电流值
+                unit_current = self.amp_to_ciu(current)
+                self.bus.transmit(OD.OD_SET_ANALOG_VALUE, unit_current)
+                # TODO 等待驱动器到达目标电流值
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("set current failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def set_output(self, signal):
+        """
+            Set output signal.
+
+            :param signal: Output signal
+            :return:
+        """
+        try:
+            error_message = self.message_filter("set output function is not supported on this driver version")
+            logger.error(error_message)
+            raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("set output failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    # ///////////////////////////////////////////////////////////
+    # Reading function declarations
+    # ///////////////////////////////////////////////////////////
+    def read_input(self):
+        """
+            Get current IO signal state.
+
+            :return : IO signal state
+        """
+        try:
+            IO_input = 0
+            if self.mode == OFFLINE:
+                return IO_input
+            else:
+                IO_input = self.bus.transmit(OD.OD_DIGITAL_INPUT)
+                return IO_input
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("read input failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def read_position(self):
+        """
+            Get current load position measured in ENC.
+            Note that load_position = motor_position / transmission_ratio,
+            where transmission_ratio is calculated using parameters read from parameters.cfg.
+
+            :return: Position <float>
+        """
+        try:
+            if self.mode == OFFLINE:
+                position = self.simulator.get_position()
+                position = self.enc_to_deg(position)
+                return position
+            else:
+                position = self.bus.transmit(OD.OD_ACTUAL_POSITION)
+                position = self.enc_to_deg(position, encoder=True)
+                return position
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("read position failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def read_velocity(self):
+        """
+            Get current load speed measured in ENC.
+
+            :return : Velocity
+        """
+        try:
+            if self.mode == OFFLINE:
+                velocity = self.simulator.get_velocity()
+                velocity = self.viu_to_enc(velocity)
+                velocity = self.enc_to_deg(velocity)
+                return velocity
+            else:
+                velocity = self.bus.transmit(OD.OD_ACTUAL_VELOCITY)
+                velocity = self.viu_to_enc(velocity)
+                velocity = self.enc_to_deg(velocity, encoder=True)
+                return velocity
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("read velocity failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def read_current(self):
+        """
+            Get current.
+
+            :return: Current
+        """
+        try:
+            current = 0.0
+            if self.mode == OFFLINE:
+                return current
+            else:
+                current = self.bus.transmit(OD.OD_ACTUAL_CURRENT)
+                return self.ciu_to_amp(current)
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("read current failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def read_fault_status(self):
+        """
+            Get fault status
+            fault status is a 16 bit integer
+
+            :return: fault status
+        """
+        try:
+            status = {"fault": 0}
+            if self.mode == OFFLINE:
+                return status
+            else:
+                error_code = self.bus.transmit(OD.OD_ERROR_CODE)
+                status["fault"] = error_code
+                return status
+        except Exception as err:
+            error_message = self.message_filter("read fault status failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def read_event_status(self):
+        """
+            Get event status. Return a flag on whether event has occurred or not
+
+            :return: Event status
+        """
+        try:
+            if self.mode == OFFLINE:
+                return self.simulator.get_event_status()
+            else:
+                state = zero_err.transmit(OD.OD_TARGET_REACH_STATE)
+                return state == TargetReachState.TARGET_REACH
+        except Exception as err:
+            error_message = self.message_filter("read event status failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    # ///////////////////////////////////////////////////////////
+    # Unit function declarations
+    # ///////////////////////////////////////////////////////////
+    # Velocity unit conversion
+    def viu_to_enc(self, value):
+        """
+            Convert speed unit from [Internal Unit] to [enc/s],
+            for Brushless / DC brushed motor with quadrature encoder on motor only.
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        return int(value / self.config.get('ts_s'))
+
+    def enc_to_viu(self, value):
+        """
+            Convert speed unit from [enc/s] to [Internal Unit],
+            for Brushless / DC brushed motor with quadrature encoder on motor only.
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        return int(value * self.config.get('ts_s'))
+
+    # Acceleration/Deceleration unit conversion
+    def enc_to_aiu(self, value):
+        """
+            Convert acceleration unit from [enc/s2] to [Internal Unit],
+            for Brushless / DC brushed motor with quadrature encoder on motor only.
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        ts_s = self.config.get('ts_s')
+        return int(value * ts_s * ts_s)
+
+    # Current/Torque unit conversion
+    def ciu_to_amp(self, value):
+        """
+            Convert current unit from [Internal Unit] to [A].
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        value /= self.config.get('mounting_direction')
+        value /= 1 / self.config.get('i_max_ps')
+        return value
+
+    def amp_to_ciu(self, value):
+        """
+            Convert current unit from [A] to [Internal Unit].
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        value *= self.config.get('mounting_direction')
+        value *= 1 / self.config.get('i_max_ps')
+        return int(value)
+
+    # Time unit conversion
+    def sec_to_tiu(self, value):
+        """
+            Convert time from [s] to [Internal Unit].
+
+            :param value: The value need to convert
+            :return : The value after convert
+        """
+        return round(value / self.config.get('ts_s'))
+
+    # Position unit conversion
+    def deg_to_enc(self, value, encoder=False):
+        """
+            Convert degrees into encoder units.
+
+            :param value: The value need to convert
+            :param encoder: Convert mode
+            :return : The value after convert
+        """
+        if not encoder:
+            value *= self.config.get('epc') / 360.0
+        else:
+            value *= (self.config.get('encoder_direction') * self.config.get('encoder_epc')) / 360.0
+        value *= self.config.get('mounting_direction')
+        return int(value)
+
+    def enc_to_deg(self, value, encoder=False):
+        """
+            Convert degrees into encoder units.
+
+            :param value: The value need to convert
+            :param encoder: Convert mode
+            :return : The value after convert
+        """
+        value = int(value)
+        # 判断补码情况
+        if value > 0 and value & 0x80000000 > 0:
+            value = value - 0xFFFFFFFF
+        if not encoder:
+            value /= self.config.get('epc') / 360.0
+        else:
+            value /= (self.config.get('encoder_direction') * self.config.get('encoder_epc')) / 360.0
+        value /= self.config.get('mounting_direction')
+        return value

@@ -2,6 +2,7 @@
 TECHNOSOFT = "Technosoft"
 LEADSHINE485 = "LeadShine485"
 ZEROERR = "ZeroErr"
+ZEROERRCUSTOM = "ZeroErrCustom"
 
 # Constants used for working mode
 OFFLINE = 0

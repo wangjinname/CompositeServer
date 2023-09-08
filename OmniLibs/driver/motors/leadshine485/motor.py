@@ -477,9 +477,7 @@ class LeadShine485(MotorBase):
     def run_position_trigger(self):
         try:
             # 触发运动
-            if self.mode == OFFLINE:
-                return
-            else:
+            if self.mode != OFFLINE:
                 attempt = 0
                 while True:
                     response = self.connection.write_register(address=PR_TRIGGER_REGISTER,

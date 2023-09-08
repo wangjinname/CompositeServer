@@ -580,8 +580,8 @@ class MotorBase(threading.Thread):
 
             :return: error message after format
         """
-        if last_err and hasattr(self, get_last_error_text):
-            return "%s %s, Last error text: %s" % (self.thread_name, msg, get_last_error_text())
+        if last_err and hasattr(self, "get_last_error_text"):
+            return "%s %s, Last error text: %s" % (self.thread_name, msg, getattr(self, "get_last_error_text")())
         else:
             return "%s %s" % (self.thread_name, msg)
 

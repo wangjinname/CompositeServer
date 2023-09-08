@@ -67,9 +67,8 @@ def read_dint(*args, reverse=False):
             return (n << 16) | m
 
 
-def write_dint(value, reverse=False):
+def write_dint(value, byte_num=1, reverse=False):
     y_bytes = struct.pack('!i', value)
-    # y_hex = bytes.hex(y_bytes)
     y_hex = ''.join(['%02x' % i for i in y_bytes])
     n, m = y_hex[:-4], y_hex[-4:]
     n, m = int(n, 16), int(m, 16)
@@ -78,6 +77,56 @@ def write_dint(value, reverse=False):
     else:
         v = [m, n]
     return v
+
+
+def read_multi_int(raw, reverse=False):
+    value = 0
+    if reverse:
+        for i in range(len(raw)):
+            value = (raw[i] << 8 * i) | value
+    else:
+        for i in range(len(raw), 0, -1):
+            value = (raw[i - 1] << (8 * (len(raw) - i))) | value
+    return value
+
+
+def write_multi_int(value, byte_num=1, unsigned=True, reverse=False):
+    if unsigned:
+        value = hex(value)
+        value = value.replace("0x", "")
+    else:
+        bits = 8 * byte_num
+        if value > 2 ** (bits - 1) - 1:
+            raise Exception("Input data is too big, can not transform to %s bytes hex number" % str(byte_num))
+        if value < -2 ** (bits - 1):
+            raise Exception("Input data is too small, can not transform to %s bytes hex number" % str(byte_num))
+
+        if value < 0:
+            value = 2 ** bits + value
+            binary_value = bin(value)
+            binary_value = binary_value[2:len(binary_value)]
+            value = hex(int(binary_value, 2))
+            value = value.replace("0x", "")
+        else:
+            binary_value = bin(value)
+            binary_value = binary_value[2:len(binary_value)]
+            for i in range(0, bits - len(binary_value)):
+                binary_value = '0' + binary_value
+            value = hex(int(binary_value, 2))
+            value = value[2:len(value)]
+
+    value = value.replace(" ", "").rjust(byte_num * 2, '0').upper()
+    if reverse:
+        raw_value = ""
+        for i in range(byte_num, 0, -1):
+            raw_value += value[i*2-2:i*2]
+        value = raw_value
+
+    raw_value = list()
+    for i in range(byte_num):
+        raw_value.append(int(value[i*2:i*2+2], base=16))
+    value = raw_value
+    return value
 
 
 # CRC16/MODBUS
@@ -197,3 +246,7 @@ def HEXS2STR(value):
     str_bin = binascii.unhexlify(value)
     return str_bin.decode('utf-8')
 
+
+if __name__ == "__main__":
+    arg = []
+    print(read_multi_int(arg, reverse=False))

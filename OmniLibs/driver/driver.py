@@ -37,6 +37,15 @@ class RobotConfig:
 
     @staticmethod
     def read_parameter(config_type, config_parameter, config_file):
+        """
+            Read parameters for config file
+
+            :param config_type: Section name for config file
+            :param config_parameter: Parameter name for config file
+            :param config_file: Config file handle
+
+            :return: config parameter
+        """
         if config_type not in config_file.sections():
             error_message = "Config file %s doesn't contain section %s" % (config_file, config_type)
             raise Exception(error_message)
@@ -46,28 +55,45 @@ class RobotConfig:
         return config_file[config_type][config_parameter]
 
     def __init__(self, name):
+        # Robot name
         self.__name = name
+        # Robot config path
         self.__file_path = os.path.join(OMNILIBS_ROBOT_CONFIG_PATH, name)
-
+        # Motor related cache
         self.__motors = list()
         self.__motor_count = 0
         self.__default_parameters = dict()
-
+        # Kinematics related cache
         self.__base_offset = dict()
-
         self.__kinematics = None
         self.__handtype = None
         self.__links = dict()
 
+    # ///////////////////////////////////////////////////////////
+    # Main function declarations
+    # ///////////////////////////////////////////////////////////
     def load(self):
+        """
+            Load config parameters
+
+            :return: RobotConfig instance
+        """
         # Name check
         if not os.path.exists(self.__file_path):
             raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, "Unknown config file (%s)" % self.__name)
+        # Load robot related parameters
         self.__load_components()
+        # Load default parameters
         self.__load_default_parameters()
         return self
 
     def __load_components(self):
+        """
+            Load Robot components.
+            Include motor parameters, kinematics model and so on.
+
+            :return:
+        """
         file_name = self.__name
         try:
             model_path = os.path.normpath(os.path.join(self.__file_path, file_name))
@@ -87,9 +113,14 @@ class RobotConfig:
         except configparser.MissingSectionHeaderError:
             error_message = "A section in '%s' is missing" % file_name
             raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, error_message)
-        return self
 
     def __load_default_parameters(self):
+        """
+            Load default parameters.
+            Include default velocity, acceleration and so on.
+
+            :return:
+        """
         file_name = 'default'
         try:
             model_path = os.path.normpath(os.path.join(self.__file_path, file_name))
@@ -107,9 +138,13 @@ class RobotConfig:
         except configparser.MissingSectionHeaderError:
             error_message = "A section in '%s' is missing" % file_name
             raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, error_message)
-        return self
 
     def __read_motor_parameters(self, file):
+        """
+            Read motor parameters from config file.
+
+            :return:
+        """
         self.__motors = []
         self.__motor_count = int(self.read_parameter(self.__MOTOR_SECTION, 'count', file))
         for i in range(self.__motor_count):
@@ -117,6 +152,11 @@ class RobotConfig:
             self.__motors.append(motor)
 
     def __read_base_offset(self, file):
+        """
+            Read base offset parameters from config file.
+
+            :return:
+        """
         if self.__BASEOFFSET_SECTION in file.sections():
             self.__base_offset = {}
             params = self.read_parameter(self.__BASEOFFSET_SECTION, 'offset', file)
@@ -125,6 +165,11 @@ class RobotConfig:
             self.__base_offset = {'x': 0.0, 'y': 0.0, 'z': 0.0, 'roll': 0.0, 'pitch': 0.0, 'yaw': 0.0}
 
     def __read_links(self, file):
+        """
+            Read DH model parameters from config file.
+
+            :return:
+        """
         if self.__KINEMATICS_SECTION in file.sections():
             self.__kinematics = self.read_parameter(self.__KINEMATICS_SECTION, 'model', file)
             try:
@@ -144,6 +189,11 @@ class RobotConfig:
             self.__links['link'+str(i)] = dict(json.loads(link_parameters))
 
     def __read_default_parameters(self, file):
+        """
+            Read default parameters from config file.
+
+            :return:
+        """
         self.__default_parameters = {}
         keys = {'velocity_in_deg', 'acceleration_in_deg',
                 'velocity_in_mm', 'acceleration_in_mm'}
@@ -155,22 +205,57 @@ class RobotConfig:
                 raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, error_message)
             self.__default_parameters[key] = value
 
+    # ///////////////////////////////////////////////////////////
+    # Read function declarations
+    # ///////////////////////////////////////////////////////////
     def get_motors(self):
+        """
+            Get motor parameters.
+
+            :return: Motor parameters
+        """
         return self.__motors
 
     def get_base_offset(self):
+        """
+            Get base offset parameters.
+
+            :return: Base offset
+        """
         return self.__base_offset
 
     def get_links(self):
+        """
+            Get DH model links parameters.
+
+            :return: DH model links
+        """
         return self.__links
 
     def get_kinematics(self):
+        """
+            Get DH model name.
+
+            :return: DH model name
+        """
         return self.__kinematics
 
     def get_handtype(self):
+        """
+            Get default hand-type for kinematics.
+
+            :return: Default hand-type for kinematics
+        """
         return self.__handtype
 
     def get_default_value(self, param_name):
+        """
+            Get default parameters.
+
+            :param param_name: name of parameter
+
+            :return: Default parameter matching name
+        """
         if param_name not in self.__default_parameters.keys():
             raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG,
                               "Unrecognized config key '%s' in default parameters" % param_name)
@@ -181,10 +266,9 @@ class RobotConfig:
 # /*************************************************      Driver      *************************************************/
 # /********************************************************************************************************************/
 def initialized(func):
-    """ prior decorator.
-
     """
-
+        Prior decorator, checking initialized state.
+    """
     def _wrapped_func(*args, **kwargs):
         if len(args) < 1 or not isinstance(args[0], Driver):
             error_message = 'Functions that use the handle parameter wrapper need "self" as the first statement.'
@@ -200,10 +284,17 @@ def initialized(func):
 
 
 def format_parameters(func):
+    """
+        Prior decorator, convert joint_ids parameter into list and convert return value into list
+    """
     def _convert_joint_ids_into_list(self, joint_ids):
+        """
+            Convert joint_ids parameter into list.
+        """
+        # If joint_ids is integer, convert into list
         if CheckTypes.is_integer(joint_ids):
             joint_ids = [joint_ids]
-
+        # Check validily, contain at least one value and match valid joint ids
         if CheckTypes.is_list(joint_ids):
             if len(joint_ids) == 0:
                 error_message = "'joint_ids' must contain at least one value"
@@ -230,6 +321,9 @@ def format_parameters(func):
             raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
 
     def _convert_answer_into_type(joint_ids, answer):
+        """
+            Convert return value into list.
+        """
         if answer is None:
             return answer
         if not CheckTypes.is_dictionary(answer):
@@ -280,24 +374,45 @@ class Driver:
 
     @property
     def enabled(self):
+        """
+            Commander enabled state
+        """
         return self.__commander.enabled
 
     @property
     def isInitialized(self):
+        """
+           Initialization state
+        """
         return self.__is_initialized
 
     @property
     def kinematics(self):
+        """
+           Kinematics handle
+        """
         return self.__kinematics
 
     @property
     def kinematics_name(self):
+        """
+           Kinematics model name
+        """
         return self.__kinematics_name
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
     def load(self, name, mode=ONLINE, parameters=None):
+        """
+            Initialize device and load kinematics model.
+
+            :param name: Device name
+            :param mode: Simulation mode
+            :param parameters: Communication parameters
+
+            :return:
+        """
         # Check initialization state
         if self.__is_initialized == INITIALIZING:
             error_message = "%s is initializing" % name
@@ -328,6 +443,7 @@ class Driver:
         # Load Robot commander
         self.__commander = Commander(mode, self.__parameters, OMNILIBS_COMPO_PATH)
         try:
+            # Add joints into commander
             self.__commander.add_joints(self.__config.get_motors())
         except BaseError as e:
             self.__commander.finalize()
@@ -354,7 +470,9 @@ class Driver:
                     offset = self.__commander.get_joint_parameters(joint, "kinematics_offset")
                     self.__dh_table["joint" + str(joint)] = {"lower": lower[joint], "upper": upper[joint],
                                                              "flip": flip[joint], "offset": offset[joint]}
+                # Load kinematics model
                 self.__kinematics.load(self.__dh_table, handtype)
+                # Set base offset
                 base_offset = self.__config.get_base_offset()
                 base_offset_point = Point3D(base_offset['x'], base_offset['y'], base_offset['z'])
                 base_offset_euler = Euler(base_offset['roll'], base_offset['pitch'], base_offset['yaw'])
@@ -369,6 +487,12 @@ class Driver:
         self.__is_initialized = INITIALIZED
 
     def finalize(self):
+        """
+            Finalize device.
+            Clear all related cache.
+
+            :return:
+        """
         if self.__is_initialized != UNINITIALIZED:
             # Unload EOAT
             self.unload_EOAT()
@@ -392,9 +516,11 @@ class Driver:
     @format_parameters
     def power_on(self, joint_ids):
         """
-            power on the robot
+            Power on the robot
 
-            :param joint_ids: joint ids which are to be power on.
+            :param joint_ids: Joint ids which are to be power on.
+
+            :return:
         """
         try:
             self.__commander.power_on(joint_ids)
@@ -406,9 +532,11 @@ class Driver:
     @format_parameters
     def power_off(self, joint_ids):
         """
-            power off the robot
+            Power off the robot
 
-            :param joint_ids: joint ids which are to be power off.
+            :param joint_ids: Joint ids which are to be power off.
+
+            :return:
         """
         try:
             self.__commander.power_off(joint_ids)
@@ -429,7 +557,8 @@ class Driver:
             Get robot release status
 
             :param joint_ids: Joint ids
-            :return: release status
+
+            :return: Release status
         """
         try:
             return self.__commander.check_released(joint_ids)
@@ -441,9 +570,11 @@ class Driver:
     @format_parameters
     def release(self, joint_ids):
         """
-            release the robot.
+            Release the robot.
 
-            :param joint_ids: joint ids which are to be released.
+            :param joint_ids: Joint ids which are to be released.
+
+            :return:
         """
         try:
             self.__commander.release(joint_ids)
@@ -455,9 +586,11 @@ class Driver:
     @format_parameters
     def hold(self, joint_ids):
         """
-            hold the robot
+            Hold the robot
 
-            :param joint_ids: joint ids which are to be held.
+            :param joint_ids: Joint ids which are to be held.
+
+            :return:
         """
         try:
             self.__commander.hold(joint_ids)
@@ -471,7 +604,7 @@ class Driver:
     @initialized
     def stop(self):
         """
-            stop the robot.
+            Stop the motion.
 
             :return:
         """
@@ -485,9 +618,10 @@ class Driver:
     @format_parameters
     def calibrate(self, joint_ids):
         """
-            Robot Homing
+            Joints Homing
 
-            :param joint_ids: joint ids which are to be homed.
+            :param joint_ids: Joint ids which are to be homed.
+
             :return:
         """
         try:
@@ -502,25 +636,27 @@ class Driver:
         """
             Move joints moves the robot into a specified pose.
 
-            :param joint_ids: joint id that are to be included in the motion.
-            :param position: position by which the joints will move measured in [degrees].
-            :param velocity: velocity by which the joints will move measured in [degrees/seconds].
-            :param acceleration: acceleration by which the joints will move measured in [degrees/seconds^2].
-            :param block: flag on whether this is a blocking motion.
+            :param joint_ids: Joint id that are to be included in the motion.
+            :param position: Position by which the joints will move measured in [degrees].
+            :param velocity: Velocity by which the joints will move measured in [degrees/seconds].
+            :param acceleration: Acceleration by which the joints will move measured in [degrees/seconds^2].
+            :param block: Flag on whether this is a blocking motion.
+
             :return:
         """
         def recalculate_parameter_for_movement(joint_ids, position, parameters, limits):
-            # 当前位置
+            # Get current positon
             current_position = self.__commander.get_joints(joint_ids)
-            # 计算偏差
+            # Calc position error
             position_delta = {}
             for aid in joint_ids:
                 position_delta[aid] = current_position[aid] - position[aid]
             position_max = max(abs(angle_i) for angle_i in position_delta.values())
             if position_max > 0:
                 for aid in joint_ids:
-                    if abs(position_delta[aid]) < 1:
-                        position_delta[aid] = 1
+                    # Position is too closed
+                    if abs(position_delta[aid]) < 0.1:
+                        position_delta[aid] = 0.1
                         continue
                     parameters[aid] = abs(position_delta[aid] / position_max * parameters[aid])
             limit_delta = {}
@@ -539,17 +675,15 @@ class Driver:
             return parameters
 
         try:
-            # set velocity as default value
-            # float
             if velocity is None:
+                # Set velocity as default value
                 velocity = self.__config.get_default_value('velocity_in_deg')
             elif not CheckTypes.is_number(velocity) and not CheckTypes.is_list_of_numbers(velocity):
                 error_message = "'velocity' needs to be a number or a list matching the length or the joint ids"
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
 
-            # set acceleration as default value
-            # float
             if acceleration is None:
+                # Set acceleration as default value
                 velocity_in_deg = self.__config.get_default_value('velocity_in_deg')
                 acceleration_in_deg = self.__config.get_default_value('acceleration_in_deg')
                 acceleration = velocity / velocity_in_deg * acceleration_in_deg
@@ -562,7 +696,7 @@ class Driver:
 
             recalculate = {'position': False, 'velocity': False, 'acceleration': False}
             parameters = {'position': position, 'velocity': velocity, 'acceleration': acceleration}
-
+            # Check validity and format parameters
             for current_parameter in parameters:
                 if CheckTypes.is_number(parameters[current_parameter]):
                     recalculate[current_parameter] = True
@@ -587,6 +721,7 @@ class Driver:
             raise e
 
         try:
+            # Recalculate velocity and acceleration
             velocity_limits = self.__commander.get_joint_parameters(joint_ids, 'velocity_limit')
             parameters['velocity'] = recalculate_parameter_for_movement(joint_ids, parameters['position'],
                                                                         parameters['velocity'], velocity_limits)
@@ -595,12 +730,30 @@ class Driver:
             parameters['acceleration'] = recalculate_parameter_for_movement(joint_ids, parameters['position'],
                                                                             parameters['acceleration'],
                                                                             acceleration_limits)
-
+            # Check limit
+            lower_angle_limit = self.__commander.get_joint_parameters(joint_ids, 'lower_angle_limit')
+            upper_angle_limit = self.__commander.get_joint_parameters(joint_ids, 'upper_angle_limit')
+            velocity_limit = self.__commander.get_joint_parameters(joint_ids, 'velocity_limit')
+            acceleration_limit = self.__commander.get_joint_parameters(joint_ids, 'acceleration_limit')
+            for aid in joint_ids:
+                target_position = parameters['position'][aid]
+                if target_position < lower_angle_limit[aid] or target_position > upper_angle_limit[aid]:
+                    error_message = "The planned motion would put joint '%s' outside of its angle limit" % aid
+                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            for aid in joint_ids:
+                if abs(parameters['velocity'][aid]) > velocity_limit[aid]:
+                    error_message = "The planned motion would exceed the velocity limit of joint %s" % aid
+                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+                if abs(parameters['acceleration'][aid]) > acceleration_limit[aid]:
+                    error_message = "The planned motion would exceed the acceleration limit of joint %s" % aid
+                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            # Motion start
             self.__commander.run_position(joint_ids,
                                           parameters['position'],
                                           parameters['velocity'],
                                           parameters['acceleration'])
             if block:
+                # Wait for motion stopping
                 self.__commander.wait_for_motors(joint_ids)
         except BaseError as e:
             logger.error(e.message_text)
@@ -611,12 +764,12 @@ class Driver:
         """
             Move robot end to target position described by x, y, z, roll, pitch and yaw.
 
-        Args:
             :param point: x, y, z, coordinate parameters measured in [mm].
             :param euler: roll, pitch, yaw, directional parameters measured in [degrees].
-            :param velocity: velocity by which the joints will move measured in [degrees/seconds].
-            :param acceleration: acceleration by which the joints will move measured in [degrees/seconds^2].
-            :param block: flag on whether this is a blocking motion.
+            :param velocity: Velocity by which the joints will move measured in [degrees/seconds].
+            :param acceleration: Acceleration by which the joints will move measured in [degrees/seconds^2].
+            :param block: Flag on whether this is a blocking motion.
+
             :return:
         """
         # Check kinematics module
@@ -661,9 +814,11 @@ class Driver:
             raise err
 
         try:
+            # Inverse kinematics
             joint_ids = self.get_joint_ids()
             current_joints = self.get_joints(joint_ids)
             target_joints = self.__kinematics.inverse(point, euler, current_joints)
+            # Move joints
             self.move_joints(joint_ids, target_joints, velocity, acceleration, block)
         except BaseError as err:
             logger.error(err.message)
@@ -675,11 +830,13 @@ class Driver:
         """
             Move joints moves the robot into a specified velocity.
 
-            :param joint_ids: joint id that are to be included in the motion.
-            :param velocity: velocity by which the joints will move measured in [degrees/seconds].
-            :param acceleration: acceleration by which the joints will move measured in [degrees/seconds^2].
+            :param joint_ids: Joint id that are to be included in the motion.
+            :param velocity: Velocity by which the joints will move measured in [degrees/seconds].
+            :param acceleration: Acceleration by which the joints will move measured in [degrees/seconds^2].
+
             :return:
         """
+        # Check acceleration
         if acceleration is None:
             acceleration = velocity / self.__config.get_default_value(
                 'velocity_in_deg') * self.__config.get_default_value('acceleration_in_deg')
@@ -689,7 +846,7 @@ class Driver:
 
         parameters = {'velocity': velocity, 'acceleration': acceleration}
         format_parameters = {'velocity': velocity, 'acceleration': acceleration}
-
+        # Check validity and format parameters
         for current_parameter in parameters.keys():
             if not CheckTypes.is_number(parameters[current_parameter]):
                 error_message = "'%s' must be a number if only one motor is to be moved" % current_parameter
@@ -702,7 +859,6 @@ class Driver:
                 if len(parameters[current_parameter]) != len(joint_ids):
                     error_message = "Length of '%s' need to match the joint ids" % current_parameter
                     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-
                 format_parameters[current_parameter] = dict()
                 for aid in parameters[current_parameter]:
                     if aid not in joint_ids:
@@ -711,6 +867,7 @@ class Driver:
                     format_parameters[current_parameter][aid] = parameters[current_parameter]
 
         try:
+            # Motion start
             self.__commander.run_velocity(joint_ids,
                                           format_parameters['velocity'],
                                           format_parameters['acceleration'])
@@ -725,7 +882,8 @@ class Driver:
             This function allows for a script to wait until a joint motion is finished.
             This is a blocking function.
 
-            :param joint_ids: list of motor ids that are to be waited for.
+            :param joint_ids: List of joint ids that are to be waited for.
+
             :return:
         """
         try:
@@ -739,6 +897,8 @@ class Driver:
     def reset_fault_status(self, joint_ids):
         """
             Reset fault status.
+
+            :param joint_ids: Execute for the following joint ids.
 
             :return:
         """
@@ -757,11 +917,13 @@ class Driver:
         """
             Set current in torque motion, this function is only effective in torque motion
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
             :param currents: Current will be setting
+
             :return:
         """
         try:
+            # Check validity and format parameters
             if CheckTypes.is_number(currents):
                 signal = {str(aid): currents for aid in joint_ids}
             elif CheckTypes.is_list_of_numbers(currents, length=len(joint_ids)):
@@ -774,6 +936,7 @@ class Driver:
             else:
                 error_message = "'currents' must be type of number, list of numbers and dict of numbers"
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            # Set current
             self.__commander.set_current(joint_ids, currents)
         except BaseError as err:
             logger.error(err.message)
@@ -785,11 +948,13 @@ class Driver:
         """
             Set output signal.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
             :param signals: Output signal
+
             :return:
         """
         try:
+            # Check validity and format parameters
             if CheckTypes.is_number(signals):
                 signal = {str(aid): signals for aid in joint_ids}
             elif CheckTypes.is_list_of_numbers(signals, length=len(joint_ids)):
@@ -802,6 +967,7 @@ class Driver:
             else:
                 error_message = "'signals' must be type of number, list of numbers and dict of numbers"
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            # Set output
             return self.__commander.set_output(joint_ids, signals)
         except BaseError as err:
             logger.error(err.message)
@@ -816,7 +982,8 @@ class Driver:
         """
             Get current joint position measured in Deg.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
+
             :return: Joints position <list>
         """
         try:
@@ -853,7 +1020,8 @@ class Driver:
         """
             Get current joint velocity measured in Deg/s.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
+
             :return: Joints velocity <list>
         """
         try:
@@ -868,7 +1036,7 @@ class Driver:
         """
             Get current joint current.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
             :return: Joints current <list>
         """
         try:
@@ -883,7 +1051,8 @@ class Driver:
         """
             Get current joint fault status.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
+
             :return: Joints fault status <list>
         """
         try:
@@ -898,7 +1067,8 @@ class Driver:
         """
             Get current joint PVT buffer status.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
+
             :return: Joints buffer status <list>
         """
         try:
@@ -913,7 +1083,8 @@ class Driver:
         """
             Get current joint event status.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
+
             :return: Joints event status <list>
         """
         try:
@@ -928,7 +1099,8 @@ class Driver:
         """
             Get current joint IO status.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
+
             :return: Joints IO status <list>
         """
         try:
@@ -943,7 +1115,8 @@ class Driver:
         """
             Get current joint motion event.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
+
             :return: Joints motion event <list>
         """
         try:
@@ -958,8 +1131,9 @@ class Driver:
         """
             Get joint parameters.
 
-            :param joint_ids: execute for the following joint ids.
-            :param param: name of parameter
+            :param joint_ids: Execute for the following joint ids.
+            :param param: Name of parameter
+
             :return: Joints parameters <list>
         """
         try:
@@ -973,7 +1147,8 @@ class Driver:
         """
             Get default parameters.
 
-            :param param: name of default parameter
+            :param param: Name of default parameter
+
             :return: Default parameter
         """
         try:
@@ -989,8 +1164,11 @@ class Driver:
     def add_monitor_param(self, status):
         """
             Add monitor params.
+            Support ["position", "velocity", "current", "fault_status", "buffer_status", "event_status"]
+            Default ["position", "fault_status"]
 
-            :param status: params id.
+            :param status: Params id.
+                 "io_input": 0
         """
         try:
             self.__commander.context.add_monitor_param(status)
@@ -1002,8 +1180,10 @@ class Driver:
     def remove_monitor_param(self, status):
         """
             Remove monitor params.
+            Support ["position", "velocity", "current", "fault_status", "buffer_status", "event_status"]
+            Default ["position", "fault_status"]
 
-            :param status: params id.
+            :param status: Params id.
         """
         try:
             self.__commander.context.remove_monitor_param(status)
@@ -1019,7 +1199,7 @@ class Driver:
         """
             Load EOAT.
 
-            :param name: name of EOAT.
+            :param name: Name of EOAT.
 
             :return:
         """
@@ -1073,7 +1253,7 @@ class Driver:
             Emit end effector signal.
 
             :param func: EOAT function name
-            :param args: function arguments
+            :param args: Function arguments
 
             :return: Function return
         """

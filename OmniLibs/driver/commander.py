@@ -2,17 +2,18 @@
 import time
 import math
 import serial
-from queue import Queue
-from threading import get_ident
-
+import can
 import canopen
 from pymodbus.client.sync import ModbusSerialClient as ModbusClient
+from queue import Queue
+from threading import get_ident
 
 # Location
 from OmniLibs.driver.motors.motor import MotorConfig
 from OmniLibs.driver.motors.zeroerr.motor import *
 from OmniLibs.driver.motors.leadshine485.motor import *
 from OmniLibs.driver.motors.technosoft.motor import *
+from OmniLibs.driver.motors.zeroerrcustom.motor import *
 
 # Utils
 from OmniLibs.driver.context import Context
@@ -29,10 +30,17 @@ DISCONNECT_TIME = 3
 
 
 def format_parameters(func):
+    """
+         Prior decorator, convert joint_ids parameter into set
+     """
     def convert_joint_ids_into_set(self, joint_ids):
+        """
+            Convert joint_ids parameter into set.
+        """
         if isinstance(joint_ids, dict):
             error_message = "'joint_ids' can not be type of dict"
             raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+        # Check validily, contain at least one value and match valid joint ids
         if not isinstance(joint_ids, set):
             if not isinstance(joint_ids, list):
                 joint_ids = [joint_ids]
@@ -105,14 +113,23 @@ class Commander:
 
     @property
     def enabled(self):
+        """
+            Commander enabled state
+        """
         return self.__enabled
 
     @property
     def context(self):
+        """
+            Context handle
+        """
         return self.__context
 
     @property
     def connections(self):
+        """
+            Communication bus or parameters
+        """
         return self.__connections
 
     # ///////////////////////////////////////////////////////////
@@ -130,7 +147,8 @@ class Commander:
         """
             Add joints in to Commander
 
-            :param name: joint names
+            :param name: Joint names
+
             :return
         """
         # Convert to list
@@ -198,7 +216,7 @@ class Commander:
                             time.sleep(0.5)
                             self.__connections[version] = {'bus': bus, "notifier": notifier}
                     else:
-                        self.__connections[version] = None
+                        self.__connections[version] = {'bus': None, "notifier": None}
                 else:
                     raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT,
                                       "Failed in creating Joint[%s] communication connection with unknown version %s"
@@ -312,6 +330,7 @@ class Commander:
             Set joint power on
 
             :param joint_ids: Joint ids
+
             :return:
         """
         self.__append_command(joint_ids, 'power_off')
@@ -322,6 +341,7 @@ class Commander:
             Set joint power off
 
             :param joint_ids: Joint ids
+
             :return:
         """
         self.__append_command(joint_ids, 'power_on')
@@ -333,9 +353,10 @@ class Commander:
     def release(self, joint_ids):
         """
             Setup torque motion.
-            joint will turn into release status
+            Joint will turn into release status
 
             :param joint_ids: Joint ids
+
             :return:
         """
         self.__append_command(joint_ids, 'release')
@@ -343,10 +364,11 @@ class Commander:
     @format_parameters
     def hold(self, joint_ids):
         """
-            Stop the motion
-            joint will turn into hold status
+            Stop the motion.
+            Joint will turn into hold status
 
             :param joint_ids: Joint ids
+
             :return:
         """
         self.__append_command(joint_ids, 'hold')
@@ -357,6 +379,7 @@ class Commander:
             Check joint release status
 
             :param joint_ids: Joint ids
+
             :return: release status
         """
         status = dict()
@@ -376,6 +399,7 @@ class Commander:
             Stop the motion
 
             :param joint_ids: Joint ids
+
             :return:
         """
         if joint_ids is None:
@@ -409,7 +433,9 @@ class Commander:
 
                 logger.info("Start to calibrate Joint %s" % aid)
                 if self.__mode != OFFLINE:
-                    prange = math.fabs(upper_angle_limit - 0.1)
+                    # Calc max motion range
+                    prange = math.fabs(upper_angle_limit - lower_angle_limit)
+                    # Move toward sensor
                     result = self.get_input([str(aid)])
                     if (result[str(aid)] & (1 << int(calibration_bit))) >> int(calibration_bit) == 0:
                         logger.info("Joint %s is moving to the zero position sensor" % aid)
@@ -419,6 +445,7 @@ class Commander:
                                           {str(aid): calibration_acc1})
                         self.wait_for_motors([str(aid)], {str(aid): calibration_bit}, {str(aid): 1})
                     time.sleep(0.2)
+                    # Leave sensor
                     result = self.get_input([aid])
                     if (result[str(aid)] & (1 << int(calibration_bit))) >> int(calibration_bit) == 1:
                         logger.info("Joint %s is leaving the zero position sensor" % aid)
@@ -430,9 +457,11 @@ class Commander:
                     time.sleep(0.2)
                     joints = self.get_joints(str(aid))
                     logger.info("Stop calibrating Joint %s in position: %s" % (aid, joints[str(aid)]))
+                # Set target calibration position
                 self.set_position([str(aid)], {str(aid): calibration_factor})
                 logger.info("Set Joint %s position: %s" % (aid, calibration_factor))
                 time.sleep(0.2)
+                # Is go to rest position or not
                 if calibration_isrest:
                     logger.info("Joint %s is moving to the rest position" % aid)
                     self.run_position([str(aid)],
@@ -448,6 +477,7 @@ class Commander:
                 calibration_acc_rest = self.__joints[str(aid)].config.get('calibration_acc_rest')
                 self.__append_command({aid}, 'calibrate')
                 time.sleep(0.2)
+                # Is go to rest position or not
                 if calibration_isrest:
                     logger.info("Joint %s is moving to the rest position" % aid)
                     self.run_position([str(aid)],
@@ -457,20 +487,21 @@ class Commander:
                     self.wait_for_motors([str(aid)])
                 logger.info("Joint %s calibration completed" % aid)
 
-    # 梯形加速，点对点移动
     @format_parameters
     def run_position(self, joint_ids, position, velocity, acceleration):
         """
             Move with trapezoidal speed profile.
             This function allows you to program a position profile with a trapezoidal shape of the speed.
 
-            :param joint_ids: joint ids dictonary.
-            :param position: final position of joint in degrees, match joint ids dictonary.
-            :param velocity: final velocity at final position in degrees per second, match joint ids dictonary.
-            :param acceleration: time the motor takes to get to the final position in seconds,
+            :param joint_ids: Joint ids dictonary.
+            :param position: Final position of joint in degrees, match joint ids dictonary.
+            :param velocity: Final velocity at final position in degrees per second, match joint ids dictonary.
+            :param acceleration: Time the motor takes to get to the final position in seconds,
                                  match joint ids dictonary.
+
             :return:
         """
+        # Check validity
         if not isinstance(position, dict):
             error_message = "'position' needs to be of type dictionary"
             raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
@@ -483,23 +514,10 @@ class Commander:
             error_message = "'acceleration' needs to be of type dictionary"
             raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
         acceleration = acceleration.copy()
-        # check if no joint is released (this is a safety)
+        # Check if no joint is released (this is a safety)
         if self.check_released() is True:
-            error_message = "Robots cannot move when any joint is released"
+            error_message = "Robots can not move when any joint is released"
             raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
-        for aid in joint_ids:
-            target_position = position[aid]
-            if target_position < self.__joints[str(aid)].config.get('lower_angle_limit') \
-                    or target_position > self.__joints[str(aid)].config.get('upper_angle_limit'):
-                error_message = "The planned motion would put motor '%s' outside of its angle limit" % aid
-                raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
-        for aid in joint_ids:
-            if abs(velocity[aid]) > self.__joints[str(aid)].config.get('velocity_limit'):
-                error_message = "The planned motion would exceed the velocity limit of motor %s" % aid
-                raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
-            if abs(acceleration[aid]) > self.__joints[str(aid)].config.get('acceleration_limit'):
-                error_message = "The planned motion would exceed the acceleration limit of motor %s" % aid
-                raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
 
         # Set motion value
         for aid in joint_ids:
@@ -518,8 +536,10 @@ class Commander:
             :param velocity: final velocity at final position in degrees per second, match joint ids dictonary.
             :param acceleration: time the motor takes to get to the final position in seconds,
                                  match joint ids dictonary.
+
             :return:
         """
+        # Check validity
         if not isinstance(velocity, dict):
             error_message = "'velocity' needs to be of type dictionary"
             raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
@@ -530,7 +550,7 @@ class Commander:
         acceleration = acceleration.copy()
         # check if no joint is released (this is a safety)
         if self.check_released() is True:
-            error_message = "Robots cannot move when any joint is released"
+            error_message = "Robots can not move when any joint is released"
             raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
         for aid in joint_ids:
             if abs(velocity[aid]) > self.__joints[str(aid)].config.get('velocity_limit'):
@@ -539,7 +559,7 @@ class Commander:
             if abs(acceleration[aid]) > self.__joints[str(aid)].config.get('acceleration_limit'):
                 error_message = "The planned motion would exceed the acceleration limit of motor %s" % aid
                 raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
-
+        # Motion start
         for aid in joint_ids:
             self.__append_command({aid}, 'run_velocity_trapezoidal', (velocity[aid], acceleration[aid]))
 
@@ -549,11 +569,13 @@ class Commander:
             This function allows for a script to wait until a joint motion is finished.
             This is a blocking function.
 
-            :param joint_ids: list of motor ids that are to be waited for.
-            :param io_bit: list or integer of input bit that are to be waited for.
-            :param io_status: list or integer of input bit that are to be matching.
+            :param joint_ids: List of motor ids that are to be waited for.
+            :param io_bit: List or integer of input bit that are to be waited for.
+            :param io_status: List or integer of input bit that are to be matching.
+
             :return:
         """
+        # Check validity and format
         if io_bit is not None and io_status is not None:
             if isinstance(io_bit, int):
                 io_bit = {str(aid): io_bit for aid in joint_ids}
@@ -568,7 +590,7 @@ class Commander:
         else:
             io_bit = {str(aid): None for aid in joint_ids}
             io_status = {str(aid): None for aid in joint_ids}
-
+        # Wait for motor stopping
         while True:
             cnt = 0
             for aid in joint_ids:
@@ -592,16 +614,17 @@ class Commander:
     @format_parameters
     def set_up_pvt_motion(self, joint_ids, initial_position, position, velocity, duration):
         """
-            Setup PVT motion
-            and add a first PVT point to the motor buffer.
+            Setup PVT motion and add a first PVT point to the motor buffer.
 
-            :param joint_ids: list of motor ids that are to be used for the movement.
-            :param initial_position: initial position of the PVT motion [\xb0].
-            :param position: final position of motor in degrees [\xb0].
-            :param velocity: final velocity at final position in degrees per second [\xb0/s].
-            :param duration: time the motor takes to get to the final position in seconds [s].
+            :param joint_ids: List of motor ids that are to be used for the movement.
+            :param initial_position: Initial position of the PVT motion [degree].
+            :param position: Final position of motor in degrees [degree].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
+
             :return:
         """
+        # Check validity
         if not isinstance(initial_position, dict):
             error_message = "'initial_position' needs to be of type dictionary"
             raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
@@ -618,11 +641,11 @@ class Commander:
             if isinstance(duration, float):
                 _duration = {aid: duration for aid in joint_ids}
             else:
-                error_message = "'duration' needs to be of type dictionary"
+                error_message = "'duration' needs to be of type dictionary or number"
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
         else:
             _duration = duration.copy()
-
+        # Setup
         for aid in joint_ids:
             self.__append_command({aid}, 'set_up_pvt_motion', (initial_position[aid], position[aid],
                                                                velocity[aid], _duration[aid]))
@@ -633,12 +656,14 @@ class Commander:
             Append the command to add a pvt point to the motor buffer.
             PVT points can be added dynamically, while path is being executed.
 
-            :param joint_ids: list of motor ids that are to be used for the movement.
-            :param position: final position of motor in degrees [\xb0].
-            :param duration: time the motor takes to get to the final position in seconds [s].
-            :param velocity: final velocity at final position in degrees per second [\xb0/s].
+            :param joint_ids: List of motor ids that are to be used for the movement.
+            :param position: Final position of motor in degrees [degree].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+
             :return:
         """
+        # Check validity
         if type(position) is not dict:
             error_message = "'position' needs to be of type dictionary"
             raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
@@ -647,16 +672,15 @@ class Commander:
             error_message = "'velocity' needs to be of type dictionary"
             raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
         velocity = velocity.copy()
-
         if type(duration) is not dict:
             if type(duration) is float:
                 _duration = {aid: duration for aid in joint_ids}
             else:
-                error_message = "'duration' needs to be of type dictionary"
+                error_message = "'duration' needs to be of type dictionary or number"
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
         else:
             _duration = duration.copy()
-
+        # Send PVT point
         for aid in joint_ids:
             self.__append_command({aid}, 'send_pvt_point', (position[aid], velocity[aid], _duration[aid]))
 
@@ -666,11 +690,13 @@ class Commander:
             Execute the PVT motion stored in path point buffer.
             After execution, PVT points may still be added to the motor buffer.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
+
             :return:
         """
-        if True in self.check_released(set(self.get_joint_ids())).values():
-            error_message = "Robots cannot move when any joint is released"
+        # check if no joint is released (this is a safety)
+        if self.check_released() is True:
+            error_message = "Robots can not move when any joint is released"
             raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
 
         self.__append_command(joint_ids, 'update_motion')
@@ -683,19 +709,20 @@ class Commander:
         """
             Set current in torque motion, this function is only effective in torque motion
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
             :param currents: Current will be setting
+
             :return:
         """
+        # Check validity
         if not isinstance(currents, dict):
             error_message = "'currents' needs to be of type dict"
             raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-
         for aid in joint_ids:
             if aid not in currents.keys():
                 error_message = "Can not find the %s joint value in 'currents'" % aid
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-
+        # Set current
         for aid in joint_ids:
             self.__append_command(set(aid), 'set_current', (currents[aid],))
 
@@ -704,19 +731,20 @@ class Commander:
         """
             Changing position, only used in relative encoder.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
             :param positions: Buffer status
+
             :return:
         """
+        # Check validity
         if not isinstance(positions, dict):
             error_message = "'positions' needs to be of type dict"
             raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-
         for aid in joint_ids:
             if aid not in positions.keys():
                 error_message = "Can not find the %s joint value in 'positions'" % aid
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-
+        # Set position
         for aid in joint_ids:
             self.__append_command(set(aid), 'set_position', (positions[aid],))
 
@@ -725,8 +753,9 @@ class Commander:
         """
             Set output signal.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
             :param signals: Output signal
+
             :return:
         """
         if not isinstance(signals, dict):
@@ -749,123 +778,167 @@ class Commander:
         """
             Get current joint position measured in Deg.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
+
             :return: Joints position <dict>
         """
-        if 'position' not in self.__context.parameters.keys():
-            error_message = "Can not get joints from data context"
-            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
-
-        position = dict()
-        for aid in joint_ids:
-            position[aid] = self.__context.parameters['position'][aid]
-        return position
+        # If position in context discover
+        if 'position' in self.__context.parameters_to_discover:
+            # Check validity
+            if 'position' not in self.__context.parameters.keys():
+                error_message = "Can not get joints from data context"
+                raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+            # Get from context
+            position = dict()
+            for aid in joint_ids:
+                position[aid] = self.__context.parameters['position'][aid]
+            return position
+        else:
+            position = self.__append_command(joint_ids, 'read_position')
+            return position
 
     @format_parameters
     def get_velocity(self, joint_ids):
         """
             Get current joint velocity measured in Deg/s.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
+
             :return: Joints velocity <dict>
         """
-        if 'velocity' not in self.__context.parameters.keys():
-            error_message = "Can not get velocity from data context"
-            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
-
-        velocity = dict()
-        for aid in joint_ids:
-            velocity[aid] = self.__context.parameters['velocity'][aid]
-        return velocity
+        # If velocity in context discover
+        if 'velocity' in self.__context.parameters_to_discover:
+            # Check validity
+            if 'velocity' not in self.__context.parameters.keys():
+                error_message = "Can not get velocity from data context"
+                raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+            # Get from context
+            velocity = dict()
+            for aid in joint_ids:
+                velocity[aid] = self.__context.parameters['velocity'][aid]
+            return velocity
+        else:
+            velocity = self.__append_command(joint_ids, 'read_velocity')
+            return velocity
 
     @format_parameters
     def get_current(self, joint_ids):
         """
             Get current joint current.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
+
             :return: Joints current <dict>
         """
-        if 'current' not in self.__context.parameters.keys():
-            error_message = "Can not get current from data context"
-            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
-
-        current = dict()
-        for aid in joint_ids:
-            current[aid] = self.__context.parameters['current'][aid]
-        return current
+        # If current in context discover
+        if 'current' in self.__context.parameters_to_discover:
+            # Check validity
+            if 'current' not in self.__context.parameters.keys():
+                error_message = "Can not get current from data context"
+                raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+            # Get from context
+            current = dict()
+            for aid in joint_ids:
+                current[aid] = self.__context.parameters['current'][aid]
+            return current
+        else:
+            current = self.__append_command(joint_ids, 'read_current')
+            return current
 
     @format_parameters
     def get_fault_status(self, joint_ids):
         """
             Get current joint fault status.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
+
             :return: Joints fault status <dict>
         """
-        if 'fault_status' not in self.__context.parameters.keys():
-            error_message = "Can not get fault status from data context"
-            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
-
-        fault_status = dict()
-        for aid in joint_ids:
-            fault_status[aid] = self.__context.parameters['fault_status'][aid]
-        return fault_status
+        # If fault status in context discover
+        if 'fault_status' in self.__context.parameters_to_discover:
+            # Check validity
+            if 'fault_status' not in self.__context.parameters.keys():
+                error_message = "Can not get fault status from data context"
+                raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+            # Get from context
+            fault_status = dict()
+            for aid in joint_ids:
+                fault_status[aid] = self.__context.parameters['fault_status'][aid]
+            return fault_status
+        else:
+            fault_status = self.__append_command(joint_ids, 'read_fault_status')
+            return fault_status
 
     @format_parameters
     def get_buffer_status(self, joint_ids):
         """
             Get current joint PVT buffer status.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
+
             :return: Joints buffer status <dict>
         """
-        if 'buffer_status' not in self.__context.parameters.keys():
-            error_message = "Can not get buffer status from data context"
-            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
-
-        buffer_status = dict()
-        for aid in joint_ids:
-            buffer_status[aid] = self.__context.parameters['buffer_status'][aid]
-        return buffer_status
+        # If buffer status in context discover
+        if 'buffer_status' in self.__context.parameters_to_discover:
+            # Check validity
+            if 'buffer_status' not in self.__context.parameters.keys():
+                error_message = "Can not get buffer status from data context"
+                raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+            # Get from context
+            buffer_status = dict()
+            for aid in joint_ids:
+                buffer_status[aid] = self.__context.parameters['buffer_status'][aid]
+            return buffer_status
+        else:
+            buffer_status = self.__append_command(joint_ids, 'read_buffer_status')
+            return buffer_status
 
     @format_parameters
     def get_event_status(self, joint_ids):
         """
             Get current joint event status.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
+
             :return: Joints event status <dict>
         """
-        if 'event_status' not in self.__context.parameters.keys():
-            error_message = "Can not get event status from data context"
-            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
-
-        event_status = dict()
-        for aid in joint_ids:
-            event_status[aid] = self.__context.parameters['event_status'][aid]
-        return event_status
+        # If event status in context discover
+        if 'event_status' in self.__context.parameters_to_discover:
+            # Check validity
+            if 'event_status' not in self.__context.parameters.keys():
+                error_message = "Can not get event status from data context"
+                raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+            # Get from context
+            event_status = dict()
+            for aid in joint_ids:
+                event_status[aid] = self.__context.parameters['event_status'][aid]
+            return event_status
+        else:
+            event_status = self.__append_command(joint_ids, 'read_event_status')
+            return event_status
 
     @format_parameters
     def get_input(self, joint_ids):
         """
             Get current joint IO status.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
+
             :return: Joints IO status <dict>
         """
-        if 'io_input' not in self.__context.parameters_to_discover:
-            io_input = dict()
-            input_status = self.__append_command(joint_ids, 'read_input')
-            if input_status == {}:
-                return
-            for aid in joint_ids:
-                io_input[aid] = input_status[aid]
-            return io_input
-        else:
+        # If input in context discover
+        if 'io_input' in self.__context.parameters_to_discover:
+            # Check validity
+            if 'io_input' not in self.__context.parameters.keys():
+                error_message = "Can not get io input from data context"
+                raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+            # Get from context
             io_input = dict()
             for aid in joint_ids:
                 io_input[aid] = self.__context.parameters['io_input'][aid]
+            return io_input
+        else:
+            io_input = self.__append_command(joint_ids, 'read_input')
             return io_input
 
     @format_parameters
@@ -873,7 +946,8 @@ class Commander:
         """
             Get current joint motion event.
 
-            :param joint_ids: execute for the following joint ids.
+            :param joint_ids: Execute for the following joint ids.
+
             :return: Joints motion event <dict>
         """
         motion_event = dict()
@@ -886,8 +960,9 @@ class Commander:
         """
             Get joint parameters.
 
-            :param joint_ids: execute for the following joint ids.
-            :param params_name: name of parameter
+            :param joint_ids: Execute for the following joint ids.
+            :param params_name: Name of parameter
+
             :return: Joints parameters <dict>
         """
         params = dict()
@@ -905,6 +980,13 @@ class Commander:
     # ///////////////////////////////////////////////////////////
     @format_parameters
     def update_position(self, joint_ids):
+        """
+            Update position and load into context.
+
+            :param joint_ids: Execute for the following joint ids.
+
+            :return:
+        """
         position = self.__append_command(joint_ids, 'read_position')
         if position == {}:
             return
@@ -913,6 +995,13 @@ class Commander:
 
     @format_parameters
     def update_velocity(self, joint_ids):
+        """
+            Update velocity and load into context.
+
+            :param joint_ids: Execute for the following joint ids.
+
+            :return:
+        """
         velocity = self.__append_command(joint_ids, 'read_velocity')
         if velocity == {}:
             return
@@ -921,6 +1010,13 @@ class Commander:
 
     @format_parameters
     def update_current(self, joint_ids):
+        """
+            Update current and load into context.
+
+            :param joint_ids: Execute for the following joint ids.
+
+            :return:
+        """
         current = self.__append_command(joint_ids, 'read_current')
         if current == {}:
             return
@@ -929,6 +1025,13 @@ class Commander:
 
     @format_parameters
     def update_fault_status(self, joint_ids):
+        """
+            Update fault status and load into context.
+
+            :param joint_ids: Execute for the following joint ids.
+
+            :return:
+        """
         fault_status = self.__append_command(joint_ids, 'read_fault_status')
         if fault_status == {}:
             return
@@ -940,6 +1043,13 @@ class Commander:
 
     @format_parameters
     def update_buffer_status(self, joint_ids):
+        """
+            Update buffer status and load into context.
+
+            :param joint_ids: Execute for the following joint ids.
+
+            :return:
+        """
         buffer_status = self.__append_command(joint_ids, 'read_buffer_status')
         if buffer_status == {}:
             return
@@ -948,6 +1058,13 @@ class Commander:
 
     @format_parameters
     def update_event_status(self, joint_ids):
+        """
+            Update event status and load into context.
+
+            :param joint_ids: Execute for the following joint ids.
+
+            :return:
+        """
         event_status = self.__append_command(joint_ids, 'read_event_status')
         if event_status == {}:
             return
@@ -956,6 +1073,13 @@ class Commander:
 
     @format_parameters
     def update_input(self, joint_ids):
+        """
+            Update io input and load into context.
+
+            :param joint_ids: Execute for the following joint ids.
+
+            :return:
+        """
         input_status = self.__append_command(joint_ids, 'read_input')
         if input_status == {}:
             return
@@ -963,12 +1087,27 @@ class Commander:
             self.__context.parameters['io_input'][aid] = input_status[aid]
 
     def check_callback(self):
+        """
+            Data update event trigger
+
+            :return:
+        """
         self.__append_command(set(self.__joint_ids), 'check_unrequested_messages')
 
     # ///////////////////////////////////////////////////////////
     # Command appending function declarations
     # ///////////////////////////////////////////////////////////
     def __append_command(self, joint_ids, function_name, function_arguments=()):
+        """
+            Append command to motor handle
+
+            :param joint_ids: Execute for the following joint ids.
+            :param function_name: Function name matching command.
+            :param function_arguments: Function args
+
+            :return: Function returns matching command
+        """
+        # Check validity
         if not isinstance(joint_ids, set):
             error_message = "'joint_ids' needs to be of type set"
             raise ParamError(XIMAGING_ERROR_TM_DRIVER_ILLPARAM, error_message)
@@ -984,7 +1123,7 @@ class Commander:
         for aid in joint_ids:
             if type(aid) is int:
                 aid = str(aid)
-
+            # Add request into queue and get response
             if thread_id not in self.__joints[aid].response:
                 self.__joints[aid].response[thread_id] = Queue()
             if self.__joints[aid].enabled:
@@ -993,6 +1132,7 @@ class Commander:
             else:
                 assertion_message = "Commands can only be appended while enabled"
                 raise AssertError(XIMAGING_ERROR_TM_DRIVER_ASSERT, assertion_message)
+            # Error manage
             if error is not None:
                 if isinstance(error, CommError):
                     logger.error("Communication error happened: %s" % error.message_text)

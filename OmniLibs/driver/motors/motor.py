@@ -78,9 +78,9 @@ class Simulator(threading.Thread):
         """
             Move with trapezoidal speed profile.
 
-            :param position: final position of motor in degrees.
-            :param velocity: final velocity at final position in degrees per second.
-            :param acceleration: time the motor takes to get to the final position in seconds.
+            :param position: Final position of motor in degrees.
+            :param velocity: Final velocity at final position in degrees per second.
+            :param acceleration: Time the motor takes to get to the final position in seconds.
 
             :return:
         """
@@ -93,8 +93,8 @@ class Simulator(threading.Thread):
         """
             Move with trapezoidal speed profile.
 
-            :param velocity: final velocity at final position in degrees per second.
-            :param acceleration: time the motor takes to get to the final position in seconds.
+            :param velocity: Final velocity at final position in degrees per second.
+            :param acceleration: Time the motor takes to get to the final position in seconds.
 
             :return:
         """
@@ -104,14 +104,13 @@ class Simulator(threading.Thread):
 
     def pvt_setup(self, position, velocity, duration, count, initial_position):
         """
-            Setup PVT motion
-            and add a first PVT point to the motor buffer.
+            Setup PVT motion and add a first PVT point to the motor buffer.
 
-            :param position: final position of motor in degrees.
-            :param velocity: final velocity at final position in degrees per second.
-            :param duration: time the motor takes to get to the final position in seconds.
-            :param count: calculator number of PVT point.
-            :param initial_position: initial position of the PVT motion.
+            :param position: Final position of motor in degrees.
+            :param velocity: Final velocity at final position in degrees per second.
+            :param duration: Time the motor takes to get to the final position in seconds.
+            :param count: Calculator number of PVT point.
+            :param initial_position: Initial position of the PVT motion.
 
             :return:
         """
@@ -122,38 +121,12 @@ class Simulator(threading.Thread):
             Add a PVT point to the motor buffer.
             PVT points can be added dynamically, while path is being executed.
 
-            :param position: final position of motor in degrees.
-            :param duration: time the motor takes to get to the final position in seconds.
-            :param velocity: final velocity at final position in degrees per second.
-            :param count: calculator number of PVT point.
-            :return: flag on whether point was successfully sent.
-        """
-        pass
+            :param position: Final position of motor in degrees.
+            :param duration: Time the motor takes to get to the final position in seconds.
+            :param velocity: Final velocity at final position in degrees per second.
+            :param count: Calculator number of PVT point.
 
-    def pt_setup(self, position, duration, count, initial_position):
-        """
-            Setup PT motion
-            and add a first PT point to the motor buffer.
-
-            :param position: final position of motor in degrees.
-            :param duration: time the motor takes to get to the final position in seconds.
-            :param count: calculator number of PT point.
-            :param initial_position: initial position of the PT motion.
-
-            :return:
-        """
-        pass
-
-    def send_pt_point(self, position, duration, count):
-        """
-            Add a PT point to the motor buffer.
-            PT points can be added dynamically, while path is being executed.
-
-            :param position: final position of motor in degrees.
-            :param duration: time the motor takes to get to the final position in seconds.
-            :param count: calculator number of PT point.
-
-            :return:
+            :return: Flag on whether point was successfully sent.
         """
         pass
 
@@ -163,6 +136,7 @@ class Simulator(threading.Thread):
             Position is measured in ENC.
 
             :param position: Load position value
+
             :return:
         """
         self.position = position
@@ -222,6 +196,8 @@ class Simulator(threading.Thread):
     def stop(self):
         """
             Stop the motion
+
+            :return:
         """
         self.velocity = 0.0
         self.acceleration = 0.0
@@ -230,6 +206,8 @@ class Simulator(threading.Thread):
     def finalize(self):
         """
             Simulator finalize
+
+            :return:
         """
         self.active = False
         self.join()
@@ -285,7 +263,7 @@ class MotorConfig:
         """
             Load motor parameters for config file
 
-            :return:
+            :return: MotorConfig
         """
         # Load joint parameters
         try:
@@ -389,62 +367,62 @@ class MotorConfig:
         self.__parameters['host_callback_mode'] = host_callback_mode
         # Get calibration params
         # calibration_mode: calibration mode, how to calibrate
-        # calibration_direction: motion direction in calibration process
-        # calibration_bit: joint IO bit check, connect to sensor
-        # calibration_factor: position setting after calibration
-        # calibration_isrest: is going to rest position or not
-        # calibration_rest: rest position
-        # calibration_vel1: fast velocity for calibration
-        # calibration_acc1: fast acceleration for calibration
-        # calibration_vel2: slow velocity for calibration
-        # calibration_acc2: slow acceleration for calibration
-        # calibration_vel2: velocity for moving to rest position
-        # calibration_acc2: acceleration for moving to rest position
         self.__parameters['calibration_mode'] = int(self.read_parameter(self.DETAIL, 'calibration_mode', file))
+        # calibration_direction: motion direction in calibration process
         calibration_direction = int(self.read_parameter(self.DETAIL, 'calibration_direction', file))
         if abs(calibration_direction) != 1:
             error_message = "'calibration_direction' of component '%s' has to be either 1 or -1" % self.DETAIL
             raise Exception(error_message)
         self.__parameters['calibration_direction'] = calibration_direction
+        # calibration_bit: joint IO bit check, connect to sensor
         self.__parameters['calibration_bit'] = int(self.read_parameter(self.DETAIL, 'calibration_bit', file))
         calibration_bit = float(self.read_parameter(self.DETAIL, 'calibration_bit', file))
         if calibration_bit < 0:
             error_message = "'calibration_bit' limit of component '%s' has to be a positive float" % self.DETAIL
             raise Exception(error_message)
         self.__parameters['calibration_bit'] = calibration_bit
+        # calibration_factor: position setting after calibration
         self.__parameters['calibration_factor'] = float(self.read_parameter(self.DETAIL, 'calibration_factor', file))
+        # calibration_isrest: is going to rest position or not
         calibration_isrest = int(self.read_parameter(self.DETAIL, 'calibration_isrest', file))
         if calibration_isrest != 0 and calibration_isrest != 1:
             error_message = "'calibration_isrest' of component '%s' has to be either 0 or 1" % self.DETAIL
             raise Exception(error_message)
         self.__parameters['calibration_isrest'] = calibration_isrest
+        # calibration_rest: rest position
         calibration_rest = float(self.read_parameter(self.DETAIL, 'calibration_rest', file))
         self.__parameters['calibration_rest'] = calibration_rest
+        # calibration_vel1: fast velocity for calibration
         calibration_vel1 = float(self.read_parameter(self.DETAIL, 'calibration_vel1', file))
         if calibration_vel1 < 0:
             error_message = "'calibration_vel1' limit of component '%s' has to be a positive float" % self.DETAIL
             raise Exception(error_message)
         self.__parameters['calibration_vel1'] = calibration_vel1
+        # calibration_acc1: fast acceleration for calibration
         calibration_acc1 = float(self.read_parameter(self.DETAIL, 'calibration_acc1', file))
         if calibration_acc1 < 0:
             error_message = "'calibration_acc1' limit of component '%s' has to be a positive float" % self.DETAIL
             raise Exception(error_message)
         self.__parameters['calibration_acc1'] = calibration_acc1
+        # calibration_vel2: slow velocity for calibration
         calibration_vel2 = float(self.read_parameter(self.DETAIL, 'calibration_vel2', file))
         if calibration_vel2 < 0:
             error_message = "'calibration_vel2' limit of component '%s' has to be a positive float" % self.DETAIL
             raise Exception(error_message)
         self.__parameters['calibration_vel2'] = calibration_vel2
+        # calibration_acc2: slow acceleration for calibration
         calibration_acc2 = float(self.read_parameter(self.DETAIL, 'calibration_acc2', file))
         if calibration_acc2 < 0:
             error_message = "'calibration_acc2' limit of component '%s' has to be a positive float" % self.DETAIL
             raise Exception(error_message)
         self.__parameters['calibration_acc2'] = calibration_acc2
+        # calibration_vel_reset: velocity for moving to rest position
         calibration_vel_rest = float(self.read_parameter(self.DETAIL, 'calibration_vel_rest', file))
         if calibration_vel_rest < 0:
             error_message = "'calibration_vel_rest' limit of component '%s' has to be a positive float" % self.DETAIL
             raise Exception(error_message)
         self.__parameters['calibration_vel_rest'] = calibration_vel_rest
+        # calibration_acc_rest: acceleration for moving to rest position
         calibration_acc_rest = float(self.read_parameter(self.DETAIL, 'calibration_acc_rest', file))
         if calibration_acc_rest < 0:
             error_message = "'calibration_acc_rest' limit of component '%s' has to be a positive float" % self.DETAIL
@@ -516,7 +494,7 @@ class MotorConfig:
         """
             Get params from config
 
-            :param param_name: name of param
+            :param param_name: Name of param
 
             :return: Param value
         """
@@ -571,14 +549,13 @@ class MotorBase(threading.Thread):
     # ///////////////////////////////////////////////////////////
     # Format error message function declarations
     # ///////////////////////////////////////////////////////////
-    # Virtual Function
     def message_filter(self, msg, last_err=False):
         """
-            Format error message.
+            Format message.
             adding motor name and driver last error text if getting error API existed.
             Need define get_last_error_text, if the last error can get from motor driver.
 
-            :return: error message after format
+            :return: Message after format
         """
         if last_err and hasattr(self, "get_last_error_text"):
             return "%s %s, Last error text: %s" % (self.thread_name, msg, getattr(self, "get_last_error_text")())
@@ -622,16 +599,20 @@ class MotorBase(threading.Thread):
             :return:
         """
         global OMNI_ML
+        # Get request from queue
         current_request = self.request.get()
         function_name = current_request[0]
         function_arguments = current_request[1]
         thread_id = current_request[2]
         answer = [0, None]
+        # Check request funtion exist
         if hasattr(self, function_name):
             current_function = getattr(self, function_name)
             if OMNI_ML.acquire():
                 try:
+                    # Prepare for function execution
                     self.prepare_for_execute()
+                    # Execute function
                     answer = [current_function(*function_arguments), None]
                 except Exception as error:
                     answer = [0, error]
@@ -639,6 +620,7 @@ class MotorBase(threading.Thread):
         else:
             assertion_message = self.message_filter('does not have a function called "%s"' % str(function_name))
             answer = [0, AssertError(XIMAGING_ERROR_DRIVER_ILLFUNC, assertion_message)]
+        # Put return into response queue
         self.response[thread_id].put(answer)
 
     # ///////////////////////////////////////////////////////////
@@ -679,10 +661,11 @@ class MotorBase(threading.Thread):
     # Virtual Function
     def power_on(self, set_mode=True):
         """
-            Set motor power on, and set operation mode to Profile Position Mode
-            as the same time, will reset driver fault status
+            Set motor power on, and set operation mode to Profile Position Mode.
+            As the same time, will reset driver fault status
 
             :param set_mode: Set operation mode to Profile Position Mode or not
+
             :return:
         """
         pass
@@ -699,9 +682,9 @@ class MotorBase(threading.Thread):
     # Virtual Function
     def check_unrequested_messages(self):
         """
-            Check the unrequested drive message
-            as the same time, the driver will be post message to host
-            check callback function
+            Check the unrequested drive message.
+            As the same time, the driver will be post message to host
+            Check callback function
 
             :return:
         """
@@ -714,7 +697,7 @@ class MotorBase(threading.Thread):
     def release(self):
         """
             Setup torque motion.
-            motor will turn into release status
+            Motor will turn into release status
 
             :return:
         """
@@ -724,8 +707,8 @@ class MotorBase(threading.Thread):
     # Virtual Function
     def hold(self):
         """
-            Stop the motion
-            motor will turn into hold status
+            Stop the motion.
+            Motor will turn into hold status
 
             :return:
         """
@@ -737,7 +720,7 @@ class MotorBase(threading.Thread):
         """
             Setup torque motion and set initial torque
 
-            :param initial: initial torque
+            :param initial: Initial torque
             :return:
         """
         pass
@@ -751,6 +734,7 @@ class MotorBase(threading.Thread):
             Stop the motion
 
             :param set_mode: Set operation mode to Profile Position Mode or not
+
             :return:
         """
         pass
@@ -771,9 +755,10 @@ class MotorBase(threading.Thread):
             Move with trapezoidal speed profile.
             This function allows you to program a position profile with a trapezoidal shape of the speed.
 
-            :param position: final position of motor in degrees [\xb0].
-            :param velocity: final velocity at final position in degrees per second [\xb0/s].
+            :param position: final position of motor in degrees [degree].
+            :param velocity: final velocity at final position in degrees per second [degree/s].
             :param acceleration: time the motor takes to get to the final position in seconds [s].
+
             :return:
         """
         pass
@@ -796,8 +781,9 @@ class MotorBase(threading.Thread):
             Move with trapezoidal speed profile.
             This function allows you to program a position profile with a trapezoidal shape of the speed.
 
-            :param velocity: final velocity at final position in degrees per second [\xb0/s].
-            :param acceleration: time the motor takes to get to the final position in seconds [s].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param acceleration: Time the motor takes to get to the final position in seconds [s].
+
             :return:
         """
         pass
@@ -807,8 +793,9 @@ class MotorBase(threading.Thread):
         """
             Wait for motion stop. Only used for Profile Position Mode.
 
-            :param io_bit: list or integer of input bit that are to be waited for.
-            :param io_status: list or integer of input bit that are to be matching.
+            :param io_bit: List or integer of input bit that are to be waited for.
+            :param io_status: List or integer of input bit that are to be matching.
+
             :return: flag on whether motion is stopped.
         """
         pass
@@ -828,10 +815,11 @@ class MotorBase(threading.Thread):
             Setup PVT motion
             and add a first PVT point to the motor buffer.
 
-            :param initial_position: initial position of the PVT motion [\xb0].
-            :param position: final position of motor in degrees [\xb0].
-            :param velocity: final velocity at final position in degrees per second [\xb0/s].
-            :param duration: time the motor takes to get to the final position in seconds [s].
+            :param initial_position: Initial position of the PVT motion [degree].
+            :param position: Final position of motor in degrees [degree].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
+
             :return: flag on whether point was successfully sent.
         """
         pass
@@ -842,35 +830,11 @@ class MotorBase(threading.Thread):
             Add a PVT point to the motor buffer.
             PVT points can be added dynamically, while path is being executed.
 
-            :param position: final position of motor in degrees [\xb0].
-            :param duration: time the motor takes to get to the final position in seconds [s].
-            :param velocity: final velocity at final position in degrees per second [\xb0/s].
-            :return: flag on whether point was successfully sent.
-        """
-        pass
+            :param position: Final position of motor in degrees [degree].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
 
-    # Virtual Function
-    def set_up_pt_motion(self, initial_position, position, duration):
-        """
-            Setup PT motion
-            and add a first PT point to the motor buffer.
-
-            :param initial_position: initial position of the PT motion [\xb0].
-            :param position: final position of motor in degrees [\xb0].
-            :param duration: time the motor takes to get to the final position in seconds [s].
-            :return: flag on whether point was successfully sent.
-        """
-        pass
-
-    # Virtual Function
-    def send_pt_point(self, position, duration):
-        """
-            Add a PT point to the motor buffer.
-            PT points can be added dynamically, while path is being executed.
-
-            :param position: final position of motor in degrees [\xb0].
-            :param duration: time the motor takes to get to the final position in seconds [s].
-            :return: flag on whether point was successfully sent.
+            :return: Flag on whether point was successfully sent.
         """
         pass
 
@@ -891,6 +855,7 @@ class MotorBase(threading.Thread):
             Set current in torque motion, this function is only effective in torque motion
 
             :param current: Current will be setting
+
             :return:
         """
         pass
@@ -898,11 +863,9 @@ class MotorBase(threading.Thread):
     def set_position(self, position):
         """
             Changing position, only used in relative encoder.
-            Not effective in ZeroErr driver
-            while keeping the same position error.
-            Position is measured in ENC.
 
             :param position: Buffer status
+
             :return:
         """
         pass
@@ -912,6 +875,7 @@ class MotorBase(threading.Thread):
             Set buffer status for this motor.
 
             :param buffer_status: Buffer status
+
             :return:
         """
         pass
@@ -921,6 +885,7 @@ class MotorBase(threading.Thread):
             Set output signal.
 
             :param signal: Output signal
+
             :return:
         """
         pass
@@ -929,11 +894,19 @@ class MotorBase(threading.Thread):
     # Reading function declarations
     # ///////////////////////////////////////////////////////////
     def read(self, method):
+        """
+            General read function, using to read motor related params
+
+            :return: Function return matching method
+        """
+        # Check read function exist
         if hasattr(self, method) and 'read' in method:
             current_function = getattr(self, method)
             times = 0
+            # Not over three times
             while True:
                 try:
+                    # Execute read function
                     answer = current_function()
                     return answer
                 except CommError as err:
@@ -983,7 +956,6 @@ class MotorBase(threading.Thread):
     def read_fault_status(self):
         """
             Get fault status
-            fault status is a 15 bit integer
 
             :return: fault status <integer>
         """
@@ -991,9 +963,8 @@ class MotorBase(threading.Thread):
 
     def read_buffer_status(self):
         """
-            Get buffer status
-            buffer status is a 15 bit integer
-            it includes much information including the buffer_low condition and the integrity count.
+            Get buffer status.
+            It includes much information including the buffer_low condition and the integrity count.
 
             :return: Buffer status <integer>
         """
@@ -1017,6 +988,7 @@ class MotorBase(threading.Thread):
             for Brushless / DC brushed motor with quadrature encoder on motor only.
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         return value
@@ -1028,6 +1000,7 @@ class MotorBase(threading.Thread):
             for Brushless / DC brushed motor with quadrature encoder on motor only.
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         return value
@@ -1038,6 +1011,7 @@ class MotorBase(threading.Thread):
             for Brushless / DC brushed motor with quadrature encoder on motor only.
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         return value
@@ -1048,6 +1022,7 @@ class MotorBase(threading.Thread):
             Convert current unit from [Internal Unit] to [A].
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         return value
@@ -1057,6 +1032,7 @@ class MotorBase(threading.Thread):
             Convert current unit from [A] to [Internal Unit].
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         return value
@@ -1067,6 +1043,7 @@ class MotorBase(threading.Thread):
             Convert time from [s] to [Internal Unit].
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         return value
@@ -1078,6 +1055,7 @@ class MotorBase(threading.Thread):
 
             :param value: The value need to convert
             :param encoder: Convert mode
+
             :return : The value after convert
         """
         return value
@@ -1088,6 +1066,7 @@ class MotorBase(threading.Thread):
 
             :param value: The value need to convert
             :param encoder: Convert mode
+
             :return : The value after convert
         """
         return value

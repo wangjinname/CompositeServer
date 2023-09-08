@@ -347,8 +347,9 @@ class ZeroErrCustom(MotorBase):
 
     def run_position_trigger(self):
         try:
-            # Trigger motion start
-            self.bus.transmit(OD.OD_MOTION_START)
+            if self.mode == ONLINE:
+                # Trigger motion start
+                self.bus.transmit(OD.OD_MOTION_START)
         except BaseError as err:
             raise err
         except Exception as err:

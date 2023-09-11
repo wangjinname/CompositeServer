@@ -3,10 +3,10 @@ import time
 
 # Location
 from OmniLibs.driver.motors.technosoft import TML_LIB_Python as tp
+from OmniLibs.driver.motors.technosoft.callback import Callback
 from OmniLibs.driver.motors.technosoft.defines import *
 
 # Utils
-from OmniLibs.driver.motors.callback import Callback
 from OmniLibs.driver.motors.motor import MotorBase
 from OmniLibs.driver.motors.defines import *
 from OmniLibs.utils.error import *
@@ -249,6 +249,7 @@ class Technosoft(MotorBase):
             as the same time, will reset driver fault status
 
             :param set_mode: Set operation mode to Profile Position Mode or not
+
             :return:
         """
         if self.mode == OFFLINE:
@@ -303,8 +304,8 @@ class Technosoft(MotorBase):
     def check_unrequested_messages(self):
         """
             Check the unrequested drive message
-            as the same time, the driver will be post message to host
-            check callback function
+            As the same time, the driver will be post message to host
+            Check callback function
 
             :return:
         """
@@ -350,7 +351,7 @@ class Technosoft(MotorBase):
     def release(self):
         """
             Setup torque motion.
-            motor will turn into release status
+            Motor will turn into release status
 
             :return:
         """
@@ -361,7 +362,7 @@ class Technosoft(MotorBase):
     def hold(self):
         """
             Stop the motion
-            motor will turn into hold status
+            Motor will turn into hold status
 
             :return:
         """
@@ -373,7 +374,8 @@ class Technosoft(MotorBase):
         """
             Setup torque motion and set initial current
 
-            :param initial_current: initial current
+            :param initial_current: Initial current
+
             :return:
         """
         self.motion_mode = MOTION_TORQUE
@@ -402,6 +404,7 @@ class Technosoft(MotorBase):
             Stop the motion
 
             :param set_mode: Set operation mode to Profile Position Mode or not
+
             :return:
         """
         if self.mode == OFFLINE:
@@ -438,9 +441,10 @@ class Technosoft(MotorBase):
             Move with trapezoidal speed profile.
             This function allows you to program a position profile with a trapezoidal shape of the speed.
 
-            :param position: final position of motor in degrees [\xb0].
-            :param velocity: final velocity at final position in degrees per second [\xb0/s].
-            :param acceleration: time the motor takes to get to the final position in seconds [s].
+            :param position: Final position of motor in degrees [degree].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param acceleration: Time the motor takes to get to the final position in seconds [s].
+
             :return:
         """
         velocity_limit_in_deg = self.config.get('velocity_limit')
@@ -491,8 +495,9 @@ class Technosoft(MotorBase):
             Move with trapezoidal speed profile.
             This function allows you to program a position profile with a trapezoidal shape of the speed.
 
-            :param velocity: final velocity at final position in degrees per second [\xb0/s].
-            :param acceleration: time the motor takes to get to the final position in seconds [s].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param acceleration: Time the motor takes to get to the final position in seconds [s].
+
             :return:
         """
         velocity_limit_in_deg = self.config.get('velocity_limit')
@@ -530,9 +535,10 @@ class Technosoft(MotorBase):
         """
             Wait for motion stop.
 
-            :param io_bit: list or integer of input bit that are to be waited for.
-            :param io_status: list or integer of input bit that are to be matching.
-            :return: flag on whether motion is stopped.
+            :param io_bit: List or integer of input bit that are to be waited for.
+            :param io_status: List or integer of input bit that are to be matching.
+
+            :return: Flag on whether motion is stopped.
         """
         bit_checking = False
         if io_bit is not None and io_status is not None:
@@ -584,11 +590,12 @@ class Technosoft(MotorBase):
             Setup PVT motion
             and add a first PVT point to the motor buffer.
 
-            :param initial_position: initial position of the PVT motion [\xb0].
-            :param position: final position of motor in degrees [\xb0].
-            :param velocity: final velocity at final position in degrees per second [\xb0/s].
-            :param duration: time the motor takes to get to the final position in seconds [s].
-            :return: flag on whether point was successfully sent.
+            :param initial_position: Initial position of the PVT motion [degree].
+            :param position: Final position of motor in degrees [degree].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
+
+            :return: Flag on whether point was successfully sent.
         """
         position_type = tp.ABSOLUTE_POSITION
         unit_initial_position = int(round(self.deg_to_enc(initial_position)))
@@ -618,10 +625,11 @@ class Technosoft(MotorBase):
             Add a PVT point to the motor buffer.
             PVT points can be added dynamically, while path is being executed.
 
-            :param position: final position of motor in degrees [\xb0].
-            :param duration: time the motor takes to get to the final position in seconds [s].
-            :param velocity: final velocity at final position in degrees per second [\xb0/s].
-            :return: flag on whether point was successfully sent.
+            :param position: Final position of motor in degrees [degree].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+
+            :return: Flag on whether point was successfully sent.
         """
         if duration > 0.5:
             error_message = self.message_filter("pvt duration can not be greater than 0.5 seconds")
@@ -636,62 +644,6 @@ class Technosoft(MotorBase):
             else:
                 if not tp.TS_SendPVTPoint(unit_position, unit_velocity, unit_duration, self.point_count % 128):
                     error_message = self.message_filter("could not send SendPVTPoint command", last_err=True)
-                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-            self.point_count += 1
-        else:
-            return False
-
-    def set_up_pt_motion(self, initial_position, position, duration):
-        """
-            Setup PT motion
-            and add a first PT point to the motor buffer.
-
-            :param initial_position: initial position of the PT motion [\xb0].
-            :param position: final position of motor in degrees [\xb0].
-            :param duration: time the motor takes to get to the final position in seconds [s].
-            :return: flag on whether point was successfully sent.
-        """
-        position_type = tp.ABSOLUTE_POSITION
-        unit_initial_position = int(round(self.deg_to_enc(initial_position)))
-        unit_position = int(round(self.deg_to_enc(position)))
-        unit_duration = self.sec_to_tiu(duration)
-        self.point_count = 0
-        self.set_buffer_status(0)
-        self.motion_mode = MOTION_PVT
-        if self.mode == OFFLINE:
-            self.simulator.pt_setup(unit_position, unit_duration, self.point_count, unit_initial_position)
-        else:
-            if not tp.TS_PTSetup(tp.TRUE, tp.TRUE, tp.FALSE, tp.TRUE, tp.TRUE, 0, 8):
-                logger.warning(self.message_filter("could not setup PT motion", last_err=True))
-                return False
-            if not tp.TS_SendPTFirstPoint(unit_position, unit_duration, self.point_count, position_type,
-                                          unit_initial_position, tp.UPDATE_NONE, tp.FROM_REFERENCE):
-                logger.warning(self.message_filter("could not send PT first point", last_err=True))
-                return False
-        self.point_count += 1
-        return True
-
-    def send_pt_point(self, position, duration):
-        """
-            Add a PT point to the motor buffer.
-            PT points can be added dynamically, while path is being executed.
-
-            :param position: final position of motor in degrees [\xb0].
-            :param duration: time the motor takes to get to the final position in seconds [s].
-            :return: flag on whether point was successfully sent.
-        """
-        if duration > 0.5:
-            error_message = self.message_filter("pt duration can not be greater than 0.5 seconds")
-            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-        unit_position = int(round(self.deg_to_enc(position)))
-        unit_duration = self.sec_to_tiu(duration)
-
-        if self.point_count > 0:
-            if self.mode == OFFLINE:
-                self.simulator.send_pt_point(unit_position, unit_duration, self.point_count % 128)
-            else:
-                if not tp.TS_SendPTPoint(unit_position, unit_duration, self.point_count % 128):
-                    error_message = self.message_filter("could not send SendPTPoint command", last_err=True)
                     raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
             self.point_count += 1
         else:
@@ -718,6 +670,7 @@ class Technosoft(MotorBase):
             Set current in torque motion, this function is only effective in torque motion
 
             :param current: Current will be setting
+
             :return:
         """
         if self.mode == OFFLINE:
@@ -735,6 +688,7 @@ class Technosoft(MotorBase):
             Position is measured in ENC.
 
             :param position: Load position value
+
             :return:
         """
         unit_position = int(round(self.deg_to_enc(position)))
@@ -750,6 +704,7 @@ class Technosoft(MotorBase):
             Set buffer status for this motor.
 
             :param buffer_status: Buffer status
+
             :return:
         """
         if self.mode == OFFLINE:
@@ -764,6 +719,7 @@ class Technosoft(MotorBase):
             Set output signal.
 
             :param signal: Output signal
+
             :return:
         """
         if self.mode == OFFLINE:
@@ -983,6 +939,7 @@ class Technosoft(MotorBase):
             for Brushless / DC brushed motor with quadrature encoder on motor only.
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         return int(value / self.config.get('ts_s'))
@@ -993,6 +950,7 @@ class Technosoft(MotorBase):
             for Brushless / DC brushed motor with quadrature encoder on motor only.
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         return value * self.config.get('ts_s')
@@ -1004,6 +962,7 @@ class Technosoft(MotorBase):
             for Brushless / DC brushed motor with quadrature encoder on motor only.
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         ts_s = self.config.get('ts_s')
@@ -1015,6 +974,7 @@ class Technosoft(MotorBase):
             Convert current unit from [Internal Unit] to [A].
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         value /= self.config.get('mounting_direction')
@@ -1026,6 +986,7 @@ class Technosoft(MotorBase):
             Convert current unit from [A] to [Internal Unit].
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         value *= self.config.get('mounting_direction')
@@ -1038,6 +999,7 @@ class Technosoft(MotorBase):
             Convert time from [s] to [Internal Unit].
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         return round(value / self.config.get('ts_s'))
@@ -1048,6 +1010,7 @@ class Technosoft(MotorBase):
             Convert degrees into encoder units.
 
             :param value: The value need to convert
+
             :param encoder: Convert mode
             :return : The value after convert
         """
@@ -1064,6 +1027,7 @@ class Technosoft(MotorBase):
 
             :param value: The value need to convert
             :param encoder: Convert mode
+
             :return : The value after convert
         """
         value = int(value)

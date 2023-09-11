@@ -3,6 +3,7 @@ import threading
 import can
 import queue
 import uuid
+import copy
 
 from OmniLibs.utils.tools import write_multi_int, read_multi_int
 
@@ -174,9 +175,15 @@ class OD(object):
 
 
 class ICANBusMessage(object):
+    """
+        Base define of Custom CAN Message
+    """
     def __init__(self, uuid=None, message=None):
+        # Unique
         self.uuid = uuid
+        # Message Content
         self.message = message
+        # Is empty messgae or not
         self.empty = False
         if self.uuid is None and self.message is None:
             self.empty = True
@@ -192,10 +199,16 @@ class Listener(can.Listener):
 
     @property
     def dpool(self):
+        """
+            Data pool of CAN received
+        """
         return self.__dpool
 
     @property
     def exception(self):
+        """
+            Exception of Listener
+        """
         return self.__exception
 
     def __call__(self, msg: can.Message):
@@ -359,7 +372,10 @@ class CANBusCustom(threading.Thread):
         response = None
         while self.__is_active:
             if transmit_uuid in self.__recv_pool:
-                recv = self.__recv_pool[transmit_uuid]
+                # Receive and pop data
+                recv = copy.deepcopy(self.__recv_pool[transmit_uuid])
+                self.__recv_pool.pop(transmit_uuid)
+                # Receive data is CAN message
                 if isinstance(recv, can.Message):
                     recv = recv.data.hex().upper()
                     raw_recv = list()
@@ -373,6 +389,7 @@ class CANBusCustom(threading.Thread):
                         return response
                     else:
                         raise Exception("Format error")
+                # Receive data is Exception
                 elif isinstance(recv, Exception):
                     raise recv
                 else:

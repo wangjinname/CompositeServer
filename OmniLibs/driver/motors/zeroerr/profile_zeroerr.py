@@ -422,16 +422,17 @@ class StateZeroErr(object):
 
     @staticmethod
     def next_state_indirect(target):
-        """Return the next state needed to reach any state indirectly.
+        """
+            Return the next state needed to reach any state indirectly.
 
-        The chosen path always points toward the OPERATION ENABLED state, except when
-        coming from QUICK STOP ACTIVE.  In that case, it will cycle through SWITCH ON
-        DISABLED first, as there would have been a direct transition if the opposite was
-        desired.
+            The chosen path always points toward the OPERATION ENABLED state, except when
+            coming from QUICK STOP ACTIVE.  In that case, it will cycle through SWITCH ON
+            DISABLED first, as there would have been a direct transition if the opposite was
+            desired.
 
-        :param target: Target state.
+            :param target: Target state.
 
-        :return: Next target to change.
+            :return: Next target to change.
         """
         for cond, next_state in StateZeroErr.NEXTSTATE2ANY.items():
             if target in cond:
@@ -494,16 +495,12 @@ class OperationMode(object):
 
 
 class BaseNodeZeroErr(RemoteNode):
-    """A CANopen ZeroErr profile slave node.
-
-    :param int node_id:
-        Node ID (set to None or 0 if specified by object dictionary)
-    :param object_dictionary:
-        Object dictionary as either a path to a file, an ``ObjectDictionary``
-        or a file like object.
-    :type object_dictionary: :class:`str`, :class:`canopen.ObjectDictionary`
     """
+        A CANopen ZeroErr profile slave node.
 
+        :param node_id: Node ID (set to None or 0 if specified by object dictionary)
+        :param object_dictionary: Object dictionary as an ODZeroErr.
+    """
     TIMEOUT_RESET_FAULT = 0.4  # seconds
     TIMEOUT_SWITCH_OP_MODE = 0.5  # seconds
     TIMEOUT_SWITCH_STATE_SINGLE = 0.4  # seconds
@@ -523,26 +520,27 @@ class BaseNodeZeroErr(RemoteNode):
 
     @property
     def op_mode(self):
-        """The node's Operation Mode stored in the object 0x6061.
+        """
+            The node's Operation Mode stored in the object 0x6061.
 
-        Uses SDO or PDO to access the current value.  The modes are passed as one of the
-        following strings:
+            Uses SDO or PDO to access the current value.  The modes are passed as one of the
+            following strings:
 
-        - 'NO MODE'
-        - 'PROFILED POSITION'
-        - 'VELOCITY' (Not supported)
-        - 'PROFILED VELOCITY'
-        - 'PROFILED TORQUE'
-        - 'HOMING' (Not supported)
-        - 'INTERPOLATED POSITION' (Not supported)
-        - 'CYCLIC SYNCHRONOUS POSITION'
-        - 'CYCLIC SYNCHRONOUS VELOCITY'
-        - 'CYCLIC SYNCHRONOUS TORQUE'
-        - 'OPEN LOOP SCALAR MODE' (Not supported)
-        - 'OPEN LOOP VECTOR MODE' (Not supported)
+            - 'NO MODE'
+            - 'PROFILED POSITION'
+            - 'VELOCITY' (Not supported)
+            - 'PROFILED VELOCITY'
+            - 'PROFILED TORQUE'
+            - 'HOMING' (Not supported)
+            - 'INTERPOLATED POSITION' (Not supported)
+            - 'CYCLIC SYNCHRONOUS POSITION'
+            - 'CYCLIC SYNCHRONOUS VELOCITY'
+            - 'CYCLIC SYNCHRONOUS TORQUE'
+            - 'OPEN LOOP SCALAR MODE' (Not supported)
+            - 'OPEN LOOP VECTOR MODE' (Not supported)
 
-        :raises TypeError: When setting a mode not advertised as supported by the node.
-        :raises RuntimeError: If the switch is not confirmed within the configured timeout.
+            :raises TypeError: When setting a mode not advertised as supported by the node.
+            :raises RuntimeError: If the switch is not confirmed within the configured timeout.
         """
         (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION_DISPLAY
         try:
@@ -560,6 +558,25 @@ class BaseNodeZeroErr(RemoteNode):
 
     @op_mode.setter
     def op_mode(self, mode):
+        """
+            The node's Operation Mode set in the object 0x6060.
+
+            Uses SDO or PDO to access the current value.  The modes are passed as one of the
+            following strings:
+
+            - 'NO MODE'
+            - 'PROFILED POSITION'
+            - 'VELOCITY' (Not supported)
+            - 'PROFILED VELOCITY'
+            - 'PROFILED TORQUE'
+            - 'HOMING' (Not supported)
+            - 'INTERPOLATED POSITION' (Not supported)
+            - 'CYCLIC SYNCHRONOUS POSITION'
+            - 'CYCLIC SYNCHRONOUS VELOCITY'
+            - 'CYCLIC SYNCHRONOUS TORQUE'
+            - 'OPEN LOOP SCALAR MODE' (Not supported)
+            - 'OPEN LOOP VECTOR MODE' (Not supported)
+        """
         try:
             (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
             if mode not in OperationMode.SUPPORTED:
@@ -590,10 +607,11 @@ class BaseNodeZeroErr(RemoteNode):
     # ///////////////////////////////////////////////////////////
     @property
     def statusword(self):
-        """Return the last read value of the Statusword (0x6041) from the device.
+        """
+            Return the last read value of the Statusword (0x6041) from the device.
 
-        If the object 0x6041 is not configured in any TPDO it will fall back to the SDO
-        mechanism and try to get the value.
+            If the object 0x6041 is not configured in any TPDO it will fall back to the SDO
+            mechanism and try to get the value.
         """
         (index, subindex) = ODZeroErr.OD_STATUS_WORD
         try:
@@ -604,15 +622,17 @@ class BaseNodeZeroErr(RemoteNode):
             return self.sdo[index].raw
 
     def check_statusword(self, timeout=None):
-        """Report an up-to-date reading of the Statusword (0x6041) from the device.
+        """
+            Report an up-to-date reading of the Statusword (0x6041) from the device.
 
-        If the TPDO with the Statusword is configured as periodic, this method blocks
-        until one was received.  Otherwise, it uses the SDO fallback of the ``statusword``
-        property.
+            If the TPDO with the Statusword is configured as periodic, this method blocks
+            until one was received.  Otherwise, it uses the SDO fallback of the ``statusword``
+            property.
 
-        :param timeout: Maximum time in seconds to wait for TPDO reception.
-        :raises RuntimeError: Occurs when the given timeout expires without a TPDO.
-        :return: Updated value of the ``statusword`` property.
+            :param timeout: Maximum time in seconds to wait for TPDO reception.
+            :raises RuntimeError: Occurs when the given timeout expires without a TPDO.
+
+            :return: Updated value of the ``statusword`` property.
         """
         (index, subindex) = ODZeroErr.OD_STATUS_WORD
         if index in self.__tpdo_pointers:
@@ -627,14 +647,18 @@ class BaseNodeZeroErr(RemoteNode):
 
     @property
     def controlword(self):
-        """Send a state change command using PDO or SDO.
+        """
+            Receive a state change command using PDO or SDO.
 
-        :raises RuntimeError: Read access to the controlword is not intended.
+            :raises RuntimeError: Read access to the controlword is not intended.
         """
         raise RuntimeError('The Controlword is write-only.')
 
     @controlword.setter
     def controlword(self, value):
+        """
+            Send a state change command using PDO or SDO.
+        """
         (index, subindex) = ODZeroErr.OD_CONTROL_WORD
         if index in self.__rpdo_pointers:
             self.__rpdo_pointers[index].raw = value
@@ -646,23 +670,24 @@ class BaseNodeZeroErr(RemoteNode):
 
     @property
     def state(self):
-        """Manipulate current state of the ZeroErr State Machine on the node.
+        """
+            Manipulate current state of the ZeroErr State Machine on the node.
 
-        Uses the last received Statusword value for read access, and manipulates the
-        :attr:`controlword` for changing states.  The states are passed as one of the
-        following strings:
+            Uses the last received Statusword value for read access, and manipulates the
+            :attr:`controlword` for changing states.  The states are passed as one of the
+            following strings:
 
-        - 'NOT READY TO SWITCH ON' (cannot be switched to deliberately)
-        - 'SWITCH ON DISABLED'
-        - 'READY TO SWITCH ON'
-        - 'SWITCHED ON'
-        - 'OPERATION ENABLED'
-        - 'FAULT' (cannot be switched to deliberately)
-        - 'FAULT REACTION ACTIVE' (cannot be switched to deliberately)
-        - 'QUICK STOP ACTIVE'
+            - 'NOT READY TO SWITCH ON' (cannot be switched to deliberately)
+            - 'SWITCH ON DISABLED'
+            - 'READY TO SWITCH ON'
+            - 'SWITCHED ON'
+            - 'OPERATION ENABLED'
+            - 'FAULT' (cannot be switched to deliberately)
+            - 'FAULT REACTION ACTIVE' (cannot be switched to deliberately)
+            - 'QUICK STOP ACTIVE'
 
-        :raises RuntimeError: If the switch is not confirmed within the configured timeout.
-        :raises ValueError: Trying to execute a illegal transition in the state machine.
+            :raises RuntimeError: If the switch is not confirmed within the configured timeout.
+            :raises ValueError: Trying to execute a illegal transition in the state machine.
         """
         for state, mask_val_pair in StateZeroErr.SW_MASK.items():
             bitmask, bits = mask_val_pair
@@ -672,6 +697,20 @@ class BaseNodeZeroErr(RemoteNode):
 
     @state.setter
     def state(self, target_state):
+        """
+            Manipulate current state of the ZeroErr State Machine on the node.
+            The states are passed as one of the
+            following strings:
+
+            - 'NOT READY TO SWITCH ON' (cannot be switched to deliberately)
+            - 'SWITCH ON DISABLED'
+            - 'READY TO SWITCH ON'
+            - 'SWITCHED ON'
+            - 'OPERATION ENABLED'
+            - 'FAULT' (cannot be switched to deliberately)
+            - 'FAULT REACTION ACTIVE' (cannot be switched to deliberately)
+            - 'QUICK STOP ACTIVE'
+        """
         # Check Transitionable
         current_state = self.state
         if target_state in StateZeroErr.NOT_TRANSITIONTABLE_TABLE:
@@ -700,6 +739,13 @@ class BaseNodeZeroErr(RemoteNode):
             self.check_statusword()
 
     def _next_state(self, target_state):
+        """
+            Next state of the ZeroErr State Machine on the node base target state and current state.
+
+            :param target_state: Target state
+
+            :return: Next state
+        """
         from_state = self.state
         if (from_state, target_state) in StateZeroErr.TRANSITIONTABLE:
             return target_state
@@ -707,8 +753,14 @@ class BaseNodeZeroErr(RemoteNode):
             return StateZeroErr.next_state_indirect(from_state)
 
     def _change_state(self, target_state):
+        """
+            Change current to target state of the ZeroErr State Machine on the node
+
+            :param target_state: Target state
+
+            :return: True or Falce
+        """
         try:
-            print(self.state, target_state)
             self.controlword = StateZeroErr.TRANSITIONTABLE[(self.state, target_state)]
         except KeyError:
             raise ValueError(
@@ -727,12 +779,15 @@ class BaseNodeZeroErr(RemoteNode):
     # Main function declarations
     # ///////////////////////////////////////////////////////////
     def setup_ZeroErr_state_machine(self, read_pdos=True):
-        """Configure the state machine by searching for a TPDO that has the StatusWord mapped.
+        """
+            Configure the state machine by searching for a TPDO that has the StatusWord mapped.
 
-        :param read_pdos: Upload current PDO configuration from node.
+            :param read_pdos: Upload current PDO configuration from node.
 
-        :raises ValueError:
-            If the the node can't find a Statusword configured in any of the TPDOs.
+            :raises ValueError:
+                If the the node can't find a Statusword configured in any of the TPDOs.
+
+            :return:
         """
         self.__setup_pdos(read_pdos)
         # check controlword_configured
@@ -760,7 +815,11 @@ class BaseNodeZeroErr(RemoteNode):
                 "Using SDOs can cause slow performance.".format(self.id))
 
     def reset_from_fault(self):
-        """Reset node from fault and set it to Operation Enable state."""
+        """
+            Reset node from fault and set it to Operation Enable state.
+
+            :return:
+        """
         if self.state == 'FAULT':
             # Resets the Fault Reset bit (rising edge 0 -> 1)
             self.controlword = StateZeroErr.CW_DISABLE_VOLTAGE
@@ -774,17 +833,25 @@ class BaseNodeZeroErr(RemoteNode):
             self.state = 'SWITCH ON DISABLED'
 
     def is_faulted(self):
+        """
+            Current state is FAULT or not
+
+            :return: True or False
+        """
         bitmask, bits = StateZeroErr.SW_MASK['FAULT']
         return self.statusword & bitmask == bits
 
     def __setup_pdos(self, upload=True):
-        """Find the relevant PDO configuration to handle the state machine.
+        """
+            Find the relevant PDO configuration to handle the state machine.
 
-        :param bool upload:
-            Retrieve up-to-date configuration via SDO.  If False, the node's mappings must
-            already be configured in the object, matching the drive's settings.
-        :raises AssertionError:
-            When the node's NMT state disallows SDOs for reading the PDO configuration.
+            :param upload:
+                Retrieve up-to-date configuration via SDO.  If False, the node's mappings must
+                already be configured in the object, matching the drive's settings.
+            :raises AssertionError:
+                When the node's NMT state disallows SDOs for reading the PDO configuration.
+
+            :return:
         """
         if upload:
             assert self.nmt.state in 'PRE-OPERATIONAL', 'OPERATIONAL'
@@ -811,10 +878,12 @@ class BaseNodeZeroErr(RemoteNode):
                         self.__rpdo_pointers[obj.index] = obj
 
     def __on_TPDOs_update_callback(self, mapobject):
-        """Cache updated values from a TPDO received from this node.
+        """
+            Cache updated values from a TPDO received from this node.
 
-        :param mapobject: The received PDO message.
-        :type mapobject: canopen.pdo.Map
+            :param mapobject: The received PDO message.
+
+            :return:
         """
         for obj in mapobject:
             # print("Index %s receive data: %s" % (obj.index, obj.raw))

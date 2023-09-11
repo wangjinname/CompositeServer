@@ -17,14 +17,24 @@ class CallbackSingleton(type):
 
 class Callback(object, metaclass=CallbackSingleton):
     def __init__(self):
+        # Cache
         self.__position = dict()
         self.__velocity = dict()
         self.__current = dict()
         self.__pvtbuffer = dict()
-
+        # Is register or not
         self.register = False
 
     def put(self, axis_id, type, value):
+        """
+            Put data into cache
+
+            :param axis_id: Joint id
+            :param type: Data type
+            :param value: Value of data type
+
+            :return:
+        """
         if type == RD_POSITION:
             self.__position[axis_id] = value
         elif type == RD_VELOCITY:
@@ -35,6 +45,14 @@ class Callback(object, metaclass=CallbackSingleton):
             self.__pvtbuffer[axis_id] = value
 
     def get(self, axis_id, type):
+        """
+            Get data from cache
+
+            :param axis_id: Joint id
+            :param type: Data type
+
+            :return: Value of data type
+        """
         if type == RD_POSITION:
             return self.__position[axis_id]
         elif type == RD_VELOCITY:

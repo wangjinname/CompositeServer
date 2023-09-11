@@ -8,7 +8,6 @@ from OmniLibs.driver.motors.zeroerrcustom.zeroerr_custom import *
 # Utils
 from OmniLibs.driver.motors.motor import MotorBase
 from OmniLibs.driver.motors.defines import *
-from OmniLibs.driver.motors.callback import Callback
 
 from OmniLibs.utils.error import *
 
@@ -81,9 +80,10 @@ class ZeroErrCustom(MotorBase):
     def power_on(self, set_mode=True):
         """
             Set motor power on, and set operation mode to Profile Position Mode
-            as the same time, will reset driver fault status
+            As the same time, will reset driver fault status
 
             :param set_mode: Set operation mode to Profile Position Mode or not
+
             :return:
         """
         try:
@@ -175,7 +175,7 @@ class ZeroErrCustom(MotorBase):
     def release(self):
         """
             Setup torque motion.
-            motor will turn into release status
+            Motor will turn into release status
 
             :return:
         """
@@ -186,8 +186,8 @@ class ZeroErrCustom(MotorBase):
 
     def hold(self):
         """
-            Stop the motion
-            motor will turn into hold status
+            Stop the motion.
+            Motor will turn into hold status
 
             :return:
         """
@@ -199,7 +199,8 @@ class ZeroErrCustom(MotorBase):
         """
             Setup torque motion and set initial torque
 
-            :param initial: initial torque
+            :param initial: Initial torque
+
             :return:
         """
         try:
@@ -241,6 +242,7 @@ class ZeroErrCustom(MotorBase):
             Stop the motion
 
             :param set_mode: Set operation mode to Profile Position Mode or not
+
             :return:
         """
         try:
@@ -275,9 +277,10 @@ class ZeroErrCustom(MotorBase):
             Move with trapezoidal speed profile.
             This function allows you to program a position profile with a trapezoidal shape of the speed.
 
-            :param position: final position of motor in degrees [\xb0].
-            :param velocity: final velocity at final position in degrees per second [\xb0/s].
+            :param position: final position of motor in degrees [degree].
+            :param velocity: final velocity at final position in degrees per second [degree/s].
             :param acceleration: time the motor takes to get to the final position in seconds [s].
+
             :return:
         """
         try:
@@ -365,8 +368,9 @@ class ZeroErrCustom(MotorBase):
             Move with trapezoidal speed profile.
             This function allows you to program a position profile with a trapezoidal shape of the speed.
 
-            :param velocity: final velocity at final position in degrees per second [\xb0/s].
+            :param velocity: final velocity at final position in degrees per second [degree/s].
             :param acceleration: time the motor takes to get to the final position in seconds [s].
+
             :return:
         """
         try:
@@ -429,9 +433,10 @@ class ZeroErrCustom(MotorBase):
         """
             Wait for motion stop. Only used for Profile Position Mode.
 
-            :param io_bit: list or integer of input bit that are to be waited for.
-            :param io_status: list or integer of input bit that are to be matching.
-            :return: flag on whether motion is stopped.
+            :param io_bit: List or integer of input bit that are to be waited for.
+            :param io_status: List or integer of input bit that are to be matching.
+
+            :return: Flag on whether motion is stopped.
         """
         try:
             if self.motion_mode != MOTION_PP:
@@ -497,6 +502,7 @@ class ZeroErrCustom(MotorBase):
             Set current in torque motion, this function is only effective in torque motion
 
             :param current: Current will be setting
+
             :return:
         """
         try:
@@ -526,6 +532,7 @@ class ZeroErrCustom(MotorBase):
             Set output signal.
 
             :param signal: Output signal
+
             :return:
         """
         try:
@@ -677,6 +684,7 @@ class ZeroErrCustom(MotorBase):
             for Brushless / DC brushed motor with quadrature encoder on motor only.
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         return int(value / self.config.get('ts_s'))
@@ -687,6 +695,7 @@ class ZeroErrCustom(MotorBase):
             for Brushless / DC brushed motor with quadrature encoder on motor only.
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         return int(value * self.config.get('ts_s'))
@@ -698,6 +707,7 @@ class ZeroErrCustom(MotorBase):
             for Brushless / DC brushed motor with quadrature encoder on motor only.
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         ts_s = self.config.get('ts_s')
@@ -709,6 +719,7 @@ class ZeroErrCustom(MotorBase):
             Convert current unit from [Internal Unit] to [A].
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         value /= self.config.get('mounting_direction')
@@ -720,6 +731,7 @@ class ZeroErrCustom(MotorBase):
             Convert current unit from [A] to [Internal Unit].
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         value *= self.config.get('mounting_direction')
@@ -732,6 +744,7 @@ class ZeroErrCustom(MotorBase):
             Convert time from [s] to [Internal Unit].
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         return round(value / self.config.get('ts_s'))
@@ -743,6 +756,7 @@ class ZeroErrCustom(MotorBase):
 
             :param value: The value need to convert
             :param encoder: Convert mode
+
             :return : The value after convert
         """
         if not encoder:
@@ -758,6 +772,7 @@ class ZeroErrCustom(MotorBase):
 
             :param value: The value need to convert
             :param encoder: Convert mode
+
             :return : The value after convert
         """
         value = int(value)

@@ -234,6 +234,14 @@ class MotorConfig:
         self.__setup_file = None
 
     @property
+    def robot_config_path(self):
+        return self.__robot_config_path
+
+    @property
+    def motor_config_path(self):
+        return self.__motor_config_path
+
+    @property
     def setup_file(self):
         return self.__setup_file
 

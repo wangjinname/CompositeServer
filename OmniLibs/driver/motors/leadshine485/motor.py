@@ -56,6 +56,7 @@ class LeadShine485(MotorBase):
             as the same time, will reset driver fault status
 
             :param set_mode: Set operation mode to Profile Position Mode or not
+
             :return:
         """
         if self.mode == OFFLINE:
@@ -103,37 +104,77 @@ class LeadShine485(MotorBase):
                 logger.error(error_message)
                 raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-    def reset_fault_status(self):
+    def power_off(self):
         """
-            Reset fault status on controlboard.
+            Set motor power off
 
             :return:
         """
         if self.mode == OFFLINE:
+            time.sleep(0.1)
             return
-        else:
+
+        # 读取使能状态
+        status = self.__read_running_status()
+        if status & STATUS_ENABLE:
+            # 失能电机
             try:
-                # 清除错误
                 attempt = 0
                 while True:
-                    response = self.connection.write_register(address=CONTROL_WORD_RESET_CURRENT_ERROR,
-                                                              value=FORCED_ENABLE, unit=self.axis_id)
+                    response = self.connection.write_register(address=BASE_REGISTER_FORCED_ENABLE,
+                                                              value=NO_FORCED_ENABLE, unit=self.axis_id)
                     if response.isError():
                         if response.fcode == 3 and attempt < MAX_ATTEMPT:
                             time.sleep(0.01)
                             attempt += 1
-                            logger.warning("Clear error, %s attempt" % attempt)
+                            logger.warning("Power off motor, %s attempt" % attempt)
                             continue
                         else:
                             raise Exception(response.message)
                     break
+                time.sleep(0.5)
+                start_power_off_time = time.monotonic()
+                while True:
+                    if time.monotonic() - start_power_off_time > 3:
+                        error_message = self.message_filter("Power on motor timed out")
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                    # 读取使能状态
+                    status = self.__read_running_status()
+                    if not status & STATUS_ENABLE:
+                        break
+                    time.sleep(0.1)
             except Exception as err:
-                error_message = self.message_filter("failed to clear error with error: %s" % str(err))
+                error_message = self.message_filter("failed to power on motor with error: %s" % str(err))
                 logger.error(error_message)
                 raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-            # 重新检查驱动器错误
-            self.check_error_status()
+    # ///////////////////////////////////////////////////////////
+    # Torque control function declarations
+    # ///////////////////////////////////////////////////////////
+    # Virtual Function
+    def release(self):
+        """
+            Setup torque motion.
+            Motor will turn into release status
+
+            :return:
+        """
+        if not self.is_released:
+            self.power_off()
+            self.is_released = True
+
+    # Virtual Function
+    def hold(self):
+        """
+            Stop the motion.
+            Motor will turn into hold status
+
+            :return:
+        """
+        if self.is_released:
+            self.power_on()
+            self.is_released = False
 
     # ///////////////////////////////////////////////////////////
     # Motion control function declarations
@@ -680,6 +721,38 @@ class LeadShine485(MotorBase):
                 logger.error(error_message)
                 raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_TIMEOUT, error_message)
         return False
+
+    def reset_fault_status(self):
+        """
+            Reset fault status on controlboard.
+
+            :return:
+        """
+        if self.mode == OFFLINE:
+            return
+        else:
+            try:
+                # 清除错误
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=CONTROL_WORD_RESET_CURRENT_ERROR,
+                                                              value=FORCED_ENABLE, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Clear error, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to clear error with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+            # 重新检查驱动器错误
+            self.check_error_status()
 
     # ///////////////////////////////////////////////////////////
     # Setting function declarations

@@ -8,7 +8,6 @@ from OmniLibs.driver.motors.zeroerr.profile_zeroerr import *
 # Utils
 from OmniLibs.driver.motors.motor import MotorBase
 from OmniLibs.driver.motors.defines import *
-from OmniLibs.driver.motors.callback import Callback
 
 from OmniLibs.utils.error import *
 
@@ -24,8 +23,9 @@ class ZeroErr(MotorBase):
         # 轴ID (Node-ID)
         self.axis_id = self.config.get('id')
         # CAN网络节点句柄
-        self.node = BaseNodeZeroErr(self.axis_id,
-                                    os.path.abspath(os.path.join(os.path.dirname(__file__), "ZeroErr Driver_V1.5.eds")))
+        self.__eds_file = os.path.join(self.config.motor_config_path,
+                                       self.config.get('motor'), "ZeroErr Driver_V1.5.eds")
+        self.node = BaseNodeZeroErr(self.axis_id, self.__eds_file)
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
@@ -158,9 +158,10 @@ class ZeroErr(MotorBase):
     def power_on(self, set_mode=True):
         """
             Set motor power on, and set operation mode to Profile Position Mode
-            as the same time, will reset driver fault status
+            As the same time, will reset driver fault status
 
             :param set_mode: Set operation mode to Profile Position Mode or not
+
             :return:
         """
         try:
@@ -236,7 +237,7 @@ class ZeroErr(MotorBase):
     def release(self):
         """
             Setup torque motion.
-            motor will turn into release status
+            Motor will turn into release status
 
             :return:
         """
@@ -246,8 +247,8 @@ class ZeroErr(MotorBase):
 
     def hold(self):
         """
-            Stop the motion
-            motor will turn into hold status
+            Stop the motion.
+            Motor will turn into hold status
 
             :return:
         """
@@ -259,7 +260,8 @@ class ZeroErr(MotorBase):
         """
             Setup torque motion and set initial torque
 
-            :param initial: initial torque
+            :param initial: Initial torque
+
             :return:
         """
         try:
@@ -310,6 +312,7 @@ class ZeroErr(MotorBase):
             Stop the motion
 
             :param set_mode: Set operation mode to Profile Position Mode or not
+
             :return:
         """
         try:
@@ -346,9 +349,10 @@ class ZeroErr(MotorBase):
             Move with trapezoidal speed profile.
             This function allows you to program a position profile with a trapezoidal shape of the speed.
 
-            :param position: final position of motor in degrees [\xb0].
-            :param velocity: final velocity at final position in degrees per second [\xb0/s].
-            :param acceleration: time the motor takes to get to the final position in seconds [s].
+            :param position: Final position of motor in degrees [degree].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param acceleration: Time the motor takes to get to the final position in seconds [s].
+
             :return:
         """
         try:
@@ -379,7 +383,6 @@ class ZeroErr(MotorBase):
             unit_acceleration = abs(self.deg_to_enc(acceleration))
             unit_acceleration = self.enc_to_aiu(unit_acceleration)
 
-            print(unit_position, unit_velocity)
             if self.mode == OFFLINE:
                 self.simulator.move_absolute(unit_position, unit_velocity, unit_acceleration)
             else:
@@ -418,7 +421,6 @@ class ZeroErr(MotorBase):
                 timeout = time.monotonic() + 0.3
                 while True:
                     statusword = self.node.check_statusword()
-                    print(statusword)
                     (mask, bits) = StateZeroErr.SW_MASK['INTERNAL LIMIT ACTIVE']
                     if statusword & mask == bits:
                         error_message = self.message_filter("exseeds internal limit")
@@ -439,7 +441,6 @@ class ZeroErr(MotorBase):
                     # Wait for MOTION COMPLETE reset
                     while True:
                         statusword = self.node.check_statusword()
-                        print(statusword)
                         (mask, bits) = StateZeroErr.SW_MASK['INTERNAL LIMIT ACTIVE']
                         if statusword & mask == bits:
                             error_message = self.message_filter("exseeds internal limit")
@@ -465,8 +466,9 @@ class ZeroErr(MotorBase):
             Move with trapezoidal speed profile.
             This function allows you to program a position profile with a trapezoidal shape of the speed.
 
-            :param velocity: final velocity at final position in degrees per second [\xb0/s].
-            :param acceleration: time the motor takes to get to the final position in seconds [s].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param acceleration: Time the motor takes to get to the final position in seconds [s].
+
             :return:
         """
         try:
@@ -536,9 +538,10 @@ class ZeroErr(MotorBase):
         """
             Wait for motion stop. Only used for Profile Position Mode.
 
-            :param io_bit: list or integer of input bit that are to be waited for.
-            :param io_status: list or integer of input bit that are to be matching.
-            :return: flag on whether motion is stopped.
+            :param io_bit: List or integer of input bit that are to be waited for.
+            :param io_status: List or integer of input bit that are to be matching.
+
+            :return: Flag on whether motion is stopped.
         """
         try:
             if self.motion_mode != MOTION_PP:
@@ -604,6 +607,7 @@ class ZeroErr(MotorBase):
             Set current in torque motion, this function is only effective in torque motion
 
             :param current: Current will be setting
+
             :return:
         """
         try:
@@ -636,6 +640,7 @@ class ZeroErr(MotorBase):
             Set output signal.
 
             :param signal: Output signal
+
             :return:
         """
         try:
@@ -756,7 +761,7 @@ class ZeroErr(MotorBase):
     def read_fault_status(self):
         """
             Get fault status
-            fault status is a 15 bit integer
+            fault status is a 16 bit integer
 
             :return: fault status <integer>
         """
@@ -801,6 +806,7 @@ class ZeroErr(MotorBase):
             for Brushless / DC brushed motor with quadrature encoder on motor only.
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         return int(value / self.config.get('ts_s'))
@@ -811,6 +817,7 @@ class ZeroErr(MotorBase):
             for Brushless / DC brushed motor with quadrature encoder on motor only.
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         return int(value * self.config.get('ts_s'))
@@ -822,6 +829,7 @@ class ZeroErr(MotorBase):
             for Brushless / DC brushed motor with quadrature encoder on motor only.
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         ts_s = self.config.get('ts_s')
@@ -833,6 +841,7 @@ class ZeroErr(MotorBase):
             Convert current unit from [Internal Unit] to [A].
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         value /= self.config.get('mounting_direction')
@@ -844,6 +853,7 @@ class ZeroErr(MotorBase):
             Convert current unit from [A] to [Internal Unit].
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         value *= self.config.get('mounting_direction')
@@ -856,6 +866,7 @@ class ZeroErr(MotorBase):
             Convert time from [s] to [Internal Unit].
 
             :param value: The value need to convert
+
             :return : The value after convert
         """
         return round(value / self.config.get('ts_s'))
@@ -867,6 +878,7 @@ class ZeroErr(MotorBase):
 
             :param value: The value need to convert
             :param encoder: Convert mode
+
             :return : The value after convert
         """
         if not encoder:
@@ -882,6 +894,7 @@ class ZeroErr(MotorBase):
 
             :param value: The value need to convert
             :param encoder: Convert mode
+
             :return : The value after convert
         """
         value = int(value)

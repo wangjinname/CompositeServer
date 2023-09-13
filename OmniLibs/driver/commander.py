@@ -318,11 +318,11 @@ class Commander:
                     self.__connections[ZEROERR].disconnect()
                 elif key == ZEROERRCUSTOM:
                     # Stop notifier
-                    if self.__connections["notifier"] is not None:
-                        self.__connections["notifier"].stop()
+                    if self.__connections[ZEROERRCUSTOM]["notifier"] is not None:
+                        self.__connections[ZEROERRCUSTOM]["notifier"].stop()
                     # Shutdown CAN bus
-                    if self.__connections["bus"] is not None:
-                        self.__connections["bus"].shutdown()
+                    if self.__connections[ZEROERRCUSTOM]["bus"] is not None:
+                        self.__connections[ZEROERRCUSTOM]["bus"].shutdown()
 
     @format_parameters
     def power_off(self, joint_ids):

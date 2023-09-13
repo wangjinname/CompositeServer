@@ -285,6 +285,7 @@ class CANBusCustom(threading.Thread):
                 break
             else:
                 try:
+                    # print(msg.uuid, msg.message)
                     # Send message and check return
                     self.__bus.send(msg.message, timeout=self.TIMEOUT)
                     # Wait for receiving message
@@ -295,6 +296,8 @@ class CANBusCustom(threading.Thread):
                         if self.__recv_cob_id in self.__listener.dpool:
                             if self.__listener.dpool[self.__recv_cob_id].timestamp >= msg.message.timestamp:
                                 self.__recv_pool[msg.uuid] = self.__listener.dpool[self.__recv_cob_id]
+                                # print(self.__listener.dpool[self.__recv_cob_id])
+                                self.__listener.dpool.pop(self.__recv_cob_id)
                                 break
                 except Exception as err:
                     self.__recv_pool[msg.uuid] = err

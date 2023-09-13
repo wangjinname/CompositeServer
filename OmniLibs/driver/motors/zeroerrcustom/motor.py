@@ -95,15 +95,18 @@ class ZeroErrCustom(MotorBase):
                 # Make sure switching in the power off state
                 # Before switching from another operation mode to position mode (PP, CSP)
                 # Clear related parameters
-                self.power_off()
-                # Set operation mode
-                self.bus.transmit(OD.OD_OPERATION_MODE, OperationMode.POSITION_MODE)
-                self.bus.transmit(OD.OD_MOTION_MODE, MotionMode.TARGET_POSITIOM_MODE)
-                self.bus.transmit(OD.OD_RELATIVE_POSITION, 0)
-                self.bus.transmit(OD.OD_TARGET_POSITION, 0)
+                current_mode = self.bus.transmit(OD.OD_OPERATION_MODE)
+                if current_mode == OperationMode.POSITION_MODE:
+                    self.power_off()
+                    # Set operation mode
+                    self.bus.transmit(OD.OD_OPERATION_MODE, OperationMode.POSITION_MODE)
+                    self.bus.transmit(OD.OD_MOTION_MODE, MotionMode.TARGET_POSITIOM_MODE)
+                    self.bus.transmit(OD.OD_RELATIVE_POSITION, 0)
+                    self.bus.transmit(OD.OD_TARGET_POSITION, 0)
                 self.motion_mode = MOTION_PP
             # Power on
             self.bus.transmit(OD.OD_POWER_ON, 1)
+            time.sleep(0.5)
             # Make sure power on
             timeout = time.monotonic() + self.TIMEOUT
             while True:
@@ -133,6 +136,7 @@ class ZeroErrCustom(MotorBase):
                 return
             # Power off
             self.bus.transmit(OD.OD_POWER_ON, 0)
+            time.sleep(0.5)
             # Make sure power off
             timeout = time.monotonic() + self.TIMEOUT
             while True:
@@ -667,7 +671,7 @@ class ZeroErrCustom(MotorBase):
             if self.mode == OFFLINE:
                 return self.simulator.get_event_status()
             else:
-                state = zero_err.transmit(OD.OD_TARGET_REACH_STATE)
+                state = self.bus.transmit(OD.OD_TARGET_REACH_STATE)
                 return state == TargetReachState.TARGET_REACH
         except Exception as err:
             error_message = self.message_filter("read event status failed with error: %s" % repr(err))

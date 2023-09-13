@@ -1,6 +1,6 @@
 [DETAIL]
 name                = eRob70H100I-FHM-18CT
-version             = ZeroErr
+version             = ZeroErrCustom
 
 loop_control        = CLOSE
 

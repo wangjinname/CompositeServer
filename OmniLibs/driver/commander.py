@@ -624,6 +624,11 @@ class Commander:
 
             :return:
         """
+        # check if no joint is released (this is a safety)
+        if self.check_released() is True:
+            error_message = "Robots can not move when any joint is released"
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+
         # Check validity
         if not isinstance(initial_position, dict):
             error_message = "'initial_position' needs to be of type dictionary"
@@ -651,7 +656,7 @@ class Commander:
                                                                velocity[aid], _duration[aid]))
 
     @format_parameters
-    def send_pvt_point(self, joint_ids, position, velocity, duration):
+    def send_pvt_point(self, joint_ids, position, velocity, duration, last=False):
         """
             Append the command to add a pvt point to the motor buffer.
             PVT points can be added dynamically, while path is being executed.
@@ -660,9 +665,15 @@ class Commander:
             :param position: Final position of motor in degrees [degree].
             :param duration: Time the motor takes to get to the final position in seconds [s].
             :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param last: Is last PVT point or not.
 
             :return:
         """
+        # check if no joint is released (this is a safety)
+        if self.check_released() is True:
+            error_message = "Robots can not move when any joint is released"
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+
         # Check validity
         if type(position) is not dict:
             error_message = "'position' needs to be of type dictionary"

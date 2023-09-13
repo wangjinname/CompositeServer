@@ -116,7 +116,7 @@ class Simulator(threading.Thread):
         """
         pass
 
-    def send_pvt_point(self, position, velocity, duration, count):
+    def send_pvt_point(self, position, velocity, duration, count, last=False):
         """
             Add a PVT point to the motor buffer.
             PVT points can be added dynamically, while path is being executed.
@@ -125,8 +125,17 @@ class Simulator(threading.Thread):
             :param duration: Time the motor takes to get to the final position in seconds.
             :param velocity: Final velocity at final position in degrees per second.
             :param count: Calculator number of PVT point.
+            :param last: Is last PVT point or not.
 
             :return: Flag on whether point was successfully sent.
+        """
+        pass
+
+    def update_motion(self):
+        """
+            Update to PVT motion, the PVT motion start
+
+            :return:
         """
         pass
 
@@ -833,7 +842,7 @@ class MotorBase(threading.Thread):
         pass
 
     # Virtual Function
-    def send_pvt_point(self, position, velocity, duration):
+    def send_pvt_point(self, position, velocity, duration, last=False):
         """
             Add a PVT point to the motor buffer.
             PVT points can be added dynamically, while path is being executed.
@@ -841,6 +850,7 @@ class MotorBase(threading.Thread):
             :param position: Final position of motor in degrees [degree].
             :param duration: Time the motor takes to get to the final position in seconds [s].
             :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param last: Is last PVT point or not.
 
             :return: Flag on whether point was successfully sent.
         """

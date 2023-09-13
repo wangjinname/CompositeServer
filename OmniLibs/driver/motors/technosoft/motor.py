@@ -620,7 +620,7 @@ class Technosoft(MotorBase):
         self.point_count += 1
         return True
 
-    def send_pvt_point(self, position, velocity, duration):
+    def send_pvt_point(self, position, velocity, duration, last=False):
         """
             Add a PVT point to the motor buffer.
             PVT points can be added dynamically, while path is being executed.
@@ -628,6 +628,7 @@ class Technosoft(MotorBase):
             :param position: Final position of motor in degrees [degree].
             :param duration: Time the motor takes to get to the final position in seconds [s].
             :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param last: Is last PVT point or not.
 
             :return: Flag on whether point was successfully sent.
         """
@@ -640,7 +641,7 @@ class Technosoft(MotorBase):
         unit_duration = self.sec_to_tiu(duration)
         if self.point_count > 0:
             if self.mode == OFFLINE:
-                self.simulator.send_pvt_point(unit_position, unit_velocity, unit_duration, self.point_count % 128)
+                self.simulator.send_pvt_point(unit_position, unit_velocity, unit_duration, self.point_count % 128, last)
             else:
                 if not tp.TS_SendPVTPoint(unit_position, unit_velocity, unit_duration, self.point_count % 128):
                     error_message = self.message_filter("could not send SendPVTPoint command", last_err=True)

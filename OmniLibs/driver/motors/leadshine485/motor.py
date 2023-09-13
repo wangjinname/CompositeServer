@@ -20,10 +20,14 @@ from OmniLibs import logger
 # /********************************************      Motor LeadShine      *********************************************/
 # /********************************************************************************************************************/
 class LeadShine485(MotorBase):
+    MAX_PVT_COUNT = 0x10  # 0-15 matching PR Path 0-15
+
     def __init__(self, aid, model, connection, mode=ONLINE, resources=None, config=None):
         MotorBase.__init__(self, aid, model, connection, mode, resources, config)
         # 轴ID (Modbus-ID)
         self.axis_id = self.config.get('id')
+        # PVT related variables, 0-15 matching PR Path 0-15
+        self.point_count = 0
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
@@ -376,6 +380,7 @@ class LeadShine485(MotorBase):
             :param acceleration: time the motor takes to get to the final position in seconds [s].
             :return:
         """
+        # Check validity
         velocity_limit_in_deg = self.config.get('velocity_limit')
         acceleration_limit_in_deg = self.config.get('acceleration_limit')
         if velocity is None:
@@ -392,14 +397,16 @@ class LeadShine485(MotorBase):
                 error_message = self.message_filter("acceleration out of range")
                 logger.error(error_message)
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-
+        # Set operation mode
         self.motion_mode = MOTION_PP
+        # Calc motion event variables
         control_error_time = self.config.get('control_error_time')
         motion_complete_ratio = self.config.get('motion_complete_ratio')
         current_position = self.read("read_position")
         position_range = abs(current_position - position)
         motion_time = ((position_range * 2 / abs(velocity))
                        + control_error_time) * motion_complete_ratio
+        # Unit transform
         unit_position = int(round(self.deg_to_enc(position)))
         unit_velocity = self.deg_to_enc(velocity)
         unit_velocity = abs(self.enc_to_viu(unit_velocity))
@@ -511,14 +518,15 @@ class LeadShine485(MotorBase):
                 logger.error(error_message)
                 raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
+        # Set motion event variables
         self.motion_time = motion_time
         self.motion_position = position
         self.motion_mode = MOTION_PP
 
     def run_position_trigger(self):
-        try:
-            # 触发运动
-            if self.mode != OFFLINE:
+        if self.mode != OFFLINE:
+            try:
+                # Trigger Path 0 motion
                 attempt = 0
                 while True:
                     response = self.connection.write_register(address=PR_TRIGGER_REGISTER,
@@ -532,10 +540,10 @@ class LeadShine485(MotorBase):
                         else:
                             raise Exception(response.message)
                     break
-        except Exception as err:
-            error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
-            logger.error(error_message)
-            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            except Exception as err:
+                error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
         self.motion_start_time = time.monotonic()
 
@@ -754,6 +762,338 @@ class LeadShine485(MotorBase):
             # 重新检查驱动器错误
             self.check_error_status()
 
+    def set_up_pvt_motion(self, initial_position, position, velocity, duration):
+        """
+            Setup PVT motion, and add a first PVT point to the path buffer.
+            Replacing PVT mode with eight path loops in LeadShine 485 driver.
+
+            :param initial_position: Initial position of the PVT motion [degree].
+            :param position: Final position of motor in degrees [degree].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
+
+            :return: flag on whether point was successfully sent.
+        """
+        # Unit transform
+        unit_initial_position = int(round(self.deg_to_enc(initial_position)))
+        unit_position = int(round(self.deg_to_enc(position)))
+        unit_velocity = self.deg_to_enc(velocity)
+        unit_velocity = abs(self.enc_to_viu(unit_velocity))
+        unit_duration = self.sec_to_tiu(duration)
+
+        self.point_count = 0
+        self.motion_mode = MOTION_IP
+        if self.mode == OFFLINE:
+            self.simulator.pvt_setup(unit_position, unit_velocity, unit_duration,
+                                     self.point_count, unit_initial_position)
+        else:
+            for i in range(self.MAX_PVT_COUNT):
+                try:
+                    # Set Path motion mode
+                    motion_mde = 0
+                    # Position Type
+                    motion_mde |= MOTION_MODE_TYPE_POSITION
+                    # No interrupt
+                    motion_mde |= MOTION_MODE_NO_INS
+                    # OVLP
+                    motion_mde |= MOTION_MODE_OVLP
+                    # Absolution position
+                    motion_mde |= MOTION_MODE_ABSOLUTE
+                    # Path Jump
+                    motion_mde |= ((i + 1) << 8) % self.MAX_PVT_COUNT
+                    motion_mde |= MOTION_MODE_JUMP
+                    attempt = 0
+                    while True:
+                        response = self.connection.write_register(address=PR_PATH0_MOTION_MODE + i * 8,
+                                                                  value=motion_mde,
+                                                                  unit=self.axis_id)
+                        if response.isError():
+                            if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                                time.sleep(0.01)
+                                attempt += 1
+                                logger.warning("Set position control mode, %s attempt" % attempt)
+                                continue
+                            else:
+                                raise Exception(response.message)
+                        break
+                except Exception as err:
+                    error_message = self.message_filter("failed to set position control mode with error: %s" % str(err))
+                    logger.error(error_message)
+                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+                try:
+                    # Set path target position
+                    attempt = 0
+                    while True:
+                        response = self.connection.write_registers(address=PR_PATH0_POSITION_H + i * 8,
+                                                                   values=write_dint(unit_position, reverse=True),
+                                                                   unit=self.axis_id)
+                        if response.isError():
+                            if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                                time.sleep(0.01)
+                                attempt += 1
+                                logger.warning("Set position, %s attempt" % attempt)
+                                continue
+                            else:
+                                raise Exception(response.message)
+                        break
+                except Exception as err:
+                    error_message = self.message_filter("failed to set position with error: %s" % str(err))
+                    logger.error(error_message)
+                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+                try:
+                    # Set velocity
+                    attempt = 0
+                    while True:
+                        response = self.connection.write_register(address=PR_PATH0_VELOCITY + i * 8,
+                                                                  value=unit_velocity, unit=self.axis_id)
+                        if response.isError():
+                            if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                                time.sleep(0.01)
+                                attempt += 1
+                                logger.warning("Set velocity, %s attempt" % attempt)
+                                continue
+                            else:
+                                raise Exception(response.message)
+                        break
+                except Exception as err:
+                    error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
+                    logger.error(error_message)
+                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+                try:
+                    # Set acceleration
+                    attempt = 0
+                    while True:
+                        response = self.connection.write_register(address=PR_PATH0_ACCELERATION + i * 8,
+                                                                  value=unit_velocity * 1.5, unit=self.axis_id)
+                        if response.isError():
+                            if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                                time.sleep(0.01)
+                                attempt += 1
+                                logger.warning("Set acceleration, %s attempt" % attempt)
+                                continue
+                            else:
+                                raise Exception(response.message)
+                        break
+                except Exception as err:
+                    error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
+                    logger.error(error_message)
+                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+                try:
+                    # Set deceleration
+                    attempt = 0
+                    while True:
+                        response = self.connection.write_register(address=PR_PATH0_DECELERATION + i * 8,
+                                                                  value=unit_velocity * 1.5, unit=self.axis_id)
+                        if response.isError():
+                            if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                                time.sleep(0.01)
+                                attempt += 1
+                                logger.warning("Set deceleration, %s attempt" % attempt)
+                                continue
+                            else:
+                                raise Exception(response.message)
+                        break
+                except Exception as err:
+                    error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
+                    logger.error(error_message)
+                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+                try:
+                    # Set delay time, no delay
+                    attempt = 0
+                    while True:
+                        response = self.connection.write_register(address=PR_PATH0_DELAY + i * 8,
+                                                                  value=0, unit=self.axis_id)
+                        if response.isError():
+                            if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                                time.sleep(0.01)
+                                attempt += 1
+                                logger.warning("Set delay, %s attempt" % attempt)
+                                continue
+                            else:
+                                raise Exception(response.message)
+                        break
+                except Exception as err:
+                    error_message = self.message_filter("failed to set delay with error: %s" % str(err))
+                    logger.error(error_message)
+                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        # Set initial position and path loop success
+        self.point_count = (self.point_count + 1) % self.MAX_PVT_COUNT
+        return True
+
+    def send_pvt_point(self, position, velocity, duration, last=False):
+        """
+            Add a PVT point to the motor buffer.
+            PVT points can be added dynamically, while path is being executed.
+            Replacing PVT points with path loop in LeadShine 485 driver.
+
+            :param position: Final position of motor in degrees [degree].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param last: Is last PVT point or not.
+
+            :return: Flag on whether point was successfully sent.
+        """
+        # Unit transform
+        unit_position = int(round(self.deg_to_enc(position)))
+        unit_velocity = self.deg_to_enc(velocity)
+        unit_velocity = abs(self.enc_to_viu(unit_velocity))
+        unit_duration = self.sec_to_tiu(duration)
+
+        if self.mode == OFFLINE:
+            self.simulator.send_pvt_point(unit_position, unit_velocity, unit_duration, self.point_count, last)
+        else:
+            if last:
+                try:
+                    # Set Path motion mode
+                    motion_mde = 0
+                    # Position Type
+                    motion_mde |= MOTION_MODE_TYPE_POSITION
+                    # No interrupt
+                    motion_mde |= MOTION_MODE_NO_INS
+                    # OVLP
+                    motion_mde |= MOTION_MODE_OVLP
+                    # Absolution position
+                    motion_mde |= MOTION_MODE_ABSOLUTE
+                    # Path Jump
+                    motion_mde |= MOTION_MODE_NO_JUMP
+                    attempt = 0
+                    while True:
+                        response = self.connection.write_register(address=PR_PATH0_MOTION_MODE + self.point_count * 8,
+                                                                  value=motion_mde,
+                                                                  unit=self.axis_id)
+                        if response.isError():
+                            if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                                time.sleep(0.01)
+                                attempt += 1
+                                logger.warning("Set position control mode, %s attempt" % attempt)
+                                continue
+                            else:
+                                raise Exception(response.message)
+                        break
+                except Exception as err:
+                    error_message = self.message_filter("failed to set position control mode with error: %s" % str(err))
+                    logger.error(error_message)
+                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+            try:
+                # Set path target position
+                attempt = 0
+                while True:
+                    response = self.connection.write_registers(address=PR_PATH0_POSITION_H + self.point_count * 8,
+                                                               values=write_dint(unit_position, reverse=True),
+                                                               unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set position, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set position with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+            try:
+                # Set velocity
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=PR_PATH0_VELOCITY + self.point_count * 8,
+                                                              value=unit_velocity, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set velocity, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+            try:
+                # Set acceleration
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=PR_PATH0_ACCELERATION + self.point_count * 8,
+                                                              value=unit_velocity * 1.5, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set acceleration, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+            try:
+                # Set deceleration
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=PR_PATH0_DECELERATION + self.point_count * 8,
+                                                              value=unit_velocity * 1.5, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set deceleration, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+        # Set next path variables
+        self.point_count = (self.point_count + 1) % self.MAX_PVT_COUNT
+
+    def update_motion(self):
+        """
+            Update to PVT motion, the PVT motion start.
+            Trigger Path 0 (The first PVT point) motion start in LeadShine 485 driver.
+
+            :return:
+        """
+        if self.mode == OFFLINE:
+            self.simulator.update_motion()
+        else:
+            try:
+                # Trigger Path 0 motion
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=PR_TRIGGER_REGISTER,
+                                                              value=TRIGGER_PATH0, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set motion trigger, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
     # ///////////////////////////////////////////////////////////
     # Setting function declarations
     # ///////////////////////////////////////////////////////////
@@ -891,7 +1231,6 @@ class LeadShine485(MotorBase):
     def read_buffer_status(self):
         """
             Get buffer status
-            buffer status is a 15 bit integer
             it includes much information including the buffer_low condition and the integrity count.
 
             :return: Buffer status <integer>
@@ -899,10 +1238,23 @@ class LeadShine485(MotorBase):
         if self._mode == OFFLINE:
             return self.simulator.get_buffer_status()
         else:
-            # 无PVT控制接口
-            error_message = self.message_filter("can not work in PVT motion mode")
-            logger.error(error_message)
-            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+            try:
+                # Read current path number
+                response = self.connection.read_holding_registers(address=PR_TRIGGER_REGISTER,
+                                                                  count=1, unit=self.axis_id)
+                if response.isError():
+                    raise Exception(response.message)
+                # Calc offset
+                if response.registers[0] & 0x100 > 0:
+                    number = response.registers[0] & 0x0F
+                    buffer_status = ((self.point_count - number) - 1 + self.MAX_PVT_COUNT) % self.MAX_PVT_COUNT
+                    return buffer_status
+                else:
+                    raise Exception("ran out of point")
+            except Exception as err:
+                error_message = self.message_filter("failed to read buffer status with error: %s" % repr(err))
+                logger.error(error_message)
+                raise CommError(XIMAGING_ERROR_DRIVER_COMM, error_message)
 
     def read_event_status(self):
         """
@@ -1049,8 +1401,7 @@ class LeadShine485(MotorBase):
             :param value: The value need to convert
             :return : The value after convert
         """
-        # return round(value / self.config.get('ts_s'))
-        return int(value * 1000)
+        return round(value / self.config.get('ts_s'))
 
     # Position unit conversion
     def deg_to_enc(self, value, encoder=False):

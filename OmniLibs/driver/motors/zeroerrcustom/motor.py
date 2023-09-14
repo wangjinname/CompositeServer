@@ -47,7 +47,7 @@ class ZeroErrCustom(MotorBase):
             # Check error code
             error_code = self.bus.transmit(OD.OD_ERROR_CODE)
             if error_code != ErrorCode.READY:
-                error_message = self.message_filter("initialized failed with error code: %s" % hex(error_code))
+                error_message = self.message_filter("initialized failed with error code: %s" % error_code)
                 logger.warning(error_message)
                 # Power off motor
                 self.power_off()

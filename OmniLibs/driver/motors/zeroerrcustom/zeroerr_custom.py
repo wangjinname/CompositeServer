@@ -13,32 +13,32 @@ from OmniLibs.utils.tools import write_multi_int, read_multi_int
 # /********************************************************************************************************************/
 # Error code
 class ErrorCode(object):
-    READY = 0x0000  # 准备完成, 系统工作正常无报错
-    OVER_CURRENT = 0x2214  # 电机电流过流, 检出电机电流超过最大电机电流（关断）设置
-    OVER_THREE_PHASE_CURRENT = 0x2250  # 电机三相电流和超限, 检出三相电流和误差超过阀值
-    OVER_U_PHASE_CURRENT = 0x2341  # U相过流
-    OVER_V_PHASE_CURRENT = 0x2342  # V相过流
-    OVER_W_PHASE_CURRENT = 0x2343  # W相过流
-    OVER_DC_BUS_VOLTAGE = 0x3210  # 母线电压过压, 母线电压高于最高允许电压设置
-    BELOW_DC_BUS_VOLTAGE = 0x3220  # 母线电压欠压, 母线电压低于最低允许电压设置
-    OVER_POWER_TEMPERATURE = 0x4110  # 功率部分温度过高, 功率器件温度传感器超过最高允许温度
-    MOTOR_BLOCKED = 0x7121  # 电机堵转, 电机运行状态触发电机堵转设置：电机电流大于堵转电流, 且电机速度小于堵转速度, 且持续时间大于堵转时间
-    LOAD_ENCODER_LOW_POWER_WARNING = 0x730D  # 电池警告错误, 负载编码器多圈保持用电池电压低于警告电压3.15V
-    LOAD_ENCODER_LOW_POWER_ERROR = 0x730F  # 电池电压低, 负载编码器多圈保持用电池电压低于工作电压3.05V
-    MOTOR_SIDE_CONTROL_ERROR = 0x7311  # 采样的电机端位置误差超限, 连续两次读取电机端编码器中，两次读取差值过大
-    LOAD_SIDE_CONTROL_ERROR = 0x7315  # 采样的负载端位置误差超限, 连续两次读取负载端编码器中，两次读取差值过大
-    LOAD_ENCODER_POWER_DOWN = 0x7314  # 检测到掉电状态信息, 负载编码器多圈保持用电池电压高于工作电压3.05V以上情况下负载编码器经历过电池更换
-    MOTOR_ENCODER_TYPE_ERROR = 0x7350  # 电机端编码器类型不支持
+    READY = 0  # 准备完成, 系统工作正常无报错
+    OVER_CURRENT = 1016  # 电机电流过流, 检出电机电流超过最大电机电流（关断）设置
+    OVER_THREE_PHASE_CURRENT = 6000  # 电机三相电流和超限, 检出三相电流和误差超过阀值
+    OVER_U_PHASE_CURRENT = 1013  # U相过流
+    OVER_V_PHASE_CURRENT = 1014  # V相过流
+    OVER_W_PHASE_CURRENT = 1015  # W相过流
+    OVER_DC_BUS_VOLTAGE = 1008  # 母线电压过压, 母线电压高于最高允许电压设置
+    BELOW_DC_BUS_VOLTAGE = 1009  # 母线电压欠压, 母线电压低于最低允许电压设置
+    OVER_POWER_TEMPERATURE = 1018  # 功率部分温度过高, 功率器件温度传感器超过最高允许温度
+    MOTOR_BLOCKED = 1007  # 电机堵转, 电机运行状态触发电机堵转设置：电机电流大于堵转电流, 且电机速度小于堵转速度, 且持续时间大于堵转时间
+    LOAD_ENCODER_LOW_POWER_WARNING = 3109  # 电池警告错误, 负载编码器多圈保持用电池电压低于警告电压3.15V
+    LOAD_ENCODER_LOW_POWER_ERROR = 3110  # 电池电压低, 负载编码器多圈保持用电池电压低于工作电压3.05V
+    MOTOR_SIDE_CONTROL_ERROR = 3121  # 采样的电机端位置误差超限, 连续两次读取电机端编码器中，两次读取差值过大
+    LOAD_SIDE_CONTROL_ERROR = 3120  # 采样的负载端位置误差超限, 连续两次读取负载端编码器中，两次读取差值过大
+    LOAD_ENCODER_POWER_DOWN = 3111  # 检测到掉电状态信息, 负载编码器多圈保持用电池电压高于工作电压3.05V以上情况下负载编码器经历过电池更换
+    MOTOR_ENCODER_TYPE_ERROR = 3122  # 电机端编码器类型不支持
     # 多圈位置错误, 负载编码器多圈保持用电池电压高于工作电压3.05V以上情况下负载编码器经历过电池更换
-    MULTITURN_ENCODER_POSITION_ERROR = 0x7374
-    VELOCITY_CONTROL_ERROR = 0x8400  # 速度误差超出限制值, 速度误差大于允许最大误差
-    POSITION_CONTROL_ERROR = 0x8500  # 位置误差超出限制值, 位置误差大于允许最大误差
-    OVER_MOTOR_VELOCITY = 0x8401  # 电机速度过高, 电机转速超过最大允许速度25%
-    ECAT_OP_STATE_ERROR = 0xA000  # ECAT主站掉线或退出OP至非OP状态, 主站掉线或主站将伺服状态从OP切换至非OP状态
-    ECAT_INITIALIZED_ERROR = 0xF004  # ECAT初始化错误, ECAT程序初始化自检未通过
-    STO_ACTIVE = 0xF005  # STO功能被激活, STO接口输入信号switch on
+    MULTITURN_ENCODER_POSITION_ERROR = 3138
+    VELOCITY_CONTROL_ERROR = 1021  # 速度误差超出限制值, 速度误差大于允许最大误差
+    POSITION_CONTROL_ERROR = 1020  # 位置误差超出限制值, 位置误差大于允许最大误差
+    OVER_MOTOR_VELOCITY = 1019  # 电机速度过高, 电机转速超过最大允许速度25%
+    ECAT_OP_STATE_ERROR = 4004  # ECAT主站掉线或退出OP至非OP状态, 主站掉线或主站将伺服状态从OP切换至非OP状态
+    ECAT_INITIALIZED_ERROR = 4001  # ECAT初始化错误, ECAT程序初始化自检未通过
+    STO_ACTIVE = 1022  # STO功能被激活, STO接口输入信号switch on
     # 多圈计数错误, 1.在断电重启过程中,eRob关节模组未完全断电(Power指示灯未完全熄灭),立即重新上电, 2.多圈模组重置负载端编码器
-    MULTITURN_ENCODER_COUNT_ERROR = 0xF006
+    MULTITURN_ENCODER_COUNT_ERROR = 3154
 
 
 # 运行状态

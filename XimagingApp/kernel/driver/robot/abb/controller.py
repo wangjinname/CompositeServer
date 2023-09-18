@@ -44,14 +44,18 @@ class ABBRobot:
     def __init__(self):
         # Client handle
         self.rapid_client = RAPIDClient()
-        # Flag
+        # Initialization Flag
         self.is_initialized = False
-        self.is_connected = False
+        # Connected Flag
+        self.connected = False
+        # Emergency stop flag
         self.is_estop = False
         # Callback handle
         self.callback = None
         # Last Error
         self.last_error = RobotError()
+        # Handle for TCP rotate
+        self.rotate = self
 
     def __del__(self):
         self.uninitialize()
@@ -90,16 +94,18 @@ class ABBRobot:
         logger.info("ABB Robot uninitialize")
         return True
 
-    def connect(self, ip='127.0.0.1'):
+    def connect(self, ip='127.0.0.1', port=None):
         """
             Connect to ABB Server.
 
             :param ip: ABB Server IP
+            :param port: ABB Server Port
 
             :return:
         """
         logger.info("Connect ABB Server with ip:{0}".format(ip))
         self.rapid_client.initialize(ip)
+        self.connected = True
         return RobotErrorType.RobotError_SUCC
 
     def disconnect(self):
@@ -109,6 +115,7 @@ class ABBRobot:
             :return:
         """
         self.rapid_client.shutdown()
+        self.connected = False
         return RobotErrorType.RobotError_SUCC
 
     def robot_startup(self, collision=None, tool_parameters=None):
@@ -167,6 +174,9 @@ class ABBRobot:
             :return:
         """
         self.disconnect()
+        return RobotErrorType.RobotError_SUCC
+
+    def enable_robot_event(self):
         return RobotErrorType.RobotError_SUCC
 
     def reset_event(self):
@@ -251,7 +261,8 @@ class ABBRobot:
             :return:
         """
         try:
-            return self.rapid_client.GetMotionState()
+            # return self.rapid_client.GetMotionState()
+            return RobotStatus.Stopped
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
 
@@ -310,8 +321,7 @@ class ABBRobot:
             quatornion = pose[3:]
             matrix = OrientationMethod.quaternion_matrix([quatornion[3], quatornion[0], quatornion[1], quatornion[2]])
             orien = OrientationMethod.euler_from_matrix(matrix)
-            target_pose = {'joint': joint_radian, 'pos': position, 'ori': orien}
-            return RobotErrorType.RobotError_SUCC
+            return {'joint': joint_radian, 'pos': position, 'ori': orien}
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
 
@@ -349,7 +359,7 @@ class ABBRobot:
             target_joints = self.rapid_client.InverseKinematics(pos[0], pos[1], pos[2],
                                                                 quatornion[3], quatornion[0],
                                                                 quatornion[1], quatornion[2])
-            target_pose = {'joint': target_joints, 'pos': pos, 'ori': ori}
+            return {'joint': target_joints, 'pos': pos, 'ori': ori}
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
 
@@ -363,10 +373,49 @@ class ABBRobot:
         pass
 
     def isMove(self):
-        pass
+        return False
 
     def getMaxValue(self, direction, work_radius, vel):
-        pass
+        """
+            计算 机械臂XYZ平移最大值时 关节角度
+
+            :param direction: 方向
+            :return 最大值时关节角度
+        """
+        # 获取当前位置
+        current_wp = self.get_current_waypoint()
+        x = current_wp['pos'][0]
+        y = current_wp['pos'][1]
+        z = current_wp['pos'][2]
+
+        rate_offset = 1.0
+        if vel > 30:
+            rate_offset = 0.3
+        elif 10 <= vel <= 30:
+            rate_offset = vel / 100
+        elif 1 < vel < 10:
+            rate_offset = 0.05
+        else:
+            rate_offset = 0.02
+        # 分类
+        if direction == "x+":
+            x = x + rate_offset
+        elif direction == "x-":
+            x = x - rate_offset
+        elif direction == "y+":
+            y = y + rate_offset
+        elif direction == "y-":
+            y = y - rate_offset
+        elif direction == "z+":
+            z = z + rate_offset
+        elif direction == "z-":
+            z = z - rate_offset
+        ik_result = self.inverse_kin(current_wp['joint'], (x, y, z), current_wp['ori'])
+        if ik_result is not None:
+            return {'joint': current_wp["joint"], 'pos': (x, y, z), 'ori': current_wp['ori']}
+        else:
+            return {'joint': current_wp["joint"], 'pos': (current_wp['pos'][0], current_wp['pos'][1],
+                                                          current_wp['pos'][2]), 'ori': current_wp['ori']}
 
     def setRotate(self, direction, angle):
         pass

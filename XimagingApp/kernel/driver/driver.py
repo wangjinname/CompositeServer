@@ -8,6 +8,7 @@ import threading
 from .robot.aubo.controller import *
 from .robot.jaka.controller import *
 from .robot.epson.controller import *
+from .robot.abb.controller import *
 from .vehicle.plc.controller import *
 from .vehicle.SEER.netprotocol import *
 
@@ -96,6 +97,10 @@ class RobotDriver(object):
             return self.jaka
         elif "Epson" in self.robot_model:
             return self.epson
+        # Add by sjhuang 20230918
+        elif "ABB" in self.robot_model:
+            return self.abb
+        # Add by sjhuang 20230918 end
 
     @property
     def grip(self):
@@ -195,6 +200,14 @@ class RobotDriver(object):
                 error_message = "Robot RSHD init failed"
                 logger.error(error_message)
                 raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
+        # Add by sjhuang 20230918
+        elif "ABB" in self.robot_model:
+            self.abb = ABBRobot()
+            if self.abb.initialize():
+                error_message = "Robot RSHD init failed"
+                logger.error(error_message)
+                raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
+        # Add by sjhuang 20230918 end
 
         # 摄像头配置
         self.camera_enable = int(self.config_loader.get_config("CAMERA", "enable"))
@@ -474,7 +487,14 @@ class RobotDriver(object):
                 tool_dynamics["payload"] = self.robot_payload
                 tool_dynamics["position"] = self.robot_COM
                 self.robot.robot_startup(self.robot_collision, tool_dynamics)
-
+            # Add by sjhuang 20230918
+            elif "Epson" in self.robot_model:
+                # 上电
+                tool_dynamics = RobotDefaultParameters.tool_dynamics
+                tool_dynamics["payload"] = self.robot_payload
+                tool_dynamics["position"] = self.robot_COM
+                self.robot.robot_startup(self.robot_collision, tool_dynamics)
+            # Add by sjhuang 20230918 end
             self.is_robot_startup = True
             logger.info("Robot Startup")
 
@@ -2318,9 +2338,9 @@ class RobotDriver(object):
 
     def checkEuler(self, euler):
         if euler > 180:
-            return (euler - 360)
+            return euler - 360
         elif euler < -180:
-            return (euler + 360)
+            return euler + 360
         else:
             return euler
 
@@ -2402,7 +2422,7 @@ class RobotDriver(object):
                 elif motion_mode == MotionType.LMove:
                     now_wp = self.robot.get_current_waypoint()
                     waypoint_kin = self.robot.inverse_kin(tuple(now_wp['joint']),
-                                                      tuple(waypoint['pos']), tuple(waypoint['ori']))
+                                                          tuple(waypoint['pos']), tuple(waypoint['ori']))
                     lvel = self.lvel * motion_vel_percent
                     lacc = self.lacc * motion_acc_percent
                     self.motionStartMoveL(waypoint_kin['joint'], waypoint['pos'], waypoint['ori'], lvel, lacc)
@@ -2611,7 +2631,7 @@ class RobotDriver(object):
                             break
                 elif motion_mode == MotionType.LMove:
                     kin = self.robot.inverse_kin(tuple(waypoint['joint']),
-                                                      tuple(waypoint['pos']), tuple(waypoint['ori']))
+                                                 tuple(waypoint['pos']), tuple(waypoint['ori']))
                     robot_joints = kin['joint']
                     lvel = self.lvel * motion_vel_percent
                     lacc = self.lacc * motion_acc_percent

@@ -3,6 +3,7 @@ class RobotErrorType:
     RobotError_SUCC = 0  # 无错误
     RobotError_Error = -1  # 错误
 
+
 class RobotEvent:
     def __init__(self, event_type=999999, event_code=0, event_msg=''):
         self.event_type = event_type

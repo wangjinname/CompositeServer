@@ -1,0 +1,372 @@
+# Thirdparty
+import math
+import numpy as np
+from threading import Thread
+from multiprocessing import Queue
+
+# Location
+from .RAPIDClient import *
+from ..robotDefine import *
+
+# from ....utils.defines import *
+
+# Utils
+from Utils.unit import OrientationMethod
+from Utils.logger import LoggerManager
+
+logger = LoggerManager().getLogger('abb')
+
+
+# /********************************************************************************************************************/
+# /************************************************      ABBRobot      ************************************************/
+# /********************************************************************************************************************/
+# Event Defined
+class ABBEventType:
+    ABBEvent_SUCC = 0  # 无错误
+    ABBEvent_INVALID_HANDLER = -1  # 无效的句柄
+    ABBEvent_INVALID_PARAMETER = -2  # 无效的参数
+    ABBEvent_COMMUNICATION_ERR = -3  # 通信错误
+    ABBEvent_KINE_INVERSE_ERR = -4  # 逆解失败
+    ABBEvent_EMERGENCY_PRESSED = -5  # 急停键没有松开
+
+    ABBEvent_UNKNOWN = 9999  # 未知错误
+
+    # 非错误事件
+    NoError = ()
+    UserPostEvent = ()
+    ClearErrorEvent = ()
+
+    def __init__(self):
+        pass
+
+
+class ABBRobot:
+    def __init__(self):
+        # Client handle
+        self.rapid_client = RAPIDClient()
+        # Flag
+        self.is_initialized = False
+        self.is_connected = False
+        self.is_estop = False
+        # Callback handle
+        self.callback = None
+        # Last Error
+        self.last_error = RobotError()
+
+    def __del__(self):
+        self.uninitialize()
+
+    @staticmethod
+    def raise_error(error_type, error_code, error_msg):
+        """
+            Raise a robot error.
+
+            :param error_type: Error type
+            :param error_code: Error Code
+            :param error_msg: Error message
+
+            :return:
+        """
+        raise RobotError(error_type, error_code, error_msg)
+
+    def initialize(self):
+        """
+            Initialize ABB Robot.
+
+            :return:
+        """
+        self.is_initialized = True
+        logger.info("ABB Robot initialize")
+        return True
+
+    def uninitialize(self):
+        """
+            Uninitialize ABB Robot.
+
+            :return:
+        """
+        self.disconnect()
+        self.is_initialized = False
+        logger.info("ABB Robot uninitialize")
+        return True
+
+    def connect(self, ip='127.0.0.1'):
+        """
+            Connect to ABB Server.
+
+            :param ip: ABB Server IP
+
+            :return:
+        """
+        logger.info("Connect ABB Server with ip:{0}".format(ip))
+        self.rapid_client.initialize(ip)
+        return RobotErrorType.RobotError_SUCC
+
+    def disconnect(self):
+        """
+            Disconnect from ABB Server.
+
+            :return:
+        """
+        self.rapid_client.shutdown()
+        return RobotErrorType.RobotError_SUCC
+
+    def robot_startup(self, collision=None, tool_parameters=None):
+        """
+            Startup ABB robot, set collision level and tool parameters.
+
+            :param collision: Collision level
+            :param tool_parameters: Kinematics and dynamics parameters
+
+            :return:
+        """
+        self.rapid_client.startup()
+        return RobotErrorType.RobotError_SUCC
+
+    def robot_register_callback(self, callback):
+        """
+            Register callback function to robot.
+
+            :param callback: Callback function
+
+            :return:
+        """
+        self.callback = callback
+
+    def robot_event_callback(self, sts, msg):
+        """
+            Callback trigger.
+
+            :param sts: Event code
+            :param msg: Event message
+
+            :return:
+        """
+        # Outside Callback
+        if callable(self.callback):
+            callback_event = {
+                'type': "error",
+                'code': sts,
+                'content': msg
+            }
+            self.callback(callback_event)
+
+    def check_event(self):
+        """
+            Check Robot event state.
+
+            :return:
+        """
+        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+            raise self.last_error
+
+    def robot_shutdown(self):
+        """
+            Shutdown Robot.
+
+            :return:
+        """
+        self.disconnect()
+        return RobotErrorType.RobotError_SUCC
+
+    def reset_event(self):
+        """
+            Reset Robot event.
+
+            :return:
+        """
+        self.last_error = RobotError()
+
+    def set_tool_io_type(self, io_addr=RobotToolIoAddr.TOOL_DIGITAL_IO_0, io_type=RobotToolDigitalIoDir.IO_OUT):
+        pass
+
+    def set_board_io_status(self, io_type, io_name, io_value):
+        pass
+
+    def set_io_status(self, io_type, io_name, io_value):
+        pass
+
+    def get_board_io_status(self, io_type, io_name):
+        pass
+
+    def set_joint_maxacc(self, joint_maxacc=None):
+        """
+            Set joint max acceleration.
+
+            :param joint_maxacc: Joint max acceleration
+
+            :return:
+        """
+        pass
+
+    def set_joint_maxvelc(self, joint_maxvelc=None):
+        """
+            Set joint max velocity.
+
+            :param joint_maxvelc: Joint max velocity
+
+            :return:
+        """
+        pass
+
+    def set_end_max_line_velc(self, end_maxvelc=0.50):
+        """
+            Set velocity of TCP.
+
+            :param end_maxvelc: Velocity of TCP
+
+            :return:
+        """
+        try:
+            self.rapid_client.SetSpeed(end_maxvelc, end_maxvelc)
+        except Exception as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
+
+    def set_end_max_line_acc(self, end_maxacc=None):
+        """
+            Set acceleration of TCP.
+
+            :param end_maxacc: Velocity of TCP
+
+            :return:
+        """
+        pass
+
+    def set_velocity(self, velc):
+        """
+            Set global velocity.
+
+            :param velc: Velocity of TCP
+
+            :return:
+        """
+        self.set_end_max_line_velc(velc)
+        self.set_joint_maxvelc([velc, velc, velc, velc, velc, velc])
+        return RobotErrorType.RobotError_SUCC
+
+    def get_robot_state(self):
+        """
+            Get Robot state for movement.
+
+            :return:
+        """
+        try:
+            return self.rapid_client.GetMotionState()
+        except Exception as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
+
+    def move_joint(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000),
+                   pos=(0, 0, 0), ori=(0, 0, 0), issync=True):
+        """
+            Moves the robot by joint movement.
+
+            :param joint_radian: Angle of robot measured in Radian
+            :param pos: Target position
+            :param ori: Target orientation
+            :param issync: Is blocked or not
+
+            :return:
+        """
+        try:
+            self.rapid_client.MoveJ(joint_radian[0], joint_radian[0], joint_radian[0],
+                                    joint_radian[0], joint_radian[0], joint_radian[0])
+            return RobotErrorType.RobotError_SUCC
+        except Exception as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
+
+    def move_line(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000),
+                  pos=(0, 0, 0), ori=(0, 0, 0), issync=True):
+        """
+            Moves the robot linearly.
+
+            :param joint_radian: Angle of robot measured in Radian
+            :param pos: Target position
+            :param ori: Target orientation
+            :param issync: Is blocked or not
+
+            :return:
+        """
+        try:
+            quatornion = OrientationMethod.quaternion_from_matrix(
+                OrientationMethod.euler_matrix(ori[0], ori[1], ori[2]))
+            self.rapid_client.MoveL(pos[0], pos[1], pos[2],
+                                    quatornion[3], quatornion[0], quatornion[1], quatornion[2])
+            return RobotErrorType.RobotError_SUCC
+        except Exception as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
+
+    def forward_kin(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000)):
+        """
+            Forward kinematics.
+
+            :param joint_radian: Angle of robot measured in Radian
+
+            :return:
+        """
+        try:
+            pose = self.rapid_client.ForwardKinematics(joint_radian[0], joint_radian[0], joint_radian[0],
+                                                       joint_radian[0], joint_radian[0], joint_radian[0])
+            position = pose[:3]
+            quatornion = pose[3:]
+            matrix = OrientationMethod.quaternion_matrix([quatornion[3], quatornion[0], quatornion[1], quatornion[2]])
+            orien = OrientationMethod.euler_from_matrix(matrix)
+            target_pose = {'joint': joint_radian, 'pos': position, 'ori': orien}
+            return RobotErrorType.RobotError_SUCC
+        except Exception as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
+
+    def get_current_waypoint(self):
+        """
+            Get Current waypoint.
+
+            :return:
+        """
+        try:
+            pose = self.rapid_client.GetCurrentPose()
+            position = pose[:3]
+            quatornion = pose[3:]
+            matrix = OrientationMethod.quaternion_matrix([quatornion[3], quatornion[0], quatornion[1], quatornion[2]])
+            orien = OrientationMethod.euler_from_matrix(matrix)
+            target_pose = {'joint': joint_radian, 'pos': position, 'ori': orien}
+            return RobotErrorType.RobotError_SUCC
+        except Exception as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
+
+    def inverse_kin(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000),
+                    pos=(0.0, 0.0, 0.0), ori=(0.0, 0.0, 0.0)):
+        """
+            Inverse kinematics.
+
+            :param joint_radian: Angle of robot measured in Radian
+            :param pos: Position of Robot Pose
+            :param ori: Orientation of Robot Pose
+
+            :return:
+        """
+        try:
+            quatornion = OrientationMethod.quaternion_from_matrix(
+                OrientationMethod.euler_matrix(ori[0], ori[1], ori[2]))
+            target_joints = self.rapid_client.InverseKinematics(pos[0], pos[1], pos[2],
+                                                                quatornion[3], quatornion[0],
+                                                                quatornion[1], quatornion[2])
+            target_pose = {'joint': target_joints, 'pos': pos, 'ori': ori}
+        except Exception as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
+
+    def teachMotionStart(self, moveType, joints, pos=[0, 0, 0], ori=[0, 0, 0]):
+        pass
+
+    def stopMotion(self):
+        pass
+
+    def stop(self):
+        pass
+
+    def isMove(self):
+        pass
+
+    def getMaxValue(self, direction, work_radius, vel):
+        pass
+
+    def setRotate(self, direction, angle):
+        pass

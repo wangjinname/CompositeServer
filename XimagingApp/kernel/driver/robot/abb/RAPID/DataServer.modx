@@ -1,0 +1,579 @@
+MODULE DataServer
+! ///////////////////////////////////////////////////////////////////////////////////////////////
+! RAPID Data Service for X-Imaging Robot CompositeServer
+!
+! Author: Nate Huang
+! Create Date: 9/15/2023
+! Language: ABB RAPID
+! Feature: Access ABB robots data remotely
+! -----------------------------------------------------------------------------------------------
+! Update:
+! Author: Nate Huang
+! Date: 9/15/2023
+! Feature:
+!     Create File and load base function code
+! -----------------------------------------------------------------------------------------------
+! ///////////////////////////////////////////////////////////////////////////////////////////////
+!
+! ##################################################    Function below    ############################################################
+!
+! ///////////////////////////////////////////////////////////////////////////////////////////////
+! GLOBAL VARIABLES
+! ///////////////////////////////////////////////////////////////////////////////////////////////
+
+! -------------------------------------------
+! Communication Character
+! -------------------------------------------
+PERS string strTerminator := "#!HxSEP!#";   ! Using to find the end of task message
+PERS string strOrigin := "@";               ! Using to find the start of task message
+PERS string strInstruction := "?";          ! Using to find the instruction index of task message
+PERS string strInstructionBack := "!";      ! Instruction split character for send back messgae
+PERS string strParameterSplit := ",";       ! Using to split instruction parameters
+
+! -------------------------------------------
+! Robot configuration
+! -------------------------------------------
+! Current tool center point (TCP) data
+PERS tooldata tldCurrentTool := [TRUE,[[0,0,0],[1,0,0,0]],[0.001,[0,0,0.001],[1,0,0,0],0,0,0]];
+! Current Work Object (Coordinate system base)
+PERS wobjdata wobjdCurrentWobj := [FALSE,TRUE,"",[[0,0,0],[1,0,0,0]],[[0,0,0],[1,0,0,0]]];
+! Current motion speed
+PERS speeddata spdCurrentSpeed;
+! Current zone data for TCP path corner
+PERS zonedata zndCurrentZone;
+
+! -------------------------------------------
+! External axis position variables
+! -------------------------------------------
+PERS extjoint extjExternalAxis;
+
+! -------------------------------------------
+! Buffered move variables
+! -------------------------------------------
+PERS num nBufferCnt;
+
+! -------------------------------------------
+! Motion completed flag
+! -------------------------------------------
+! Motion completed flag, set to true after finishing a Move instruction.
+PERS bool bMoveCompleted := FALSE;
+
+! -------------------------------------------
+! PC communication, Using Socket
+! -------------------------------------------
+! Default Socket params
+! Server IP
+VAR string strServerIP:= "192.168.125.1";
+VAR num nServerPort:= 5001;
+! Socket handle
+VAR socketdev socketClient;
+VAR socketdev socketServer;
+! PC Command variables
+VAR string strInstructionName;  ! Name of instruction
+CONST num MAX_PARAMS := 10;     ! Max number of parameters
+VAR num nParams{MAX_PARAMS};    ! Vector of instruction parameters
+VAR num nParamSize;             ! Number of instruction parameters
+
+! -------------------------------------------
+! Motion of the robot
+! -------------------------------------------
+! Cartesian target and Joints target cache
+VAR robtarget robtCartesianTarget;  ! Cartesian target cache
+VAR jointtarget jotJointsTarget;    ! Joints target cache
+! Cartesian pose and Joints pose cache
+VAR robtarget robtCartesianPose;    ! Cartesian pose cache
+VAR jointtarget jotJointsPose;      ! Joints pose cache
+
+! -------------------------------------------
+! Correct Instruction Execution and possible return values
+! -------------------------------------------
+VAR num nState;
+CONST num SERVER_OK := 0;
+CONST num SERVER_ILLPARAMS := 1;
+CONST num SERVER_UNKNOWN := 2;
+CONST num SERVER_ERR_ROBLIMIT := 4;
+CONST num SERVER_OUTSIDE_REACH := 8;
+CONST num SERVER_WOBJ_MOVING := 16;
+
+
+! ///////////////////////////////////////////////////////////////////////////////////////////////
+! LOCAL METHODS
+! ///////////////////////////////////////////////////////////////////////////////////////////////
+
+! ///////////////////////////////////////////////////////////////////////////////////////////////
+! Parameter initialization, loads default values for Tool, WorkObject, Zone and Speed, get current external axis.
+! 
+! :return: -
+! ///////////////////////////////////////////////////////////////////////////////////////////////
+PROC Initialize()
+    ! -------------------------------------------
+    ! Local variables defined
+    ! -------------------------------------------
+    VAR jointtarget jotJointsTarget;
+
+    ! -------------------------------------------
+    ! Load global variables
+    ! -------------------------------------------
+    ! [robhold:TRUE, tframe:[position:[0,0,0], orientation:[1,0,0,0]], tload:[mass:0.001, CoM: [0,0,0.001], inertia: [1,0,0,0],0,0,0]]
+    tldCurrentTool := [TRUE,[[0,0,0],[1,0,0,0]],[0.001,[0,0,0.001],[1,0,0,0],0,0,0]];
+    ! [robhold:FALSE, ufprog:TRUE, ufmec:"", uframe:[[0,0,0],[1,0,0,0]], oframe:[[0,0,0],[1,0,0,0]]]
+    wobjdCurrentWobj := [FALSE,TRUE,"",[[0,0,0],[1,0,0,0]],[[0,0,0],[1,0,0,0]]];
+    ! [v_tcp:100, v_ori:50, v_leax:0, v_reax:0]
+    spdCurrentSpeed := [100, 50, 0, 0];
+    ! [finep:FALSE, pzone_tcp:0.3, pzone_ori:0.3, pzone_eax:0.3, zone_ori:0.03, zone_leax:0.3, zone_reax:0.03], Path zone: z0
+    zndCurrentZone := [FALSE, 0.3, 0.3,0.3,0.03,0.3,0.03];
+	! Find the current external axis values so they don't move when we start
+	jotJointsTarget := CJointT();
+	extjExternalAxis := jotJointsTarget.extax;
+ENDPROC
+
+! ///////////////////////////////////////////////////////////////////////////////////////////////
+! Method to parse the message received from a PC. 
+! If correct message, loads values on: instructionCode, nParams, params{nParams}
+!
+! :param msg: Message from Socket
+!
+! :return -
+! ///////////////////////////////////////////////////////////////////////////////////////////////
+PROC ParseMsg(string msg)
+    ! -------------------------------------------
+    ! Local variables defined
+    ! -------------------------------------------
+    ! Parse result
+    VAR bool bResult;
+    ! Index of current string parse point
+    VAR num nIndex:=1;
+    ! Index of character point
+    VAR num nNewIndex;
+    ! Index of parameter
+    VAR num nIndexParam := 1;
+    ! Sub string
+    VAR string strSubString;
+    ! Flag of parse string end
+    VAR bool bEnd := FALSE;
+	
+    ! -------------------------------------------
+    ! Start parse
+    ! -------------------------------------------
+    ! Read Instruction code, find the first split character
+    nNewIndex := StrMatch(msg, nIndex, strInstruction);
+    strSubString := StrPart(msg, nIndex, nNewIndex - nIndex);
+    strInstructionName := strSubString;
+    ! Set parse point
+    nIndex := nNewIndex + StrLen(strInstruction);
+    ! Read all instruction parameters
+    WHILE bEnd = FALSE DO
+        IF nIndex > StrLen(msg) THEN
+            bEnd := TRUE;
+        ELSE
+            nNewIndex := StrMatch(msg, nIndex, strParameterSplit);
+            strSubString := StrPart(msg, nIndex, nNewIndex - nIndex);
+            TPWrite "strSubString: " + strSubString;
+            bResult := StrToVal(strSubString, nParams{nIndexParam});
+            nIndexParam := nIndexParam + 1;
+            nIndex := nNewIndex + StrLen(strParameterSplit);
+        ENDIF
+    ENDWHILE
+    nParamSize := nIndexParam - 1;
+ENDPROC
+
+
+! ///////////////////////////////////////////////////////////////////////////////////////////////
+! Handshake between server and client, Creates socket, Waits for incoming TCP connection.
+!
+! :param ip: Server IP
+! :param port: Server port
+!
+! :return -
+! ///////////////////////////////////////////////////////////////////////////////////////////////
+PROC ServerCreateAndConnect(string ip, num port)
+    ! -------------------------------------------
+    ! Local variables defined
+    ! -------------------------------------------
+    ! Client ip temporarily
+    VAR string strClientIP;
+    
+    ! -------------------------------------------
+    ! Server socket initialization
+    ! -------------------------------------------
+	! Create server socket
+    SocketCreate socketServer;
+    ! Bind server socket
+    SocketBind socketServer, ip, port;
+    ! Listening port
+    SocketListen socketServer;
+    
+    ! -------------------------------------------
+    ! Start accepting
+    ! -------------------------------------------
+    TPWrite "Server waiting for incoming connections ...";
+    WHILE SocketGetStatus(socketClient) <> SOCKET_CONNECTED DO
+        SocketAccept socketServer, socketClient \ClientAddress:=strClientIP \Time:=WAIT_MAX;
+        IF SocketGetStatus(socketClient) <> SOCKET_CONNECTED THEN
+            TPWrite "Problem serving an incoming connection.";
+            TPWrite "Try reconnecting.";
+        ENDIF
+        ! Wait 0.5 seconds for the next reconnection
+        WaitTime 0.5;
+    ENDWHILE
+    TPWrite "Connected to IP " + strClientIP;
+ENDPROC
+
+! ///////////////////////////////////////////////////////////////////////////////////////////////
+! Execute task base instruction and parameters.
+! 
+! :return: Data string
+! ///////////////////////////////////////////////////////////////////////////////////////////////
+Func string ExecuteTask()
+    ! -------------------------------------------
+    ! Local variables defined
+    ! -------------------------------------------
+    VAR string strData;     ! 返回数据定义
+    VAR errnum errCode;     ! 指令错误代码定义
+    VAR bool bMotionState;  ! 运动状态定义
+    
+    ! -------------------------------------------
+    ! Case execution
+    ! -------------------------------------------
+    TEST strInstructionName
+        CASE "HeartBeat": ! HeartBeat
+            IF nParamSize = 0 THEN
+                nState := SERVER_OK;
+            ELSE
+                nState := SERVER_ILLPARAMS;
+            ENDIF
+        ! -------------------------------------------
+        ! Stop
+        ! -------------------------------------------
+        CASE "Stop":
+            IF nParamSize = 0 THEN
+                StopMove \AllMotionTasks;
+                ClearPath;
+                StopMoveReset \AllMotionTasks;
+                WaitTime 0.5;
+                StartMove \AllMotionTasks;
+                nState := SERVER_OK;
+            ELSE
+                nState := SERVER_ILLPARAMS;
+            ENDIF
+        ! -------------------------------------------
+        ! GetMotionState
+        ! -------------------------------------------
+        CASE "GetMotionState":
+            IF nParamSize = 0 THEN
+                ! bMotionState := IsStopMoveAct(\FromNonMoveTask);
+                IF bMoveCompleted THEN
+                    strData := "1";
+                ELSE
+                    strData := "0";
+                ENDIF
+                nState := SERVER_OK;
+            ELSE
+                nState := SERVER_ILLPARAMS;
+            ENDIF
+        ! -------------------------------------------
+        ! ForwardKinematics
+        ! -------------------------------------------
+        CASE "ForwardKinematics":
+            IF nParamSize = 6 THEN
+                jotJointsTarget := [[nParams{1}, nParams{2}, nParams{3}, nParams{4}, nParams{5}, nParams{6}], extjExternalAxis];
+                robtCartesianPose := CalcRobT(jotJointsTarget, tldCurrentTool, \WObj := wobjdCurrentWobj);
+                strData := NumToStr(robtCartesianPose.trans.x,2) + strParameterSplit;
+                strData := strData + NumToStr(robtCartesianPose.trans.y,2) + strParameterSplit;
+                strData := strData + NumToStr(robtCartesianPose.trans.z,2) + strParameterSplit;
+                strData := strData + NumToStr(robtCartesianPose.rot.q1,3) + strParameterSplit;
+                strData := strData + NumToStr(robtCartesianPose.rot.q2,3) + strParameterSplit;
+                strData := strData + NumToStr(robtCartesianPose.rot.q3,3) + strParameterSplit;
+                strData := strData + NumToStr(robtCartesianPose.rot.q4,3);
+                nState := SERVER_OK;
+            ELSE
+                nState := SERVER_ILLPARAMS;
+            ENDIF
+        ! -------------------------------------------
+        ! InverseKinematics
+        ! -------------------------------------------  
+        CASE "InverseKinematics":
+            IF nParamSize = 7 THEN
+                robtCartesianTarget := [[nParams{1}, nParams{2}, nParams{3}],
+                    [nParams{4}, nParams{5}, nParams{6}, nParams{7}],
+                    [0, 0, 0, 0],
+                    extjExternalAxis];
+                jotJointsPose := CalcJointT(robtCartesianTarget, tldCurrentTool, \WObj := wobjdCurrentWobj, \ErrorNumber:=errCode);
+                strData := NumToStr(jotJointsPose.robax.rax_1,2) + strParameterSplit;
+                strData := strData + NumToStr(jotJointsPose.robax.rax_2,2) + strParameterSplit;
+                strData := strData + NumToStr(jotJointsPose.robax.rax_3,2) + strParameterSplit;
+                strData := strData + NumToStr(jotJointsPose.robax.rax_4,2) + strParameterSplit;
+                strData := strData + NumToStr(jotJointsPose.robax.rax_5,2) + strParameterSplit;
+                strData := strData + NumToStr(jotJointsPose.robax.rax_6,2);
+                IF errCode = ERR_ROBLIMIT THEN
+                    nState := SERVER_ERR_ROBLIMIT;
+                ELSEIF errCode = ERR_OUTSIDE_REACH THEN
+                    nState := SERVER_OUTSIDE_REACH;
+                ELSEIF errCode = ERR_WOBJ_MOVING THEN
+                    nState := SERVER_WOBJ_MOVING;
+                ELSE
+                    nState := SERVER_OK;
+                ENDIF
+            ELSE
+                nState := SERVER_ILLPARAMS;
+            ENDIF
+        ! -------------------------------------------
+        ! Get Current Pose
+        ! -------------------------------------------
+        CASE "GetCurrentPose":
+            IF nParamSize = 0 THEN
+                robtCartesianPose := CRobT(\Tool := tldCurrentTool \WObj := wobjdCurrentWobj);		
+                strData := NumToStr(robtCartesianPose.trans.x,2) + strParameterSplit;
+                strData := strData + NumToStr(robtCartesianPose.trans.y,2) + strParameterSplit;
+                strData := strData + NumToStr(robtCartesianPose.trans.z,2) + strParameterSplit;
+                strData := strData + NumToStr(robtCartesianPose.rot.q1,3) + strParameterSplit;
+                strData := strData + NumToStr(robtCartesianPose.rot.q2,3) + strParameterSplit;
+                strData := strData + NumToStr(robtCartesianPose.rot.q3,3) + strParameterSplit;
+                strData := strData + NumToStr(robtCartesianPose.rot.q4,3);
+                nState := SERVER_OK;
+            ELSE
+                nState := SERVER_ILLPARAMS;
+            ENDIF
+        ! -------------------------------------------
+        ! Get Current Joints
+        ! -------------------------------------------  
+        CASE "GetCurrentJoints":
+            IF nParamSize = 0 THEN
+                jotJointsPose := CJointT();
+                strData := NumToStr(jotJointsPose.robax.rax_1,2) + strParameterSplit;
+                strData := strData + NumToStr(jotJointsPose.robax.rax_2,2) + strParameterSplit;
+                strData := strData + NumToStr(jotJointsPose.robax.rax_3,2) + strParameterSplit;
+                strData := strData + NumToStr(jotJointsPose.robax.rax_4,2) + strParameterSplit;
+                strData := strData + NumToStr(jotJointsPose.robax.rax_5,2) + strParameterSplit;
+                strData := strData + NumToStr(jotJointsPose.robax.rax_6,2);
+                nState := SERVER_OK;
+            ELSE
+                nState := SERVER_ILLPARAMS;
+            ENDIF
+        ! -------------------------------------------
+        ! Get External Axis Positions
+        ! -------------------------------------------  
+    	CASE "GetExternalAxisPositions":
+            IF nParamSize = 0 THEN
+                jotJointsPose := CJointT();
+                strData := StrPart(NumToStr(jotJointsPose.extax.eax_a, 2),1,8) + strParameterSplit;
+                strData := strData + StrPart(NumToStr(jotJointsPose.extax.eax_b,2),1,8) + strParameterSplit;
+                strData := strData + StrPart(NumToStr(jotJointsPose.extax.eax_c,2),1,8) + strParameterSplit;
+                strData := strData + StrPart(NumToStr(jotJointsPose.extax.eax_d,2),1,8) + strParameterSplit;
+                strData := strData + StrPart(NumToStr(jotJointsPose.extax.eax_e,2),1,8) + strParameterSplit;
+                strData := strData + StrPart(NumToStr(jotJointsPose.extax.eax_f,2),1,8); !End of string
+                nState := SERVER_OK;
+            ELSE
+                nState := SERVER_ILLPARAMS;
+            ENDIF
+        ! -------------------------------------------
+        ! Get Pose Buffer Size
+        ! ------------------------------------------- 
+        CASE "GetBufferSize":
+            IF nParamSize = 0 THEN
+                strData := NumToStr(nBufferCnt, 2);
+    			nState := SERVER_OK;
+            ELSE
+                nState := SERVER_ILLPARAMS;
+            ENDIF
+        ! -------------------------------------------
+        ! Get Robot Infomation, returns current robot info: serial number, robotware version, and robot type
+        ! ------------------------------------------- 
+        CASE "GetRobotInfomation":
+            IF nParamSize = 0 THEN
+                strData := GetSysInfo(\SerialNo) + strParameterSplit;
+                strData := strData + GetSysInfo(\SWVersion) + strParameterSplit;
+                strData := strData + GetSysInfo(\RobotType);
+    			nState := SERVER_OK;
+            ELSE
+                nState := SERVER_ILLPARAMS;
+            ENDIF
+        ! -------------------------------------------
+        ! Default case
+        ! ------------------------------------------- 
+        DEFAULT:
+            TPWrite "Illegal instruction code";
+            nState := SERVER_UNKNOWN;
+    ENDTEST
+    
+    RETURN strData;
+ENDFUNC
+
+
+! ///////////////////////////////////////////////////////////////////////////////////////////////
+! MAIN PRECEDURE
+! ///////////////////////////////////////////////////////////////////////////////////////////////
+PROC main()
+    ! -------------------------------------------
+    ! Local variables defined
+    ! -------------------------------------------
+    ! Receive
+    VAR string strBuffer;               ! Received buffer string
+    VAR string strTemp;                 ! Temp string
+    VAR string strReceived;             ! Received string
+    VAR string strTask;                 ! One task message string
+    ! Parse
+    VAR num nOriginIndex;               ! Index of origin character
+    VAR num nTerminatorIndex;           ! Index of Terminator character
+    VAR bool bParseFlag;                ! Flag of parse loop
+    ! Send
+    VAR string strSend;                 ! Reply string
+    VAR string strData;                 ! Data string to add to the reply.
+    VAR bool bSendFlag;                 ! Flag of send successful
+    ! Connection state
+    VAR bool bConnected;                ! Client connected
+    VAR bool bReconnected;              ! Drop and reconnection happened during serving a command
+
+
+    ! ############### Module Start ##############
+    TPErase;
+    TPWrite "Data Module execution started";
+
+    ! -------------------------------------------
+    ! Initialization configuration
+    ! -------------------------------------------
+    ! Initialization of WorkObject, Tool, Speed and Zone
+    Initialize;
+    TPWrite "Initialize base variables (WorkObject, Tool, Speed, Zone and External Axis)";
+    
+    ! -------------------------------------------
+    ! Socket configuration and start listening
+    ! -------------------------------------------
+    ! Socket connection
+    bConnected := FALSE;
+    ServerCreateAndConnect strServerIP, nServerPort;
+    bConnected := TRUE;
+
+    ! -------------------------------------------
+    ! Main server loop
+    ! -------------------------------------------
+    WHILE TRUE DO
+        ! -------------------------------------------
+        ! Initialization of program flow variables
+        ! -------------------------------------------
+        ! Correctness of executed instruction
+        nState := SERVER_OK;
+        ! Set reconnected flag to FALSE, Has communication dropped after receiving a command?
+        bReconnected := FALSE;
+        ! Clear Data string
+        strData := "";
+
+        ! -------------------------------------------
+        ! Start receiving
+        ! -------------------------------------------
+        ! Wait for a command
+        SocketReceive socketClient \Str:=strReceived \Time:=WAIT_MAX;
+        TPWrite "Received: " + strReceived;
+        ! Add receive message to the buffer
+        strBuffer := strBuffer + strReceived;
+        
+        ! -------------------------------------------
+        ! Generate task
+        ! -------------------------------------------
+        bParseFlag := TRUE;
+        WHILE bParseFlag DO
+            ! Parse string until buffer empty
+            IF strBuffer = "" THEN
+                bParseFlag := FALSE;
+            ELSE
+                ! Find the origin character
+                nOriginIndex := StrMatch(strBuffer, 1, strOrigin);
+                IF nOriginIndex <> 1 THEN
+                    ! Offset to the origin character
+                    IF nOriginIndex > StrLen(strBuffer) - 1 THEN
+                        strBuffer := "";
+                    ELSE
+                        strTemp := StrPart(strBuffer, nOriginIndex, StrLen(strBuffer) - nOriginIndex + 1);
+                        strBuffer := strTemp;
+                    ENDIF
+                ELSE
+                    ! Find the terminator character
+                    nTerminatorIndex := StrMatch(strBuffer, 1, strTerminator);
+                    IF nTerminatorIndex > StrLen(strBuffer) - 1 THEN
+                        ! If no terminator character in buffer, continue receive
+                        bParseFlag := FALSE;
+                    ELSE
+                        ! Split task from buffer
+                        strTask := StrPart(strBuffer, nOriginIndex + StrLen(strOrigin), nTerminatorIndex - (nOriginIndex + StrLen(strOrigin)));
+                        IF nTerminatorIndex + StrLen(strTerminator) - 1 < StrLen(strBuffer) THEN
+                            strTemp := StrPart(strBuffer, nTerminatorIndex + StrLen(strTerminator), StrLen(strBuffer) - (nTerminatorIndex + StrLen(strTerminator)) + 1);
+                            strBuffer := strTemp;
+                        ELSE
+                            strBuffer := "";
+                        ENDIF
+                        ! Clear task
+                        strInstructionName := "";
+                        nParamSize := 0;
+                        FOR i FROM 1 TO MAX_PARAMS DO
+                            Clear nParams{i};
+                        ENDFOR
+                        ! Parse one message from buffer
+                        ParseMsg strTask;
+                        ! -------------------------------------------
+                        ! Execution of the task
+                        ! -------------------------------------------
+                        TPWrite "Execute task: " + strInstructionName + " with " + NumToStr(nParamSize, 0) + " params";
+                        strData := ExecuteTask();
+
+                        ! -------------------------------------------
+                        ! Send back to the client
+                        ! -------------------------------------------
+                        ! Compose the acknowledge string to send back to the client
+                        bSendFlag := TRUE;
+                        WHILE bSendFlag DO
+                            IF bConnected = TRUE AND bReconnected = FALSE AND SocketGetStatus(socketClient) = SOCKET_CONNECTED THEN
+                                strSend := strOrigin;
+            				    strSend := strSend + strInstructionName;
+                                strSend := strSend + strInstructionBack;
+                                strSend := strSend + NumToStr(nState, 0);
+                                IF strData <> "" THEN
+                                    strSend := strSend + strParameterSplit + strData;
+                                ENDIF
+                                strSend := strSend + strTerminator;
+                                SocketSend socketClient \Str:=strSend;
+                                bSendFlag := FALSE;
+                            ELSE
+                                WaitTime 0.5;
+                            ENDIF
+                        ENDWHILE
+                    ENDIF
+                ENDIF
+            ENDIF
+        ENDWHILE
+    ENDWHILE
+
+ERROR (LONG_JMP_ALL_ERR)
+    TPWrite "-------------------------------------------";
+    TPWrite "Error Handler:" + NumtoStr(ERRNO, 0);
+    TEST ERRNO
+        CASE ERR_SOCK_CLOSED:
+            ! Catch a socket closed err
+            TPWrite "Lost connection to the client";
+            TPWrite "Closing socket and restarting";
+            TPWrite "-------------------------------------------";
+            bConnected := FALSE;
+            ! Closing the server
+            SocketClose socketClient;
+            SocketClose socketServer;
+            ! Reinitiate the server
+            ServerCreateAndConnect strServerIP, nServerPort;
+            bReconnected := FALSE;
+            bConnected := TRUE;
+            RETRY;
+        DEFAULT:
+            ! Catch an unknown error
+            TPWrite "Unknown error";
+            TPWrite "Closing socket and restarting";
+            TPWrite "-------------------------------------------";
+            bConnected := FALSE;
+            ! Closing the server
+            SocketClose socketClient;
+            SocketClose socketServer;
+            ! Reinitiate the server
+            ServerCreateAndConnect strServerIP, nServerPort;
+            bReconnected := FALSE;
+            bConnected := TRUE;
+            RETRY;
+    ENDTEST
+ENDPROC
+ENDMODULE

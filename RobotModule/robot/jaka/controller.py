@@ -1,5 +1,5 @@
 from .linux.libs import jkrc
-from ..robotDefine import *
+from ..defines import *
 from ....utils.defines import *
 from Utils.logger import LoggerManager
 logger = LoggerManager().getLogger('jaka')

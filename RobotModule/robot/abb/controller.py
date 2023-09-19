@@ -6,7 +6,7 @@ from multiprocessing import Queue
 
 # Location
 from .RAPIDClient import *
-from ..robotDefine import *
+from ..defines import *
 
 # from ....utils.defines import *
 
@@ -219,7 +219,7 @@ class ABBRobot:
         """
         pass
 
-    def set_end_max_line_velc(self, end_maxvelc=0.50):
+    def set_end_max_line_velc(self, end_maxvelc=20):
         """
             Set velocity of TCP.
 
@@ -230,7 +230,7 @@ class ABBRobot:
         try:
             self.rapid_client.SetSpeed(end_maxvelc, end_maxvelc)
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
+            self.raise_error(RobotErrorType.RobotError_Error, AABBEvent_UNKNOWN, repr(err))
 
     def set_end_max_line_acc(self, end_maxacc=None):
         """
@@ -264,10 +264,10 @@ class ABBRobot:
             # return self.rapid_client.GetMotionState()
             return RobotStatus.Stopped
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
 
     def move_joint(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000),
-                   pos=(0, 0, 0), ori=(0, 0, 0), issync=True):
+                   pos=(0, 0, 0), ori=(0, 0, 0, 0), issync=True):
         """
             Moves the robot by joint movement.
 
@@ -279,14 +279,15 @@ class ABBRobot:
             :return:
         """
         try:
-            self.rapid_client.MoveJ(joint_radian[0], joint_radian[0], joint_radian[0],
-                                    joint_radian[0], joint_radian[0], joint_radian[0])
+            self.rapid_client.MoveJ(math.degrees(joint_radian[0]), math.degrees(joint_radian[1]),
+                                    math.degrees(joint_radian[2]), math.degrees(joint_radian[3]),
+                                    math.degrees(joint_radian[4]), math.degrees(joint_radian[5]))
             return RobotErrorType.RobotError_SUCC
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
 
     def move_line(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000),
-                  pos=(0, 0, 0), ori=(0, 0, 0), issync=True):
+                  pos=(0, 0, 0), ori=(0, 0, 0, 0), issync=True):
         """
             Moves the robot linearly.
 
@@ -298,13 +299,11 @@ class ABBRobot:
             :return:
         """
         try:
-            quatornion = OrientationMethod.quaternion_from_matrix(
-                OrientationMethod.euler_matrix(ori[0], ori[1], ori[2]))
             self.rapid_client.MoveL(pos[0], pos[1], pos[2],
-                                    quatornion[3], quatornion[0], quatornion[1], quatornion[2])
+                                    ori[3], ori[0], ori[1], ori[2])
             return RobotErrorType.RobotError_SUCC
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
 
     def forward_kin(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000)):
         """
@@ -315,15 +314,15 @@ class ABBRobot:
             :return:
         """
         try:
-            pose = self.rapid_client.ForwardKinematics(joint_radian[0], joint_radian[0], joint_radian[0],
-                                                       joint_radian[0], joint_radian[0], joint_radian[0])
+            pose = self.rapid_client.ForwardKinematics(math.degrees(joint_radian[0]), math.degrees(joint_radian[1]),
+                                                       math.degrees(joint_radian[2]), math.degrees(joint_radian[3]),
+                                                       math.degrees(joint_radian[4]), math.degrees(joint_radian[5]))
             position = pose[:3]
             quatornion = pose[3:]
-            matrix = OrientationMethod.quaternion_matrix([quatornion[3], quatornion[0], quatornion[1], quatornion[2]])
-            orien = OrientationMethod.euler_from_matrix(matrix)
-            return {'joint': joint_radian, 'pos': position, 'ori': orien}
+            return {'joint': joint_radian, 'pos': position,
+                    'ori': [quatornion[3], quatornion[0], quatornion[1], quatornion[2]]}
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
 
     def get_current_waypoint(self):
         """
@@ -332,18 +331,18 @@ class ABBRobot:
             :return:
         """
         try:
+            joints = self.rapid_client.GetCurrentJoints()
             pose = self.rapid_client.GetCurrentPose()
             position = pose[:3]
             quatornion = pose[3:]
-            matrix = OrientationMethod.quaternion_matrix([quatornion[3], quatornion[0], quatornion[1], quatornion[2]])
-            orien = OrientationMethod.euler_from_matrix(matrix)
-            target_pose = {'joint': joint_radian, 'pos': position, 'ori': orien}
-            return RobotErrorType.RobotError_SUCC
+            target_pose = {'joint': [math.radians(joint) for joint in joints], 'pos': position,
+                           'ori': [quatornion[3], quatornion[0], quatornion[1], quatornion[2]]}
+            return target_pose
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
 
     def inverse_kin(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000),
-                    pos=(0.0, 0.0, 0.0), ori=(0.0, 0.0, 0.0)):
+                    pos=(0.0, 0.0, 0.0), ori=(0.0, 0.0, 0.0, 0.0)):
         """
             Inverse kinematics.
 
@@ -354,17 +353,17 @@ class ABBRobot:
             :return:
         """
         try:
-            quatornion = OrientationMethod.quaternion_from_matrix(
-                OrientationMethod.euler_matrix(ori[0], ori[1], ori[2]))
             target_joints = self.rapid_client.InverseKinematics(pos[0], pos[1], pos[2],
-                                                                quatornion[3], quatornion[0],
-                                                                quatornion[1], quatornion[2])
-            return {'joint': target_joints, 'pos': pos, 'ori': ori}
+                                                                ori[3], ori[0], ori[1], ori[2])
+            return {'joint': [math.radians(joint) for joint in target_joints], 'pos': pos, 'ori': ori}
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, ABBEvent_UNKNOWN, repr(err))
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
 
-    def teachMotionStart(self, moveType, joints, pos=[0, 0, 0], ori=[0, 0, 0]):
-        pass
+    def teachMotionStart(self, moveType, joints, pos=(0, 0, 0), ori=(0, 0, 0, 0)):
+        if moveType == "MoveL":
+            self.move_line(joints, pos, ori)
+        elif moveType == "MoveJ":
+            self.move_joint(joints, pos, ori)
 
     def stopMotion(self):
         pass

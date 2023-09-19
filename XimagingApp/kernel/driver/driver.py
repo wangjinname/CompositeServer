@@ -4,17 +4,15 @@ import random
 import re
 import math
 import threading
-
-from .robot.aubo.controller import *
-from .robot.jaka.controller import *
-from .robot.epson.controller import *
-from .robot.abb.controller import *
-from .vehicle.plc.controller import *
-from .vehicle.SEER.netprotocol import *
+import importlib
+import os
 
 from .listener import StatusListener
 from .cache import Cache
 from .database import Database
+
+from RobotModule.vehicle.plc.controller import *
+from RobotModule.vehicle.SEER.netprotocol import *
 
 from ..peripherals.Ximaging.barcode_scanner import ScanCode
 from ..peripherals.Ximaging.bewis_sensing import BWSensing
@@ -27,7 +25,7 @@ from ..utils.defines import *
 from ..utils.configureloader import ConfigureLoader
 from ..utils.mysql import *
 from ..utils.tools import *
-from .robot.robotDefine import *
+from .robot.defines import *
 from Utils.tools import OrientationFilter, GetUUID
 from Utils.error import *
 from Utils.defines import *
@@ -90,19 +88,6 @@ class RobotDriver(object):
             return self.plc
 
     @property
-    def robot(self):
-        if "Aubo" in self.robot_model:
-            return self.aubo
-        elif "Jaka" in self.robot_model:
-            return self.jaka
-        elif "Epson" in self.robot_model:
-            return self.epson
-        # Add by sjhuang 20230918
-        elif "ABB" in self.robot_model:
-            return self.abb
-        # Add by sjhuang 20230918 end
-
-    @property
     def grip(self):
         return self.dh_gripper
 
@@ -156,58 +141,68 @@ class RobotDriver(object):
         self.base_charset = self.config_loader.get_config("Base", "charset")
 
         # 上装机器人配置
+        # Modify by sjhuang 20230919 TODO 临时用于机器人数据加载
+        self.robot_config = {}
         self.robot_model = self.config_loader.get_config("ROBOT", "model")
+        self.robot_config["model"] = self.robot_model
         self.robot_ip = self.config_loader.get_config("ROBOT", "ip")
+        self.robot_config["ip"] = self.robot_ip
         self.robot_port = int(self.config_loader.get_config("ROBOT", "port"))
+        self.robot_config["port"] = self.robot_port
         self.robot_axis_number = int(self.config_loader.get_config("ROBOT", "axis_number"))
+        self.robot_config["axis_number"] = self.robot_axis_number
         self.robot_lower = eval(self.config_loader.get_config("ROBOT", "lower"))
+        self.robot_config["lower"] = self.robot_lower
         self.robot_upper = eval(self.config_loader.get_config("ROBOT", "upper"))
+        self.robot_config["upper"] = self.robot_upper
         self.robot_collision = int(self.config_loader.get_config("ROBOT", "collision"))
+        self.robot_config["collision"] = self.robot_collision
         self.robot_payload = float(self.config_loader.get_config("ROBOT", "payload"))
+        self.robot_config["payload"] = self.robot_payload
         self.robot_COM = eval(self.config_loader.get_config("ROBOT", "com"))
+        self.robot_config["com"] = self.robot_COM
         self.jvel = float(self.config_loader.get_config("ROBOT", "jvel"))
+        self.robot_config["jvel"] = self.jvel
         self.jacc = float(self.config_loader.get_config("ROBOT", "jacc"))
+        self.robot_config["jacc"] = self.jacc
         self.lvel = float(self.config_loader.get_config("ROBOT", "lvel"))
+        self.robot_config["lvel"] = self.lvel
         self.lacc = float(self.config_loader.get_config("ROBOT", "lacc"))
+        self.robot_config["lacc"] = self.lacc
         # 2023.04.11 nyz add
         self.work_radius = float(self.config_loader.get_config("ROBOT", "work_radius"))
         # 2023.04.11 nyz add end
+        self.robot_config["work_radius"] = self.work_radius
+        # Modify by sjhuang 20230919 end
 
         # 机械臂
+        # Modify by sjhuang 20230919
+        # TODO 动态模型加载
+        model = None
         if "Aubo" in self.robot_model:
-            # Aubo机械臂
-            self.aubo = Auboi5Robot()
-            # 连接机器人
-            if Auboi5Robot.initialize() != RobotErrorType.RobotError_SUCC:
-                error_message = "Robot RSHD init failed"
-                logger.error(error_message)
-                raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
-            self.aubo_handle = self.aubo.create_context()
+            model = "aubo"
         elif "Jaka" in self.robot_model:
-            # Jaka
-            self.jaka = JakaRobot()
-            # 连接机器人
-            logger.info("jaka.initialize")
-            if self.jaka.initialize(self.robot_ip) != True:
-                error_message = "Robot RSHD init failed"
-                logger.error(error_message)
-                raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
+            model = "jaka"
         elif "Epson" in self.robot_model:
-            # Epson
-            self.epson = EpsonRobot()
-            logger.info("jaka.initialize")
-            if self.epson.initialize(self.robot_ip) != True:
-                error_message = "Robot RSHD init failed"
-                logger.error(error_message)
-                raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
-        # Add by sjhuang 20230918
+            model = "epson"
         elif "ABB" in self.robot_model:
-            self.abb = ABBRobot()
-            if self.abb.initialize():
-                error_message = "Robot RSHD init failed"
-                logger.error(error_message)
-                raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
-        # Add by sjhuang 20230918 end
+            model = "abb"
+        if model is None:
+            error_message = "Unrecognized robot model: %s" % self.robot_model
+            raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+
+        try:
+            package = "RobotModule.robot"
+            module = importlib.import_module(".%s" % model, package=package)
+            self.robot = module.load(self.robot_config)
+        except ModuleNotFoundError as err:
+            error_message = "Could not find %s package" % model
+            raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+        except Exception as err:
+            error_message = "Load %s package failed with error: %s" \
+                            % (model, repr(err))
+            raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+        # Modify by sjhuang 20230919 end
 
         # 摄像头配置
         self.camera_enable = int(self.config_loader.get_config("CAMERA", "enable"))
@@ -462,39 +457,20 @@ class RobotDriver(object):
         """
         if not self.is_robot_startup:
             logger.info("Loading Robot")
-            if "Aubo" in self.robot_model:
-                # 上电
-                tool_dynamics = RobotDefaultParameters.tool_dynamics
-                tool_dynamics["payload"] = self.robot_payload
-                tool_dynamics["position"] = self.robot_COM
-                self.robot.robot_startup(self.robot_collision, tool_dynamics)
-                # 设置工具端电源为24V
-                self.robot.set_tool_power_type(RobotToolPowerType.OUT_24V)
-                # 设置工具端IO_0和IO_1为输出
-                self.robot.set_tool_io_type(RobotToolIoAddr.TOOL_DIGITAL_IO_0, RobotToolDigitalIoDir.IO_OUT)
-                self.robot.set_tool_io_type(RobotToolIoAddr.TOOL_DIGITAL_IO_1, RobotToolDigitalIoDir.IO_OUT)
-                # 初始化全局配置文件
-                self.robot.init_profile()
-            elif "Jaka" in self.robot_model:
-                # 上电
-                tool_dynamics = RobotDefaultParameters.tool_dynamics
-                tool_dynamics["payload"] = self.robot_payload
-                tool_dynamics["position"] = self.robot_COM
-                self.robot.robot_startup(self.robot_collision, tool_dynamics)
-            elif "Epson" in self.robot_model:
-                # 上电
-                tool_dynamics = RobotDefaultParameters.tool_dynamics
-                tool_dynamics["payload"] = self.robot_payload
-                tool_dynamics["position"] = self.robot_COM
-                self.robot.robot_startup(self.robot_collision, tool_dynamics)
-            # Add by sjhuang 20230918
-            elif "Epson" in self.robot_model:
-                # 上电
-                tool_dynamics = RobotDefaultParameters.tool_dynamics
-                tool_dynamics["payload"] = self.robot_payload
-                tool_dynamics["position"] = self.robot_COM
-                self.robot.robot_startup(self.robot_collision, tool_dynamics)
-            # Add by sjhuang 20230918 end
+            # Modify by sjhuang 20230919
+            # 上电
+            tool_dynamics = RobotDefaultParameters.tool_dynamics
+            tool_dynamics["payload"] = self.robot_payload
+            tool_dynamics["position"] = self.robot_COM
+            self.robot.robot_startup(self.robot_collision, tool_dynamics)
+            # # 设置工具端电源为24V
+            # self.robot.set_tool_power_type(RobotToolPowerType.OUT_24V)
+            # # 设置工具端IO_0和IO_1为输出
+            # self.robot.set_tool_io_type(RobotToolIoAddr.TOOL_DIGITAL_IO_0, RobotToolDigitalIoDir.IO_OUT)
+            # self.robot.set_tool_io_type(RobotToolIoAddr.TOOL_DIGITAL_IO_1, RobotToolDigitalIoDir.IO_OUT)
+            # # 初始化全局配置文件
+            # self.robot.init_profile()
+            # Modify by sjhuang 20230919 end
             self.is_robot_startup = True
             logger.info("Robot Startup")
 

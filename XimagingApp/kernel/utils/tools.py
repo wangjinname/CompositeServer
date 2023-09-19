@@ -74,6 +74,9 @@ def normal2robot(waypoint, robot_model, model=PoseModelType.EULER):
         elif "Epson" in robot_model:
             euler = OrientationMethod.euler_from_matrix(matrix)
             value['ori'] = [euler[0], euler[1], euler[2]]
+        elif "ABB" in robot_model:
+            quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+            value['ori'] = [quaternion[3], quaternion[0], quaternion[1], quaternion[2]]
     elif model == PoseModelType.QUATERNION:
         value['pos'] = waypoint['pose'][:3]
         if "Jaka" in robot_model:
@@ -86,6 +89,8 @@ def normal2robot(waypoint, robot_model, model=PoseModelType.EULER):
             matrix = OrientationMethod.quaternion_matrix([waypoint['pose'][3][3], waypoint['pose'][3][0], waypoint['pose'][3][1], waypoint['pose'][3][2]])
             euler = OrientationMethod.euler_from_matrix(matrix)
             value['ori'] = [math.radians(euler[0]), math.radians(euler[1]), math.radians(euler[2])]
+        elif "ABB" in robot_model:
+            value['ori'] = waypoint['pose'][3]
     elif model == PoseModelType.EULER:
         value['pos'] = waypoint['pose'][:3]
         if "Jaka" in robot_model:
@@ -97,6 +102,11 @@ def normal2robot(waypoint, robot_model, model=PoseModelType.EULER):
             value['ori'] = [quaternion[3], quaternion[0], quaternion[1], quaternion[2]]
         elif "Epson" in robot_model:
             value['ori'] = [math.radians(rad) for rad in waypoint['pose'][3]]
+        elif "ABB" in robot_model:
+            matrix = OrientationMethod.euler_matrix(waypoint['pose'][3][0], waypoint['pose'][3][1],
+                                                    waypoint['pose'][3][2])
+            quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+            value['ori'] = [quaternion[3], quaternion[0], quaternion[1], quaternion[2]]
     else:
         error_message = "Unrecognized pose model type"
         logger.error(error_message)

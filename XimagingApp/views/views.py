@@ -1142,8 +1142,6 @@ class RobotControlSeparateAdjustPoseLevel(APIView):
         ---
         desc: 分离式调水平. 可能需要多次调整
 
-        ret:
-
         input:
           - name: sourceRx
             desc: 当前水平仪 rx度数
@@ -1205,9 +1203,7 @@ class RobotControlIntegratedAdjustPoseLevel(APIView):
         ---
         desc: 一体式调水平. 自动迭代多次调整
 
-        ret:
-
-        input
+        input:
           - name: targetRx
             desc: 目标水平仪值 rx
             type: string
@@ -1258,7 +1254,7 @@ class RobotControlGetNowRxRy(APIView):
 
         ret:
 
-        input
+        input:
           - name: token
             desc: Access token
             type: string
@@ -1297,7 +1293,7 @@ class RobotControlSetRelativeZero(APIView):
 
         ret:
 
-        input
+        input:
           - name: token
             desc: Access token
             type: string
@@ -1336,7 +1332,7 @@ class RobotControlSetAbsoluteZero(APIView):
 
         ret:
 
-        input
+        input:
           - name: token
             desc: Access token
             type: string
@@ -1375,7 +1371,7 @@ class RobotControlToRxRyZero(APIView):
 
         ret:
 
-        input
+        input:
           - name: token
             desc: Access token
             type: string
@@ -2437,6 +2433,7 @@ class DatabaseGetCacheAreaPose(APIView):
             type: string
             required: true
             location: form
+
         ret:
           - name: areaName
             desc: 所在区域名称
@@ -5191,7 +5188,7 @@ class NetworkClientsView(APIView):
 
         ret:
           - name: clients
-            desc: 范围当前连接的客户端信息 {‘ip’: 'XXX.XXX.XXX.XXX', 'port': XXXX}
+            desc: 返回当前连接的客户端信息
             type: string
 
         input:

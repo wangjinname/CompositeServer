@@ -2,7 +2,7 @@ import math
 import numpy as np
 from ....utils.configureloader import ConfigureLoader
 from .epsonClient import *
-from ..robotDefine import *
+from ..defines import *
 from ....utils.defines import *
 from threading import Thread
 from multiprocessing import Queue

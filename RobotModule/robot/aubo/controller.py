@@ -10,7 +10,7 @@ import platform
 from math import pi, radians
 import multiprocessing
 from multiprocessing import Queue
-from ..robotDefine import *
+from ..defines import *
 from Utils.unit import OrientationMethod
 
 sysstr = platform.system()

@@ -449,7 +449,8 @@ class RAPIDClient(object):
 
             :return: The pose of robot base joint angles
         """
-        target = self.__data.transmit_instruction("ForwardKinematics")
+        target = self.__data.transmit_instruction("ForwardKinematics", [round(j1, 4), round(j2, 4), round(j3, 4),
+                                                                        round(j4, 4), round(j4, 4), round(j5, 4)])
         return [float(i) for i in target]
 
     @initialized
@@ -467,7 +468,9 @@ class RAPIDClient(object):
 
             :return: The joint angles of robot base pose
         """
-        target = self.__data.transmit_instruction("InverseKinematics")
+        target = self.__data.transmit_instruction("InverseKinematics", [round(x, 4), round(y, 4), round(z, 4),
+                                                                        round(q1, 4), round(q2, 4),
+                                                                        round(q3, 4), round(q4, 4)])
         return [float(i) for i in target]
 
     @initialized
@@ -569,9 +572,9 @@ class InstructionClient(threading.Thread):
                     if instruction.params is not None:
                         for i in range(len(instruction.params)):
                             if i < len(instruction.params) - 1:
-                                message = str(instruction.params[i]) + PARAMETER_SPLIT
+                                message = message + str(instruction.params[i]) + PARAMETER_SPLIT
                             else:
-                                message = str(instruction.params[i])
+                                message = message + str(instruction.params[i])
                     message = message + TERMINATOR
                     # ABB Socket can only receive data within 80 characters
                     wraps = textwrap.wrap(message, BUFSIZE)
@@ -692,20 +695,28 @@ class Heart(threading.Thread):
 
 
 if __name__ == "__main__":
-    rapid_client = RAPIDClient("192.168.125.1")
-    rapid_client.initialize()
+    rapid_client = RAPIDClient()
+    rapid_client.initialize("192.168.193.20")
     start = time.monotonic()
-
     currpos = rapid_client.GetCurrentPose()
-
-    rapid_client.MoveJ()
-    rapid_client.Stop()
-
+    position = currpos[:3]
+    quatornion = currpos[3:]
+    print(currpos, position, quatornion)
     print(time.monotonic() - start)
     start = time.monotonic()
-
     currjoint = rapid_client.GetCurrentJoints()
-
+    print(currjoint)
     print(time.monotonic() - start)
+
+    start = time.monotonic()
+    currjoint = rapid_client.InverseKinematics(253.69, 4.2, 872.0, 0.504, 0.02, 0.863, -0.022)
+    print(currjoint)
+    print(time.monotonic() - start)
+
+    start = time.monotonic()
+    currjoint = rapid_client.ForwardKinematics(1.46, -40.31, 22.44, -6.27, 47.6, 5.64)
+    print(currjoint)
+    print(time.monotonic() - start)
+
     time.sleep(1)
     rapid_client.shutdown()

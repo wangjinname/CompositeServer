@@ -2,6 +2,7 @@ import json
 import time
 import socket
 import threading
+from ..defines import *
 from Utils.logger import LoggerManager
 
 logger = LoggerManager().getLogger('epson')
@@ -30,17 +31,41 @@ CMD_STATE_FINISH = "finish"  # 命令返回完成
 CMD_STATE_ERROR = "error"  # 命令返回异常
 CMD_STATE_BUSY = "busy"  # 命令返回当前正繁忙
 
+TIME_OUT = 60  # 通信超时时间
+
+
+class EpsonErrorType:
+    EpsonError_SUCC = 0  # 无错误
+    EpsonError_INVALID_HANDLER = -1  # 无效的句柄
+    EpsonError_INVALID_PARAMETER = -2  # 无效的参数
+    EpsonError_COMMUNICATION_ERR = -3  # 通信错误
+    EpsonError_KINE_INVERSE_ERR = -4  # 逆解失败
+    EpsonError_EMERGENCY_PRESSED = -5  # 急停键没有松开
+    EpsonError_NOT_POWERED = -6  # 机器人未上电
+    EpsonError_NOT_ENABLED = -7  # 机器人未使能
+    EpsonError_DISABLE_SERVOMODE = -8  # 未进入SERVOMODE模式
+    EpsonError_NOT_OFF_ENABLE = -9  # 关闭电源前未先下使能
+    EpsonError_PROGRAM_IS_RUNNING = -10  # 程序正在运行
+    EpsonError_CANNOT_OPEN_FILE = -11  # 打开文件失败
+    EpsonError_Move = -12  # 运动过程中发生异常
+    EpsonError_FTP_PREFROM = -14  # ftp异常
+    EpsonError_CMD_ERROR = -15  # 指令返回异常
+    EpsonError_ROBOT_BUSY = -16  # 指令返回机器人繁忙，不可执行任务
+    EpsonError_CMD_RETURN_NONE = -17  # 指令无返回
+    EpsonError_IO_ControlError = -100  # IO控制失败
+    EpsonError_LOGIN_ERR = -101  # login失败
+    EpsonError_STARTUP = -102  # STARTUP失败
+
 
 class EpsonClient(threading.Thread):
 
-    def __init__(self, ip, port, recv_queue, task_timeout=5, is_heart=1, heart_timeout=10):
+    def __init__(self, ip, port, event_callback, task_timeout=5, is_heart=1, heart_timeout=10):
         super().__init__()
         self.setDaemon(True)
         self.lock = threading.Lock()
 
         self.__socket = None
         self.__heart = None
-        self.__recv_queue = recv_queue
         self.__IPADDR = ip
         self.__PORT = int(port)
         self.__BUFSIZE = 2048
@@ -50,12 +75,15 @@ class EpsonClient(threading.Thread):
 
         self.__buffer = ""
         self.__isAlive = False
+        self.__callback = event_callback
+        self.__recv_data = []
 
     @property
     def alive(self):
         return self.__isAlive
 
     def initialize(self):
+        self.cmddata_initialize()
         if self.__socket is None:
             logger.info("Start to connect socket.")
             connect_times = 0
@@ -79,7 +107,12 @@ class EpsonClient(threading.Thread):
                         continue
             logger.info("Socket connected.")
 
+    def cmddata_initialize(self):
+        self.__recv_data = []
+
+
     def __reconnect(self):
+        self.cmddata_initialize()
         if self.__ISHEART:
             if self.__heart is not None:
                 self.__heart.shutdown()
@@ -156,15 +189,11 @@ class EpsonClient(threading.Thread):
                                         if jdata["cmd"] == "keep":  # 心跳包
                                             pass
                                         else:
-                                            self.__recv_queue.put(jdata)
+                                            self.recv_data(jdata)
                     except Exception as err:
                         logger.error("epsonClient error : {0}".format(str(err)))
                         self.__isAlive = False
                         time.sleep(1.0)
-                        # if str(err) == "timed out":
-                        #     pass
-                        # else:
-                        #     self.finalize()
                 else:
                     time.sleep(0.1)
             # 重连
@@ -191,13 +220,96 @@ class EpsonClient(threading.Thread):
                         else:
                             sendData = sendData + PARA_SPLIT_TXT + str(item)
                     self.__socket.send((sendData + CMD_END_TXT).encode('utf-8'))
-                    logger.info("send data {0}".format(sendData))
                 else:
                     self.__socket.send((cmd + CMD_SPLIT_TXT + str(parameter) + CMD_END_TXT).encode('utf-8'))
             else:
                 raise Exception("Client is not connect.")
         else:
             raise Exception("Client is not initialized.")
+
+    def check_recv_data(self, data, cmd):
+        """"
+        * FUNCTION:    check_recv_data
+        * DESCRIPTION: check收到的指令是否正常
+        * INPUTS:      data 收到的数据对象，cmd 验证的命令
+        * NOTES:
+        """
+        if (data is None) or data == "":
+            logger.error("未收到数据 cmd:{0} ".format(cmd))
+            return EpsonErrorType.EpsonError_CMD_RETURN_NONE
+        if data["cmd"] != cmd:
+            logger.error("收到的指令异常 cmd:{0} error:返回的指令名称不正确 recvData-> {1}".format(cmd, json.dumps(data)))
+            return EpsonErrorType.EpsonError_COMMUNICATION_ERR
+        elif data["state"] == CMD_STATE_ERROR:
+            logger.error("收到的状态异常 cmd:{0} error: {1}".format(cmd, data["msg"]))
+            return EpsonErrorType.EpsonError_CMD_ERROR
+        elif data["state"] == CMD_STATE_BUSY:
+            logger.error("收到的状态繁忙 cmd:{0} busy: {1}".format(cmd, data["msg"]))
+            return EpsonErrorType.EpsonError_ROBOT_BUSY
+        elif data["state"] == CMD_STATE_FINISH:
+            return EpsonErrorType.EpsonError_SUCC
+        else:
+            logger.error("收到的指令异常 cmd:{0} unknown error: recvData-> {1}".format(cmd, json.dumps(data)))
+            return EpsonErrorType.EpsonError_CMD_ERROR
+
+    def robot_event_callback(self, sts, msg):
+        self.__callback(sts, msg)
+
+    def recv_data(self, jdata):
+        """"
+         * FUNCTION:    数据接收方法
+         * DESCRIPTION: 接受EPSON机械臂数据的线程方法
+         * NOTES:
+         """
+        if jdata["cmd"] == "warning":  # 机器人主动上传的异常信息
+            self.robot_event_callback(jdata["state"], jdata["msg"])
+        else:
+            have_flag = False
+            for i in range(len(self.__recv_data)):
+                if self.__recv_data[i]["cmd"] == jdata["cmd"]:
+                    self.__recv_data[i] = jdata
+                    have_flag = True
+                    break
+            if not have_flag:
+                self.__recv_data.append(jdata)
+
+    def clear_recv_data(self, cmd):
+        for i in range(len(self.__recv_data)):
+            if self.__recv_data[i]["cmd"] == cmd:
+                self.__recv_data.pop(i)
+                return
+
+    def get_recv_data(self, cmd):
+        for item in self.__recv_data:
+            if item["cmd"] == cmd:
+                return item
+        return None
+
+    def execute(self, cmd, parameter="", issync=True, time_out=TIME_OUT):
+        self.clear_recv_data(cmd)
+        self.sendData(cmd, parameter)
+        if issync == True:
+            st_time = time.time()
+            while True:
+                data = self.get_recv_data(cmd)
+                if data is not None and len(data) > 0:
+                    # 数据check
+                    self.clear_recv_data(cmd)
+                    ret = self.check_recv_data(data, cmd)
+                    if ret == EpsonErrorType.EpsonError_ROBOT_BUSY:
+                        raise RobotError(EpsonErrorType.EpsonError_Move, ret, "robot busy now")
+                    elif ret != EpsonErrorType.EpsonError_SUCC:
+                        raise RobotError(EpsonErrorType.EpsonError_Move, ret, "robot state error")
+                    else:
+                        if "msg" in data:
+                            return data["msg"]
+                        else:
+                            return EpsonErrorType.EpsonError_SUCC
+                if (time.time() - st_time) > time_out:
+                    raise RobotError(EpsonErrorType.EpsonError_COMMUNICATION_ERR, EpsonErrorType.EpsonError_COMMUNICATION_ERR, "robot communication timeout")
+        else:
+            return EpsonErrorType.EpsonError_SUCC
+
 
 
 class Heart(threading.Thread):

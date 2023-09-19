@@ -11,6 +11,7 @@ from .listener import StatusListener
 from .cache import Cache
 from .database import Database
 
+from RobotModule.robot.defines import *
 from RobotModule.vehicle.plc.controller import *
 from RobotModule.vehicle.SEER.netprotocol import *
 
@@ -25,7 +26,7 @@ from ..utils.defines import *
 from ..utils.configureloader import ConfigureLoader
 from ..utils.mysql import *
 from ..utils.tools import *
-from .robot.defines import *
+
 from Utils.tools import OrientationFilter, GetUUID
 from Utils.error import *
 from Utils.defines import *
@@ -177,20 +178,16 @@ class RobotDriver(object):
 
         # 机械臂
         # Modify by sjhuang 20230919
-        # TODO 动态模型加载
+        # 动态模型加载
         model = None
-        if "Aubo" in self.robot_model:
-            model = "aubo"
-        elif "Jaka" in self.robot_model:
-            model = "jaka"
-        elif "Epson" in self.robot_model:
-            model = "epson"
-        elif "ABB" in self.robot_model:
-            model = "abb"
+        for module in SupportedModule.Modules:
+            if module in self.robot_model.lower():
+                model = module
+        # 检查动态模型加载情况
         if model is None:
             error_message = "Unrecognized robot model: %s" % self.robot_model
             raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-
+        # 动态引入
         try:
             package = "RobotModule.robot"
             module = importlib.import_module(".%s" % model, package=package)
@@ -463,13 +460,6 @@ class RobotDriver(object):
             tool_dynamics["payload"] = self.robot_payload
             tool_dynamics["position"] = self.robot_COM
             self.robot.robot_startup(self.robot_collision, tool_dynamics)
-            # # 设置工具端电源为24V
-            # self.robot.set_tool_power_type(RobotToolPowerType.OUT_24V)
-            # # 设置工具端IO_0和IO_1为输出
-            # self.robot.set_tool_io_type(RobotToolIoAddr.TOOL_DIGITAL_IO_0, RobotToolDigitalIoDir.IO_OUT)
-            # self.robot.set_tool_io_type(RobotToolIoAddr.TOOL_DIGITAL_IO_1, RobotToolDigitalIoDir.IO_OUT)
-            # # 初始化全局配置文件
-            # self.robot.init_profile()
             # Modify by sjhuang 20230919 end
             self.is_robot_startup = True
             logger.info("Robot Startup")
@@ -3374,13 +3364,7 @@ class RobotDriver(object):
         cur_grip_status = GripStatus.check(self.cache.get_grip())       # 获取当前抓手状态
         # 掉板检测（力控）
         if self.grip_enable and grasp and not access:
-            if self.grip_model == "UserIO":
-                if self.check_robot_io(RobotUserIoName.user_di_00, 1) \
-                        and self.check_robot_io(RobotUserIoName.user_di_01, 1):
-                    error_message = "Object Falling"
-                    logger.error(error_message)
-                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-            elif self.grip_model == "DH485":
+            if self.grip_model == "DH485":
                 pass
                 # if self.grip.get_grip_status(self.grip_timeout) == STATUS_GRIP_FALL:
                 #     error_message = "Object Falling"
@@ -3393,16 +3377,7 @@ class RobotDriver(object):
                     or cur_rotation == RotationType.Forward180 \
                     or cur_rotation == RotationType.VAdapting:
                 if self.grip_enable:
-                    if self.grip_model == "UserIO":
-                        status = self.set_robot_io_and_check(RobotUserIoName.user_do_00, 0,
-                                                             RobotUserIoName.user_do_01, 0,
-                                                             RobotUserIoName.user_di_00, 1,
-                                                             block=not access, timeout=self.grip_timeout)
-                        if not status:
-                            error_message = "Open Gripper error: timed out"
-                            logger.error(error_message)
-                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-                    elif self.grip_model == "DH485":
+                    if self.grip_model == "DH485":
                         try:
                             status = self.grip.set_position(int(self.grip_position["VOpen"]),
                                                             block=not access, timeout=self.grip_timeout)
@@ -3417,16 +3392,7 @@ class RobotDriver(object):
                     or cur_rotation == RotationType.Forward270 \
                     or cur_rotation == RotationType.HAdapting:
                 if self.grip_enable:
-                    if self.grip_model == "UserIO":
-                        status = self.set_robot_io_and_check(RobotUserIoName.user_do_00, 0,
-                                                             RobotUserIoName.user_do_01, 0,
-                                                             RobotUserIoName.user_di_00, 1,
-                                                             block=not access, timeout=self.grip_timeout)
-                        if not status:
-                            error_message = "Open Gripper error: timed out"
-                            logger.error(error_message)
-                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-                    elif self.grip_model == "DH485":
+                    if self.grip_model == "DH485":
                         try:
                             status = self.grip.set_position(int(self.grip_position["HOpen"]),
                                                             block=not access, timeout=self.grip_timeout)
@@ -3447,16 +3413,7 @@ class RobotDriver(object):
                     or cur_rotation == RotationType.Forward180 \
                     or cur_rotation == RotationType.VAdapting:
                 if self.grip_enable:
-                    if self.grip_model == "UserIO":
-                        status = self.set_robot_io_and_check(RobotUserIoName.user_do_00, 1,
-                                                             RobotUserIoName.user_do_01, 0,
-                                                             RobotUserIoName.user_di_00, 1,
-                                                             block=not access, timeout=self.grip_timeout)
-                        if not status:
-                            error_message = "Close Gripper error: timed out"
-                            logger.error(error_message)
-                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-                    elif self.grip_model == "DH485":
+                    if self.grip_model == "DH485":
                         try:
                             status = self.grip.set_position(int(self.grip_position["VClose"]),
                                                             block=not access, timeout=self.grip_timeout)
@@ -3491,16 +3448,7 @@ class RobotDriver(object):
                     or cur_rotation == RotationType.Forward270 \
                     or cur_rotation == RotationType.HAdapting:
                 if self.grip_enable:
-                    if self.grip_model == "UserIO":
-                        status = self.set_robot_io_and_check(RobotUserIoName.user_do_00, 0,
-                                                             RobotUserIoName.user_do_01, 1,
-                                                             RobotUserIoName.user_di_00, 1,
-                                                             block=not access, timeout=self.grip_timeout)
-                        if not status:
-                            error_message = "Close Gripper error: timed out"
-                            logger.error(error_message)
-                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-                    elif self.grip_model == "DH485":
+                    if self.grip_model == "DH485":
                         try:
                             status = self.grip.set_position(int(self.grip_position["HClose"]),
                                                             block=not access, timeout=self.grip_timeout)
@@ -3871,96 +3819,6 @@ class RobotDriver(object):
                 else:
                     # 定位装置回零
                     interface.steps(lock_id, steps[action_type.name], timeout=lock_timeout)
-    # endregion
-
-    ####################################################################################################################
-    # region IO控制
-    def set_robot_io_and_check(self, first_io, first_status, second_io, second_status, check_io, check_status,
-                               block=True, timeout=3.0):
-        """
-            设置机械臂IO并检查返回
-
-            :param first_io: IO1
-            :param first_status: 设置的IO1状态
-            :param second_io: IO2
-            :param second_status: 设置的IO2状态
-            :param check_io: 检查IO
-            :param check_status: 检查IO状态
-            :param block: 是否阻塞
-            :param timeout: 超时时间
-            :return:
-        """
-        try:
-            self.robot.set_board_io_status(RobotIOType.User_DO, first_io, first_status)
-            self.robot.set_board_io_status(RobotIOType.User_DO, second_io, second_status)
-            if block:
-                start = time.monotonic()
-                while True:
-                    if time.monotonic() - start > timeout:
-                        return False
-                    if self.robot.get_board_io_status(RobotIOType.User_DI, check_io) == check_status:
-                        return True
-                    time.sleep(0.1)
-            return True
-        except RobotError as err:
-            logger.error(repr(err))
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, repr(err))
-
-    def check_robot_io(self, io, io_status):
-        """
-            检查io状态
-
-            :param io: IO
-            :param io_status: 检查的的IO状态
-            :return:
-        """
-        try:
-            if self.robot.get_board_io_status(RobotIOType.User_DI, io) == io_status:
-                return True
-            else:
-                return False
-        except RobotError as err:
-            logger.error(repr(err))
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, repr(err))
-
-    def set_robot_io_pulse(self, in_type, in_name, frequency, out_type=None, out_name=None, max_time=3):
-        """
-            机械臂脉冲控制
-
-            :param in_type: 输入类型
-            :param in_name: 输入名称
-            :param frequency: 频率
-            :param out_type: 输出类型
-            :param out_name: 输出名称
-            :param max_time: 最大输出时间
-            :return:
-        """
-        try:
-            if self.base_mode != OFFLINE:
-                ratio = 0.1 * frequency
-                interval = ((2 - ratio) / frequency) / 2.5
-                for i in range(frequency):
-                    self.robot.set_board_io_status(in_type, in_name, 1)
-                    time.sleep(interval)
-                    self.robot.set_board_io_status(in_type, in_name, 0)
-                    time.sleep(interval)
-                time.sleep(ratio * 2)
-                if out_type is not None and out_name is not None:
-                    start = time.monotonic()
-                    while time.monotonic() - start < max_time:
-                        status = self.robot.get_board_io_status(out_type, out_name)
-                        if status is not None:
-                            if int(status) != 1:
-                                break
-                        time.sleep(0.01)
-            else:
-                time.sleep(2)
-        except RobotError as err:
-            logger.error(repr(err))
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, repr(err))
-
-    def set_io_status(self, io_type, io_name, io_value):
-        self.robot.set_board_io_status(io_type, io_name, io_value)
     # endregion
 
     ####################################################################################################################
@@ -4402,9 +4260,15 @@ class RobotDriver(object):
 
     # endregion
 
-    # Add by sjhuang 2023.09.05
+    # Modify by sjhuang 2023.09.19
     ####################################################################################################################
     # region 脚本控制接口
 
+
+
+
+
+
+
     # endregion
-    # Add by sjhuang 2023.09.05 end
+    # Modify by sjhuang 2023.09.19 end

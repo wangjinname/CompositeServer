@@ -1,3 +1,12 @@
+# TODO 动态加载支持的机器人模组
+class SupportedModule:
+    ABB = "abb"
+    AUBO = "aubo"
+    EPSON = "epson"
+    JAKA = "jaka"
+
+    Modules = [ABB, AUBO, EPSON, JAKA]
+
 
 class RobotErrorType:
     RobotError_SUCC = 0  # 无错误

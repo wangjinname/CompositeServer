@@ -461,6 +461,14 @@ class Auboi5Robot:
         *              失败返回: 其他
         * NOTES:
         """
+        # 设置工具端电源为24V
+        self.set_tool_power_type(RobotToolPowerType.OUT_24V)
+        # 设置工具端IO_0和IO_1为输出
+        self.set_tool_io_type(RobotToolIoAddr.TOOL_DIGITAL_IO_0, RobotToolDigitalIoDir.IO_OUT)
+        self.set_tool_io_type(RobotToolIoAddr.TOOL_DIGITAL_IO_1, RobotToolDigitalIoDir.IO_OUT)
+        # 初始化全局配置文件
+        self.init_profile()
+
         self.check_event()
         if self.rshd >= 0 and self.connected:
             result = libpyauboi5.robot_startup(self.rshd, collision, tool_dynamics)

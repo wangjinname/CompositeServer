@@ -9,22 +9,6 @@ from Utils.defines import ONLINE, OFFLINE
 from Utils.tools import *
 
 
-class RobotIOType:
-    # 控制柜IO
-    ControlBox_DI = 0
-    ControlBox_DO = 1
-    ControlBox_AI = 2
-    ControlBox_AO = 3
-    # 用户IO
-    User_DI = 4
-    User_DO = 5
-    User_AI = 6
-    User_AO = 7
-
-    def __init__(self):
-        pass
-
-
 TERMINATOR = "\r\n"
 
 # modbus exception codes
@@ -220,9 +204,6 @@ class Peripheral(object):
                 self.__address = address
                 self.__mode = mode
                 self.__is_comm = True
-            elif self.__model == 'USER-IO':
-                if self.__parent is None:
-                    raise Exception("Can not access Robot User IO.")
             # 2023.05.04 nyz update
             # elif self.__model == 'ModbusTCP-Match':
             elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
@@ -263,8 +244,6 @@ class Peripheral(object):
                         self.__comm.stop()
                         self.__comm = None
                     self.__is_comm = False
-            elif self.__model == "USER-IO":
-                pass
             # 2023.05.04 nyz update
             # elif self.__model == 'ModbusTCP-Match':
             elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
@@ -329,20 +308,6 @@ class Peripheral(object):
                         break
                     time.sleep(0.01)
             return recv
-        elif self.__model == "USER-IO":
-            if self.__parent is not None:
-                user_o_name = 'U_DO_' + self.__address["CTRL-O"]["id"][arg]
-                self.__parent.set_robot_board_io(RobotIOType.User_DO, user_o_name, 0)
-                time.sleep(0.5)
-                if block:
-                    start = time.monotonic()
-                    while self.__is_comm:
-                        if time.monotonic() - start > timeout:
-                            raise Exception("homing timed out.")
-                        user_i_name = 'U_DI_' + self.__address["STATUS_I"]["id"][arg]
-                        if not self.__parent.get_robot_board_io(RobotIOType.User_DI, user_i_name):
-                            break
-                        time.sleep(0.1)
         # 2023.05.04 nyz update
         # elif self.__model == 'ModbusTCP-Match':
         elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
@@ -369,16 +334,6 @@ class Peripheral(object):
                 if status:
                     break
                 time.sleep(0.01)
-        elif self.__model == "USER-IO":
-            if self.__parent is not None:
-                start = time.monotonic()
-                while self.__is_comm:
-                    if time.monotonic() - start > timeout:
-                        raise Exception("homing timed out.")
-                    user_i_name = 'U_DI_' + self.__address["STATUS_I"]["id"][arg]
-                    if not self.__parent.get_robot_board_io(RobotIOType.User_DI, user_i_name):
-                        break
-                    time.sleep(0.1)
         # 2023.05.04 nyz update
         # elif self.__model == 'ModbusTCP-Match':
         elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
@@ -411,8 +366,6 @@ class Peripheral(object):
             time.sleep(1)
             return ""
         if self.__model == 'Self-ModbusRTU':
-            return ""
-        elif self.__model == "USER-IO":
             return ""
         elif self.__model == 'ModbusTCP-Match':
             return ""
@@ -467,20 +420,6 @@ class Peripheral(object):
                         break
                     time.sleep(0.01)
             return recv
-        elif self.__model == "USER-IO":
-            if self.__parent is not None:
-                user_o_name = 'U_DO_' + self.__address["CTRL-O"]["id"][arg]
-                self.__parent.set_robot_board_io(RobotIOType.User_DO, user_o_name, steps)
-                time.sleep(0.5)
-                if block:
-                    start = time.monotonic()
-                    while self.__is_comm:
-                        if time.monotonic() - start > timeout:
-                            raise Exception("homing timed out.")
-                        user_i_name = 'U_DI_' + self.__address["STATUS_I"]["id"][arg]
-                        if not self.__parent.get_robot_board_io(RobotIOType.User_DI, user_i_name):
-                            break
-                        time.sleep(0.1)
         # 2023.05.04 nyz update
         # elif self.__model == 'ModbusTCP-Match':
         elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
@@ -507,17 +446,6 @@ class Peripheral(object):
                 if status:
                     break
                 time.sleep(0.01)
-        elif self.__model == "USER-IO":
-            if self.__parent is not None:
-                time.sleep(0.1)
-                start = time.monotonic()
-                while self.__is_comm:
-                    if time.monotonic() - start > timeout:
-                        raise Exception("homing timed out.")
-                    user_i_name = 'U_DI_' + self.__address["STATUS_I"]["id"][arg]
-                    if not self.__parent.get_robot_board_io(RobotIOType.User_DI, user_i_name):
-                        break
-                    time.sleep(0.1)
         # 2023.05.04 nyz update
         # elif self.__model == 'ModbusTCP-Match':
         elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
@@ -580,11 +508,6 @@ class Peripheral(object):
                         break
                 time.sleep(0.01)
             return recv
-        elif self.__model == "USER-IO":
-            if self.__parent is None:
-                return ""
-            user_i_name = 'U_DI_' + self.__address["STATUS_I"]["id"][arg]
-            return self.__parent.get_robot_board_io(RobotIOType.User_DI, user_i_name)
         # 2023.05.04 nyz update
         # elif self.__model == 'ModbusTCP-Match':
         elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':

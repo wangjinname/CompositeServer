@@ -44,7 +44,7 @@ class OrientationMethod:
         """
         matrix = numpy.array(matrix)
         quaternion = Rotation.from_matrix(matrix[:3, :3]).as_quat().tolist()
-        return quaternion
+        return [quaternion[3], quaternion[0], quaternion[1], quaternion[2]]
 
     @staticmethod
     def quaternion_matrix(quaternion):
@@ -54,6 +54,7 @@ class OrientationMethod:
             :return: Matrix: [ R P
                                0 1 ]
         """
+        quaternion = [quaternion[1], quaternion[2], quaternion[3], quaternion[0]]
         rotation_matrix = Rotation.from_quat(quaternion).as_matrix()
         rotation_matrix = numpy.hstack([rotation_matrix, [[0.0], [0.0], [0.0]]])
         rotation_matrix = numpy.vstack([rotation_matrix, [0, 0, 0, 1]])

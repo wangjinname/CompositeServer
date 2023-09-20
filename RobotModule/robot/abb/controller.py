@@ -299,7 +299,7 @@ class ABBRobot:
             :return:
         """
         try:
-            self.rapid_client.MoveL(pos[0], pos[1], pos[2],
+            self.rapid_client.MoveL(pos[0] * 1000, pos[1] * 1000, pos[2] * 1000,
                                     ori[0], ori[1], ori[2], ori[3])
             return RobotErrorType.RobotError_SUCC
         except Exception as err:
@@ -319,7 +319,7 @@ class ABBRobot:
                                                        math.degrees(joint_radian[4]), math.degrees(joint_radian[5]))
             position = pose[:3]
             quatornion = pose[3:]
-            return {'joint': joint_radian, 'pos': position, 'ori': quatornion}
+            return {'joint': joint_radian, 'pos': [p / 1000 for p in position], 'ori': quatornion}
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
 
@@ -334,7 +334,8 @@ class ABBRobot:
             pose = self.rapid_client.GetCurrentPose()
             position = pose[:3]
             quatornion = pose[3:]
-            target_pose = {'joint': [math.radians(joint) for joint in joints], 'pos': position, 'ori': quatornion}
+            target_pose = {'joint': [math.radians(joint) for joint in joints],
+                           'pos': [p / 1000 for p in position], 'ori': quatornion}
             return target_pose
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
@@ -351,7 +352,7 @@ class ABBRobot:
             :return:
         """
         try:
-            target_joints = self.rapid_client.InverseKinematics(pos[0], pos[1], pos[2],
+            target_joints = self.rapid_client.InverseKinematics(pos[0] * 1000, pos[1] * 1000, pos[2] * 1000,
                                                                 ori[0], ori[1], ori[2], ori[3])
             return {'joint': [math.radians(joint) for joint in target_joints], 'pos': pos, 'ori': ori}
         except Exception as err:

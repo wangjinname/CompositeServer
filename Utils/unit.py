@@ -1,4 +1,6 @@
-from scipy.spatial.transform import Rotation as R
+# Thirdparty
+import numpy
+from scipy.spatial.transform import Rotation
 
 
 # /********************************************************************************************************************/
@@ -38,7 +40,7 @@ class OrientationMethod:
         """
             Return quaternion from rotation matrix.
 
-            :return: Quaternion [x, y, z, w]
+            :return: Quaternion [w, x, y, z]
         """
         matrix = numpy.array(matrix)
         quaternion = Rotation.from_matrix(matrix[:3, :3]).as_quat().tolist()
@@ -47,7 +49,7 @@ class OrientationMethod:
     @staticmethod
     def quaternion_matrix(quaternion):
         """
-            Return homogeneous rotation matrix from quaternion [x, y, z, w].
+            Return homogeneous rotation matrix from quaternion [w, x, y, z].
 
             :return: Matrix: [ R P
                                0 1 ]

@@ -251,7 +251,7 @@ class RAPIDClient(object):
             :return:
         """
         self.__motion.transmit_instruction("MoveJ", [round(j1, 4), round(j2, 4), round(j3, 4),
-                                                     round(j4, 4), round(j4, 4), round(j5, 4)])
+                                                     round(j4, 4), round(j5, 4), round(j6, 4)])
 
     @initialized
     def SetTool(self, x, y, z, q1, q2, q3, q4):
@@ -450,7 +450,7 @@ class RAPIDClient(object):
             :return: The pose of robot base joint angles
         """
         target = self.__data.transmit_instruction("ForwardKinematics", [round(j1, 4), round(j2, 4), round(j3, 4),
-                                                                        round(j4, 4), round(j4, 4), round(j5, 4)])
+                                                                        round(j4, 4), round(j5, 4), round(j6, 4)])
         return [float(i) for i in target]
 
     @initialized
@@ -709,14 +709,16 @@ if __name__ == "__main__":
     print(time.monotonic() - start)
 
     start = time.monotonic()
-    currjoint = rapid_client.InverseKinematics(253.69, 4.2, 872.0, 0.504, 0.02, 0.863, -0.022)
+    currjoint = rapid_client.InverseKinematics(300.63, -123.0, 486.95, 0.003, 0.015, -1.0, 0.005)
     print(currjoint)
     print(time.monotonic() - start)
 
     start = time.monotonic()
-    currjoint = rapid_client.ForwardKinematics(1.46, -40.31, 22.44, -6.27, 47.6, 5.64)
+    currjoint = rapid_client.ForwardKinematics(-22.1, -31.91, 51.49, -0.7, 70.52, -23.59)
     print(currjoint)
     print(time.monotonic() - start)
+
+    rapid_client.MoveJ(-22.1, -31.91, 51.49, -0.7, 70.52, -23.59)
 
     time.sleep(1)
     rapid_client.shutdown()

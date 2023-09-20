@@ -21,8 +21,7 @@ def robot2normal(waypoint, model=PoseModelType.EULER):
     value = {'joint': None, 'pose': None}
     if model == PoseModelType.ROTATION_MATRIX:
         value["joint"] = [math.degrees(joint) for joint in waypoint['joint']]
-        rotation_matrix = OrientationMethod.quaternion_matrix([waypoint['ori'][1], waypoint['ori'][2],
-                                                               waypoint['ori'][3], waypoint['ori'][0]])
+        rotation_matrix = OrientationMethod.quaternion_matrix(waypoint['ori'])
         rotation_matrix[0][3] = waypoint["pos"][0]
         rotation_matrix[1][3] = waypoint["pos"][1]
         rotation_matrix[2][3] = waypoint["pos"][2]
@@ -34,8 +33,7 @@ def robot2normal(waypoint, model=PoseModelType.EULER):
         value["pose"] = pose
     elif model == PoseModelType.EULER:
         value["joint"] = [math.degrees(joint) for joint in waypoint['joint']]
-        rotation_matrix = OrientationMethod.quaternion_matrix([waypoint['ori'][1], waypoint['ori'][2],
-                                                               waypoint['ori'][3], waypoint['ori'][0]])
+        rotation_matrix = OrientationMethod.quaternion_matrix(waypoint['ori'])
         euler = OrientationMethod.euler_from_matrix(rotation_matrix)
         pose = [waypoint['pos'][0], waypoint['pos'][1], waypoint['pos'][2], euler]
         value["pose"] = pose
@@ -62,7 +60,7 @@ def normal2robot(waypoint, model=PoseModelType.EULER):
         value['pos'] = [waypoint['pose'][0][3], waypoint['pose'][1][3], waypoint['pose'][2][3]]
         matrix = [waypoint['pose'][0][:3], waypoint['pose'][1][:3], waypoint['pose'][2][:3]]
         quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-        value['ori'] = [quaternion[3], quaternion[0], quaternion[1], quaternion[2]]
+        value['ori'] = quaternion
     elif model == PoseModelType.QUATERNION:
         value['pos'] = waypoint['pose'][:3]
         value['ori'] = waypoint['pose'][3]
@@ -70,7 +68,7 @@ def normal2robot(waypoint, model=PoseModelType.EULER):
         value['pos'] = waypoint['pose'][:3]
         matrix = OrientationMethod.euler_matrix(waypoint['pose'][3][0], waypoint['pose'][3][1], waypoint['pose'][3][2])
         quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-        value['ori'] = [quaternion[3], quaternion[0], quaternion[1], quaternion[2]]
+        value['ori'] = quaternion
     else:
         error_message = "Unrecognized pose model type"
         logger.error(error_message)

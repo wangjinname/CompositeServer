@@ -2216,7 +2216,7 @@ class Auboi5Robot:
         # 6关节 弧度转角度
         value["joint"] = [math.degrees(joint) for joint in joints]
         # 4原数转欧拉角 (以矩阵为中介)
-        rotation_matrix = OrientationMethod.quaternion_matrix([ori[1], ori[2], ori[3], ori[0]])
+        rotation_matrix = OrientationMethod.quaternion_matrix(ori)
         euler = OrientationMethod.euler_from_matrix(rotation_matrix)
         logger.info("now euler ={0}".format(euler))
         euler[0] = euler[0] - dx      # 电子水平仪安装方向和傲博的末端x坐标方向相反

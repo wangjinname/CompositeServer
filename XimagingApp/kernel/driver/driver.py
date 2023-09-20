@@ -2119,20 +2119,14 @@ class RobotDriver(object):
                 if abs(rotate_loc) >= 0:
                     # 获取当前位置信息
                     current_pos = self.robot.get_current_waypoint()
-                    current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix([current_pos['ori'][1],
-                                                                                          current_pos['ori'][2],
-                                                                                          current_pos['ori'][3],
-                                                                                          current_pos['ori'][0]]))
+                    current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
                     current_pos_matrix[0][3] = current_pos["pos"][0]
                     current_pos_matrix[1][3] = current_pos["pos"][1]
                     current_pos_matrix[2][3] = current_pos["pos"][2]
                     print("姿态偏移-当前姿态: %s" % current_pos_matrix)
 
                     # 姿态偏移
-                    current_pos_ori = numpy.array(OrientationMethod.quaternion_matrix([current_pos['ori'][1],
-                                                                                       current_pos['ori'][2],
-                                                                                       current_pos['ori'][3],
-                                                                                       current_pos['ori'][0]]))
+                    current_pos_ori = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
                     current_pos_euler = OrientationMethod.euler_from_matrix(current_pos_ori)
                     current_pos_euler[2] = current_pos_euler[2] - rotate_loc
                     new_current_pos_ori = OrientationMethod.euler_matrix(current_pos_euler[0],
@@ -2140,8 +2134,7 @@ class RobotDriver(object):
                                                                          current_pos_euler[2])
                     new_current_pos_qua = OrientationMethod.quaternion_from_matrix(new_current_pos_ori)
                     new_current_pos = copy.deepcopy(current_pos)
-                    new_current_pos["ori"] = [new_current_pos_qua[3], new_current_pos_qua[0],
-                                              new_current_pos_qua[1], new_current_pos_qua[2]]
+                    new_current_pos["ori"] = new_current_pos_qua
                     if abs(rotate_loc) > 10:
                         new_current_pos["pos"] = [new_current_pos["pos"][0]
                                                   + camera_dis * (1 - math.cos(math.radians(rotate_loc))) / 1000,
@@ -2171,10 +2164,7 @@ class RobotDriver(object):
                 if abs(x_loc) >= 0 or abs(y_loc) >= 0:
                     pos_loc = [x_loc, y_loc, d_loc]
                     current_pos = self.robot.get_current_waypoint()
-                    current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix([current_pos['ori'][1],
-                                                                                          current_pos['ori'][2],
-                                                                                          current_pos['ori'][3],
-                                                                                          current_pos['ori'][0]]))
+                    current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
                     current_pos_matrix[0][3] = current_pos["pos"][0]
                     current_pos_matrix[1][3] = current_pos["pos"][1]
                     current_pos_matrix[2][3] = current_pos["pos"][2]
@@ -2198,8 +2188,7 @@ class RobotDriver(object):
                     print("位置偏移-位置目标: %s" % new_target_matrix)
                     new_target_qua = OrientationMethod.quaternion_from_matrix(new_target_matrix[0:3, 0:3])
                     new_target = copy.deepcopy(current_pos)
-                    new_target["ori"] = [new_target_qua[3], new_target_qua[0],
-                                         new_target_qua[1], new_target_qua[2]]
+                    new_target["ori"] = new_target_qua
                     new_target["pos"] = [new_target_matrix[0][3],
                                          new_target_matrix[1][3],
                                          new_target_matrix[2][3]]
@@ -2221,27 +2210,18 @@ class RobotDriver(object):
             base_pos = normal2robot(base_pos)
             target_pos = normal2robot(target_pos)
             # 当前位姿旋转矩阵
-            current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix([current_pos['ori'][1],
-                                                                                  current_pos['ori'][2],
-                                                                                  current_pos['ori'][3],
-                                                                                  current_pos['ori'][0]]))
+            current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
             current_pos_matrix[0][3] = current_pos["pos"][0]
             current_pos_matrix[1][3] = current_pos["pos"][1]
             current_pos_matrix[2][3] = current_pos["pos"][2]
             # 拍照点旋转矩阵
-            base_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix([base_pos['ori'][1],
-                                                                               base_pos['ori'][2],
-                                                                               base_pos['ori'][3],
-                                                                               base_pos['ori'][0]]))
+            base_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(base_pos['ori']))
             base_pos_matrix[0][3] = base_pos["pos"][0]
             base_pos_matrix[1][3] = base_pos["pos"][1]
             base_pos_matrix[2][3] = base_pos["pos"][2]
 
             # 目标点旋转矩阵
-            target_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix([target_pos['ori'][1],
-                                                                                 target_pos['ori'][2],
-                                                                                 target_pos['ori'][3],
-                                                                                 target_pos['ori'][0]]))
+            target_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(target_pos['ori']))
             target_pos_matrix[0][3] = target_pos["pos"][0]
             target_pos_matrix[1][3] = target_pos["pos"][1]
             target_pos_matrix[2][3] = target_pos["pos"][2]
@@ -2254,8 +2234,7 @@ class RobotDriver(object):
             calc_target_pos_qua = OrientationMethod.quaternion_from_matrix(calc_target_pos_matrix[0:3, 0:3])
             # 构建路点
             calc_target_pos = copy.deepcopy(target_pos)
-            calc_target_pos["ori"] = [calc_target_pos_qua[3], calc_target_pos_qua[0],
-                                      calc_target_pos_qua[1], calc_target_pos_qua[2]]
+            calc_target_pos["ori"] = calc_target_pos_qua
             calc_target_pos["pos"] = [calc_target_pos_matrix[0][3],
                                       calc_target_pos_matrix[1][3],
                                       calc_target_pos_matrix[2][3]]

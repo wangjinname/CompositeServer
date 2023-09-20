@@ -172,23 +172,19 @@ class Database(object):
         # 返回的路点信息格式
         value = {'joint': None, 'pose': None, 'location': None}
         # 获取数据库中的路点信息
-        waypoint = self.__driver.sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s';" %
-                                        (areaName, Pose))
+        waypoint = self.__driver.sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s';"
+                                               % (areaName, Pose))
         if waypoint is not None:
             joints = eval(waypoint['Joints'])
             pos = eval(waypoint['Pos'])
             ori = eval(waypoint['Ori'])
-            # 6关节 弧度转角度
-            value["joint"] = [math.degrees(joint) for joint in joints]
-            if len(ori) == 3:
-                euler = [math.degrees(deg) for deg in ori]
-            elif len(ori) == 4:
-                # 4原数转欧拉角 (以矩阵为中介)
-                rotation_matrix = OrientationMethod.quaternion_matrix([ori[1], ori[2], ori[3], ori[0]])
-                euler = OrientationMethod.euler_from_matrix(rotation_matrix)
-
-            # 位置和欧拉角 打包成pose格式要求
-            value["pose"] = [pos[0], pos[1], pos[2], euler]
+            # # 6关节 弧度转角度
+            # value["joint"] = [math.degrees(joint) for joint in joints]
+            # rotation_matrix = OrientationMethod.quaternion_matrix(ori)
+            # euler = OrientationMethod.euler_from_matrix(rotation_matrix)
+            # # 位置和欧拉角 打包成pose格式要求
+            # value["pose"] = [pos[0], pos[1], pos[2], euler]
+            value = robot2normal({"joint": joints, "pos": pos, "ori": ori})
             value["location"] = waypoint['Location']
             return value
         else:
@@ -219,17 +215,15 @@ class Database(object):
         joints = position['joint']
         pos = position['pos']
         ori = position['ori']
-        # 6关节 弧度转角度
-        value["joint"] = [math.degrees(joint) for joint in joints]
-        euler = []
-        if len(ori) == 3:
-            euler = [math.degrees(degrees) for degrees in ori]
-        elif len(ori) == 4:
-            # 4原数转欧拉角 (以矩阵为中介)
-            rotation_matrix = OrientationMethod.quaternion_matrix([ori[1], ori[2], ori[3], ori[0]])
-            euler = OrientationMethod.euler_from_matrix(rotation_matrix)
-        # 位置和欧拉角 打包成pose格式要求
-        value["pose"] = [pos[0], pos[1], pos[2], euler]
+        # # 6关节 弧度转角度
+        # value["joint"] = [math.degrees(joint) for joint in joints]
+        # euler = []
+        # # 4原数转欧拉角 (以矩阵为中介)
+        # rotation_matrix = OrientationMethod.quaternion_matrix(ori)
+        # euler = OrientationMethod.euler_from_matrix(rotation_matrix)
+        # # 位置和欧拉角 打包成pose格式要求
+        # value["pose"] = [pos[0], pos[1], pos[2], euler]
+        value = robot2normal({"joint": joints, "pos": pos, "ori": ori})
         value["location"] = position['location']
         return value
 
@@ -625,7 +619,7 @@ class Database(object):
         value = {'joint': "", 'pos': "", 'ori': "", 'location': None}
         location = waypoint['location']
         waypoint.pop("location")
-        waypoint = normal2robot(waypoint, self.__driver.robot_model)
+        waypoint = normal2robot(waypoint)
         value = copy.deepcopy(waypoint)
         value["location"] = location
 

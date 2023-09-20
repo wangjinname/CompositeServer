@@ -875,12 +875,26 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.get_location_offset(area)
 
     @_checking_equip_status
-    def ScriptSetCurLocationOffset(self, location, location_offset, response=None, equip_status=None):
-        return self.__driver.set_cur_location_offset(location, location_offset)
+    def ScriptSetCurLocationOffset(self, location, name, location_offset, response=None, equip_status=None):
+        return self.__driver.set_cur_location_offset(location, name, location_offset)
 
     @_checking_equip_status
     def ScriptGetCurLocationOffset(self, response=None, equip_status=None):
         return self.__driver.get_cur_location_offset()
+
+    @_checking_equip_status
+    def ScriptClearCurLocationOffset(self, response=None, equip_status=None):
+        return self.__driver.clear_cur_location_offset()
+
+    # Add by sjhuang 20230920
+    @_checking_equip_status
+    def ScriptAlignLocation(self, area):
+        return self.__driver.align_location(area)
+
+    @_checking_equip_status
+    def ScriptCalcPoseBaseLocation(self, current_pos, base_pos, target_pos):
+        return self.__driver.calc_pose_base_location(current_pos, base_pos, target_pos)
+    # Add by sjhuang 20230920 end
 
     @_checking_equip_status
     def ScriptTeach(self, pose, response=None, equip_status=None):

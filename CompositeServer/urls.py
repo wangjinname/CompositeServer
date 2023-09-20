@@ -194,8 +194,11 @@ urlpatterns = [
     path('script-api/moveTo/', ScriptMoveToView.as_view()),
     path('script-api/calibrateLocation/', ScriptCalibrateLocationView.as_view()),
     path('script-api/locationOffset/', ScriptGetLocationOffsetView.as_view()),
-    path('script-api/updateCurLocationOffset/', ScriptSetCurLocationOffsetView.as_view()),
+    path('script-api/setCurLocationOffset/', ScriptSetCurLocationOffsetView.as_view()),
     path('script-api/curLocationOffset/', ScriptGetCurLocationOffsetView.as_view()),
+    path('script-api/clearCurLocationOffset/', ScriptClearCurLocationOffsetView.as_view()),
+    path('script-api/alignLocation/', ScriptAlignLocationView.as_view()),
+    path('script-api/calcPoseBaseLocation/', ScriptCalcPoseBaseLocationView.as_view()),
     path('script-api/teach/', ScriptTeachView.as_view()),
     path('script-api/pose/', ScriptGetPoseView.as_view()),
     # 2023.02.14 sjhunag add

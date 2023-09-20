@@ -2062,15 +2062,16 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
 
     @_initialized
-    def set_cur_location_offset(self, location, location_offset):
+    def set_cur_location_offset(self, location, name, location_offset):
         """
             设置当前定位偏差
 
-            :param location: 设置当前定位偏差
+            :param location: 当前定位点
+            :param name: 标签名称
             :param location_offset: 当前定位偏差
             :return:
         """
-        self.__set_cur_location_offset(location, location_offset)
+        self.__set_cur_location_offset(location, name, location_offset)
 
     @_initialized
     def get_cur_location_offset(self):
@@ -2089,6 +2090,182 @@ class RobotDriver(object):
             :return:
         """
         self.__clear_cur_location_offset()
+
+    @_initialized
+    def align_location(self, area):
+        try:
+            r_range = 0.6
+            p_range = 0.1
+            camera_dis = 143
+            max_align_times = 6
+            align_times = 0
+            while True:
+                align_times += 1
+                print("The %s times align" % align_times)
+
+                if align_times > max_align_times:
+                    raise ExecError(ECODE_XROBOT_MOTION_ERROR, "Too much align times")
+
+                offset = self.get_location_offset(area)
+                print("rotate_loc: %s" % offset)
+                rotate_loc = offset[2]
+                x_loc = offset[0]
+                y_loc = offset[1]
+                d_loc = offset[3]
+                if abs(rotate_loc) < r_range and abs(x_loc) < p_range and abs(y_loc) < p_range:
+                    print("match range")
+                    break
+
+                if abs(rotate_loc) >= 0:
+                    # 获取当前位置信息
+                    current_pos = self.robot.get_current_waypoint()
+                    current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix([current_pos['ori'][1],
+                                                                                          current_pos['ori'][2],
+                                                                                          current_pos['ori'][3],
+                                                                                          current_pos['ori'][0]]))
+                    current_pos_matrix[0][3] = current_pos["pos"][0]
+                    current_pos_matrix[1][3] = current_pos["pos"][1]
+                    current_pos_matrix[2][3] = current_pos["pos"][2]
+                    print("姿态偏移-当前姿态: %s" % current_pos_matrix)
+
+                    # 姿态偏移
+                    current_pos_ori = numpy.array(OrientationMethod.quaternion_matrix([current_pos['ori'][1],
+                                                                                       current_pos['ori'][2],
+                                                                                       current_pos['ori'][3],
+                                                                                       current_pos['ori'][0]]))
+                    current_pos_euler = OrientationMethod.euler_from_matrix(current_pos_ori)
+                    current_pos_euler[2] = current_pos_euler[2] - rotate_loc
+                    new_current_pos_ori = OrientationMethod.euler_matrix(current_pos_euler[0],
+                                                                         current_pos_euler[1],
+                                                                         current_pos_euler[2])
+                    new_current_pos_qua = OrientationMethod.quaternion_from_matrix(new_current_pos_ori)
+                    new_current_pos = copy.deepcopy(current_pos)
+                    new_current_pos["ori"] = [new_current_pos_qua[3], new_current_pos_qua[0],
+                                              new_current_pos_qua[1], new_current_pos_qua[2]]
+                    if abs(rotate_loc) > 10:
+                        new_current_pos["pos"] = [new_current_pos["pos"][0]
+                                                  + camera_dis * (1 - math.cos(math.radians(rotate_loc))) / 1000,
+                                                  new_current_pos["pos"][1]
+                                                  + camera_dis * math.sin(math.radians(rotate_loc)) / 1000,
+                                                  new_current_pos["pos"][2]]
+
+                    waypoints = self.robot.inverse_kin(tuple(new_current_pos["joint"]),
+                                                       tuple(new_current_pos["pos"]),
+                                                       tuple(new_current_pos["ori"]))
+                    print("姿态偏移-计算后姿态: %s" % new_current_pos)
+                    print("姿态偏移-逆解后姿态: %s" % waypoints)
+                    waypoints = robot2normal(waypoints)
+                    self.robot_move(waypoints, "JMove", 10, 10)
+                    time.sleep(1)
+
+                offset = self.get_location_offset(area)
+                print("pos_loc: %s" % offset)
+                rotate_loc = offset[2]
+                x_loc = offset[0]
+                y_loc = offset[1]
+                d_loc = offset[3]
+                if abs(rotate_loc) < r_range and abs(x_loc) < p_range and abs(y_loc) < p_range:
+                    print("match range")
+                    break
+
+                if abs(x_loc) >= 0 or abs(y_loc) >= 0:
+                    pos_loc = [x_loc, y_loc, d_loc]
+                    current_pos = self.robot.get_current_waypoint()
+                    current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix([current_pos['ori'][1],
+                                                                                          current_pos['ori'][2],
+                                                                                          current_pos['ori'][3],
+                                                                                          current_pos['ori'][0]]))
+                    current_pos_matrix[0][3] = current_pos["pos"][0]
+                    current_pos_matrix[1][3] = current_pos["pos"][1]
+                    current_pos_matrix[2][3] = current_pos["pos"][2]
+                    print("位置偏移-当前姿态: %s" % current_pos_matrix)
+
+                    # 位置偏移
+                    if pos_loc[2] < 3.0:
+                        target_matrix = numpy.array(
+                            [[1.0, 0.0, 0.0, -pos_loc[0] / 1000],
+                             [0.0, 1.0, 0.0, -pos_loc[1] / 1000],
+                             [0.0, 0.0, 1.0, -pos_loc[2] / 1000],
+                             [0.0, 0.0, 0.0, 1.0]])
+                    else:
+                        target_matrix = numpy.array(
+                            [[1.0, 0.0, 0.0, -pos_loc[0] / 1000],
+                             [0.0, 1.0, 0.0, -pos_loc[1] / 1000],
+                             [0.0, 0.0, 1.0, 0.0],
+                             [0.0, 0.0, 0.0, 1.0]])
+
+                    new_target_matrix = numpy.dot(current_pos_matrix, target_matrix)
+                    print("位置偏移-位置目标: %s" % new_target_matrix)
+                    new_target_qua = OrientationMethod.quaternion_from_matrix(new_target_matrix[0:3, 0:3])
+                    new_target = copy.deepcopy(current_pos)
+                    new_target["ori"] = [new_target_qua[3], new_target_qua[0],
+                                         new_target_qua[1], new_target_qua[2]]
+                    new_target["pos"] = [new_target_matrix[0][3],
+                                         new_target_matrix[1][3],
+                                         new_target_matrix[2][3]]
+                    waypoints = self.robot.inverse_kin(tuple(new_target["joint"]),
+                                                       tuple(new_target["pos"]),
+                                                       tuple(new_target["ori"]))
+                    print("位置偏移-计算后姿态: %s" % new_target)
+                    print("位置偏移-逆解后姿态: %s" % waypoints)
+                    waypoints = robot2normal(waypoints)
+                    self.robot_move(waypoints, "LMove", 10, 10)
+                    time.sleep(1)
+        except Exception as err:
+            raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, repr(err))
+
+    @_initialized
+    def calc_pose_base_location(self, current_pos, base_pos, target_pos):
+        try:
+            current_pos = normal2robot(current_pos)
+            base_pos = normal2robot(base_pos)
+            target_pos = normal2robot(target_pos)
+            # 当前位姿旋转矩阵
+            current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix([current_pos['ori'][1],
+                                                                                  current_pos['ori'][2],
+                                                                                  current_pos['ori'][3],
+                                                                                  current_pos['ori'][0]]))
+            current_pos_matrix[0][3] = current_pos["pos"][0]
+            current_pos_matrix[1][3] = current_pos["pos"][1]
+            current_pos_matrix[2][3] = current_pos["pos"][2]
+            # 拍照点旋转矩阵
+            base_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix([base_pos['ori'][1],
+                                                                               base_pos['ori'][2],
+                                                                               base_pos['ori'][3],
+                                                                               base_pos['ori'][0]]))
+            base_pos_matrix[0][3] = base_pos["pos"][0]
+            base_pos_matrix[1][3] = base_pos["pos"][1]
+            base_pos_matrix[2][3] = base_pos["pos"][2]
+
+            # 目标点旋转矩阵
+            target_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix([target_pos['ori'][1],
+                                                                                 target_pos['ori'][2],
+                                                                                 target_pos['ori'][3],
+                                                                                 target_pos['ori'][0]]))
+            target_pos_matrix[0][3] = target_pos["pos"][0]
+            target_pos_matrix[1][3] = target_pos["pos"][1]
+            target_pos_matrix[2][3] = target_pos["pos"][2]
+
+            # 计算偏差矩阵
+            transfer_matrix = numpy.dot(numpy.linalg.inv(base_pos_matrix), target_pos_matrix)
+            # 计算目标位置矩阵
+            calc_target_pos_matrix = numpy.dot(current_pos_matrix, transfer_matrix)
+            # 转换四元数
+            calc_target_pos_qua = OrientationMethod.quaternion_from_matrix(calc_target_pos_matrix[0:3, 0:3])
+            # 构建路点
+            calc_target_pos = copy.deepcopy(target_pos)
+            calc_target_pos["ori"] = [calc_target_pos_qua[3], calc_target_pos_qua[0],
+                                      calc_target_pos_qua[1], calc_target_pos_qua[2]]
+            calc_target_pos["pos"] = [calc_target_pos_matrix[0][3],
+                                      calc_target_pos_matrix[1][3],
+                                      calc_target_pos_matrix[2][3]]
+            # 逆解算
+            calc_target_pos = self.robot.inverse_kin(tuple(calc_target_pos["joint"]),
+                                                     tuple(calc_target_pos["pos"]),
+                                                     tuple(calc_target_pos["ori"]))
+            return robot2normal(calc_target_pos)
+        except Exception as err:
+            raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, repr(err))
     # endregion
 
     # region 下装移动机构控制
@@ -2221,44 +2398,6 @@ class RobotDriver(object):
     # endregion
 
     # region 上装机械臂控制
-    @_initialized
-    def get_pose(self, area, pose):
-        """
-            获取当前示教位置
-
-            :param area: 工作区域
-            :param pose: 对应动作
-            :return:
-        """
-        waypoint_data = self.sql.fetch_one(
-            "SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (area, pose))
-        if waypoint_data is None:
-            error_message = "Can not find waypoint %s in %s" % (pose, area)
-            logger.error(error_message)
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-        waypoint = dict()
-        waypoint["joint"] = eval(waypoint_data["Joints"])
-        waypoint["pos"] = eval(waypoint_data["Pos"])
-        waypoint["ori"] = eval(waypoint_data["Ori"])
-        return robot2normal(waypoint)
-
-    @_initialized
-    def get_current_pose(self, model):
-        """
-            获取当前机械臂位姿
-
-            :param model: 位姿格式 (目前支持旋转矩阵、四元数、欧拉角)
-            :return:
-        """
-        model = PoseModelType.check(model)
-        if self.base_mode != OFFLINE:
-            robot_waypoint = self.robot.get_current_waypoint()
-            waypoint = copy.deepcopy(robot_waypoint)
-        else:
-            waypoint = {'joint': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0],
-                        'pos': [0.0, 0.0, 0.0]}
-        return robot2normal(waypoint)
-
     # 2023.04.11 nyz add
     def setPoseTuning(self, directions, vel, acc):
         """
@@ -2373,7 +2512,7 @@ class RobotDriver(object):
             waypoint = eval(waypoint)
 
         try:
-            waypoint = normal2robot(waypoint, self.robot_model)
+            waypoint = normal2robot(waypoint)
             motion_mode = MotionType.check(motion)
             motion_vel_percent = vel / 100
             motion_acc_percent = acc / 100
@@ -2571,7 +2710,7 @@ class RobotDriver(object):
             waypoint = eval(waypoint)
 
         try:
-            waypoint = normal2robot(waypoint, self.robot_model)
+            waypoint = normal2robot(waypoint)
             motion_mode = MotionType.check(motion)
             motion_vel_percent = vel / 100
             motion_acc_percent = acc / 100
@@ -2615,7 +2754,7 @@ class RobotDriver(object):
     @_initialized
     def forward(self, waypoint):
         """
-            脚本控制-机械臂正解
+            机械臂正解
 
             :param waypoint:
             :return:
@@ -2626,16 +2765,17 @@ class RobotDriver(object):
             error_message = "key 'joint' not in waypoint"
             logger.error(error_message)
             raise ParamError(XIMAGING_ERROR_PARAMS, error_message)
-        waypoint = normal2robot(waypoint, self.robot_model)
+        waypoint = normal2robot(waypoint)
         waypoint_forward = self.robot.forward_kin(tuple(waypoint['joint']))
         return robot2normal(waypoint_forward)
 
     @_initialized
     def inverse(self, waypoint):
         """
-            脚本控制-机械臂逆解
+            机械臂逆解
 
-            :param waypoint:
+            :param waypoint: 机械臂点位
+
             :return:
         """
         if isinstance(waypoint, str):
@@ -2644,9 +2784,10 @@ class RobotDriver(object):
             error_message = "key 'pose' not in waypoint"
             logger.error(error_message)
             raise ParamError(XIMAGING_ERROR_PARAMS, error_message)
-        waypoint = normal2robot(waypoint, self.robot_model)
+        waypoint = normal2robot(waypoint)
         waypoint_inverse = self.robot.inverse_kin(tuple(waypoint["joint"]),
-                                                  tuple(waypoint["pos"]), tuple(waypoint["ori"]))
+                                                  tuple(waypoint["pos"]),
+                                                  tuple(waypoint["ori"]))
         return robot2normal(waypoint_inverse)
     # endregion
 
@@ -3831,19 +3972,23 @@ class RobotDriver(object):
         """
         return {"IsLocating": self.cache.get_is_locating(),
                 "Location": self.cache.get_location(),
-                "LocationOffset": self.cache.get_location_offset()}
+                "LocationOffset": json.loads(self.cache.get_location_offset())}
 
-    def __set_cur_location_offset(self, location, location_offset):
+    def __set_cur_location_offset(self, location, name, location_offset):
         """
             设置当前定位误差
 
             :param location: 当前定位点
+            :param name: 标签名称
             :param location_offset: 当前定位误差
+
             :return:
         """
         self.cache.set_is_locating(1)
         self.cache.set_location(location)
-        self.cache.set_location_offset(location_offset)
+        offset = json.loads(self.cache.get_location_offset())
+        offset[name] = location_offset
+        self.cache.set_location_offset(json.dumps(offset))
 
     def __clear_cur_location_offset(self):
         """
@@ -3853,7 +3998,7 @@ class RobotDriver(object):
         """
         self.cache.set_is_locating(0)
         self.cache.set_location("")
-        self.cache.set_location_offset([0.0, 0.0, 0.0, 0.0])
+        self.cache.set_location_offset(json.dumps({}))
     # endregion
 
     ####################################################################################################################
@@ -4062,6 +4207,7 @@ class RobotDriver(object):
                             % (timestamp, level, anchor, pymysql.converters.escape_string(message)))
     # endregion
 
+    # Modify by sjhuang 20230920
     ####################################################################################################################
     # region 外部控制接口
     @_initialized
@@ -4184,7 +4330,7 @@ class RobotDriver(object):
             waypoint = dict()
             waypoint['joint'] = normal_waypoint['joint']
             waypoint['pose'] = pose
-            waypoint = normal2robot(waypoint, self.robot_model)
+            waypoint = normal2robot(waypoint)
             calc_waypoint = self.robot.inverse_kin(tuple(waypoint['joint']),
                                                    tuple(waypoint['pos']), tuple(waypoint['ori']))
             for i in range(0, len(calc_waypoint['joint'])):
@@ -4257,18 +4403,46 @@ class RobotDriver(object):
     def toRxRyZero(self):
         return self.robot.toRxRyZero()
     # 2023.06.13 nyz add end
-
     # endregion
 
-    # Modify by sjhuang 2023.09.19
     ####################################################################################################################
-    # region 脚本控制接口
+    # region 外部控制接口
+    @_initialized
+    def get_pose(self, area, pose):
+        """
+            获取当前示教位置
 
+            :param area: 工作区域
+            :param pose: 对应动作
+            :return:
+        """
+        waypoint_data = self.sql.fetch_one(
+            "SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (area, pose))
+        if waypoint_data is None:
+            error_message = "Can not find waypoint %s in %s" % (pose, area)
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+        waypoint = dict()
+        waypoint["joint"] = eval(waypoint_data["Joints"])
+        waypoint["pos"] = eval(waypoint_data["Pos"])
+        waypoint["ori"] = eval(waypoint_data["Ori"])
+        return robot2normal(waypoint)
 
+    @_initialized
+    def get_current_pose(self, model):
+        """
+            获取当前机械臂位姿
 
-
-
-
-
+            :param model: 位姿格式 (目前支持旋转矩阵、四元数、欧拉角)
+            :return:
+        """
+        model = PoseModelType.check(model)
+        if self.base_mode != OFFLINE:
+            robot_waypoint = self.robot.get_current_waypoint()
+            waypoint = copy.deepcopy(robot_waypoint)
+        else:
+            waypoint = {'joint': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0],
+                        'pos': [0.0, 0.0, 0.0]}
+        return robot2normal(waypoint)
     # endregion
-    # Modify by sjhuang 2023.09.19 end
+    # Modify by sjhuang 20230920 end

@@ -1093,6 +1093,7 @@ class RobotControlSetPoseTuningView(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2023.04.24 nyz add
 class RobotControlShutdown(APIView):
     schema = CustomSchema()
@@ -1132,6 +1133,7 @@ class RobotControlShutdown(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 # 2023.06.13 nyz add
 class RobotControlSeparateAdjustPoseLevel(APIView):
@@ -1195,6 +1197,7 @@ class RobotControlSeparateAdjustPoseLevel(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 class RobotControlIntegratedAdjustPoseLevel(APIView):
     schema = CustomSchema()
 
@@ -1244,6 +1247,7 @@ class RobotControlIntegratedAdjustPoseLevel(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 class RobotControlGetNowRxRy(APIView):
     schema = CustomSchema()
 
@@ -1282,6 +1286,7 @@ class RobotControlGetNowRxRy(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 class RobotControlSetRelativeZero(APIView):
     schema = CustomSchema()
@@ -1322,6 +1327,7 @@ class RobotControlSetRelativeZero(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 class RobotControlSetAbsoluteZero(APIView):
     schema = CustomSchema()
 
@@ -1360,6 +1366,7 @@ class RobotControlSetAbsoluteZero(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 class RobotControlToRxRyZero(APIView):
     schema = CustomSchema()
@@ -1401,6 +1408,7 @@ class RobotControlToRxRyZero(APIView):
         return Response(response.dict)
 
 # 2023.06.13 nyz end
+
 
 # 2023.02.21 sjhunag add
 class RobotControlKeepPoseTuningAliveView(APIView):
@@ -1734,6 +1742,7 @@ class RobotControlInverseView(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 ########################################################################################################################
 #                                                 Database                                                             #
 ########################################################################################################################
@@ -1799,6 +1808,7 @@ class DatabaseFindAreasView(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2023.02.15 nyz add
 class DatabaseGetEOATsView(APIView):
     schema = CustomSchema()
@@ -1840,6 +1850,7 @@ class DatabaseGetEOATsView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 # 2023.02.15 nyz add
 class DatabaseUpdateAreaView(APIView):
@@ -1904,6 +1915,7 @@ class DatabaseUpdateAreaView(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2023.02.15 nyz add
 class DatabaseDeleteAreaView(APIView):
     schema = CustomSchema()
@@ -1946,6 +1958,7 @@ class DatabaseDeleteAreaView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 # 2023.02.15 nyz add
 class DatabaseNewAreaView(APIView):
@@ -2089,6 +2102,7 @@ class DatabaseGetAreasProcess(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2023.03.07 nyz add
 class DatabaseGetLinksProcess(APIView):
     schema = CustomSchema()
@@ -2132,6 +2146,7 @@ class DatabaseGetLinksProcess(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2023.03.07 nyz add
 class DatabaseGetAllLinkPose(APIView):
     schema = CustomSchema()
@@ -2168,6 +2183,7 @@ class DatabaseGetAllLinkPose(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 # 2023.03.08 nyz add
 class DatabaseGetAreaPose(APIView):
@@ -2211,6 +2227,7 @@ class DatabaseGetAreaPose(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 # 2023.03.09 nyz add
 class DatabaseSaveNewLink(APIView):
@@ -2279,6 +2296,7 @@ class DatabaseSaveNewLink(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2023.03.10 nyz add
 class DatabaseDeleteLink(APIView):
     schema = CustomSchema()
@@ -2321,6 +2339,7 @@ class DatabaseDeleteLink(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 # 2023.03.11 nyz add
 class DatabaseUpdateLinkProcess(APIView):
@@ -2371,9 +2390,11 @@ class DatabaseUpdateLinkProcess(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2023.02.22 nyz add
 class DatabaseGetWaypoints(APIView):
     schema = CustomSchema()
+
     def post(self, request, *args, **kwargs):
         """
         ---
@@ -2419,9 +2440,11 @@ class DatabaseGetWaypoints(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2023.02.23 nyz add
 class DatabaseGetCacheAreaPose(APIView):
     schema = CustomSchema()
+
     def post(self, request, *args, **kwargs):
         """
         ---
@@ -2467,6 +2490,7 @@ class DatabaseGetCacheAreaPose(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2023.02.23 nyz add
 class DatabaseGetCurrentWaypoint(APIView):
     schema = CustomSchema()
@@ -2503,6 +2527,7 @@ class DatabaseGetCurrentWaypoint(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 # 2023.02.25 nyz add
 class DatabaseStackContinuation(APIView):
@@ -2541,6 +2566,7 @@ class DatabaseStackContinuation(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2023.02.25 nyz add
 class DatabaseGetRealNameList(APIView):
     schema = CustomSchema()
@@ -2577,6 +2603,7 @@ class DatabaseGetRealNameList(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 # 2023.02.27 nyz add
 class DatabaseGetLogData(APIView):
@@ -2633,6 +2660,7 @@ class DatabaseGetLogData(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2023.03.01 nyz add
 class DatabaseUpdateProcess(APIView):
     schema = CustomSchema()
@@ -2687,6 +2715,7 @@ class DatabaseUpdateProcess(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 # 2023.03.02 nyz.add
 class DatabaseSaveWaypoint(APIView):
@@ -2743,6 +2772,7 @@ class DatabaseSaveWaypoint(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2023.03.06 nyz add
 class DatabaseFindLinksData(APIView):
     schema = CustomSchema()
@@ -2792,6 +2822,7 @@ class DatabaseFindLinksData(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2023.04.07 nyz add
 class DatabaseCheckProcess(APIView):
     schema = CustomSchema()
@@ -2836,6 +2867,7 @@ class DatabaseCheckProcess(APIView):
         return Response(response.dict)
 
 # endregion
+
 
 ########################################################################################################################
 #                                                  PeripheralControl                                                   #
@@ -2896,6 +2928,7 @@ class PeripheralControl(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 # 2023.04.26 nyz add
 class VehicleMoveView(APIView):
@@ -3062,6 +3095,7 @@ class VehicleResetView(APIView):
         return Response(response.dict)
 # 2023.04.26 nyz add end
 
+
 # 2023.07.06 nyz add
 class UncoverView(APIView):
     schema = CustomSchema()
@@ -3123,6 +3157,7 @@ class UncoverView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 class CoverView(APIView):
     schema = CustomSchema()
@@ -3186,6 +3221,7 @@ class CoverView(APIView):
         return Response(response.dict)
 # 2023.07.06 nyz add end
 
+
 # 2023.03.14 nyz add
 class GripControlView(APIView):
     schema = CustomSchema()
@@ -3236,6 +3272,7 @@ class GripControlView(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 # endregion
+
 
 # region 命令
 # 2023.03.30 nyz add
@@ -3398,6 +3435,7 @@ class CommandPick(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 class CommandPlace(APIView):
     schema = CustomSchema()
 
@@ -3474,6 +3512,7 @@ class CommandPlace(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 class CommandPerform(APIView):
     schema = CustomSchema()
 
@@ -3544,6 +3583,7 @@ class CommandPerform(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 class CommandReturnToSafe(APIView):
     schema = CustomSchema()
 
@@ -3585,6 +3625,7 @@ class CommandReturnToSafe(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 class CommandTeachArray(APIView):
     schema = CustomSchema()
@@ -3642,6 +3683,7 @@ class CommandTeachArray(APIView):
         return Response(response.dict)
 
 # endregion
+
 
 ########################################################################################################################
 #                                                  Script                                                              #
@@ -4398,6 +4440,11 @@ class ScriptSetCurLocationOffsetView(APIView):
             type: string
             required: true
             location: form
+          - name: name
+            desc: 标签名称
+            type: string
+            required: true
+            location: form
           - name: location_offset
             desc: 当前定位偏差
             type: array
@@ -4416,6 +4463,7 @@ class ScriptSetCurLocationOffsetView(APIView):
         try:
             post_data = request.data
             location = post_data.get("location")
+            name = post_data.get("name")
             location_offset = post_data.get("location_offset")
             token = post_data.get("token")
             access_token = AccessToken()
@@ -4424,7 +4472,7 @@ class ScriptSetCurLocationOffsetView(APIView):
                 return Response(response.dict)
 
             # fao = FAO()
-            fao.ScriptSetCurLocationOffset(location, location_offset)
+            fao.ScriptSetCurLocationOffset(location, name, location_offset)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -4469,6 +4517,154 @@ class ScriptGetCurLocationOffsetView(APIView):
             # fao = FAO()
             offset = fao.ScriptGetCurLocationOffset()
             data["offset"] = offset
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptClearCurLocationOffsetView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - ClearCurLocationOffset - 清除定位点定位偏差.
+
+        ret:
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            fao.ScriptClearCurLocationOffset()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptAlignLocationView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - AlignLocation - 标签对齐.
+
+        ret:
+
+        input:
+          - name: area
+            desc: 需要对齐的目标校准点名称
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            area = post_data.get("area")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            fao.ScriptAlignLocation(area)
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptCalcPoseBaseLocationView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - CalcPoseBaseLocation - 计算位置偏移.
+
+        ret:
+          - name: pos
+            desc: 计算后的目标位姿
+            type: array
+
+        input:
+          - name: current_pos
+            desc: 对齐后的视觉校准点位姿
+            type: array
+            required: true
+            location: form
+          - name: base_pos
+            desc: 示教的视觉校准点位姿
+            type: array
+            required: true
+            location: form
+          - name: target_pos
+            desc: 需要计算的目标位姿
+            type: array
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            current_pos = post_data.get("current_pos")
+            base_pos = post_data.get("base_pos")
+            target_pos = post_data.get("target_pos")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            pos = fao.ScriptCalcPoseBaseLocation(current_pos, base_pos, target_pos)
+            data["pos"] = pos
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)

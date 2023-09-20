@@ -265,5 +265,5 @@ class Cache(object):
 
             :return:
         """
-        return eval(self.__get_cache("LocationOffset"))
+        return self.__get_cache("LocationOffset")
     # endregion

@@ -62,7 +62,7 @@ PERS bool bMoveCompleted;
 ! -------------------------------------------
 ! Default Socket params
 ! Server IP
-VAR string strServerIP:= "192.168.125.1";
+VAR string strServerIP:= "192.168.193.20";
 VAR num nServerPort:= 5000;
 ! Socket handle
 VAR socketdev socketClient;
@@ -267,7 +267,7 @@ Func string ExecuteTask()
         ! -------------------------------------------
         ! Set Work Object, the same as set coordinate system
         ! -------------------------------------------  
-        CASE "SetWorkObject":
+        CASE "SetWO":
             IF nParamSize = 7 THEN
                 wobjdCurrentWobj.oframe.trans.x := nParams{1};
                 wobjdCurrentWobj.oframe.trans.y := nParams{2};
@@ -304,7 +304,7 @@ Func string ExecuteTask()
         ! -------------------------------------------
         ! Set zone data
         ! ------------------------------------------- 
-        CASE "SetZoneData":
+        CASE "SetZD":
             IF nParamSize = 4 THEN
                 IF nParams{1} = 1 THEN
                     zndCurrentZone.finep := TRUE;
@@ -324,7 +324,7 @@ Func string ExecuteTask()
         ! -------------------------------------------
         ! Add Pose To Buffer
         ! ------------------------------------------- 
-        CASE "AddPoseToBuffer":
+        CASE "AddPose":
             IF nParamSize = 7 THEN
                 robtCartesianTarget := [[nParams{1}, nParams{2}, nParams{3}],
                     [nParams{4}, nParams{5}, nParams{6}, nParams{7}],
@@ -366,7 +366,7 @@ Func string ExecuteTask()
         ! -------------------------------------------
         ! Move External Axis Joints
         ! ------------------------------------------- 
-        CASE "MoveExternalAxisJ":
+        CASE "MoveEA":
             IF nParamSize = 6 THEN
                 extjExternalAxis :=[nParams{1}, nParams{2}, nParams{3}, nParams{4}, nParams{5}, nParams{6}];
                 jotJointsTarget := CJointT();
@@ -381,7 +381,7 @@ Func string ExecuteTask()
         ! -------------------------------------------
         ! Set Circle Point
         ! ------------------------------------------- 
-        CASE "SetCirclePoint":
+        CASE "SetCP":
             IF nParamSize = 7 THEN
                 robtCirclePoint := [[nParams{1}, nParams{2}, nParams{3}],
                     [nParams{4}, nParams{5}, nParams{6}, nParams{7}],

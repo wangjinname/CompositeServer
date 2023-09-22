@@ -204,6 +204,9 @@ class RobotDriver(object):
         # 摄像头配置
         self.camera_enable = int(self.config_loader.get_config("CAMERA", "enable"))
         self.camera_model = self.config_loader.get_config("CAMERA", "model")
+        self.camera_mounting_direction = 1
+        if self.config_loader.check_config("CAMERA", "mounting_direction"):
+            self.camera_mounting_direction = int(self.config_loader.get_config("CAMERA", "mounting_direction"))
         if self.camera_model == "Daheng":
             self.ranging_address = eval(self.config_loader.get_config("CAMERA", "ranging_address"))
 
@@ -460,6 +463,14 @@ class RobotDriver(object):
             tool_dynamics["payload"] = self.robot_payload
             tool_dynamics["position"] = self.robot_COM
             self.robot.robot_startup(self.robot_collision, tool_dynamics)
+            # 获取机械臂末端最大线速度(m/s)
+            self.robot.set_end_max_line_velc(self.jvel)
+            # 设置机械臂末端最大加速度(m/s)
+            self.robot.set_end_max_line_acc(self.jacc)
+            # 设置关节最大速度
+            self.robot.set_joint_maxvelc((self.jvel, self.jvel, self.jvel, self.jvel, self.jvel, self.jvel))
+            # 设置关节最大加速度
+            self.robot.set_joint_maxacc((self.jacc, self.jacc, self.jacc, self.jacc, self.jacc, self.jacc))
             # Modify by sjhuang 20230919 end
             self.is_robot_startup = True
             logger.info("Robot Startup")
@@ -2137,11 +2148,12 @@ class RobotDriver(object):
                     new_current_pos["ori"] = new_current_pos_qua
                     if abs(rotate_loc) > 10:
                         new_current_pos["pos"] = [new_current_pos["pos"][0]
-                                                  + camera_dis * (1 - math.cos(math.radians(rotate_loc))) / 1000,
+                                                  + (camera_dis * self.camera_mounting_direction)
+                                                  * (1 - math.cos(math.radians(rotate_loc))) / 1000,
                                                   new_current_pos["pos"][1]
-                                                  + camera_dis * math.sin(math.radians(rotate_loc)) / 1000,
+                                                  + (camera_dis * self.camera_mounting_direction)
+                                                  * math.sin(math.radians(rotate_loc)) / 1000,
                                                   new_current_pos["pos"][2]]
-
                     waypoints = self.robot.inverse_kin(tuple(new_current_pos["joint"]),
                                                        tuple(new_current_pos["pos"]),
                                                        tuple(new_current_pos["ori"]))
@@ -2154,8 +2166,8 @@ class RobotDriver(object):
                 offset = self.get_location_offset(area)
                 print("pos_loc: %s" % offset)
                 rotate_loc = offset[2]
-                x_loc = offset[0]
-                y_loc = offset[1]
+                x_loc = offset[1]   # x in camera = y in robot
+                y_loc = offset[0]   # y in camera = x in robot
                 d_loc = offset[3]
                 if abs(rotate_loc) < r_range and abs(x_loc) < p_range and abs(y_loc) < p_range:
                     print("match range")
@@ -2173,14 +2185,14 @@ class RobotDriver(object):
                     # 位置偏移
                     if pos_loc[2] < 3.0:
                         target_matrix = numpy.array(
-                            [[1.0, 0.0, 0.0, -pos_loc[0] / 1000],
-                             [0.0, 1.0, 0.0, -pos_loc[1] / 1000],
+                            [[1.0, 0.0, 0.0, pos_loc[0] * self.camera_mounting_direction / 1000],
+                             [0.0, 1.0, 0.0, -(pos_loc[1] * self.camera_mounting_direction) / 1000],
                              [0.0, 0.0, 1.0, -pos_loc[2] / 1000],
                              [0.0, 0.0, 0.0, 1.0]])
                     else:
                         target_matrix = numpy.array(
-                            [[1.0, 0.0, 0.0, -pos_loc[0] / 1000],
-                             [0.0, 1.0, 0.0, -pos_loc[1] / 1000],
+                            [[1.0, 0.0, 0.0, pos_loc[0] * self.camera_mounting_direction / 1000],
+                             [0.0, 1.0, 0.0, -(pos_loc[1] * self.camera_mounting_direction) / 1000],
                              [0.0, 0.0, 1.0, 0.0],
                              [0.0, 0.0, 0.0, 1.0]])
 
@@ -2192,6 +2204,7 @@ class RobotDriver(object):
                     new_target["pos"] = [new_target_matrix[0][3],
                                          new_target_matrix[1][3],
                                          new_target_matrix[2][3]]
+                    print("姿态偏移-解算: %s" % new_target)
                     waypoints = self.robot.inverse_kin(tuple(new_target["joint"]),
                                                        tuple(new_target["pos"]),
                                                        tuple(new_target["ori"]))

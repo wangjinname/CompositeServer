@@ -56,14 +56,14 @@ PERS num nBufferCnt;
 ! Motion completed flag
 ! -------------------------------------------
 ! Motion completed flag, set to true after finishing a Move instruction.
-PERS bool bMoveCompleted := FALSE;
+PERS bool bMoveCompleted := TRUE;
 
 ! -------------------------------------------
 ! PC communication, Using Socket
 ! -------------------------------------------
 ! Default Socket params
 ! Server IP
-VAR string strServerIP:= "192.168.125.1";
+VAR string strServerIP:= "192.168.193.20";
 VAR num nServerPort:= 5001;
 ! Socket handle
 VAR socketdev socketClient;
@@ -168,7 +168,7 @@ PROC ParseMsg(string msg)
         ELSE
             nNewIndex := StrMatch(msg, nIndex, strParameterSplit);
             strSubString := StrPart(msg, nIndex, nNewIndex - nIndex);
-            TPWrite "strSubString: " + strSubString;
+            ! TPWrite "strSubString: " + strSubString;
             bResult := StrToVal(strSubString, nParams{nIndexParam});
             nIndexParam := nIndexParam + 1;
             nIndex := nNewIndex + StrLen(strParameterSplit);
@@ -274,7 +274,7 @@ Func string ExecuteTask()
         ! -------------------------------------------
         ! ForwardKinematics
         ! -------------------------------------------
-        CASE "ForwardKinematics":
+        CASE "Forward":
             IF nParamSize = 6 THEN
                 jotJointsTarget := [[nParams{1}, nParams{2}, nParams{3}, nParams{4}, nParams{5}, nParams{6}], extjExternalAxis];
                 robtCartesianPose := CalcRobT(jotJointsTarget, tldCurrentTool, \WObj := wobjdCurrentWobj);
@@ -292,7 +292,7 @@ Func string ExecuteTask()
         ! -------------------------------------------
         ! InverseKinematics
         ! -------------------------------------------  
-        CASE "InverseKinematics":
+        CASE "Inverse":
             IF nParamSize = 7 THEN
                 robtCartesianTarget := [[nParams{1}, nParams{2}, nParams{3}],
                     [nParams{4}, nParams{5}, nParams{6}, nParams{7}],
@@ -463,7 +463,7 @@ PROC main()
         ! -------------------------------------------
         ! Wait for a command
         SocketReceive socketClient \Str:=strReceived \Time:=WAIT_MAX;
-        TPWrite "Received: " + strReceived;
+        ! TPWrite "Received: " + strReceived;
         ! Add receive message to the buffer
         strBuffer := strBuffer + strReceived;
         
@@ -512,7 +512,7 @@ PROC main()
                         ! -------------------------------------------
                         ! Execution of the task
                         ! -------------------------------------------
-                        TPWrite "Execute task: " + strInstructionName + " with " + NumToStr(nParamSize, 0) + " params";
+                        ! TPWrite "Execute task: " + strInstructionName + " with " + NumToStr(nParamSize, 0) + " params";
                         strData := ExecuteTask();
 
                         ! -------------------------------------------

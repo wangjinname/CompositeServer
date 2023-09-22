@@ -2,6 +2,7 @@ import requests
 import socket
 import time
 import threading
+import platform
 
 
 def get_host_ip():
@@ -20,7 +21,9 @@ def preRequest():
     requests.get('http://%s:8300/docs/' % get_host_ip())
 
 
-threading.Thread(target=preRequest).start()
+sysstr = platform.system()
+if sysstr != 'Windows':
+    threading.Thread(target=preRequest).start()
 
 
 

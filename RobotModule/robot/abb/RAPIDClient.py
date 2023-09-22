@@ -219,39 +219,30 @@ class RAPIDClient(object):
     # Motion function declarations
     # ///////////////////////////////////////////////////////////
     @initialized
-    def MoveL(self, x, y, z, q1, q2, q3, q4):
+    def MoveL(self, pose, vel=None, is_blocking=True):
         """
             Moves the robot linearly.
 
-            :param x: Position of X Axis
-            :param y: Position of Y Axis
-            :param z: Position of Z Axis
-            :param q1: W for quatornion
-            :param q2: X for quatornion
-            :param q3: Y for quatornion
-            :param q4: Z for quatornion
+            :param pose: Pose of Robot
+            :param vel: Velocity
+            :param is_blocking: Wait for motion stopping
 
             :return:
         """
-        self.__motion.transmit_instruction("MoveL", [round(x, 4), round(y, 4), round(z, 4),
-                                                     round(q1, 4), round(q2, 4), round(q3, 4), round(q4, 4)])
+        self.__motion.transmit_instruction("MoveL", [round(p, 3) for p in pose])
 
     @initialized
-    def MoveJ(self, j1, j2, j3, j4, j5, j6):
+    def MoveJ(self, joints, vel=None, is_blocking=True):
         """
             Moves the robot by joint movement.
 
-            :param j1: Angle of 1 Joint
-            :param j2: Angle of 2 Joint
-            :param j3: Angle of 3 Joint
-            :param j4: Angle of 4 Joint
-            :param j5: Angle of 5 Joint
-            :param j6: Angle of 6 Joint
+            :param joints: Angle of Joints
+            :param vel: Velocity
+            :param is_blocking: Wait for motion stopping
 
             :return:
         """
-        self.__motion.transmit_instruction("MoveJ", [round(j1, 4), round(j2, 4), round(j3, 4),
-                                                     round(j4, 4), round(j5, 4), round(j6, 4)])
+        self.__motion.transmit_instruction("MoveJ", [round(joint, 3) for joint in joints])
 
     @initialized
     def SetTool(self, x, y, z, q1, q2, q3, q4):
@@ -268,8 +259,8 @@ class RAPIDClient(object):
 
             :return:
         """
-        self.__motion.transmit_instruction("SetTool", [round(x, 4), round(y, 4), round(z, 4),
-                                                       round(q1, 4), round(q2, 4), round(q3, 4), round(q4, 4)])
+        self.__motion.transmit_instruction("SetTool", [round(x, 3), round(y, 3), round(z, 3),
+                                                       round(q1, 3), round(q2, 3), round(q3, 3), round(q4, 3)])
 
     @initialized
     def SetWorkObject(self, x, y, z, q1, q2, q3, q4):
@@ -286,8 +277,8 @@ class RAPIDClient(object):
 
             :return:
         """
-        self.__motion.transmit_instruction("SetWorkObject", [round(x, 4), round(y, 4), round(z, 4),
-                                                             round(q1, 4), round(q2, 4), round(q3, 4), round(q4, 4)])
+        self.__motion.transmit_instruction("SetWO", [round(x, 3), round(y, 3), round(z, 3),
+                                                     round(q1, 3), round(q2, 3), round(q3, 3), round(q4, 3)])
 
     @initialized
     def SetSpeed(self, tcp, ori, leax=None, reax=None):
@@ -322,7 +313,7 @@ class RAPIDClient(object):
         zone = [int(finep)]
         if not finep:
             zone.extend([pzone_tcp, pzone_ori, zone_ori])
-        self.__motion.transmit_instruction("SetZoneData", zone)
+        self.__motion.transmit_instruction("SetZD", zone)
 
     @initialized
     def AddPoseToBuffer(self, x, y, z, q1, q2, q3, q4):
@@ -339,8 +330,8 @@ class RAPIDClient(object):
 
             :return:
         """
-        self.__motion.transmit_instruction("AddPoseToBuffer", [round(x, 4), round(y, 4), round(z, 4),
-                                                               round(q1, 4), round(q2, 4), round(q3, 4), round(q4, 4)])
+        self.__motion.transmit_instruction("AddPose", [round(x, 3), round(y, 3), round(z, 3),
+                                                       round(q1, 3), round(q2, 3), round(q3, 3), round(q4, 3)])
 
     @initialized
     def ClearBuffer(self):
@@ -374,8 +365,8 @@ class RAPIDClient(object):
 
             :return:
         """
-        self.__motion.transmit_instruction("MoveExternalAxisJ", [round(eax_a, 4), round(eax_b, 4), round(eax_c, 4),
-                                                                 round(eax_d, 4), round(eax_e, 4), round(eax_f, 4)])
+        self.__motion.transmit_instruction("MoveEA", [round(eax_a, 3), round(eax_b, 3), round(eax_c, 3),
+                                                      round(eax_d, 3), round(eax_e, 3), round(eax_f, 3)])
 
     @initialized
     def SetCirclePoint(self, x, y, z, q1, q2, q3, q4):
@@ -393,8 +384,8 @@ class RAPIDClient(object):
 
             :return:
         """
-        self.__motion.transmit_instruction("SetCirclePoint", [round(x, 4), round(y, 4), round(z, 4),
-                                                              round(q1, 4), round(q2, 4), round(q3, 4), round(q4, 4)])
+        self.__motion.transmit_instruction("SetCP", [round(x, 3), round(y, 3), round(z, 3),
+                                                     round(q1, 3), round(q2, 3), round(q3, 3), round(q4, 3)])
 
     @initialized
     def MoveC(self, x, y, z, q1, q2, q3, q4):
@@ -411,8 +402,8 @@ class RAPIDClient(object):
 
             :return:
         """
-        self.__motion.transmit_instruction("MoveC", [round(x, 4), round(y, 4), round(z, 4),
-                                                     round(q1, 4), round(q2, 4), round(q3, 4), round(q4, 4)])
+        self.__motion.transmit_instruction("MoveC", [round(x, 3), round(y, 3), round(z, 3),
+                                                     round(q1, 3), round(q2, 3), round(q3, 3), round(q4, 3)])
 
     # ///////////////////////////////////////////////////////////
     # Data function declarations
@@ -449,12 +440,12 @@ class RAPIDClient(object):
 
             :return: The pose of robot base joint angles
         """
-        target = self.__data.transmit_instruction("ForwardKinematics", [round(j1, 4), round(j2, 4), round(j3, 4),
-                                                                        round(j4, 4), round(j5, 4), round(j6, 4)])
+        target = self.__data.transmit_instruction("Forward", [round(j1, 3), round(j2, 3), round(j3, 3),
+                                                              round(j4, 3), round(j5, 3), round(j6, 3)])
         return [float(i) for i in target]
 
     @initialized
-    def InverseKinematics(self, x, y, z, q1, q2, q3, q4):
+    def InverseKinematics(self, x, y, z, q1, q2, q3, q4, previews=None):
         """
             Inverse kinematics.
 
@@ -465,12 +456,12 @@ class RAPIDClient(object):
             :param q2: X for quatornion
             :param q3: Y for quatornion
             :param q4: Z for quatornion
+            :param previews: joints preview for inverse
 
             :return: The joint angles of robot base pose
         """
-        target = self.__data.transmit_instruction("InverseKinematics", [round(x, 4), round(y, 4), round(z, 4),
-                                                                        round(q1, 4), round(q2, 4),
-                                                                        round(q3, 4), round(q4, 4)])
+        target = self.__data.transmit_instruction("Inverse", [round(x, 3), round(y, 3), round(z, 3),
+                                                              round(q1, 3), round(q2, 3), round(q3, 3), round(q4, 3)])
         return [float(i) for i in target]
 
     @initialized
@@ -697,28 +688,15 @@ class Heart(threading.Thread):
 if __name__ == "__main__":
     rapid_client = RAPIDClient()
     rapid_client.initialize("192.168.193.20")
-    start = time.monotonic()
-    currpos = rapid_client.GetCurrentPose()
-    position = currpos[:3]
-    quatornion = currpos[3:]
-    print(currpos, position, quatornion)
-    print(time.monotonic() - start)
-    start = time.monotonic()
-    currjoint = rapid_client.GetCurrentJoints()
+
+    # {'joint': [-0.3975860036043083, -0.5834635689417044, 0.9122836000174361, -0.012217304763960306, 1.243198026195561,
+    #            -0.4937536453891958], 'pos': [0.3005732359077749, -0.1753309482025525, 0.48684],
+    #  'ori': [-0.0020156049434091627, -0.23514607503912416, 0.9719425608409008, -0.005469840622774145]}
+
+    currjoint = rapid_client.InverseKinematics(0.3005732359077749 * 1000, -0.1753309482025525 * 1000, 0.48684 * 1000,
+                                               -0.0020156049434091627, -0.23514607503912416, 0.9719425608409008, -0.005469840622774145)
     print(currjoint)
-    print(time.monotonic() - start)
-
-    start = time.monotonic()
-    currjoint = rapid_client.InverseKinematics(300.63, -123.0, 486.95, 0.003, 0.015, -1.0, 0.005)
+    # currjoint = rapid_client.ForwardKinematics(-22.1, -31.91, 51.49, -0.7, 70.52, -23.59)
     print(currjoint)
-    print(time.monotonic() - start)
-
-    start = time.monotonic()
-    currjoint = rapid_client.ForwardKinematics(-22.1, -31.91, 51.49, -0.7, 70.52, -23.59)
-    print(currjoint)
-    print(time.monotonic() - start)
-
-    rapid_client.MoveJ(-22.1, -31.91, 51.49, -0.7, 70.52, -23.59)
-
     time.sleep(1)
     rapid_client.shutdown()

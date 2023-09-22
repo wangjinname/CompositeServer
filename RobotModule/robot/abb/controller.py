@@ -6,9 +6,8 @@ from multiprocessing import Queue
 
 # Location
 from .RAPIDClient import *
+from .RWSClient import *
 from ..defines import *
-
-# from ....utils.defines import *
 
 # Utils
 from Utils.unit import OrientationMethod
@@ -20,6 +19,11 @@ logger = LoggerManager().getLogger('abb')
 # /********************************************************************************************************************/
 # /************************************************      ABBRobot      ************************************************/
 # /********************************************************************************************************************/
+class ConnectionMode(object):
+    RAPID = "Rapid"
+    RWS = "RWS"
+
+
 # Event Defined
 class ABBEventType:
     ABBEvent_SUCC = 0  # 无错误
@@ -42,8 +46,11 @@ class ABBEventType:
 
 class ABBRobot:
     def __init__(self):
+        # Connection Mode
+        self.connection_mode = ConnectionMode.RWS
         # Client handle
         self.rapid_client = RAPIDClient()
+        self.rws_client = RWSClient()
         # Initialization Flag
         self.is_initialized = False
         # Connected Flag
@@ -59,6 +66,13 @@ class ABBRobot:
 
     def __del__(self):
         self.uninitialize()
+
+    @property
+    def client(self):
+        if self.connection_mode == ConnectionMode.RWS:
+            return self.rws_client
+        else:
+            return self.rapid_client
 
     @staticmethod
     def raise_error(error_type, error_code, error_msg):
@@ -80,7 +94,6 @@ class ABBRobot:
             :return:
         """
         self.is_initialized = True
-        logger.info("ABB Robot initialize")
         return True
 
     def uninitialize(self):
@@ -91,20 +104,19 @@ class ABBRobot:
         """
         self.disconnect()
         self.is_initialized = False
-        logger.info("ABB Robot uninitialize")
         return True
 
-    def connect(self, ip='127.0.0.1', port=None):
+    def connect(self, ip='127.0.0.1', port=None, mode=ConnectionMode.RWS):
         """
             Connect to ABB Server.
 
             :param ip: ABB Server IP
             :param port: ABB Server Port
+            :param mode: ABB Server connection mode
 
             :return:
         """
-        logger.info("Connect ABB Server with ip:{0}".format(ip))
-        self.rapid_client.initialize(ip)
+        self.client.initialize(ip)
         self.connected = True
         return RobotErrorType.RobotError_SUCC
 
@@ -114,7 +126,7 @@ class ABBRobot:
 
             :return:
         """
-        self.rapid_client.shutdown()
+        self.client.shutdown()
         self.connected = False
         return RobotErrorType.RobotError_SUCC
 
@@ -127,7 +139,7 @@ class ABBRobot:
 
             :return:
         """
-        self.rapid_client.startup()
+        self.client.startup()
         return RobotErrorType.RobotError_SUCC
 
     def robot_register_callback(self, callback):
@@ -217,7 +229,10 @@ class ABBRobot:
 
             :return:
         """
-        pass
+        try:
+            self.client.SetSpeed(joint_maxvelc[0], joint_maxvelc[0])
+        except Exception as err:
+            self.raise_error(RobotErrorType.RobotError_Error, AABBEvent_UNKNOWN, repr(err))
 
     def set_end_max_line_velc(self, end_maxvelc=20):
         """
@@ -228,7 +243,7 @@ class ABBRobot:
             :return:
         """
         try:
-            self.rapid_client.SetSpeed(end_maxvelc, end_maxvelc)
+            self.client.SetSpeed(end_maxvelc, end_maxvelc)
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Error, AABBEvent_UNKNOWN, repr(err))
 
@@ -250,9 +265,11 @@ class ABBRobot:
 
             :return:
         """
-        self.set_end_max_line_velc(velc)
-        self.set_joint_maxvelc([velc, velc, velc, velc, velc, velc])
-        return RobotErrorType.RobotError_SUCC
+        try:
+            self.client.SetSpeed(velc, velc)
+            return RobotErrorType.RobotError_SUCC
+        except Exception as err:
+            self.raise_error(RobotErrorType.RobotError_Error, AABBEvent_UNKNOWN, repr(err))
 
     def get_robot_state(self):
         """
@@ -261,7 +278,7 @@ class ABBRobot:
             :return:
         """
         try:
-            # return self.rapid_client.GetMotionState()
+            # return self.client.GetMotionState()
             return RobotStatus.Stopped
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
@@ -279,9 +296,9 @@ class ABBRobot:
             :return:
         """
         try:
-            self.rapid_client.MoveJ(math.degrees(joint_radian[0]), math.degrees(joint_radian[1]),
-                                    math.degrees(joint_radian[2]), math.degrees(joint_radian[3]),
-                                    math.degrees(joint_radian[4]), math.degrees(joint_radian[5]))
+            self.client.MoveJ([math.degrees(joint_radian[0]), math.degrees(joint_radian[1]),
+                               math.degrees(joint_radian[2]), math.degrees(joint_radian[3]),
+                               math.degrees(joint_radian[4]), math.degrees(joint_radian[5])])
             return RobotErrorType.RobotError_SUCC
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
@@ -299,8 +316,8 @@ class ABBRobot:
             :return:
         """
         try:
-            self.rapid_client.MoveL(pos[0] * 1000, pos[1] * 1000, pos[2] * 1000,
-                                    ori[0], ori[1], ori[2], ori[3])
+            self.client.MoveL([pos[0] * 1000, pos[1] * 1000, pos[2] * 1000,
+                               ori[0], ori[1], ori[2], ori[3]])
             return RobotErrorType.RobotError_SUCC
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
@@ -314,9 +331,9 @@ class ABBRobot:
             :return:
         """
         try:
-            pose = self.rapid_client.ForwardKinematics(math.degrees(joint_radian[0]), math.degrees(joint_radian[1]),
-                                                       math.degrees(joint_radian[2]), math.degrees(joint_radian[3]),
-                                                       math.degrees(joint_radian[4]), math.degrees(joint_radian[5]))
+            pose = self.client.ForwardKinematics(math.degrees(joint_radian[0]), math.degrees(joint_radian[1]),
+                                                 math.degrees(joint_radian[2]), math.degrees(joint_radian[3]),
+                                                 math.degrees(joint_radian[4]), math.degrees(joint_radian[5]))
             position = pose[:3]
             quatornion = pose[3:]
             return {'joint': joint_radian, 'pos': [p / 1000 for p in position], 'ori': quatornion}
@@ -330,8 +347,8 @@ class ABBRobot:
             :return:
         """
         try:
-            joints = self.rapid_client.GetCurrentJoints()
-            pose = self.rapid_client.GetCurrentPose()
+            joints = self.client.GetCurrentJoints()
+            pose = self.client.GetCurrentPose()
             position = pose[:3]
             quatornion = pose[3:]
             target_pose = {'joint': [math.radians(joint) for joint in joints],
@@ -352,8 +369,8 @@ class ABBRobot:
             :return:
         """
         try:
-            target_joints = self.rapid_client.InverseKinematics(pos[0] * 1000, pos[1] * 1000, pos[2] * 1000,
-                                                                ori[0], ori[1], ori[2], ori[3])
+            target_joints = self.client.InverseKinematics(pos[0] * 1000, pos[1] * 1000, pos[2] * 1000,
+                                                          ori[0], ori[1], ori[2], ori[3])
             return {'joint': [math.radians(joint) for joint in target_joints], 'pos': pos, 'ori': ori}
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))

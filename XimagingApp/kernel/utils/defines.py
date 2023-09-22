@@ -210,6 +210,7 @@ class PeripheralType(int, BaseEnum):
     PlateSite = 2       # 普通带定位装置板位
     Slider = 3          # 导轨板位
     Sensing = 4         # 北微电子水平仪
+    DHMCEPipette = 5    # 大寰MCE推杆+移液枪
 
 
 # 外围设备通讯类
@@ -217,6 +218,7 @@ class PeripheralClassType(str, BaseEnum):
     Peripheral = 'Peripheral'
     ScanCode = 'ScanCode'
     BWSensing = 'BWSensing'
+    DHMCE = 'DHMCE'
 
 
 # 抓手动作类型枚举
@@ -269,6 +271,16 @@ class PeripheralSliderActionType(int, BaseEnum):
     SliderLockHome = 10
     SliderLock = 11
     SliderRelease = 12
+
+
+# 外围设备-带定位板位动作类型枚举
+class PeripheralDHMCEPipetteType(int, BaseEnum):
+    Home = 0
+    Hold = 1
+    Empty = 2
+    Drain = 3
+    Pipette = 4
+    Position = 5
 
 
 # 暂存位板架点位计算类型枚举

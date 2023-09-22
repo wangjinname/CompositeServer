@@ -11,6 +11,16 @@ from Utils.defines import TIME_FORMAT
 
 ####################################################################################################################
 # Modbus TCP工具
+def write_int(value, bit):
+    return int(hex((value + (1 << bit)) % (1 << bit)), 16)
+
+
+def read_int(value, bit):
+    if (value & (1 << (bit - 1))) != 0:
+        value = value - (1 << bit)
+    return value
+
+
 def read_float(*args, reverse=False):
     for n, m in args:
         n, m = '%04x' % n, '%04x' % m

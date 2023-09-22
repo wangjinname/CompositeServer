@@ -19,6 +19,7 @@ from ..peripherals.Ximaging.barcode_scanner import ScanCode
 from ..peripherals.Ximaging.bewis_sensing import BWSensing
 from ..peripherals.Ximaging.peripheral import Peripheral
 from ..peripherals.DHRobotics.dh485_api import *
+from ..peripherals.DHMEC485.DH485 import *
 from ..peripherals.Realsense.realsense_localization import RealsenseLocalization
 from ..peripherals.Daheng.daheng_localization import DahengLocalization
 
@@ -571,6 +572,15 @@ class RobotDriver(object):
                     interface = BWSensing()
                     interface.initialize(model, address, enable)
                     self.peripherals[name] = interface
+                if interface_class == PeripheralClassType.DHMCE.name:
+                    interface = DH485(0, address, None)
+                    interface.initialize(enable=enable)
+                    while True:
+                        gripper_status = interface.get_gripper_initialize_status()
+                        if gripper_status == GRIPPER_INITIALIZED:
+                            break
+                        time.sleep(0.1)
+                    self.peripherals[name] = interface
             for peripheral in self.peripheral_group.keys():
                 interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
                 peripheral_type = PeripheralType.check(self.peripheral_group[peripheral]["type"])  # 检查类型
@@ -595,6 +605,9 @@ class RobotDriver(object):
                             lock_interface.home(self.peripheral_group[peripheral]["lock_id"])
                         else:
                             interface.home(self.peripheral_group[peripheral]["lock_id"])
+                # 推杆移液枪
+                if peripheral_type == PeripheralType.DHMCEPipette:
+                    interface.set_gripper_velocity(int(self.peripheral_group[peripheral]["init_velocity"]))
             logger.info("Peripherals startup successfully")
         except Exception as err:
             error_message = "Peripherals startup error: %s" % repr(err)
@@ -3695,6 +3708,8 @@ class RobotDriver(object):
             return self.__peripheral_plate_site_action(peripheral, action_type, value)
         elif peripheral_type == PeripheralType.Slider:
             return self.__peripheral_slider_action(peripheral, action_type, value)
+        elif peripheral_type == PeripheralType.DHMCEPipette:
+            return self.__peripheral_dhmcepipette_action(peripheral, action_type, value)
 
     def __peripheral_rotation(self, peripheral, action_type, value):
         """
@@ -3952,6 +3967,37 @@ class RobotDriver(object):
                 else:
                     # 定位装置回零
                     interface.steps(lock_id, steps[action_type.name], timeout=lock_timeout)
+
+    def __peripheral_dhmcepipette_action(self, peripheral, action_type, value):
+        """
+            大寰推杆移液枪
+
+            :param peripheral: 外围设备名称
+            :param action_type: 动作类型
+            :param value: 输入参数
+            :return:
+        """
+        action_type = PeripheralDHMCEPipetteType.check(action_type)
+        interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
+        timeout = self.peripheral_group[peripheral]["timeout"]
+        if action_type == PeripheralDHMCEPipetteType.Home:
+            enable = int(self.peripheral_interface[self.peripheral_group[peripheral]["interface"]]["enable"])
+            interface.initialize(enable=enable)
+            while True:
+                gripper_status = interface.get_gripper_initialize_status()
+                if gripper_status == GRIPPER_INITIALIZED:
+                    break
+                time.sleep(0.1)
+        elif action_type == PeripheralDHMCEPipetteType.Hold \
+                or action_type == PeripheralDHMCEPipetteType.Empty \
+                or action_type == PeripheralDHMCEPipetteType.Drain:
+            interface.set_gripper_position(int(self.peripheral_group[peripheral]["steps"][action_type.name]))
+        elif action_type == PeripheralDHMCEPipetteType.Pipette:
+            interface.set_gripper_position(int(self.peripheral_group[peripheral]["steps"]
+                                               [PeripheralDHMCEPipetteType.Empty.name]))
+            interface.set_gripper_position(int(value))
+        elif action_type == PeripheralDHMCEPipetteType.Position:
+            interface.set_gripper_position(int(value))
     # endregion
 
     ####################################################################################################################
@@ -4140,6 +4186,11 @@ class RobotDriver(object):
                 for action in PeripheralSliderActionType.names():
                     slider_action_configuration[action] = dict()
                 action_configuration[peripheral] = slider_action_configuration
+            elif peripheral_type == PeripheralType.DHMCEPipette:
+                dhmcepipette_action_configuration = dict()
+                for action in PeripheralSliderActionType.names():
+                    dhmcepipette_action_configuration[action] = dict()
+                action_configuration[peripheral] = dhmcepipette_action_configuration
         return action_configuration
     # endregion
 

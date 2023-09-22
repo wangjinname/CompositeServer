@@ -94,6 +94,9 @@ XIMAGING_ERROR_RANGING_MEASURE_TIMEOUT          = "EC-24-5503" # 测距传感器
 XIMAGING_ERROR_RANGING_UNEXCEPTED_RETURN        = "EC-24-5504" # 测距传感器异常返回
 XIMAGING_ERROR_RANGING_MEASURE                  = "EC-24-5505" # 测距传感器测量异常
 
+XIMAGING_ERROR_DH485_EXEC                       = "EC-24-5600" # 大寰485抓手执行错误
+XIMAGING_ERROR_DH485_ILLPARAM                   = "EC-24-5601" # 大寰485抓手参数错误
+
 
 ########################################################################################################################
 class BaseError(Exception):

@@ -230,7 +230,7 @@ class ABBRobot:
             :return:
         """
         try:
-            self.client.SetSpeed(joint_maxvelc[0], joint_maxvelc[0])
+            self.client.SetSpeed(joint_maxvelc[0], joint_maxvelc[0] / 2)
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Error, AABBEvent_UNKNOWN, repr(err))
 
@@ -243,7 +243,7 @@ class ABBRobot:
             :return:
         """
         try:
-            self.client.SetSpeed(end_maxvelc, end_maxvelc)
+            self.client.SetSpeed(end_maxvelc, end_maxvelc / 2)
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Error, AABBEvent_UNKNOWN, repr(err))
 
@@ -266,7 +266,7 @@ class ABBRobot:
             :return:
         """
         try:
-            self.client.SetSpeed(velc, velc)
+            self.client.SetSpeed(velc, velc / 2)
             return RobotErrorType.RobotError_SUCC
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Error, AABBEvent_UNKNOWN, repr(err))

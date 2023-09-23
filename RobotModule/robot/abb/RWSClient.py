@@ -112,6 +112,18 @@ class RAPIDExecutionState(object):
     RUNNING = "running"
 
 
+class RAPIDExecutionStopMode(object):
+    CYCLE = "cycle"
+    INSTR = "instr"
+    STOP = "stop"
+    QSTOP = "qstop"
+
+
+class RAPIDUseTSP(object):
+    NORMAL = "normal"
+    ALLTSK = "alltsk"
+
+
 def initialized(func):
     """
         Prior decorator, checking initialized state.
@@ -139,6 +151,8 @@ class RWSClient(object):
     DEFAULT_USER = "Default User"
     # Default password
     DEFAULT_PASSWORD = "robotics"
+    # Task for Stop
+    T_STOP = "T_STOP"
 
     def __init__(self):
         # Target IP
@@ -154,6 +168,8 @@ class RWSClient(object):
         self.__is_alive = False
         # Global Speed
         self.__speed = None
+        # Robot system information
+        self.__robot_system_info = None
 
     @property
     def alive(self):
@@ -184,9 +200,6 @@ class RWSClient(object):
                 "Content-Type": "application/x-www-form-urlencoded;v=2.0",
             }
             self.__session.verify = False
-
-            # Get Robot System Event
-
             # Set flag to alive
             self.__is_alive = True
 
@@ -214,6 +227,9 @@ class RWSClient(object):
 
             :return:
         """
+        # Get Robot System Event
+        self.__robot_system_info = self.get_system()
+        # Check current Operation mode
         opmode = self.get_panel_op_mode()
         if opmode != OPMode.AUTO:
             raise Exception("Current Operation mode is %s, Operation mode has to be AUTO" % opmode)
@@ -285,7 +301,7 @@ class RWSClient(object):
         # Start RAPID
         self.rapid_execution_start()
         # Wait for RAPID execution done
-        while True:
+        while is_blocking:
             state = self.get_rapid_execution_state()
             ctrlexecstate = state["ctrlexecstate"]
             if ctrlexecstate == "stopped":
@@ -331,12 +347,21 @@ class RWSClient(object):
         # Start RAPID
         self.rapid_execution_start()
         # Wait for RAPID execution done
-        while True:
+        while is_blocking:
             state = self.get_rapid_execution_state()
             ctrlexecstate = state["ctrlexecstate"]
             if ctrlexecstate == "stopped":
                 break
             time.sleep(0.1)
+
+    @initialized
+    def StopMotion(self):
+        """
+            Stop all movement.
+
+            :return:
+        """
+        self.rapid_execution_stop()
 
     @initialized
     def GetMotionState(self):
@@ -537,10 +562,16 @@ class RWSClient(object):
         resp = self.__session.get(
             self.__base_url + "/rw/system"
         )
-
-        content = xmltodict.parse(resp.content)
-        # state = content["html"]["body"]["div"]["ul"]["li"]["span"]["#text"]
-        return content
+        if resp.status_code == 200:
+            return xmltodict.parse(resp.content)
+        else:
+            if resp.content:
+                content = xmltodict.parse(resp.content)
+                error_code = content["html"]["body"]["div"]["span"][0]["#text"]
+                error_message = content["html"]["body"]["div"]["span"][1]["#text"]
+                raise Exception("bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+            else:
+                raise Exception("bad RWS request %s" % resp.status_code)
 
     # ///////////////////////////////////////////////////////////
     # Mastership function declarations
@@ -1579,6 +1610,8 @@ class RWSClient(object):
             content = xmltodict.parse(resp.content)
             program = content["html"]["body"]["div"]["ul"]["li"][0]["@title"]
             return program
+        if resp.status_code == 204:
+            return ""
         else:
             if resp.content:
                 content = xmltodict.parse(resp.content)
@@ -1709,17 +1742,46 @@ class RWSClient(object):
         """
         params = {"mastership": mastership}
         payload = {
-            "regain": "continue",
-            "execmode": "continue",
-            "cycle": "once",
-            "condition": "none",
-            "stopatbp": "disabled",
-            "alltaskbytsp": "false",
+            "regain": regain,
+            "execmode": execmode,
+            "cycle": cycle,
+            "condition": condition,
+            "stopatbp": stopatbp,
+            "alltaskbytsp": alltaskbytsp,
         }
         resp = self.__session.post(
             self.__base_url + "/rw/rapid/execution/start",
             data=payload,
             params=params
+        )
+        if resp.status_code == 204:
+            return
+        else:
+            if resp.content:
+                content = xmltodict.parse(resp.content)
+                error_code = content["html"]["body"]["div"]["span"][0]["#text"]
+                error_message = content["html"]["body"]["div"]["span"][1]["#text"]
+                raise Exception("bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+            else:
+                raise Exception("bad RWS request %s" % resp.status_code)
+
+    @initialized
+    def rapid_execution_stop(self, stopmode=RAPIDExecutionStopMode.STOP, usetsp=RAPIDUseTSP.NORMAL):
+        """
+            Stop rapid execution.
+
+            :param stopmode: {cycle | instr | stop | qstop} (default: stop)
+            :param usetsp: {normal | alltsk} (default: normal)
+
+            :return:
+        """
+        payload = {
+            "stopmode": stopmode,
+            "usetsp": usetsp,
+        }
+        resp = self.__session.post(
+            self.__base_url + "/rw/rapid/execution/stop",
+            data=payload
         )
         if resp.status_code == 204:
             return
@@ -1741,6 +1803,32 @@ class RWSClient(object):
         params = {"mastership": mastership}
         resp = self.__session.post(
             self.__base_url + "/rw/rapid/execution/resetpp",
+            params=params
+        )
+        if resp.status_code == 204:
+            return
+        else:
+            if resp.content:
+                content = xmltodict.parse(resp.content)
+                error_code = content["html"]["body"]["div"]["span"][0]["#text"]
+                error_message = content["html"]["body"]["div"]["span"][1]["#text"]
+                raise Exception("bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+            else:
+                raise Exception("bad RWS request %s" % resp.status_code)
+
+    @initialized
+    def rapid_execution_reset_specified_task_pp(self, task=DEFAULT_TASK, mastership=Mastership.IMPLICIT):
+        """
+            Reset RAPID Program Pointer to Main for specified task. Supported from RW7.2
+
+            :param task: RAPID task
+            :param mastership:
+
+            :return:
+        """
+        params = {"mastership": mastership}
+        resp = self.__session.post(
+            self.__base_url + "/rw/rapid/tasks/%s/pcp/reset" % task,
             params=params
         )
         if resp.status_code == 204:
@@ -1784,10 +1872,6 @@ class RWSClient(object):
                 raise Exception("bad RWS request %s" % resp.status_code)
 
 
-
-
-
-
 if __name__ == "__main__":
     import math
 
@@ -1815,7 +1899,7 @@ if __name__ == "__main__":
 
     # mastership = rws_client.get_mastership().values()
     # print(mastership)
-    print(rws_client.get_rapid_load_program())
+    # print(rws_client.get_rapid_load_program(task='T_STOP'))
     # print(rws_client.rapid_load_program_to_task("home/Program/MoveJ/MoveJ.pgf"))
 
     # opmode = rws_client.get_panel_op_mode()
@@ -1832,14 +1916,20 @@ if __name__ == "__main__":
     #     if ctrlstate != CtrlState.MOTORON:
     #         rws_client.set_panel_ctrl_state(CtrlState.MOTORON)
 
-    # rws_client.SetSpeed(5, 5)
-    # print(rws_client.GetCurrentPose())
+    rws_client.SetSpeed(5, 5)
+    print(rws_client.GetCurrentPose())
     # print(rws_client.GetCurrentJoints())
     # print(rws_client.MoveJ([0.119960978627205, -33.6455535888672, 30.0991897583008,
     #                         0.157659128308296, 92.7159423828125, -2.23862457275391]))
 
-    # print(rws_client.MoveL([297.750122070313, 0.911432206630707, 673.653869628906,
-    #                         0.00727096246555448, -0.0206556357443333, 0.999759435653687, 0.00123954669106752]))
+    # print(rws_client.MoveL([233.350082397461, 0.892032623291016, 784.085388183594,
+    #                         0.00731571298092604, -0.020664943382144, 0.999758958816528, 0.00123142939992249],
+    #                        is_blocking=False))
+    #
+    # time.sleep(5)
+    #
+    # print(rws_client.rapid_execution_stop())
+
     # print(rws_client.mastership_release())
     # rws_client.SetSpeed(20, 20)
 
@@ -1851,7 +1941,6 @@ if __name__ == "__main__":
 
     # print(rws_client.get_rapid_variable("mainmodule/pose"))
 
-    # print(rws_client.mastership_request())
     # try:
     # print(rws_client.set_rapid_variable("mainmodule/joints",
     #                                     [[0.119960978627205, -33.6455535888672, 30.0991897583008,

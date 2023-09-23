@@ -5,6 +5,8 @@ from threading import Thread
 from multiprocessing import Queue
 
 # Location
+import requests.exceptions
+
 from .RAPIDClient import *
 from .RWSClient import *
 from ..defines import *
@@ -27,11 +29,8 @@ class ConnectionMode(object):
 # Event Defined
 class ABBEventType:
     ABBEvent_SUCC = 0  # 无错误
-    ABBEvent_INVALID_HANDLER = -1  # 无效的句柄
-    ABBEvent_INVALID_PARAMETER = -2  # 无效的参数
-    ABBEvent_COMMUNICATION_ERR = -3  # 通信错误
-    ABBEvent_KINE_INVERSE_ERR = -4  # 逆解失败
-    ABBEvent_EMERGENCY_PRESSED = -5  # 急停键没有松开
+    ABBEvent_COMMUNICATION_ERR = 1  # 通信错误
+    ABBEvent_EXECUTION_ERR = 2  # 请求执行出错
 
     ABBEvent_UNKNOWN = 9999  # 未知错误
 
@@ -142,8 +141,14 @@ class ABBRobot:
 
             :return:
         """
-        self.client.startup()
-        return RobotErrorType.RobotError_SUCC
+        try:
+            self.client.startup()
+            self.last_error = RobotError()
+            return RobotErrorType.RobotError_SUCC
+        except requests.exceptions.ConnectionError as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_COMMUNICATION_ERR, repr(err))
+        except Exception as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_EXECUTION_ERR, repr(err))
 
     def robot_register_callback(self, callback):
         """
@@ -188,6 +193,7 @@ class ABBRobot:
 
             :return:
         """
+        # TODO Shutdown RAPID Running
         self.disconnect()
         return RobotErrorType.RobotError_SUCC
 
@@ -223,6 +229,7 @@ class ABBRobot:
 
             :return:
         """
+        # Acceleration is fixed in RAPID program
         pass
 
     def set_joint_maxvelc(self, joint_maxvelc=None):
@@ -235,8 +242,10 @@ class ABBRobot:
         """
         try:
             self.client.SetSpeed(joint_maxvelc[0], joint_maxvelc[0] / 2)
+        except requests.exceptions.ConnectionError as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_COMMUNICATION_ERR, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, AABBEvent_UNKNOWN, repr(err))
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_EXECUTION_ERR, repr(err))
 
     def set_end_max_line_velc(self, end_maxvelc=20):
         """
@@ -248,8 +257,10 @@ class ABBRobot:
         """
         try:
             self.client.SetSpeed(end_maxvelc, end_maxvelc / 2)
+        except requests.exceptions.ConnectionError as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_COMMUNICATION_ERR, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, AABBEvent_UNKNOWN, repr(err))
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_EXECUTION_ERR, repr(err))
 
     def set_end_max_line_acc(self, end_maxacc=None):
         """
@@ -259,6 +270,7 @@ class ABBRobot:
 
             :return:
         """
+        # Acceleration is fixed in RAPID program
         pass
 
     def set_velocity(self, velc):
@@ -272,8 +284,10 @@ class ABBRobot:
         try:
             self.client.SetSpeed(velc, velc / 2)
             return RobotErrorType.RobotError_SUCC
+        except requests.exceptions.ConnectionError as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_COMMUNICATION_ERR, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, AABBEvent_UNKNOWN, repr(err))
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_EXECUTION_ERR, repr(err))
 
     def get_robot_state(self):
         """
@@ -281,13 +295,16 @@ class ABBRobot:
 
             :return:
         """
+        self.check_event()
         try:
             if self.client.GetMotionState():
                 return RobotStatus.Running
             else:
                 return RobotStatus.Stopped
+        except requests.exceptions.ConnectionError as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_COMMUNICATION_ERR, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_EXECUTION_ERR, repr(err))
 
     def move_joint(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000),
                    pos=(0, 0, 0), ori=(0, 0, 0, 0), issync=True):
@@ -301,13 +318,16 @@ class ABBRobot:
 
             :return:
         """
+        self.check_event()
         try:
             self.client.MoveJ([math.degrees(joint_radian[0]), math.degrees(joint_radian[1]),
                                math.degrees(joint_radian[2]), math.degrees(joint_radian[3]),
-                               math.degrees(joint_radian[4]), math.degrees(joint_radian[5])])
+                               math.degrees(joint_radian[4]), math.degrees(joint_radian[5])], is_blocking=issync)
             return RobotErrorType.RobotError_SUCC
+        except requests.exceptions.ConnectionError as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_COMMUNICATION_ERR, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_EXECUTION_ERR, repr(err))
 
     def move_line(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000),
                   pos=(0, 0, 0), ori=(0, 0, 0, 0), issync=True):
@@ -321,12 +341,15 @@ class ABBRobot:
 
             :return:
         """
+        self.check_event()
         try:
             self.client.MoveL([pos[0] * 1000, pos[1] * 1000, pos[2] * 1000,
-                               ori[0], ori[1], ori[2], ori[3]])
+                               ori[0], ori[1], ori[2], ori[3]], is_blocking=issync)
             return RobotErrorType.RobotError_SUCC
+        except requests.exceptions.ConnectionError as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_COMMUNICATION_ERR, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_EXECUTION_ERR, repr(err))
 
     def forward_kin(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000)):
         """
@@ -336,6 +359,7 @@ class ABBRobot:
 
             :return:
         """
+        self.check_event()
         try:
             pose = self.client.ForwardKinematics(math.degrees(joint_radian[0]), math.degrees(joint_radian[1]),
                                                  math.degrees(joint_radian[2]), math.degrees(joint_radian[3]),
@@ -343,8 +367,10 @@ class ABBRobot:
             position = pose[:3]
             quatornion = pose[3:]
             return {'joint': joint_radian, 'pos': [p / 1000 for p in position], 'ori': quatornion}
+        except requests.exceptions.ConnectionError as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_COMMUNICATION_ERR, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_EXECUTION_ERR, repr(err))
 
     def get_current_waypoint(self):
         """
@@ -352,6 +378,7 @@ class ABBRobot:
 
             :return:
         """
+        self.check_event()
         try:
             joints = self.client.GetCurrentJoints()
             pose = self.client.GetCurrentPose()
@@ -360,8 +387,10 @@ class ABBRobot:
             target_pose = {'joint': [math.radians(joint) for joint in joints],
                            'pos': [p / 1000 for p in position], 'ori': quatornion}
             return target_pose
+        except requests.exceptions.ConnectionError as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_COMMUNICATION_ERR, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_EXECUTION_ERR, repr(err))
 
     def inverse_kin(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000),
                     pos=(0.0, 0.0, 0.0), ori=(0.0, 0.0, 0.0, 0.0)):
@@ -374,33 +403,45 @@ class ABBRobot:
 
             :return:
         """
+        self.check_event()
         try:
             target_joints = self.client.InverseKinematics(pos[0] * 1000, pos[1] * 1000, pos[2] * 1000,
                                                           ori[0], ori[1], ori[2], ori[3])
             return {'joint': [math.radians(joint) for joint in target_joints], 'pos': pos, 'ori': ori}
+        except requests.exceptions.ConnectionError as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_COMMUNICATION_ERR, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_EXECUTION_ERR, repr(err))
 
     def teachMotionStart(self, moveType, joints, pos=(0, 0, 0), ori=(0, 0, 0, 0)):
         if moveType == "MoveL":
-            self.move_line(joints, pos, ori)
+            self.move_line(joints, pos, ori, issync=False)
         elif moveType == "MoveJ":
-            self.move_joint(joints, pos, ori)
+            self.move_joint(joints, pos, ori, issync=False)
 
     def stopMotion(self):
-        pass
+        self.check_event()
+        try:
+            self.client.StopMotion()
+        except requests.exceptions.ConnectionError as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_COMMUNICATION_ERR, repr(err))
+        except Exception as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_EXECUTION_ERR, repr(err))
 
     def stop(self):
-        pass
+        self.stopMotion()
 
     def isMove(self):
-        return False
+        return self.get_robot_state() == RobotStatus.Running
 
     def getMaxValue(self, direction, work_radius, vel):
         """
             计算 机械臂XYZ平移最大值时 关节角度
 
             :param direction: 方向
+            :param work_radius: 工作半径
+            :param vel: 速度
+
             :return 最大值时关节角度
         """
         # 获取当前位置
@@ -408,38 +449,75 @@ class ABBRobot:
         x = current_wp['pos'][0]
         y = current_wp['pos'][1]
         z = current_wp['pos'][2]
-
-        rate_offset = 1.0
-        if vel > 30:
-            rate_offset = 0.3
-        elif 10 <= vel <= 30:
-            rate_offset = vel / 100
-        elif 1 < vel < 10:
-            rate_offset = 0.05
-        else:
-            rate_offset = 0.02
+        offset_x = 0.0
+        offset_y = 0.0
+        offset_z = 0.0
+        changeflg = -1  # 计算方向转换flg 起始是-1
+        changeV = 0.1  # 步进值 起始是0.1米
+        changeCnt = 0  # 计算方向转换累计次数 每次转换步进值除以10  最大3次转换 1分米/1厘米/1毫米
+        addflg = 1
         # 分类
         if direction == "x+":
-            x = x + rate_offset
+            addflg = 1
+            x = 0.05 + round(math.sqrt(pow(work_radius, 2) - pow(y, 2) - pow(z, 2)), 5)
+            offset_x = -0.005
         elif direction == "x-":
-            x = x - rate_offset
+            addflg = -1
+            x = -1 * (0.05 + round(math.sqrt(pow(work_radius, 2) - pow(y, 2) - pow(z, 2)), 5))
+            offset_x = 0.005
         elif direction == "y+":
-            y = y + rate_offset
+            addflg = 1
+            y = 0.05 + round(math.sqrt(pow(work_radius, 2) - pow(x, 2) - pow(z, 2)), 5)
+            offset_y = -0.005
         elif direction == "y-":
-            y = y - rate_offset
+            addflg = -1
+            y = -1 * (0.05 + round(math.sqrt(pow(work_radius, 2) - pow(x, 2) - pow(z, 2)), 5))
+            offset_y = 0.005
         elif direction == "z+":
-            z = z + rate_offset
+            addflg = 1
+            z = 0.05 + round(math.sqrt(pow(work_radius, 2) - pow(x, 2) - pow(y, 2)), 5)
+            offset_z = -0.005
         elif direction == "z-":
-            z = z - rate_offset
-        ik_result = self.inverse_kin(current_wp['joint'], (x, y, z), current_wp['ori'])
-        if ik_result is not None:
-            return {'joint': current_wp["joint"], 'pos': (x, y, z), 'ori': current_wp['ori']}
-        else:
-            return {'joint': current_wp["joint"], 'pos': (current_wp['pos'][0], current_wp['pos'][1],
-                                                          current_wp['pos'][2]), 'ori': current_wp['ori']}
+            addflg = -1
+            z = -1 * (0.05 + round(math.sqrt(pow(work_radius, 2) - pow(x, 2) - pow(y, 2)), 5))
+            offset_z = 0.005
+        # 迭代次数必须是奇数 精度要1mm 迭代3次/ 0.01mm 迭代5次
+        while changeCnt < 3:
+            if direction == "x+" or direction == "x-":
+                x = x + (changeflg * addflg * changeV)
+            elif direction == "y+" or direction == "y-":
+                y = y + (changeflg * addflg * changeV)
+            elif direction == "z+" or direction == "z-":
+                z = z + (changeflg * addflg * changeV)
+            ik = self.inverse_kin(current_wp['joint'], (x, y, z), current_wp['ori'])
+            if (changeflg < 0 and ik is not None) or (changeflg > 0 and ik is None):
+                changeCnt = changeCnt + 1
+                changeflg = changeflg * -1
+                changeV = changeV * 0.1
+        ik_result = self.inverse_kin(current_wp['joint'], (x + offset_x, y + offset_y, z + offset_z), current_wp['ori'])
+        return {'joint': ik_result["joint"], 'pos': (x + offset_x, y + offset_y, z + offset_z), 'ori': current_wp['ori']}
 
     def setRotate(self, direction, angle):
-        pass
+        try:
+            current_wp = self.get_current_waypoint()
+
+            offset_angle = None
+            if direction == "rx":
+                offset_angle = [angle, 0.0, 0.0]
+            elif direction == "ry":
+                offset_angle = [0.0, angle, 0.0]
+            elif direction == "rz":
+                offset_angle = [0.0, 0.0, angle]
+
+            matrix_origin = OrientationMethod.quaternion_matrix(current_wp['ori'])
+            matrix_offset = OrientationMethod.euler_matrix(offset_angle[0], offset_angle[1], offset_angle[2])
+            matrix = np.dot(np.array(matrix_origin), np.array(matrix_offset))
+            new_ori = OrientationMethod.quaternion_from_matrix(matrix)
+            self.move_joint(tuple(current_wp['joint']), tuple(current_wp['pos']), tuple(new_ori), issync=False)
+        except RobotError as err:
+            raise err
+        except Exception as err:
+            self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_EXECUTION_ERR, repr(err))
 
     def getEventTypeNoError(self):
         return ABBEventType.NoError

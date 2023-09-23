@@ -276,6 +276,11 @@ class RWSClient(object):
 
             :return:
         """
+        state = self.get_rapid_execution_state()
+        ctrlexecstate = state["ctrlexecstate"]
+        if ctrlexecstate == RAPIDExecutionState.RUNNING:
+            raise Exception("Robot is running now")
+
         if self.get_rapid_load_program() != "MoveJ":
             # Load program to task
             self.rapid_load_program_to_task("home/Program/MoveJ/MoveJ.pgf")
@@ -304,7 +309,7 @@ class RWSClient(object):
         while is_blocking:
             state = self.get_rapid_execution_state()
             ctrlexecstate = state["ctrlexecstate"]
-            if ctrlexecstate == "stopped":
+            if ctrlexecstate == RAPIDExecutionState.STOPPED:
                 break
             time.sleep(0.1)
 
@@ -319,6 +324,11 @@ class RWSClient(object):
 
             :return:
         """
+        state = self.get_rapid_execution_state()
+        ctrlexecstate = state["ctrlexecstate"]
+        if ctrlexecstate == RAPIDExecutionState.RUNNING:
+            raise Exception("Robot is running now")
+
         if self.get_rapid_load_program() != "MoveL":
             # Load program to task
             self.rapid_load_program_to_task("home/Program/MoveL/MoveL.pgf")
@@ -350,7 +360,7 @@ class RWSClient(object):
         while is_blocking:
             state = self.get_rapid_execution_state()
             ctrlexecstate = state["ctrlexecstate"]
-            if ctrlexecstate == "stopped":
+            if ctrlexecstate == RAPIDExecutionState.STOPPED:
                 break
             time.sleep(0.1)
 
@@ -361,7 +371,10 @@ class RWSClient(object):
 
             :return:
         """
-        self.rapid_execution_stop()
+        state = self.get_rapid_execution_state()
+        ctrlexecstate = state["ctrlexecstate"]
+        if ctrlexecstate == RAPIDExecutionState.RUNNING:
+            self.rapid_execution_stop()
 
     @initialized
     def GetMotionState(self):

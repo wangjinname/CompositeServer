@@ -211,6 +211,8 @@ class RWSClient(object):
         """
             Turns the robot's motors on.
             Operation mode has to be AUTO.
+
+            :return:
         """
         opmode = self.get_panel_op_mode()
         if opmode != OPMode.AUTO:
@@ -246,13 +248,6 @@ class RWSClient(object):
         else:
             speed.extend([0, 0])
         self.__speed = speed
-        # self.mastership_request()
-        # try:
-        #     self.set_rapid_variable("mainmodule/vel", speed)
-        # except Exception as err:
-        #     raise err
-        # finally:
-        #     self.mastership_release()
 
     @initialized
     def MoveJ(self, joints, vel=None, is_blocking=True):
@@ -265,11 +260,11 @@ class RWSClient(object):
 
             :return:
         """
-        # Load program to task
-        self.rapid_load_program_to_task("home/Program/MoveJ/MoveJ.pgf")
-        time.sleep(0.2)
-        # Request mastership
-        self.mastership_request()
+        if self.get_rapid_load_program() != "MoveJ":
+            # Load program to task
+            self.rapid_load_program_to_task("home/Program/MoveJ/MoveJ.pgf")
+            time.sleep(0.5)
+        self.mastership_request(MastershipDomain.EDIT)
         try:
             # Set velocity variable to rapid
             if vel is not None:
@@ -282,8 +277,7 @@ class RWSClient(object):
         except Exception as err:
             raise err
         finally:
-            # Release mastership
-            self.mastership_release()
+            self.mastership_release(MastershipDomain.EDIT)
         # Check motor on
         self.startup()
         # Reset Program Pointer to Main
@@ -296,7 +290,7 @@ class RWSClient(object):
             ctrlexecstate = state["ctrlexecstate"]
             if ctrlexecstate == "stopped":
                 break
-            time.sleep(0.01)
+            time.sleep(0.1)
 
     @initialized
     def MoveL(self, pose, vel=None, is_blocking=True):
@@ -309,11 +303,11 @@ class RWSClient(object):
 
             :return:
         """
-        # Load program to task
-        self.rapid_load_program_to_task("home/Program/MoveL/MoveL.pgf")
-        time.sleep(0.2)
-        # Request mastership
-        self.mastership_request()
+        if self.get_rapid_load_program() != "MoveL":
+            # Load program to task
+            self.rapid_load_program_to_task("home/Program/MoveL/MoveL.pgf")
+            time.sleep(0.5)
+        self.mastership_request(MastershipDomain.EDIT)
         try:
             # Set velocity variable to rapid
             if vel is not None:
@@ -329,8 +323,7 @@ class RWSClient(object):
         except Exception as err:
             raise err
         finally:
-            # Release mastership
-            self.mastership_release()
+            self.mastership_release(MastershipDomain.EDIT)
         # Check motor on
         self.startup()
         # Reset Program Pointer to Main
@@ -343,7 +336,7 @@ class RWSClient(object):
             ctrlexecstate = state["ctrlexecstate"]
             if ctrlexecstate == "stopped":
                 break
-            time.sleep(0.01)
+            time.sleep(0.1)
 
     @initialized
     def GetMotionState(self):
@@ -352,7 +345,13 @@ class RWSClient(object):
 
             :return: Motion state
         """
-        pass
+        # RAPID will turn running state when motion started
+        state = self.get_rapid_execution_state()
+        ctrlexecstate = state["ctrlexecstate"]
+        if ctrlexecstate == RAPIDExecutionState.RUNNING:
+            return True
+        else:
+            return False
 
     @initialized
     def ForwardKinematics(self, j1, j2, j3, j4, j5, j6):
@@ -1564,6 +1563,32 @@ class RWSClient(object):
     # RAPID function declarations
     # ///////////////////////////////////////////////////////////
     @initialized
+    def get_rapid_load_program(self, task=DEFAULT_TASK):
+        """
+            Returns a list of rapid modules loaded in a rapid task.
+
+            :param task: RAPID task
+
+            :return Rapid program;
+        """
+        resp = self.__session.get(
+            self.__base_url + "/rw/rapid/tasks/%s/program" % task
+        )
+        if resp.status_code == 200:
+            program = ""
+            content = xmltodict.parse(resp.content)
+            program = content["html"]["body"]["div"]["ul"]["li"][0]["@title"]
+            return program
+        else:
+            if resp.content:
+                content = xmltodict.parse(resp.content)
+                error_code = content["html"]["body"]["div"]["span"][0]["#text"]
+                error_message = content["html"]["body"]["div"]["span"][1]["#text"]
+                raise Exception("bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+            else:
+                raise Exception("bad RWS request %s" % resp.status_code)
+
+    @initialized
     def rapid_load_program_to_task(self, progpath, mastership=Mastership.IMPLICIT,
                                    task=DEFAULT_TASK, loadmode=LoadMode.REPLACE):
         """
@@ -1603,7 +1628,7 @@ class RWSClient(object):
                 raise Exception("bad RWS request %s" % resp.status_code)
 
     @initialized
-    def set_rapid_variable(self, symbolurl, value, task=DEFAULT_TASK):
+    def set_rapid_variable(self, symbolurl, value, mastership=Mastership.IMPLICIT, task=DEFAULT_TASK):
         """
             Update rapid variable.
             When updating a rapid variable, mastership over rapid is required.
@@ -1617,14 +1642,17 @@ class RWSClient(object):
 
             :param symbolurl: RAPID variable url
             :param value: new value to assign
+            :param mastership: Mastership
             :param task: RAPID task
 
             :return:
         """
+        params = {"mastership": mastership}
         payload = {"value": str(value)}
         resp = self.__session.post(
             self.__base_url + "/rw/rapid/symbol/RAPID/%s/%s/data" % (task, symbolurl),
             data=payload,
+            params=params
         )
         if resp.status_code == 204:
             return
@@ -1787,7 +1815,7 @@ if __name__ == "__main__":
 
     # mastership = rws_client.get_mastership().values()
     # print(mastership)
-    # print(rws_client.mastership_request())
+    print(rws_client.get_rapid_load_program())
     # print(rws_client.rapid_load_program_to_task("home/Program/MoveJ/MoveJ.pgf"))
 
     # opmode = rws_client.get_panel_op_mode()
@@ -1804,15 +1832,15 @@ if __name__ == "__main__":
     #     if ctrlstate != CtrlState.MOTORON:
     #         rws_client.set_panel_ctrl_state(CtrlState.MOTORON)
 
-    rws_client.SetSpeed(5, 5)
-    print(rws_client.GetCurrentPose())
-    print(rws_client.GetCurrentJoints())
-    print(rws_client.MoveJ([-32.4702987670898, 4.24353981018066, 33.9291801452637,
-                            -1.39264762401581, 51.8287391662598, 47.717716217041]))
+    # rws_client.SetSpeed(5, 5)
+    # print(rws_client.GetCurrentPose())
+    # print(rws_client.GetCurrentJoints())
+    # print(rws_client.MoveJ([0.119960978627205, -33.6455535888672, 30.0991897583008,
+    #                         0.157659128308296, 92.7159423828125, -2.23862457275391]))
 
-    print(rws_client.MoveL([463.907531738281, -296.066864013672, 402.788177490234,
-                            0.002075488679111, 0.702911555767059, 0.711213111877441, -0.00932586751878262]))
-
+    # print(rws_client.MoveL([297.750122070313, 0.911432206630707, 673.653869628906,
+    #                         0.00727096246555448, -0.0206556357443333, 0.999759435653687, 0.00123954669106752]))
+    # print(rws_client.mastership_release())
     # rws_client.SetSpeed(20, 20)
 
     #
@@ -1825,15 +1853,14 @@ if __name__ == "__main__":
 
     # print(rws_client.mastership_request())
     # try:
-    #     print(rws_client.set_rapid_variable("mainmodule/pose",
-    #                                         [[463.872222900391, -398.692443847656, 402.813232421875],
-    #                                          [0.00210908218286932, 0.702958405017853, 0.711166799068451, -0.00931499060243368],
-    #                                          [-1, -1, 0, 0],
-    #                                          [0, 0, 0, 0, 0, 0]]))
+    # print(rws_client.set_rapid_variable("mainmodule/joints",
+    #                                     [[0.119960978627205, -33.6455535888672, 30.0991897583008,
+    #                                       0.157659128308296, 92.7159423828125, -2.23862457275391],
+    #                                      [0, 0, 0, 0, 0, 0]]))
     # except Exception as err:
     #     raise err
     # finally:
-    #     print(rws_client.mastership_release())
+    # print(rws_client.mastership_release())
     #
     #
     # time.sleep(1)

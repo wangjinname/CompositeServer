@@ -2237,7 +2237,6 @@ class Auboi5Robot:
         libpyauboi5.move_joint(self.rshd, tuple(ik_result['joint']), True)
         return True
 
-
     def getEventTypeNoError(self):
         return AuboEventType.NoError
 # 2023.06.13 nyz add end

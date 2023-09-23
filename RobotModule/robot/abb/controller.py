@@ -59,6 +59,8 @@ class ABBRobot:
         self.is_estop = False
         # Callback handle
         self.callback = None
+        # Event Enabled flag
+        self.event_enabled = False
         # Last Error
         self.last_error = RobotError()
         # Handle for TCP rotate
@@ -74,8 +76,7 @@ class ABBRobot:
         else:
             return self.rapid_client
 
-    @staticmethod
-    def raise_error(error_type, error_code, error_msg):
+    def raise_error(self, error_type, error_code, error_msg):
         """
             Raise a robot error.
 
@@ -85,7 +86,9 @@ class ABBRobot:
 
             :return:
         """
-        raise RobotError(error_type, error_code, error_msg)
+        self.last_error = RobotError(error_type, error_code, error_msg)
+        self.robot_event_callback(error_code, error_msg)
+        raise self.last_error
 
     def initialize(self):
         """
@@ -189,6 +192,7 @@ class ABBRobot:
         return RobotErrorType.RobotError_SUCC
 
     def enable_robot_event(self):
+        self.event_enabled = True
         return RobotErrorType.RobotError_SUCC
 
     def reset_event(self):
@@ -278,8 +282,10 @@ class ABBRobot:
             :return:
         """
         try:
-            # return self.client.GetMotionState()
-            return RobotStatus.Stopped
+            if self.client.GetMotionState():
+                return RobotStatus.Running
+            else:
+                return RobotStatus.Stopped
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_UNKNOWN, repr(err))
 
@@ -434,3 +440,6 @@ class ABBRobot:
 
     def setRotate(self, direction, angle):
         pass
+
+    def getEventTypeNoError(self):
+        return ABBEventType.NoError

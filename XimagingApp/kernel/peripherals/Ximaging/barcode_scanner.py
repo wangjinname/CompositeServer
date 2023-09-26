@@ -152,7 +152,6 @@ class ScanCode(object):
                     time.sleep(0.1)
                 else:
                     data = self.__comm.recv(clear=True)
-                    logging.info("get_scan data:{0}".format(data))
                     if "5c7830345c7864305c7830305c7830305c7866662c" in data:
                         data = data.replace("5c7830345c7864305c7830305c7830305c7866662c", "")
                     recv = HEXS2STR(data)
@@ -173,7 +172,7 @@ class ScanCode(object):
 
 if __name__ == "__main__":
     sc = ScanCode()
-    sc.initialize("/dev/ttyScan", 115200, 3)
+    sc.initialize("RS232", {"port": "/dev/ttyS0", "baudrate": 115200, "timeout": 3})
     time.sleep(1)
     sc.scan()
     print(sc.get_scan(timeout=4))

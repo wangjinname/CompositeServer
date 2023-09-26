@@ -162,7 +162,7 @@ class Poller(threading.Thread):
             else:
                 if self.__location != cur_location:
                     self.__location = cur_location
-                    self.__interface.ClearCurLocationOffset()
+                    self.__interface.clear_cur_location_offset()
 
     def shutdown(self):
         self.__is_active = False

@@ -686,7 +686,7 @@ class RobotDriver(object):
         logger.info("Vehicle homing")
         if self.base_mode != OFFLINE and self.vehicle_enable:
             if self.vehicle_model == "SEER":
-                if self.__seer.GetReloc() != RELOC_STATUS_SUCCESS:
+                if self.seer.GetReloc() != RELOC_STATUS_SUCCESS:
                     error_message = "Vehicle is not relocated."
                     logger.error(error_message)
                     raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
@@ -4472,7 +4472,7 @@ class RobotDriver(object):
         return robot2normal(waypoint)
 
     @_initialized
-    def get_current_pose(self, model):
+    def get_current_pose(self, model=PoseModelType.EULER):
         """
             获取当前机械臂位姿
 
@@ -4486,6 +4486,6 @@ class RobotDriver(object):
         else:
             waypoint = {'joint': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0],
                         'pos': [0.0, 0.0, 0.0]}
-        return robot2normal(waypoint)
+        return robot2normal(waypoint, model)
     # endregion
     # Modify by sjhuang 20230920 end

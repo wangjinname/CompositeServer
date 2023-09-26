@@ -4732,6 +4732,11 @@ class ScriptGetPoseView(APIView):
             type: array
 
         input:
+          - name: area
+            desc: 动作所属区域
+            type: string
+            required: true
+            location: form
           - name: pose
             desc: 动作名称
             type: string
@@ -4749,6 +4754,7 @@ class ScriptGetPoseView(APIView):
         data = {}
         try:
             post_data = request.data
+            area = post_data.get("area")
             pose = post_data.get("pose")
             token = post_data.get("token")
             access_token = AccessToken()
@@ -4757,7 +4763,7 @@ class ScriptGetPoseView(APIView):
                 return Response(response.dict)
 
             # fao = FAO()
-            waypoint = fao.ScriptGetPose(pose)
+            waypoint = fao.ScriptGetPose(area, pose)
             data["waypoint"] = waypoint
             response.Success(data=data)
         except BaseError as err:

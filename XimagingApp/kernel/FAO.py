@@ -901,8 +901,8 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.teach(SpecialArea.SCRIPT.name, pose)
 
     @_checking_equip_status
-    def ScriptGetPose(self, pose, response=None, equip_status=None):
-        return self.__driver.get_pose(SpecialArea.SCRIPT.name, pose)
+    def ScriptGetPose(self, area, pose, response=None, equip_status=None):
+        return self.__driver.get_pose(area, pose)
 
     @_checking_equip_status
     def ScriptGetCurrentPose(self, model=PoseModelType.EULER, response=None, equip_status=None):

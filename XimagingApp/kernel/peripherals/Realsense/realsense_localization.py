@@ -170,6 +170,8 @@ class RealsenseLocalization(object):
                         depth = numpy.asanyarray(depth_frame.get_data())
                         ret_code, jpg_buffer = cv2.imencode(".jpg", image, [int(cv2.IMWRITE_PNG_COMPRESSION), 0])
                         color = cv2.imdecode(numpy.frombuffer(jpg_buffer, dtype=numpy.uint8), -1)
+                        # 灰度增强，y=alpha*x+beta
+                        color = cv2.convertScaleAbs(color, alpha=2, beta=0)
                         detections = self.__detect(color)
                         res_list = list()
                         for detection in detections:

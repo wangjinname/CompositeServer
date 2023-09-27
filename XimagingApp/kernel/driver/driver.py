@@ -2128,7 +2128,7 @@ class RobotDriver(object):
                 print("The %s times align" % align_times)
 
                 if align_times > max_align_times:
-                    raise ExecError(ECODE_XROBOT_MOTION_ERROR, "Too much align times")
+                    raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "Too much align times")
 
                 offset = self.get_location_offset(area)
                 print("rotate_loc: %s" % offset)
@@ -2226,6 +2226,8 @@ class RobotDriver(object):
                     waypoints = robot2normal(waypoints)
                     self.robot_move(waypoints, "LMove", 10, 10)
                     time.sleep(1)
+        except BaseError as err:
+            raise err
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, repr(err))
 
@@ -2269,6 +2271,8 @@ class RobotDriver(object):
                                                      tuple(calc_target_pos["pos"]),
                                                      tuple(calc_target_pos["ori"]))
             return robot2normal(calc_target_pos)
+        except BaseError as err:
+            raise err
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, repr(err))
     # endregion

@@ -3729,7 +3729,7 @@ class ScriptExecScriptView(APIView):
                 return Response(response.dict)
 
             # fao = FAO()
-            fao.ExecScript(contents, arguments)
+            data = fao.ExecScript(contents, arguments)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -3779,7 +3779,7 @@ class ScriptExecScriptByNameView(APIView):
                 return Response(response.dict)
 
             # fao = FAO()
-            fao.ExecScriptByName(name, arguments)
+            data = fao.ExecScriptByName(name, arguments)
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)
@@ -4267,6 +4267,38 @@ class ScriptGetCurLockView(APIView):
             # fao = FAO()
             cur_lock = fao.ScriptGetCurLock()
             data["lock"] = cur_lock
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class ScriptGetBatteryView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - GetBattery - 获取当前下装移动工具电池信息.
+
+        ret:
+          - name: battery
+            desc: 当前下装移动工具电池信息
+            type: string
+
+        input:
+
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            battery = fao.ScriptGetBattery()
+            data["battery"] = battery
             response.Success(data=data)
         except BaseError as err:
             response.Failure(err.message_code, err.message_text, data)

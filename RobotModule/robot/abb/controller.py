@@ -381,10 +381,10 @@ class ABBRobot:
         self.check_event()
         try:
             joints = self.client.GetCurrentJoints()
-            pose = self.client.GetCurrentPose()
+            pose = self.client.GetCurrentPose()[:7]
             position = pose[:3]
             quatornion = pose[3:]
-            target_pose = {'joint': [math.radians(joint) for joint in joints],
+            target_pose = {'joint': [math.radians(joint) for joint in joints[:6]],
                            'pos': [p / 1000 for p in position], 'ori': quatornion}
             return target_pose
         except requests.exceptions.ConnectionError as err:
@@ -405,8 +405,11 @@ class ABBRobot:
         """
         self.check_event()
         try:
+            previews = self.client.GetCurrentJoints()[:6]
+            configuration = self.client.GetCurrentPose()[7:11]
             target_joints = self.client.InverseKinematics(pos[0] * 1000, pos[1] * 1000, pos[2] * 1000,
-                                                          ori[0], ori[1], ori[2], ori[3])
+                                                          ori[0], ori[1], ori[2], ori[3],
+                                                          previews=previews, configuration=configuration)
             return {'joint': [math.radians(joint) for joint in target_joints], 'pos': pos, 'ori': ori}
         except requests.exceptions.ConnectionError as err:
             self.raise_error(RobotErrorType.RobotError_Error, ABBEventType.ABBEvent_COMMUNICATION_ERR, repr(err))

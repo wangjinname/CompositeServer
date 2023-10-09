@@ -1,6 +1,8 @@
 import time
 import threading
 
+from XimagingApp.views.utils.accesstoken import AccessToken
+
 from ..utils.defines import PoseModelType
 
 from Utils.error import BaseError
@@ -129,6 +131,8 @@ class Poller(threading.Thread):
         # 句柄及关键标志
         self.__interface = interface
         self.__is_active = False
+        # 控制权
+        self.__access_token = AccessToken()
         # 启动线程
         self.setDaemon(True)
         self.start()
@@ -143,8 +147,26 @@ class Poller(threading.Thread):
         """
         self.__is_active = True
         location_check = False
+        auto_charge = False
+        charge_params = {'charge_need': 50, 'charge_only': 20, 'charged_full': 90, 'charged_ok': 40,
+                         'charge_point': 'CP1', 'park_point': 'LM2'}
         if self.__interface.vehicle_model == "SEER":
             location_check = True
+            if 'enable' in self.__interface.vehicle_auto_charge.keys() \
+                    and 'charge_need' in self.__interface.vehicle_auto_charge.keys() \
+                    and 'charge_only' in self.__interface.vehicle_auto_charge.keys() \
+                    and 'charged_full' in self.__interface.vehicle_auto_charge.keys() \
+                    and 'charged_ok' in self.__interface.vehicle_auto_charge.keys() \
+                    and 'charge_point' in self.__interface.vehicle_auto_charge.keys() \
+                    and 'park_point' in self.__interface.vehicle_auto_charge.keys():
+                if int(self.__interface.vehicle_auto_charge['enable']):
+                    auto_charge = True
+                    charge_params = {'charge_need': self.__interface.vehicle_auto_charge['charge_need'],
+                                     'charge_only': self.__interface.vehicle_auto_charge['charge_only'],
+                                     'charged_full': self.__interface.vehicle_auto_charge['charged_full'],
+                                     'charged_ok': self.__interface.vehicle_auto_charge['charged_ok'],
+                                     'charge_point': self.__interface.vehicle_auto_charge['charge_point'],
+                                     'park_point': self.__interface.vehicle_auto_charge['park_point']}
         while self.__is_active:
             if self.__interface.is_initialized == INITIALIZED and self.__interface.base_mode:
                 # 当前下装位置检查
@@ -152,6 +174,12 @@ class Poller(threading.Thread):
                     self.location_check(location_check)
                 except Exception as err:
                     logger.warning("Location checking failed with error: %s" % repr(err))
+
+                try:
+                    self.auto_charge(auto_charge, charge_params)
+                except Exception as err:
+                    logger.warning("Location checking failed with error: %s" % repr(err))
+                    time.sleep(10)
             time.sleep(1)
 
     def location_check(self, location_check):
@@ -163,6 +191,27 @@ class Poller(threading.Thread):
                 if self.__location != cur_location:
                     self.__location = cur_location
                     self.__interface.clear_cur_location_offset()
+
+    def auto_charge(self, auto_charge, charge_params):
+        if auto_charge and self.__interface.vehicle_enable:
+            cur_battery = self.__interface.vehicle.GetBattery()
+            battery_level = cur_battery['battery_level'] * 100
+            charging = cur_battery['charging']
+            if self.__access_token.Controller is None:
+                if not charging:
+                    if battery_level < charge_params["charge_need"]:
+                        self.__interface.MoveTo(charge_params['charge_point'])
+                    elif battery_level < charge_params['charge_only']:
+                        self.__interface.is_available = False
+                        self.__interface.MoveTo(charge_params['charge_point'])
+                    else:
+                        self.__interface.is_available = True
+                else:
+                    if battery_level > charge_params['charged_full']:
+                        self.__interface.MoveTo(charge_params['park_point'])
+                        self.__interface.is_available = True
+                    elif battery_level > charge_params['charged_ok']:
+                        self.__interface.is_available = True
 
     def shutdown(self):
         self.__is_active = False

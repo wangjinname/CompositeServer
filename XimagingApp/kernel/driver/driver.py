@@ -57,6 +57,12 @@ def _initialized(func):
             error_message = "Driver is not initialized"
             logger.error(error_message)
             raise AssertError(XIMAGING_ERROR_INIT, error_message)
+
+        if not _self.is_available:
+            error_message = "Driver is unavailable currently"
+            logger.error(error_message)
+            raise AssertError(XIMAGING_ERROR_UNAVAILABLE, error_message)
+
         ans = func(*args, **kwargs)
         return ans
 
@@ -231,6 +237,9 @@ class RobotDriver(object):
         self.vehicle_address = eval(self.config_loader.get_config("VEHICLE", "address"))
         self.vehicle_vel = float(self.config_loader.get_config("VEHICLE", "vel"))
         self.vehicle_acc = float(self.config_loader.get_config("VEHICLE", "acc"))
+        self.vehicle_auto_charge = dict()
+        if self.config_loader.check_config("VEHICLE", "auto_charge"):
+            self.vehicle_auto_charge = eval(self.config_loader.get_config("VEHICLE", "auto_charge"))
 
         # 外围设备
         self.peripheral_interface = eval(self.config_loader.get_config("PERIPHERALS", "interfaces"))
@@ -241,6 +250,7 @@ class RobotDriver(object):
         self.is_robot_startup = False
         self.is_vehicle_connected = False
         self.is_vehicle_startup = False
+        self.is_available = True
         self.is_initialized = NO_INITIALIZED
 
         self.is_vehicle_estop = False
@@ -1486,7 +1496,7 @@ class RobotDriver(object):
                     peripheral_type = self.peripheral_group[peripheral]["type"]
                     if PeripheralType.Scanner.name == peripheral_type:
                         standalone = self.peripheral_group[peripheral]["standalone"]
-                        if standalone:
+                        if not standalone:
                             interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
                             scan_timeout = self.peripheral_group[peripheral]["scan_timeout"]
                             barcode = interface.scan(block=True, timeout=scan_timeout)
@@ -2140,6 +2150,10 @@ class RobotDriver(object):
                     print("match range")
                     break
 
+                rotate_loc = rotate_loc * 0.98
+                x_loc = x_loc * 0.98
+                y_loc = y_loc * 0.98
+
                 if abs(rotate_loc) >= 0:
                     # 获取当前位置信息
                     current_pos = self.robot.get_current_waypoint()
@@ -2185,6 +2199,10 @@ class RobotDriver(object):
                 if abs(rotate_loc) < r_range and abs(x_loc) < p_range and abs(y_loc) < p_range:
                     print("match range")
                     break
+
+                rotate_loc = rotate_loc * 0.98
+                x_loc = x_loc * 0.98
+                y_loc = y_loc * 0.98
 
                 if abs(x_loc) >= 0 or abs(y_loc) >= 0:
                     pos_loc = [x_loc, y_loc, d_loc]
@@ -2356,7 +2374,7 @@ class RobotDriver(object):
     @_initialized
     def get_vehicle_location(self):
         """
-            获取当前下装工具位置信息
+            获取当前下装移动工具位置信息
 
             :return:
         """
@@ -2375,7 +2393,7 @@ class RobotDriver(object):
     @_initialized
     def get_vehicle_Lock(self):
         """
-            获取当前下装工具控制权信息
+            获取当前下装移动工具控制权信息
 
             :return:
         """
@@ -2386,7 +2404,23 @@ class RobotDriver(object):
             return {'create_on': '', 'locked': False, 'ret_code': 0}
 
     @_initialized
-    def MoveTo(self, location, vel, acc):
+    def get_vehicle_battery(self):
+        """
+            获取当前下装移动工具电池信息
+
+            :return:
+        """
+        if self.vehicle_model == "SEER":
+            cur_lock = self.vehicle.GetBattery()
+            return copy.deepcopy(cur_lock)
+        else:
+            return {'auto_charge': False, 'battery_cycle': 0, 'battery_level': 0.0,
+                    'battery_temp': 0.0, 'battery_user_data': '', 'charging': False,
+                    'create_on': '', 'current': 0.0, 'manual_charge': False,
+                    'max_charge_current': 0.0, 'max_charge_voltage': 0.0, 'ret_code': 0, 'voltage': 0.0}
+
+    @_initialized
+    def MoveTo(self, location, vel=None, acc=None):
         """
             下装移动工具运动到指定位置
 
@@ -2395,6 +2429,12 @@ class RobotDriver(object):
             :param acc: 移动加速度
             :return:
         """
+        if vel is None:
+            vel = self.vehicle_vel
+
+        if acc is None:
+            acc = self.vehicle_acc
+
         if self.vehicle_model == "SEER":
             if self.vehicle.GetLocation() != location:
                 self.vehicle.MoveTo(location)
@@ -2815,7 +2855,7 @@ class RobotDriver(object):
         return self.peripheral_action(peripheral, actionType, value)
 
     @_initialized
-    def grip_action(self, action_type, value, grasp=0, access=True):
+    def grip_action(self, action_type, value, grasp=0, access=False):
         """
             抓手动作控制
 

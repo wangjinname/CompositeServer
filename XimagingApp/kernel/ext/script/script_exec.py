@@ -39,6 +39,7 @@ class ScriptExec(object, metaclass=ScriptExecSingleton):
         self.__error = None
         self.__is_running = False
         self.__params = None
+        self.__returns = dict()
 
     @property
     def component(self):
@@ -49,17 +50,24 @@ class ScriptExec(object, metaclass=ScriptExecSingleton):
         return self.__params
 
     @property
+    def returns(self):
+        return self.__returns
+
+    @property
     def isRunning(self):
         return self.__exec is not None
 
     def ExecByName(self, component, name, params, block=True):
         contents = self.project.script.get(name)
-        self.Exec(component, contents, params, block)
+        return self.Exec(component, contents, params, block)
 
     def Exec(self, component, contents, params, block=True):
         if not self.__is_running:
             if isinstance(params, str):
                 params = eval(params)
+
+            if contents is None:
+                raise ScriptError(XIMAGING_ERROR_SCRIPT_FAILED, "Content is None")
 
             self.__component = component
             self.__error = None
@@ -71,6 +79,7 @@ class ScriptExec(object, metaclass=ScriptExecSingleton):
                 if self.__error:
                     raise ScriptError(XIMAGING_ERROR_SCRIPT_FAILED,
                                       "Execute script error: %s." % repr(self.__error))
+            return self.__returns
         else:
             raise ScriptError(XIMAGING_ERROR_SCRIPT_RUNNING, "The script is running")
 

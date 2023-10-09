@@ -224,6 +224,7 @@ class RealsenseLocalization(object):
             :param image:
             :return:
         """
+        image = cv2.convertScaleAbs(image, alpha=1.5, beta=0)
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
         tags = self.at_detector.detect(gray)
         code_set = []

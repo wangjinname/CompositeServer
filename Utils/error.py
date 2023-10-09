@@ -15,6 +15,7 @@ XIMAGING_ERROR_PARAMS                           = "EC-24-1003" # 参数异常
 XIMAGING_ERROR_ESTOP                            = "EC-24-1004" # 机械臂急停
 XIMAGING_ERROR_TYPE                             = "EC-24-1005" # 类型错误
 XIMAGING_ERROR_ASSERT                           = "EC-24-1006" # 断言错误
+XIMAGING_ERROR_UNAVAILABLE                      = "EC-24-1007" # 当前无效
 XIMAGING_ERROR_UNKNOWN                          = "EC-24-9999" # 未知错误
 
 XIMAGING_ERROR_SCRIPT_UNKNOWN                   = "EC-24-1100" # 未知错误

@@ -14,6 +14,7 @@ from numbers import Number
 from .command_map import *
 from .error_map import *
 from .defines import *
+
 from Utils.error import *
 from Utils.logger import LoggerManager
 logger = LoggerManager().getLogger('SEER')
@@ -113,6 +114,10 @@ class SEER(object):
     def GetStations(self):
         response = self.__seer_status.robot_status_station()
         return response["stations"]
+
+    def GetBattery(self):
+        response = self.__seer_status.robot_status_battery()
+        return response
 
 
 class SEERStatus(object):

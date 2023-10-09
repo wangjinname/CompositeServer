@@ -413,7 +413,7 @@ class RWSClient(object):
         return robot_target[:7]
 
     @initialized
-    def InverseKinematics(self, x, y, z, q1, q2, q3, q4, previews=None):
+    def InverseKinematics(self, x, y, z, q1, q2, q3, q4, previews=None, configuration=None):
         """
             Inverse kinematics.
 
@@ -425,14 +425,17 @@ class RWSClient(object):
             :param q3: Y for quatornion
             :param q4: Z for quatornion
             :param previews: joints preview for inverse
+            :param configuration: joints configuration
 
             :return: The joint angles of robot base pose
         """
         if previews is None:
             previews = [0, 0, 0, 0, 0, 0]
+        if configuration is None:
+            configuration = [-1, 1, 0, 0]
         joint_target = self.motionsystem_joints_from_pose("ROB_1", [x, y, z], [0, 0, 0, 0, 0, 0], [0, 0, 0],
                                                           [q1, q2, q3, q4], [1.0, 0, 0, 0], previews,
-                                                          [0, 0, 0, 0, 0, 0], "FALSE", [-1, 1, 0, 0], "FALSE")
+                                                          [0, 0, 0, 0, 0, 0], "FALSE", configuration, "FALSE")
         return joint_target[:6]
 
     @initialized
@@ -443,7 +446,7 @@ class RWSClient(object):
             :return: The pose of robot
         """
         target = self.get_motionsystem_robtarget("ROB_1", "tool0", "wobj0", "Base")
-        return target[:7]
+        return target
 
     @initialized
     def GetCurrentJoints(self):
@@ -453,7 +456,7 @@ class RWSClient(object):
             :return: The joint angles of robot
         """
         target = self.get_motionsystem_jointtarget("ROB_1")
-        return target[:6]
+        return target
 
     # ///////////////////////////////////////////////////////////
     # System function declarations
@@ -1307,13 +1310,13 @@ class RWSClient(object):
             Return code is provided if API fails.
 
             :param mechunit: Mechunit is case sensitive
-            :param curr_position: [x,y,z]
-            :param curr_ext_joints: [j1,j2,j3,j4,j5,j6]
+            :param curr_position: [x, y, z]
+            :param curr_ext_joints: [j1, j2, j3, j4, j5, j6]
             :param tool_frame_position: [x, y, z]
             :param curr_orientation: [u0, u1, u2, u3]
             :param tool_frame_orientation: [u0, u1, u2, u3]
-            :param old_rob_joints: [j1,j2,j3,j4,j5,j6]
-            :param old_ext_joints: [j1,j2,j3,j4,j5,j6]
+            :param old_rob_joints: [j1, j2, j3, j4, j5, j6]
+            :param old_ext_joints: [j1, j2, j3, j4, j5, j6]
             :param robot_fixed_object: {TRUE|FALSE}
             :param robot_configuration: [quarter_rev_j1, quarter_rev_j4, quarter_rev_j6, quarter_rev_jx]
             :param elog_at_error: {TRUE|FALSE}
@@ -1478,6 +1481,69 @@ class RWSClient(object):
                 raise Exception("bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("bad RWS request %s" % resp.status_code)
+
+    @initialized
+    def motionsystem_all_joints_solution(self, mechunit, curr_position, curr_ext_joints, tool_frame_position,
+                                         curr_orientation, tool_frame_orientation,
+                                         robot_fixed_object, robot_configuration):
+        """
+            Get Joints from Position
+            Return code is provided if API fails.
+
+            :param mechunit: Mechunit is case sensitive
+            :param curr_position: [x,y,z]
+            :param curr_ext_joints: [j1,j2,j3,j4,j5,j6]
+            :param tool_frame_position: [x, y, z]
+            :param curr_orientation: [u0, u1, u2, u3]
+            :param tool_frame_orientation: [u0, u1, u2, u3]
+            :param robot_fixed_object: {TRUE|FALSE}
+            :param robot_configuration: [quarter_rev_j1, quarter_rev_j4, quarter_rev_j6, quarter_rev_jx]
+
+            :return: Joints list
+        """
+        payload = {"curr_position": str([p / 1000 for p in curr_position]), "curr_ext_joints": str(curr_ext_joints),
+                   "tool_frame_position": str(tool_frame_position), "curr_orientation": str(curr_orientation),
+                   "tool_frame_orientation": str(tool_frame_orientation), "robot_fixed_object": str(robot_fixed_object),
+                   "robot_configuration": str(robot_configuration)}
+        resp = self.__session.post(
+            self.__base_url + "/rw/motionsystem/mechunits/%s/all-joints-solution" % mechunit,
+            data=payload,
+        )
+        if resp.status_code == 200:
+            joints = []
+            content = xmltodict.parse(resp.content)
+            lis = content["html"]["body"]["div"]["ul"]["li"]
+            for li in lis:
+                spans = li["span"]
+                result = {"robotjoint1": float, "robotjoint2": float, "robotjoint3": float,
+                          "robotjoint4": float, "robotjoint5": float, "robotjoint6": float,
+                          "extjoint1": float, "extjoint2": float, "extjoint3": float,
+                          "extjoint4": float, "extjoint5": float, "extjoint6": float}
+                joint = []
+                for span in spans:
+                    if span["@class"] in result.keys():
+                        if span["@class"] == "robotjoint1" or span["@class"] == "robotjoint2" \
+                                or span["@class"] == "robotjoint3" or span["@class"] == "robotjoint4" \
+                                or span["@class"] == "robotjoint5" or span["@class"] == "robotjoint6":
+                            joint.append(math.degrees(result[span["@class"]](span["#text"])))
+                        else:
+                            joint.append(result[span["@class"]](span["#text"]))
+                    else:
+                        joint.append(span["#text"])
+                print(joint)
+                joints.append(joint)
+            return joints
+        elif resp.status_code == 204:
+            return
+        else:
+            if resp.content:
+                content = xmltodict.parse(resp.content)
+                error_code = content["html"]["body"]["div"]["span"][0]["#text"]
+                error_message = content["html"]["body"]["div"]["span"][1]["#text"]
+                raise Exception("bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+            else:
+                raise Exception("bad RWS request %s" % resp.status_code)
+
 
     @initialized
     def get_motionsystem_cartesian(self, mechunit, tool, wobj, coordinate, elog_at_err):
@@ -1886,19 +1952,39 @@ class RWSClient(object):
 
 
 if __name__ == "__main__":
+
+    # {'joint': [-3.63304, -0.04233904, -0.07225525, 0.004249105, 1.687074, -0.512858],
+    # 'pos': (-0.454601837158203, 0.24279676818847698, 0.7704886474609379),
+    # 'ori': (0.002254961034166018, 0.9999374677045231, 0.010949818269038259, -0.0002780490522007041)}
+
+    joints = [-3.63304, -0.04233904, -0.07225525, 0.004249105, 1.687074, -0.512858]
+    joints1 = [2.6501424934064994, -0.04234937543379075, -0.07223905183910476, 0.004263329493357426, 1.6870323894163863, -0.5044236828545926]
+
     import math
+
+    # print([math.degrees(joint) for joint in joints1])
 
     rws_client = RWSClient()
     rws_client.initialize("192.168.193.20")
     # print(rws_client.get_motionsystem_cartesian("ROB_1", "tool0", "wobj0", "Base", "FALSE"))
     # print(rws_client.get_motionsystem_robtarget("ROB_1", "tool0", "wobj0", "Base"))
     # print(rws_client.get_motionsystem_jointtarget("ROB_1"))
-    # print(rws_client.motionsystem_joints_from_pose("ROB_1", [463.872741699219, -398.692077636719, 402.81396484375],
+
+    previews = rws_client.GetCurrentJoints()[:6]
+    configuration = rws_client.GetCurrentPose()[7:11]
+    print(rws_client.InverseKinematics(-454.601837158203, 242.79676818847698, 770.4886474609379,
+                                       0.002254961034166018, 0.9999374677045231, 0.010949818269038259, -0.0002780490522007041,
+                                       previews=previews, configuration=configuration))
+
+    # print(rws_client.motionsystem_all_joints_solution("ROB_1", [-454.601837158203, 242.79676818847698, 770.4886474609379],
     #                                                [0, 0, 0, 0, 0, 0], [0, 0, 0],
-    #                                                [0.0021108565852046, 0.702956914901733,
-    #                                                 0.711168348789215, -0.00931452214717865], [1.0, 0, 0, 0],
-    #                                                [-40.6077690124512, 11.7374124526978, 25.4089088439941,
-    #                                                 -1.36009442806244, 52.6957244873047, 49.5496559143066],
+    #                                                [0.002254961034166018, 0.9999374677045231, 0.010949818269038259, -0.0002780490522007041],
+    #                                                   [1.0, 0, 0, 0], "FALSE", [-1, 1, 0, 0]))
+
+    # print(rws_client.motionsystem_joints_from_pose("ROB_1", [-454.601837158203, 242.79676818847698, 770.4886474609379],
+    #                                                [0, 0, 0, 0, 0, 0], [0, 0, 0],
+    #                                                [0.002254961034166018, 0.9999374677045231, 0.010949818269038259, -0.0002780490522007041], [1.0, 0, 0, 0],
+    #                                                [math.radians(joint) for joint in joints1],
     #                                                [0, 0, 0, 0, 0, 0], "FALSE", [-1, 1, 0, 0], "FALSE"))
     #
     # print(rws_client.motionsystem_pose_from_joints("ROB_1", [0, 0, 0], [1.0, 0, 0, 0],
@@ -1929,8 +2015,8 @@ if __name__ == "__main__":
     #     if ctrlstate != CtrlState.MOTORON:
     #         rws_client.set_panel_ctrl_state(CtrlState.MOTORON)
 
-    rws_client.SetSpeed(5, 5)
-    print(rws_client.GetCurrentPose())
+    # rws_client.SetSpeed(5, 5)
+    # print(rws_client.GetCurrentPose())
     # print(rws_client.GetCurrentJoints())
     # print(rws_client.MoveJ([0.119960978627205, -33.6455535888672, 30.0991897583008,
     #                         0.157659128308296, 92.7159423828125, -2.23862457275391]))
@@ -1966,7 +2052,7 @@ if __name__ == "__main__":
     #
     #
     # time.sleep(1)
-    # rws_client.shutdown()
+    rws_client.shutdown()
 
 
     # get_motionsystem_mechunits

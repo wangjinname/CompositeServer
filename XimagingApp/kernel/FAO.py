@@ -474,6 +474,13 @@ class FAO(metaclass=FAOSingleton):
         return {"result": result}
 
     @_checking_equip_status
+    def Scan(self, target, vel=None, acc=None, consumable=None, response=None, equip_status=None):
+        result = self.__driver.execute(target, ProcessType.Work, vel, acc, consumable, wait=0, covered=0)
+        if result["barcode"] == "":
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Blank Barcode")
+        return {"result": result}
+
+    @_checking_equip_status
     def SwitchEOAT(self, name, vel=None, acc=None, response=None, equip_status=None):
         self.__driver.switch_eoat(name, vel, acc)
 
@@ -779,12 +786,12 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def ExecScript(self, contents, arguments, response=None, equip_status=None):
         script_exec = ScriptExec()
-        script_exec.Exec(self.__driver, contents, arguments)
+        return script_exec.Exec(self.__driver, contents, arguments)
 
     @_checking_equip_status
     def ExecScriptByName(self, name, arguments, response=None, equip_status=None):
         script_exec = ScriptExec()
-        script_exec.ExecByName(self.__driver, name, arguments)
+        return script_exec.ExecByName(self.__driver, name, arguments)
 
     @_checking_equip_status
     def StopScript(self, response=None, equip_status=None):
@@ -804,12 +811,12 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def GetScript(self, name, response=None, equip_status=None):
         script_exec = ScriptExec()
-        script_exec.project.script.get(name)
+        return script_exec.project.script.get(name)
 
     @_checking_equip_status
     def GetScriptList(self, response=None, equip_status=None):
         script_exec = ScriptExec()
-        script_exec.project.script.list()
+        return script_exec.project.script.list()
 
     @_checking_equip_status
     def GetScriptStatus(self, response=None, equip_status=None):
@@ -861,6 +868,10 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def ScriptGetCurLock(self, response=None, equip_status=None):
         return self.__driver.get_vehicle_Lock()
+
+    @_checking_equip_status
+    def ScriptGetBattery(self, response=None, equip_status=None):
+        return self.__driver.get_vehicle_battery()
 
     @_checking_equip_status
     def ScriptMoveTo(self, location, vel, acc, response=None, equip_status=None):

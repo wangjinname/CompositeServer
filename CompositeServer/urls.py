@@ -191,6 +191,7 @@ urlpatterns = [
     path('script-api/peripheralAction/', ScriptPeripheralActionView.as_view()),
     path('script-api/curLocation/', ScriptGetCurLocationView.as_view()),
     path('script-api/curLock/', ScriptGetCurLockView.as_view()),
+    path('script-api/battery/', ScriptGetBatteryView.as_view()),
     path('script-api/moveTo/', ScriptMoveToView.as_view()),
     path('script-api/calibrateLocation/', ScriptCalibrateLocationView.as_view()),
     path('script-api/locationOffset/', ScriptGetLocationOffsetView.as_view()),

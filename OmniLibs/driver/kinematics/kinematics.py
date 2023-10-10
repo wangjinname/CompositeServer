@@ -144,7 +144,7 @@ class Kinematics:
         # Forward kinematics
         try:
             return self.__kinematics.forward(joints)
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = "Forward kinematics with error: %s" % repr(err)
@@ -181,7 +181,7 @@ class Kinematics:
         # Inverse kinematics
         try:
             return self.__kinematics.inverse(point, euler, previews)
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = "Inverse kinematics with error: %s" % repr(err)
@@ -208,7 +208,7 @@ class Kinematics:
         # Set hand-type for kinematics
         try:
             return self.__kinematics.set_hand_type(kinematic_handtype)
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = "Set hand type for kinematics with error: %s" % repr(err)
@@ -237,7 +237,7 @@ class Kinematics:
             rotation[1, 3] = point.y
             rotation[2, 3] = point.z
             return self.__kinematics.set_end_offset(rotation)
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = "Set endpos offset for kinematics with error: %s" % repr(err)
@@ -266,7 +266,7 @@ class Kinematics:
             rotation[1, 3] = point.y
             rotation[2, 3] = point.z
             return self.__kinematics.set_base_offset(rotation)
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = "Set base offset for kinematics with error: %s" % repr(err)

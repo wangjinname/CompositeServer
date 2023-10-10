@@ -54,7 +54,7 @@ class ZeroErrCustom(MotorBase):
             # Power on motor and set motion to PP mode
             self.power_on()
             self.enabled = True
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("initialized failed with error: %s" % repr(err))
@@ -70,7 +70,7 @@ class ZeroErrCustom(MotorBase):
         try:
             self.shutdown()
             self.power_off()
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("finalized failed with error: %s" % repr(err))
@@ -117,7 +117,7 @@ class ZeroErrCustom(MotorBase):
                 if state != TargetReachState.MOTOR_OFF:
                     break
                 time.sleep(0.1)
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("power on failed with error: %s" % repr(err))
@@ -147,7 +147,7 @@ class ZeroErrCustom(MotorBase):
                 if state == TargetReachState.MOTOR_OFF:
                     break
                 time.sleep(0.1)
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("power off failed with error: %s" % repr(err))
@@ -166,7 +166,7 @@ class ZeroErrCustom(MotorBase):
             else:
                 # ZeroErr custom will reset fault when motor power on
                 self.power_off()
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("reset fault status failed with error: %s" % repr(err))
@@ -231,7 +231,7 @@ class ZeroErrCustom(MotorBase):
                 max_velocity = self.bus.transmit(OD.OD_MAX_VELOCITY)
                 self.bus.transmit(OD.OD_MAX_VELOCITY_LIMIT, 0.8 * max_velocity)
                 self.motion_mode = MOTION_PT
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("set up torque motion failed with error: %s" % repr(err))
@@ -268,7 +268,7 @@ class ZeroErrCustom(MotorBase):
                 time.sleep(0.1)
             # Re-power on
             self.power_on(set_mode)
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("finalized failed with error: %s" % repr(err))
@@ -345,7 +345,7 @@ class ZeroErrCustom(MotorBase):
                 # Records motion variables
                 self.motion_time = motion_time
                 self.motion_position = position
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("run position trapezoidal failed with error: %s" % repr(err))
@@ -357,7 +357,7 @@ class ZeroErrCustom(MotorBase):
             if self.mode == ONLINE:
                 # Trigger motion start
                 self.bus.transmit(OD.OD_MOTION_START)
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
@@ -426,7 +426,7 @@ class ZeroErrCustom(MotorBase):
                     # Power on
                     self.power_on(set_mode=False)
                 # TODO 确认速度已到达目标速度
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("run velocity trapezoidal failed with error: %s" % repr(err))
@@ -491,7 +491,7 @@ class ZeroErrCustom(MotorBase):
                 if ((result & (1 << bit)) >> bit) == status:
                     self.stop()
             return False
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("wait for motor failed with error: %s" % repr(err))
@@ -524,7 +524,7 @@ class ZeroErrCustom(MotorBase):
                 unit_current = self.amp_to_ciu(current)
                 self.bus.transmit(OD.OD_SET_ANALOG_VALUE, unit_current)
                 # TODO 等待驱动器到达目标电流值
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("set current failed with error: %s" % repr(err))
@@ -543,7 +543,7 @@ class ZeroErrCustom(MotorBase):
             error_message = self.message_filter("set output function is not supported on this driver version")
             logger.error(error_message)
             raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("set output failed with error: %s" % repr(err))
@@ -566,7 +566,7 @@ class ZeroErrCustom(MotorBase):
             else:
                 IO_input = self.bus.transmit(OD.OD_DIGITAL_INPUT)
                 return IO_input
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("read input failed with error: %s" % repr(err))
@@ -590,7 +590,7 @@ class ZeroErrCustom(MotorBase):
                 position = self.bus.transmit(OD.OD_ACTUAL_POSITION)
                 position = self.enc_to_deg(position, encoder=True)
                 return position
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("read position failed with error: %s" % repr(err))
@@ -614,7 +614,7 @@ class ZeroErrCustom(MotorBase):
                 velocity = self.viu_to_enc(velocity)
                 velocity = self.enc_to_deg(velocity, encoder=True)
                 return velocity
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("read velocity failed with error: %s" % repr(err))
@@ -634,7 +634,7 @@ class ZeroErrCustom(MotorBase):
             else:
                 current = self.bus.transmit(OD.OD_ACTUAL_CURRENT)
                 return self.ciu_to_amp(current)
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("read current failed with error: %s" % repr(err))

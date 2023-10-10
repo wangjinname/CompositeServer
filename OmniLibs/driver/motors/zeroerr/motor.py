@@ -132,7 +132,7 @@ class ZeroErr(MotorBase):
             # Set motion to PP mode
             # endregion
             self.enabled = True
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("initialized failed with error: %s" % repr(err))
@@ -148,7 +148,7 @@ class ZeroErr(MotorBase):
         try:
             self.shutdown()
             self.power_off()
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("finalized failed with error: %s" % repr(err))
@@ -336,7 +336,7 @@ class ZeroErr(MotorBase):
             self.node.sdo[index].raw = 0
             # re power on
             self.power_on(set_mode)
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("finalized failed with error: %s" % repr(err))
@@ -453,7 +453,7 @@ class ZeroErr(MotorBase):
             self.motion_time = motion_time
             self.motion_start_time = time.monotonic()
             self.motion_position = position
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("run position trapezoidal failed with error: %s" % repr(err))
@@ -527,7 +527,7 @@ class ZeroErr(MotorBase):
                     if statusword & mask == bits:
                         break
                     time.sleep(0.01)
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("run velocity trapezoidal failed with error: %s" % repr(err))
@@ -592,7 +592,7 @@ class ZeroErr(MotorBase):
                 if ((result & (1 << bit)) >> bit) == status:
                     self.stop()
             return False
-        except BaseError as err:
+        except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("wait for motor failed with error: %s" % repr(err))

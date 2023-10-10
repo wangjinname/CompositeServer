@@ -445,7 +445,7 @@ class Driver:
         try:
             # Add joints into commander
             self.__commander.add_joints(self.__config.get_motors())
-        except BaseError as e:
+        except OmniError as e:
             self.__commander.finalize()
             self.__is_initialized = UNINITIALIZED
             raise e
@@ -524,7 +524,7 @@ class Driver:
         """
         try:
             self.__commander.power_on(joint_ids)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -540,7 +540,7 @@ class Driver:
         """
         try:
             self.__commander.power_off(joint_ids)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -562,7 +562,7 @@ class Driver:
         """
         try:
             return self.__commander.check_released(joint_ids)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -578,7 +578,7 @@ class Driver:
         """
         try:
             self.__commander.release(joint_ids)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -594,7 +594,7 @@ class Driver:
         """
         try:
             self.__commander.hold(joint_ids)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -610,7 +610,7 @@ class Driver:
         """
         try:
             self.__commander.stop()
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -626,7 +626,7 @@ class Driver:
         """
         try:
             return self.__commander.calibrate(joint_ids)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -755,7 +755,7 @@ class Driver:
             if block:
                 # Wait for motion stopping
                 self.__commander.wait_for_motors(joint_ids)
-        except BaseError as e:
+        except OmniError as e:
             logger.error(e.message_text)
             raise e
 
@@ -820,7 +820,7 @@ class Driver:
             target_joints = self.__kinematics.inverse(point, euler, current_joints)
             # Move joints
             self.move_joints(joint_ids, target_joints, velocity, acceleration, block)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -871,7 +871,7 @@ class Driver:
             self.__commander.run_velocity(joint_ids,
                                           format_parameters['velocity'],
                                           format_parameters['acceleration'])
-        except BaseError as e:
+        except OmniError as e:
             logger.error(e.message_text)
             raise e
 
@@ -888,7 +888,7 @@ class Driver:
         """
         try:
             return self.__commander.wait_for_motors(joint_ids)
-        except BaseError as e:
+        except OmniError as e:
             logger.error(e.message_text)
             raise e
 
@@ -904,7 +904,7 @@ class Driver:
         """
         try:
             return self.__commander.reset_fault_status(joint_ids)
-        except BaseError as e:
+        except OmniError as e:
             logger.error(e.message_text)
             raise e
 
@@ -938,7 +938,7 @@ class Driver:
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
             # Set current
             self.__commander.set_current(joint_ids, currents)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -969,7 +969,7 @@ class Driver:
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
             # Set output
             return self.__commander.set_output(joint_ids, signals)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -988,7 +988,7 @@ class Driver:
         """
         try:
             return self.__commander.get_joints(joint_ids)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -1010,7 +1010,7 @@ class Driver:
 
         try:
             return self.__kinematics.forward(self.get_joints())
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -1026,7 +1026,7 @@ class Driver:
         """
         try:
             return self.__commander.get_velocity(joint_ids)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -1041,7 +1041,7 @@ class Driver:
         """
         try:
             return self.__commander.get_current(joint_ids)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -1057,7 +1057,7 @@ class Driver:
         """
         try:
             return self.__commander.get_fault_status(joint_ids)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -1073,7 +1073,7 @@ class Driver:
         """
         try:
             return self.__commander.get_buffer_status(joint_ids)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -1089,7 +1089,7 @@ class Driver:
         """
         try:
             return self.__commander.get_event_status(joint_ids)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -1105,7 +1105,7 @@ class Driver:
         """
         try:
             return self.__commander.get_input(joint_ids)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -1121,7 +1121,7 @@ class Driver:
         """
         try:
             return self.__commander.get_motion_event(joint_ids)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -1138,7 +1138,7 @@ class Driver:
         """
         try:
             return self.__commander.get_joint_parameters(joint_ids, param)
-        except BaseError as e:
+        except OmniError as e:
             logger.error(e.message_text)
             raise e
 
@@ -1153,7 +1153,7 @@ class Driver:
         """
         try:
             return self.__config.get_default_value(param)
-        except BaseError as e:
+        except OmniError as e:
             logger.error(e.message_text)
             raise e
 
@@ -1172,7 +1172,7 @@ class Driver:
         """
         try:
             self.__commander.context.add_monitor_param(status)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -1187,7 +1187,7 @@ class Driver:
         """
         try:
             self.__commander.context.remove_monitor_param(status)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -1243,7 +1243,7 @@ class Driver:
                                                self.__EOAT.config.kinematics["pitch"],
                                                self.__EOAT.config.kinematics["yaw"]])
                 self.__kinematics.set_endpos_offset(point_offset, euler_offset)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -1261,7 +1261,7 @@ class Driver:
         try:
             if self.__EOAT is not None:
                 return self.__EOAT.emit_signal(func, args)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 
@@ -1281,7 +1281,7 @@ class Driver:
                     point_offset = Point3D(0.0, 0.0, 0.0)
                     euler_offset = Euler(0.0, 0.0, 0.0)
                     self.__kinematics.set_endpos_offset(point_offset, euler_offset)
-        except BaseError as err:
+        except OmniError as err:
             logger.error(err.message)
             raise err
 

@@ -247,7 +247,7 @@ class Commander:
             except ConfigError as err:
                 logger.error("A failure occurred loading Joint[%s] configuration file: %s" % (str(aid), repr(err)))
                 raise err
-            except BaseError as err:
+            except OmniError as err:
                 logger.error("A failure occurred loading Joint[%s]: %s" % (str(aid), repr(err)))
                 raise err
             except Exception as err:

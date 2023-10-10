@@ -3,7 +3,7 @@ import threading
 import time
 
 # Utils
-from OmniLibs.utils.error import BaseError
+from OmniLibs.utils.error import OmniError
 
 from OmniLibs import logger
 
@@ -58,7 +58,7 @@ class Context:
                             except KeyboardInterrupt as e:
                                 self.context.active = False
                                 break
-                            except BaseError as e:
+                            except OmniError as e:
                                 logger.warning('Can\'t read parameter "%s": %s %s'
                                                % (parameter, e.message_title, e.message_text))
                             except Exception as e:

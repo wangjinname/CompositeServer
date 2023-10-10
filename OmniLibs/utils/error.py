@@ -59,9 +59,10 @@ XIMAGING_ERROR_UNKNOWN                          = "EC-25-9999" # 未知错误
 XIMAGING_ERROR_DH485_EXEC                       = "EC-25-5000" # 大寰485抓手执行错误
 XIMAGING_ERROR_DH485_ILLPARAM                   = "EC-25-5001" # 大寰485抓手参数错误
 
+
 ########################################################################################################################
-class BaseError(Exception):
-    __qualname__ = 'BaseError'
+class OmniError(Exception):
+    __qualname__ = 'OmniError'
 
     def __init__(self, message_title, message_code, message_text):
         self.message_title = message_title
@@ -73,57 +74,57 @@ class BaseError(Exception):
         return "%s %s: %s" % (str(self.message_title), str(self.message_code), str(self.message_text))
 
 
-class ConnError(BaseError):
+class ConnError(OmniError):
     __qualname__ = 'ConnError'
 
     def __init__(self, message_code, message_text):
-        BaseError.__init__(self, 'ConnError', message_code, message_text)
+        OmniError.__init__(self, 'ConnError', message_code, message_text)
 
 
-class CommError(BaseError):
+class CommError(OmniError):
     __qualname__ = 'CommError'
 
     def __init__(self, message_code, message_text):
-        BaseError.__init__(self, 'CommError', message_code, message_text)
+        OmniError.__init__(self, 'CommError', message_code, message_text)
 
 
-class DllError(BaseError):
+class DllError(OmniError):
     __qualname__ = 'DllError'
 
     def __init__(self, message_code, message_text):
-        BaseError.__init__(self, 'DllError', message_code, message_text)
+        OmniError.__init__(self, 'DllError', message_code, message_text)
 
 
-class AssertError(BaseError):
+class AssertError(OmniError):
     __qualname__ = 'AssertError'
 
     def __init__(self, message_code, message_text):
-        BaseError.__init__(self, 'AssertError', message_code, message_text)
+        OmniError.__init__(self, 'AssertError', message_code, message_text)
 
 
-class ExecuteError(BaseError):
+class ExecuteError(OmniError):
     __qualname__ = 'ExecuteError'
 
     def __init__(self, message_code, message_text):
-        BaseError.__init__(self, 'ExecuteError', message_code, message_text)
+        OmniError.__init__(self, 'ExecuteError', message_code, message_text)
 
 
-class ConfigError(BaseError):
+class ConfigError(OmniError):
     __qualname__ = 'ConfigError'
 
     def __init__(self, message_code, message_text):
-        BaseError.__init__(self, 'ConfigError', message_code, message_text)
+        OmniError.__init__(self, 'ConfigError', message_code, message_text)
 
 
-class ParamError(BaseError):
+class ParamError(OmniError):
     __qualname__ = 'ParamError'
 
     def __init__(self, message_code, message_text):
-        BaseError.__init__(self, 'ParamError', message_code, message_text)
+        OmniError.__init__(self, 'ParamError', message_code, message_text)
 
 
-class UnitError(BaseError):
+class UnitError(OmniError):
     __qualname__ = 'UnitError'
 
     def __init__(self, message_code, message_text):
-        BaseError.__init__(self, 'UnitError', message_code, message_text)
+        OmniError.__init__(self, 'UnitError', message_code, message_text)

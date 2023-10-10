@@ -4,7 +4,7 @@ import time
 from math import pi
 
 # Location
-from OmniLibs.driver.motors.leadshine485.defines import *
+from OmniLibs.driver.motors.leadshinecl2c485.defines import *
 
 # Utils
 from OmniLibs.driver.motors.motor import MotorBase
@@ -19,14 +19,14 @@ from OmniLibs import logger
 # /********************************************************************************************************************/
 # /********************************************      Motor LeadShine      *********************************************/
 # /********************************************************************************************************************/
-class LeadShine485(MotorBase):
-    MAX_PVT_COUNT = 0x10  # 0-15 matching PR Path 0-15
+class LeadShineCL2C485(MotorBase):
+    MAX_PVT_COUNT = 0x08  # 0-7 matching PR Path 0-7
 
     def __init__(self, aid, model, connection, mode=ONLINE, resources=None, config=None):
         MotorBase.__init__(self, aid, model, connection, mode, resources, config)
         # 轴ID (Modbus-ID)
         self.axis_id = self.config.get('id')
-        # PVT related variables, 0-15 matching PR Path 0-15
+        # PVT related variables, 0-7 matching PR Path 0-7
         self.point_count = 0
 
     # ///////////////////////////////////////////////////////////
@@ -140,7 +140,7 @@ class LeadShine485(MotorBase):
                 start_power_off_time = time.monotonic()
                 while True:
                     if time.monotonic() - start_power_off_time > 3:
-                        error_message = self.message_filter("Power on motor timed out")
+                        error_message = self.message_filter("Power off motor timed out")
                         logger.error(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
                     # 读取使能状态
@@ -149,7 +149,7 @@ class LeadShine485(MotorBase):
                         break
                     time.sleep(0.1)
             except Exception as err:
-                error_message = self.message_filter("failed to power on motor with error: %s" % str(err))
+                error_message = self.message_filter("failed to power off motor with error: %s" % str(err))
                 logger.error(error_message)
                 raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
@@ -760,7 +760,7 @@ class LeadShine485(MotorBase):
                 raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
             # 重新检查驱动器错误
-            self.check_error_status()
+            self.__check_error_status()
 
     def set_up_pvt_motion(self, initial_position, position, velocity, duration):
         """
@@ -1166,7 +1166,7 @@ class LeadShine485(MotorBase):
             except Exception as err:
                 error_message = self.error_message_filter("failed to read input with error: %s" % str(err))
                 logger.error(error_message)
-                raise CommError(XIMAGING_ERROR_LS_DRIVER_COMM, error_message)
+                raise CommError(XIMAGING_ERROR_DRIVER_COMM, error_message)
 
     def read_position(self):
         """
@@ -1297,7 +1297,7 @@ class LeadShine485(MotorBase):
         if status & ERROR_OVER_CURRENT:
             error_message = self.message_filter('over current')
             logger.error(error_message)
-            raise ExecuteError(XIMAGING_ERROR_LS_DRIVER_EXECUTE, error_message)
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
         if status & ERROR_OVER_VOLTAGE:
             error_message = self.message_filter('over voltage')
             logger.error(error_message)

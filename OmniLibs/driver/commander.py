@@ -11,7 +11,8 @@ from threading import get_ident
 # Location
 from OmniLibs.driver.motors.motor import MotorConfig
 from OmniLibs.driver.motors.zeroerr.motor import *
-from OmniLibs.driver.motors.leadshine485.motor import *
+from OmniLibs.driver.motors.leadshinecl2c485.motor import *
+from OmniLibs.driver.motors.leadshinel6p485.motor import *
 from OmniLibs.driver.motors.technosoft.motor import *
 from OmniLibs.driver.motors.zeroerrcustom.motor import *
 
@@ -84,8 +85,10 @@ def format_parameters(func):
 class Commander:
     DEFAULT_PARAMETERS = {TECHNOSOFT: {'channel_name': '/dev/pcanusb32', 'channel_type': 'PEAK_SYS_PCAN_USB',
                                        'protocol': 'TMLCAN', 'host_id': 10, 'baud_rate': 500000},
-                          LEADSHINE485: {'port': '/dev/ttyLSBus', 'baudrate': 115200,
-                                         'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': 3},
+                          LEADSHINECL2C485: {'port': '/dev/ttyLSBus', 'baudrate': 115200,
+                                             'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': 3},
+                          LEADSHINEL6P485: {'port': '/dev/ttyLSBus', 'baudrate': 115200,
+                                            'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': 3},
                           ZEROERR: {'channel_name': 'PCAN_USBBUS1', 'bus_type': 'pcan', 'baud_rate': 1000000},
                           ZEROERRCUSTOM: {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan', 'baud_rate': 1000000}}
 
@@ -168,8 +171,8 @@ class Commander:
                 # Technosoft
                 if version == TECHNOSOFT:
                     self.__connections[TECHNOSOFT] = self.__parameters[TECHNOSOFT]
-                # LeadShine 485
-                elif version == LEADSHINE485:
+                # LeadShine CL2C 485 or LeadShine L6P 485
+                elif version == LEADSHINECL2C485 or version == LEADSHINEL6P485:
                     if self.__mode == ONLINE:
                         if version not in self.__connections.keys():
                             port = self.__parameters[version]['port']
@@ -226,10 +229,14 @@ class Commander:
                 if version == TECHNOSOFT:
                     self.__joints[str(aid)] = Technosoft(aid, joint, self.__connections[version],
                                                          self.__mode, self.__resource)
-                # LeadShine 485
-                elif version == LEADSHINE485:
-                    self.__joints[str(aid)] = LeadShine485(aid, joint, self.__connections[version],
-                                                           self.__mode, self.__resource)
+                # LeadShine CL2C 485
+                elif version == LEADSHINECL2C485:
+                    self.__joints[str(aid)] = LeadShineCL2C485(aid, joint, self.__connections[version],
+                                                               self.__mode, self.__resource)
+                # LeadShine L6P 485
+                elif version == LEADSHINEL6P485:
+                    self.__joints[str(aid)] = LeadShineL6P485(aid, joint, self.__connections[version],
+                                                              self.__mode, self.__resource)
                 # ZeroErr CANOpen
                 elif version == ZEROERR:
                     self.__joints[str(aid)] = ZeroErr(aid, joint, self.__connections[version],
@@ -308,21 +315,21 @@ class Commander:
         # Clear Communication Connection
         if self.__mode == ONLINE:
             for key in self.__connections.keys():
-                if key == LEADSHINE485:
-                    self.__connections[LEADSHINE485].close()
+                if key == LEADSHINECL2C485 or key == LEADSHINEL6P485:
+                    self.__connections[key].close()
                 elif key == ZEROERR:
                     # for node_id in self.__connections[ZEROERR]:
                     #     node = self.__connections[ZEROERR][node_id]
                     #     node.nmt.state = 'PRE-OPERATIONAL'
-                    self.__connections[ZEROERR].sync.stop()
-                    self.__connections[ZEROERR].disconnect()
+                    self.__connections[key].sync.stop()
+                    self.__connections[key].disconnect()
                 elif key == ZEROERRCUSTOM:
                     # Stop notifier
-                    if self.__connections[ZEROERRCUSTOM]["notifier"] is not None:
-                        self.__connections[ZEROERRCUSTOM]["notifier"].stop()
+                    if self.__connections[key]["notifier"] is not None:
+                        self.__connections[key]["notifier"].stop()
                     # Shutdown CAN bus
-                    if self.__connections[ZEROERRCUSTOM]["bus"] is not None:
-                        self.__connections[ZEROERRCUSTOM]["bus"].shutdown()
+                    if self.__connections[key]["bus"] is not None:
+                        self.__connections[key]["bus"].shutdown()
 
     @format_parameters
     def power_off(self, joint_ids):
@@ -470,7 +477,7 @@ class Commander:
                                       {str(aid): calibration_acc_rest})
                     self.wait_for_motors([str(aid)])
                 logger.info("Joint %s calibration completed" % aid)
-            elif version == LEADSHINE485:
+            elif version == LEADSHINECL2C485 or version == LEADSHINEL6P485:
                 calibration_isrest = self.__joints[str(aid)].config.get('calibration_isrest')
                 calibration_rest = self.__joints[str(aid)].config.get('calibration_rest')
                 calibration_vel_rest = self.__joints[str(aid)].config.get('calibration_vel_rest')

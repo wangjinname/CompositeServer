@@ -1,6 +1,6 @@
 [DETAIL]
 name                = LSCL2C57-ST3CSL20
-version             = LeadShine485
+version             = LeadShineCL2C485
 
 loop_control        = CLOSE
 

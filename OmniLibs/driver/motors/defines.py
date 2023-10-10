@@ -1,6 +1,7 @@
 # Constants used for motor type (Supported motor version)
 TECHNOSOFT = "Technosoft"
-LEADSHINE485 = "LeadShine485"
+LEADSHINECL2C485 = "LeadShineCL2C485"
+LEADSHINEL6P485 = "LeadShineL6P485"
 ZEROERR = "ZeroErr"
 ZEROERRCUSTOM = "ZeroErrCustom"
 

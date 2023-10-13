@@ -3,7 +3,8 @@ import os
 import time
 import subprocess
 import wave
-from playsound import playsound
+import sounddevice as sd
+import soundfile as sf
 from io import BytesIO
 
 import MSC_LIB_Python as libmsc
@@ -87,8 +88,37 @@ class MobileSpeechPlatformInterface(object):
         return libmsc.convertDataToPointer(wave_data)
 
     @staticmethod
-    def playsound(wav):
-        playsound(wav)
+    def get_all_output_device():
+        devices_list = sd.query_devices()
+        output_devices = dict()
+        for index, device_msg_dict in enumerate(devices_list):
+            if device_msg_dict["max_output_channels"] > 0:
+                output_devices[index] = device_msg_dict
+            else:
+                raise Exception("Can not find any output device")
+
+    @staticmethod
+    def get_output_device_id_by_name(device):
+        devices_list = sd.query_devices()
+        for index, device_msg_dict in enumerate(devices_list):
+            if device == device_msg_dict["name"] and device_msg_dict["max_output_channels"] > 0:
+                return index
+            else:
+                raise Exception("Can not find output device %s" % channel_name)
+
+    @staticmethod
+    def playsound(wav, volume=80, device=None, blocking=True):
+        if device is not None:
+            device = MobileSpeechPlatformInterface.get_output_device_id_by_name(device)
+        p = subprocess.Popen('su ximaging -c "amixer -D pulse set Master %s;'
+                             'aplay %s"' % ((str(volume) + "%"), wav),
+                             shell=True,
+                             stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT,
+                             encoding='utf-8')
+        if blocking:
+            result = p.communicate()[0]
+            print(result)
 
     def register(self, callback):
         """
@@ -173,7 +203,7 @@ class MobileSpeechPlatformInterface(object):
         arecord = False
         if src is not None:
             # qisr with wav file
-            asr_src = os.path.abspath(os.path.join(os.path.dirname(__file__), 'wav', src))
+            asr_src = os.path.abspath(src)
         else:
             # qisr with arecord
             asr_src = os.path.abspath(os.path.join(os.path.dirname(__file__), 'wav', 'irecode.wav'))
@@ -233,7 +263,11 @@ class MobileSpeechPlatformInterface(object):
                                  stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT,
                                  encoding='utf-8')
-            # print(p.communicate()[0])
+            # 等待录音完成
+            result = p.communicate()[0]
+            print(result)
+            if "arecord" in result:
+                raise Exception(result)
             time.sleep(1)
 
         if not os.path.exists(asr_src):

@@ -1,7 +1,7 @@
 from .linux.libs import jkrc
 from ..defines import *
-from ....utils.defines import *
 from Utils.logger import LoggerManager
+from Utils.unit import OrientationMethod
 logger = LoggerManager().getLogger('jaka')
 
 class JakaEventType:
@@ -13,7 +13,7 @@ class JakaEventType:
     def __init__(self):
         pass
 
-class JakaErrorType(int, BaseEnum):
+class JakaErrorType(int):
     JakaError_SUCC = 0                  # 无错误
     JakaError_INVALID_HANDLER = -1      # 无效的句柄
     JakaError_INVALID_PARAMETER = -2    # 无效的参数
@@ -61,7 +61,7 @@ class JakaRobot:
         JakaRobot.__client_count -= 1
         self.uninitialize()
 
-    def initialize(self, ip):
+    def initialize(self):
         """"
         * FUNCTION:    initialize
         * DESCRIPTION: 初始化机械臂控制库
@@ -71,13 +71,7 @@ class JakaRobot:
         *              失败返回: 其他
         * NOTES:
         """
-        try:
-            # 实例化机器人
-            logger.info("jkrc.RC")
-            self.jaka_robot = jkrc.RC(ip)
-            return True
-        except:
-            return False
+        return True
 
     def uninitialize(self):
         JakaRobot.logout()
@@ -145,6 +139,8 @@ class JakaRobot:
             logger.info("jaka_enable_robot error, code = {0}".format(ret[0]))
             self.raise_error(JakaErrorType.JakaError_STARTUP, ret[0], "jaka_enable_robot error")
         # 设置机器人碰撞等级
+        if collision > 5:
+            collision = 5
         logger.info("设置机器人碰撞等级 collision: {0}".format(collision))
         ret = self.jaka_robot.set_collision_level(collision)
         if ret[0] != 0:
@@ -291,6 +287,7 @@ class JakaRobot:
         return JakaErrorType.JakaError_SUCC
 
     def set_end_max_line_velc(self, end_maxvelc=0.01):
+        logger.info("set_end_max_line_velc :{0}".format(end_maxvelc))
         self.linear_speed = 1000.0 * end_maxvelc
         if self.linear_speed > 500:
             self.linear_speed = 500
@@ -338,8 +335,10 @@ class JakaRobot:
         *              失败返回: 其他
         * NOTES:
         """
-        logger.info("moveL linear_speed:{0}".format(self.linear_speed))
-        ret = self.jaka_robot.linear_move([pos[0]*1000, pos[1]*1000, pos[2]*1000, ori[0], ori[1], ori[2]], 0, issync, self.linear_speed)
+        if len(ori) > 3:
+            rotation_matrix = OrientationMethod.quaternion_matrix(ori)
+            euler = OrientationMethod.euler_from_matrix(rotation_matrix)
+        ret = self.jaka_robot.linear_move([pos[0]*1000, pos[1]*1000, pos[2]*1000, euler[0], euler[1], euler[2]], 0, issync, self.linear_speed)
         if ret[0] == 0:
             return JakaErrorType.JakaError_SUCC
         else:
@@ -376,10 +375,13 @@ class JakaRobot:
         ret = self.jaka_robot.kine_forward(joint_radian)
         if ret[0] == 0:
             rpy = [ret[1][3], ret[1][4], ret[1][5]]
+            rotation_matrix = OrientationMethod.euler_matrix(rpy[0], rpy[1], rpy[2])
+            ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
+
             fk = {
                 'joint': joint_radian,
-                'pos': [ret[1][0]/1000, ret[1][1]/1000, ret[1][2]]/1000,
-                'ori': rpy
+                'pos': [ret[1][0]/1000, ret[1][1]/1000, ret[1][2]/1000],
+                'ori': ori
             }
             return fk
         else:
@@ -441,7 +443,7 @@ class JakaRobot:
             return {'joint': current_wp["joint"], 'pos': (current_wp['pos'][0], current_wp['pos'][1], current_wp['pos'][2]), 'ori': current_wp['ori']}
 
     def inverse_kin(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000),
-                    pos=(0.0, 0.0, 0.0), ori=(0.0, 0.0, 0.0)):
+                    pos=(0.0, 0.0, 0.0), ori=(0.0, 0.0, 0.0, 0.0)):
         """
         * FUNCTION:    inverse_kin
         * DESCRIPTION: 逆解
@@ -483,8 +485,10 @@ class JakaRobot:
         ret = self.jaka_robot.get_tcp_position()
         pos = [ret[1][0]/1000.0, ret[1][1]/1000.0, ret[1][2]/1000.0]
         rpy = [ret[1][3], ret[1][4], ret[1][5]]
-        # ori = self.rpy_to_quaternion(rpy)
-        return {'joint': joint, 'pos': pos, 'ori': rpy}
+
+        rotation_matrix = OrientationMethod.euler_matrix(rpy[0], rpy[1], rpy[2])
+        ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
+        return {'joint': joint, 'pos': pos, 'ori': ori}
 
     def get_robot_state(self):
         """
@@ -529,7 +533,7 @@ class JakaRobot:
     def isMove(self):
         return self.moveStat
 
-    def teachMotionStart(self, moveType, joints, pos=[0, 0, 0], ori=[0, 0, 0]):
+    def teachMotionStart(self, moveType, joints, pos=[0, 0, 0], ori=[0, 0, 0, 0]):
         """"
         * FUNCTION:    teachMotionStart
         * DESCRIPTION: 设置示教运动开始

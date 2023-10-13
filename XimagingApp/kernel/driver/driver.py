@@ -14,6 +14,7 @@ from .database import Database
 from RobotModule.robot.defines import *
 from RobotModule.vehicle.plc.controller import *
 from RobotModule.vehicle.SEER.netprotocol import *
+from RobotModule.vehicle.omni.controller import *
 
 from ..peripherals.Ximaging.barcode_scanner import ScanCode
 from ..peripherals.Ximaging.bewis_sensing import BWSensing
@@ -92,6 +93,8 @@ class RobotDriver(object):
     def vehicle(self):
         if self.vehicle_model == "SEER":
             return self.seer
+        elif "OMNI" in self.vehicle_model:
+            return self.omni
         else:
             return self.plc
 
@@ -124,6 +127,8 @@ class RobotDriver(object):
         self.seer = SEER()
         # 自研模组
         self.plc = PLC()
+        # OMNI
+        self.omni = OMNI()
 
         # 抓手
         self.dh_gripper = DHRobotics485Controller()
@@ -327,6 +332,15 @@ class RobotDriver(object):
                                     logger.warning("Connect SEER %s failed with error: %s"
                                                    % (self.vehicle_address["ip"], err.message))
                                     raise err
+                            elif "OMNI" in self.vehicle_model:
+                                logger.info("Initializing {0}".format(self.vehicle_model))
+                                try:
+                                    self.vehicle.initialize(self.vehicle_model, self.vehicle_address)
+                                    self.is_vehicle_connected = True
+                                except CommError as err:
+                                    logger.warning("Connect OMNI %s failed with error: %s"
+                                                   % (self.vehicle_address, err.message))
+                                    raise err
                             # 连接PLC导轨
                             else:
                                 logger.info("Initializing PLC Module")
@@ -346,6 +360,8 @@ class RobotDriver(object):
                         if self.vehicle_enable and self.is_vehicle_connected:
                             # 前期准备
                             if self.vehicle_model == "SEER":
+                                pass
+                            elif "OMNI" in self.vehicle_model:
                                 pass
                             else:
                                 # PLC模组前期准备
@@ -2324,6 +2340,8 @@ class RobotDriver(object):
                 if self.vehicle_model == "SEER":
                     self.vehicle.MoveTo(str(position))
                 else:
+                    if acceleration > self.vehicle_acc:
+                        acceleration = self.vehicle_acc
                     self.vehicle.servo_set_position(position, velocity, acceleration)
             else:
                 time.sleep(1)

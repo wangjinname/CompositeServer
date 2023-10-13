@@ -65,7 +65,7 @@ class FAO(metaclass=FAOSingleton):
     ####################################################################################################################
     block_function = ["initialize", "finalize", "ResetRobot",
                       "Home", "Transfer", "Perform", "Pick", "Place", "Move",
-                      "BarcodeScan", "BarcodeScanEx", "SwitchEOAT", "Uncover", "Cover", "GetMethods",
+                      "BarcodeScan", "BarcodeScanEx", "Scan", "SwitchEOAT", "Uncover", "Cover", "GetMethods",
                       "ReturnToSafe", "GripAction", "PeripheralAction",
                       "VehicleHome", "VehicleSetPosition", "VehicleReset",
                       "ExecScript", "ExecScriptByName", "StopScript", "SaveScript", "DeleteScript",

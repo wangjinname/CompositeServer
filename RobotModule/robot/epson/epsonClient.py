@@ -31,7 +31,7 @@ CMD_STATE_FINISH = "finish"  # 命令返回完成
 CMD_STATE_ERROR = "error"  # 命令返回异常
 CMD_STATE_BUSY = "busy"  # 命令返回当前正繁忙
 
-TIME_OUT = 60  # 通信超时时间
+TIME_OUT = 5  # 通信超时时间
 
 
 class EpsonErrorType:
@@ -307,6 +307,7 @@ class EpsonClient(threading.Thread):
                             return EpsonErrorType.EpsonError_SUCC
                 if (time.time() - st_time) > time_out:
                     raise RobotError(EpsonErrorType.EpsonError_COMMUNICATION_ERR, EpsonErrorType.EpsonError_COMMUNICATION_ERR, "robot communication timeout")
+                time.sleep(0.1)
         else:
             return EpsonErrorType.EpsonError_SUCC
 

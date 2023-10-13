@@ -16,6 +16,8 @@ KERNEL_CONFIG_PATH = os.path.abspath(os.path.join(APP_PATH, 'XimagingApp', 'kern
 LOG_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'logs'))     # 弃用
 DATA_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'data'))
 
+APPLICATION_MODULE_PATH = os.path.abspath(os.path.join(APP_PATH, 'applications'))
+
 # 2023.07.10 sjhuang add
 NETPLAN_PATH = os.path.abspath(os.path.join('etc', 'netplay', '01-network-manager-all.yaml'))
 
@@ -33,6 +35,8 @@ try:
                         BIOSEN_CONFIG_PATH = value
                     if key == "KERNEL_CONFIG_PATH":
                         KERNEL_CONFIG_PATH = value
+                    if key == "APPLICATION_MODULE_PATH":
+                        APPLICATION_MODULE_PATH = value
                     if key == "LOG_PATH":
                         LOG_PATH = value
                     if key == "DATA_PATH":
@@ -48,6 +52,9 @@ if not os.path.isdir(BIOSEN_CONFIG_PATH):
 
 if not os.path.isdir(KERNEL_CONFIG_PATH):
     os.makedirs(KERNEL_CONFIG_PATH, exist_ok=True)
+
+if not os.path.isdir(APPLICATION_MODULE_PATH):
+    os.makedirs(APPLICATION_MODULE_PATH, exist_ok=True)
 
 if not os.path.isdir(LOG_PATH):
     os.makedirs(LOG_PATH, exist_ok=True)

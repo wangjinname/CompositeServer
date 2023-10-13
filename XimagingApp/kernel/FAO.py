@@ -5,6 +5,7 @@ import threading
 from .utils.defines import *
 from .driver.driver import RobotDriver
 from .ext.script.script_exec import ScriptExec
+from .ext.app_manager.app_manager import AppManager
 
 
 class PostTrySyncAreas(object):

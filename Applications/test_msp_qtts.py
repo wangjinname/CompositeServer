@@ -1,4 +1,4 @@
-from mobile_speech_platform_interface import *
+from MobileSpeechPlatform.mobile_speech_platform_interface import MobileSpeechPlatformInterface
 
 msp = MobileSpeechPlatformInterface()
 msp.initialize("/dev/ttyMSP", 115200, 3)

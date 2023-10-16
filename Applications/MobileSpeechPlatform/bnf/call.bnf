@@ -1,8 +1,0 @@
-﻿#BNF+IAT 1.0;
-!grammar call;
-!slot <name>;
-
-!start <commands>;
-<commands>:打电话给<name>;
-
-<name>:张三;

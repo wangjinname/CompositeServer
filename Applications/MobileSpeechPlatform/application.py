@@ -1,6 +1,9 @@
 import configparser
 import os
+import threading
 import time
+import requests
+import http.server
 
 from .mobile_speech_platform_interface import *
 
@@ -17,7 +20,7 @@ class MyConfigParser(configparser.ConfigParser):
 
 
 class ConfigureLoader(object):
-    def __init__(self, name):
+    def __init__(self):
         self.__path = os.path.abspath(os.path.join(os.path.dirname(__file__), 'config', 'config.ini'))
         self.__configure_file = MyConfigParser()
         self.__configure_file.read(self.__path)
@@ -92,13 +95,65 @@ class ConfigureLoader(object):
 # /********************************************************************************************************************/
 # /************************************      Mobile Speech Platform Application      **********************************/
 # /********************************************************************************************************************/
+# class RequestHander(http.server.BaseHTTPRequestHandler):
+#     def do_POST(self):
+#         self.send_response(200)
+#         self.send_header('Content-type', 'text/plain;charset=UTF-8')
+#         self.end_headers()
+#         self.wfile.write()
+
+
 class Application(object):
     def __init__(self):
-        print("Load Mobile Speech Platform instance")
+        # 加载配置文件
+        configureloader = ConfigureLoader()
+        # MSP配置
+        self.__msp_port = configureloader.get_config("MSP", "port")
+        self.__msp_baudrate = int(configureloader.get_config("MSP", "baudrate"))
+        self.__msp_timeout = int(configureloader.get_config("MSP", "timeout"))
+        # 实验相关配置
+        # 动作相关配置
+        self.__experiment_address = configureloader.get_config("EXPERIMENT", "address")
+        self.__work_address = configureloader.get_config("WORK", "address")
+        # 启动语音模块
+        self.__msp = MobileSpeechPlatformInterface()
+        self.__msp.initialize(self.__msp_port, self.__msp_baudrate, self.__msp_timeout)
 
     def loop(self, interface):
         # Application manager will execute this function in 100ms
         # Do not block this function for a long time
         print("Mobile Speech Platform loop")
-        time.sleep(3)
+        # 清除唤醒状态并等待唤醒
+        print("清除唤醒状态并等待唤醒")
+        self.__msp.qivw()
+        self.__msp.playsound("/home/ximaging/ximaging/Applications/MobileSpeechPlatform/wav/please.wav")
+        # 开始识别
+        print("开始识别")
+        isr = self.__msp.qisr(duration=5, bnf="command.bnf")
+        print(isr)
+        # isr = "查询正在运行的实验"
+        # 请求实验接口，获取数据
+        try:
+            payload = {'command': isr}
+            response = requests.post(self.__experiment_address, data=payload, timeout=0.5)
+            result = response.text
+        except Exception as err:
+            result = "当前实验接口有异常"
+            print(result)
+        # 请求中控语音接口
+        try:
+            payload = {'agvName': 'AMB-01', 'text': isr}
+            headers = {'Content-Type': 'application/json'}
+            response = requests.post('http://192.168.10.181:8075/scheduleApp/api/audio/acceptText',
+                                     headers=headers, data=json.dumps(payload), timeout=0.5)
+        except Exception as err:
+            result = "中控语音接口有异常"
+            print(result)
+        # 语音播报
+        print("语音播报")
+        wav = self.__msp.qtts(result)
+        self.__msp.playsound(wav)
+        time.sleep(1)
         return
+
+

@@ -51,7 +51,7 @@ def build_grm_cb(ecode, info, udata):
     if ecode == MSP_SUCCESS and info is not None:
         print("语法构建成功，语法ID：%s" % info)
         if udata is not None:
-            user_data["grammar_id"] = info
+            user_data["grammar_id"] = info.decode("utf-8")
 
 
 class MobileSpeechPlatformInterface(object):
@@ -229,17 +229,18 @@ class MobileSpeechPlatformInterface(object):
                                % (ASR_RES_PATH, SAMPLE_RATE_16K, GRM_BUILD_PATH)
             with open(os.path.join(os.path.dirname(__file__), "bnf", GRM_FILE), "r", encoding="utf-8") as file:
                 grm_content = file.read()
-            udata, ret = msc.QISRBuildGrammar("bnf", grm_content, grm_build_params, build_grm_cb)
+            grm_content = grm_content + '\0'
+            udata, ret = self.QISRBuildGrammar("bnf", grm_content, grm_build_params, build_grm_cb)
             if ret != MSP_SUCCESS:
-                raise Exception("Failed to build gammar")
+                raise Exception("Failed to build gammar %s" % ret)
             while user_data["build_fini"] != 1:
                 time.sleep(0.1)
             if user_data["errcode"] != MSP_SUCCESS:
-                raise Exception("Failed to build gammar")
+                raise Exception("Failed to build gammar %s" % user_data["errcode"])
             print("Offline recognition grammar construction completed")
             # TODO 使用BNF总会提示路径错误
             asr_params = "engine_type = local, asr_res_path = %s, sample_rate = %d, " \
-                         "grm_build_path = %s, local_grammar = %s, result_type = xml, result_encoding = UTF-8, " \
+                         "grm_build_path = %s, local_grammar = %s, result_type = plain, result_encoding = utf8" \
                          % (ASR_RES_PATH, SAMPLE_RATE_16K, GRM_BUILD_PATH, user_data['grammar_id'])
             time.sleep(1)
         else:
@@ -304,7 +305,8 @@ class MobileSpeechPlatformInterface(object):
                 if MSP_EP_AFTER_SPEECH == ep_status:
                     break
                 time.sleep(0.15)
-            ep_status, recog_status, ret = self.QISRAudioWrite(session_id, None, pcm_count, length, MSP_AUDIO_SAMPLE_LAST)
+            ep_status, recog_status, ret = self.QISRAudioWrite(session_id, None,
+                                                               pcm_count, length, MSP_AUDIO_SAMPLE_LAST)
             print("Get result from recognizer...")
             while True:
                 rec_rslt, rss_status, ret = self.QISRGetResult(session_id, 0)
@@ -313,6 +315,16 @@ class MobileSpeechPlatformInterface(object):
                 if rss_status == MSP_REC_STATUS_COMPLETE and ret == MSP_SUCCESS:
                     break
                 time.sleep(0.15)
+
+            if bnf is not None:
+                sections = asr_result.split(' ')
+                result = dict()
+                for section in sections:
+                    if '=' in section:
+                        key, value = section.split('=')
+                        result[key] = value
+                if 'input' in result.keys():
+                    asr_result = result['input']
         except Exception as err:
             raise err
         finally:
@@ -389,7 +401,7 @@ class MobileSpeechPlatformInterface(object):
                         audio_file.setparams((1, 2, SAMPLE_RATE_16K, frame_nums, 'NONE', 'not compressed'))
                         audio_file.writeframesraw(raw_data.getvalue())
                     break
-                time.sleep(0.5)
+                time.sleep(0.05)
         except Exception as err:
             raise err
         finally:

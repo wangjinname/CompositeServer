@@ -7,10 +7,10 @@ import sounddevice as sd
 import soundfile as sf
 from io import BytesIO
 
-import MSC_LIB_Python as libmsc
+from . import MSC_LIB_Python as libmsc
 
-from aiui_r818 import AIUIR818Communication
-from defines import *
+from .aiui_r818 import AIUIR818Communication
+from .defines import *
 
 
 # /********************************************************************************************************************/

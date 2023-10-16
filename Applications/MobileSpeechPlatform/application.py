@@ -1,7 +1,8 @@
 import configparser
 import os
+import time
 
-from mobile_speech_platform_interface import *
+from .mobile_speech_platform_interface import *
 
 
 # /********************************************************************************************************************/
@@ -93,9 +94,11 @@ class ConfigureLoader(object):
 # /********************************************************************************************************************/
 class Application(object):
     def __init__(self):
-        pass
+        print("Load Mobile Speech Platform instance")
 
     def loop(self, interface):
         # Application manager will execute this function in 100ms
         # Do not block this function for a long time
+        print("Mobile Speech Platform loop")
+        time.sleep(3)
         return

@@ -51,6 +51,9 @@ XIMAGING_ERROR_NETWORK_ILLEGAL_NETPLAN          = "EC-24-1260" # Netplan无效�
 XIMAGING_ERROR_NETWORK_ILLEGAL_NETCARD          = "EC-24-1261" # 网卡不存在
 XIMAGING_ERROR_NETWORK_ILLEGAL_IP_FORMAT        = "EC-24-1262" # IP格式不正确
 
+# 2023.10.16 sjhuang add
+XIMAGING_ERROR_APP_EXEC                         = "EC-24-1280" # App执行异常
+
 # 第三方
 XIMAGING_ERROR_SEER_INIT                        = "EC-24-5200" # 仙工AGV 无法初始化
 XIMAGING_ERROR_SEER_INACTIVE                    = "EC-24-5205" # 仙工AGV SEER未使能
@@ -187,6 +190,14 @@ class StorageError(BaseError):
     def __init__(self, message_code, message_text,
                  troubleshoot=TS_IGNORE_OR_RETRY_OR_ABORT, status=EQUIP_STATUS_READY):
         BaseError.__init__(self, 'StorageError', message_code, message_text, troubleshoot, status)
+
+
+class AppError(BaseError):
+    __qualname__ = 'AppError'
+
+    def __init__(self, message_code, message_text,
+                 troubleshoot=TS_IGNORE_OR_RETRY_OR_ABORT, status=EQUIP_STATUS_READY):
+        BaseError.__init__(self, 'AppError', message_code, message_text, troubleshoot, status)
 
 
 ########################################################################################################################

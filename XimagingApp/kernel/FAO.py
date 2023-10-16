@@ -83,6 +83,11 @@ class FAO(metaclass=FAOSingleton):
         # 2023.07.10 sjhuang add
         self.__lock = threading.Lock()
 
+        # 2023.10.13 sjhuang add
+        self.__app_manager = AppManager(self)
+        self.__app_manager.initialize()
+        self.__app_manager.start()
+
 ########################################################################################################################
 #                                                  Biosen                                                              #
 ########################################################################################################################
@@ -940,6 +945,51 @@ class FAO(metaclass=FAOSingleton):
     def ScriptGetConsumable(self, consumable, response=None, equip_status=None):
         return self.__driver.get_consumable(consumable)
     # endregion
+
+    ####################################################################################################################
+    #                                                App Manager                                                       #
+    ####################################################################################################################
+    # 2023.10.16 sjhuang add
+    @_checking_equip_status
+    def AppStart(self, name, response=None, equip_status=None):
+        try:
+            self.__app_manager.start(name)
+        except Exception as err:
+            raise AppError(XIMAGING_ERROR_APP_EXEC, repr(err))
+
+    @_checking_equip_status
+    def AppRestart(self, name, response=None, equip_status=None):
+        try:
+            self.__app_manager.restart(name)
+        except Exception as err:
+            raise AppError(XIMAGING_ERROR_APP_EXEC, repr(err))
+
+    @_checking_equip_status
+    def AppStop(self, name, response=None, equip_status=None):
+        try:
+            self.__app_manager.stop(name)
+        except Exception as err:
+            raise AppError(XIMAGING_ERROR_APP_EXEC, repr(err))
+
+    @_checking_equip_status
+    def AppState(self, name, response=None, equip_status=None):
+        return self.__app_manager.get_app_state(name)
+
+    @_checking_equip_status
+    def AppError(self, name, response=None, equip_status=None):
+        return self.__app_manager.get_app_error(name)
+
+    @_checking_equip_status
+    def AppGetList(self, response=None, equip_status=None):
+        return self.__app_manager.app_names
+
+    @_checking_equip_status
+    def AppEmitSignal(self, name, func, args, response=None, equip_status=None):
+        try:
+            return self.__app_manager.emit_signal(name, func, args)
+        except Exception as err:
+            raise AppError(XIMAGING_ERROR_APP_EXEC, repr(err))
+    # 2023.10.16 sjhuang end
 
     ####################################################################################################################
     #                                                  Access                                                          #

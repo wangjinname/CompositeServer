@@ -210,6 +210,15 @@ urlpatterns = [
     path('script-api/resetRobot/', ScriptResetRobotView.as_view()),
     path('script-api/getConsumable/', ScriptGetConsumableView.as_view()),
 
+    # 2023.10.16 sjhuang add
+    path('app/start/', AppStartView.as_view()),
+    path('app/restart/', AppRestartView.as_view()),
+    path('app/stop/', AppStopView.as_view()),
+    path('app/state/', AppStateView.as_view()),
+    path('app/error/', AppErrorView.as_view()),
+    path('app/apps/', AppAppsView.as_view()),
+    path('app/emitSignal/', AppEmitSignalView.as_view()),
+
     # 2023.02.14 sjhunag add
     path('monitor/', WebSocketMonitor),
     path('logger/', WebSocketLogger),

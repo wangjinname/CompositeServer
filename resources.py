@@ -10,7 +10,7 @@ DIRECT_PATH = os.path.abspath(os.path.join(WORK_PATH, 'direct.properties'))
 
 WORKSPACE_PATH = os.path.abspath(os.path.join(HOME_PATH, 'ximaging', 'workspace'))
 
-MAIN_PATH = os.path.abspath(os.path.join(HOME_PATH, 'ximaging', 'application'))
+MAIN_PATH = os.path.abspath(os.path.join(HOME_PATH, 'ximaging', 'database'))
 BIOSEN_CONFIG_PATH = os.path.abspath(os.path.join(APP_PATH, 'BiosenServer', 'config'))
 KERNEL_CONFIG_PATH = os.path.abspath(os.path.join(APP_PATH, 'XimagingApp', 'kernel', 'config'))
 LOG_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'logs'))     # 弃用

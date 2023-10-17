@@ -2,9 +2,9 @@
 name    = ZeroErrTest
 
 [MOTORS]
-count   = 4
-motor1  = ZeroErrTest-M1
-motor2  = ZeroErrTest-M2
-motor3  = ZeroErrTest-M3
-motor4  = ZeroErrTest-M4
+count   = 1
+motor1  = ZeroErrTest-M2
+motor2  = ZeroErrTest-M3
+motor3  = ZeroErrTest-M4
+motor4  = ZeroErrTest-M5
 motor5  = ZeroErrTest-M5

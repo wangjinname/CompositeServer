@@ -4,12 +4,13 @@ version             = LeadShineLD2CAN7010
 
 loop_control        = CLOSE
 
-# (ratio = 360 / helical pitch) in SLIDE
-transmission_ratio  = 100.0
-resolution          = 5242.88
+# (ratio = 360 / (helical pitch * motor ratio)) in SLIDE
+# (ratio = 360 / (pitch line * motor ratio)) in SLIDE
+transmission_ratio  = 36
+resolution          = 10000
 
 encoder_type        = ABSOLUTE
-encoder_resolution  = 5242.88
+encoder_resolution  = 10000
 encoder_direction   = 1
 
 current_limit       = 1.2

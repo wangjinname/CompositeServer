@@ -280,7 +280,7 @@ class StateZeroErr(object):
     # Profile Position Mode
     CW_PP_NEW_SET_POINT = 0x0010  # New set-point in PP operation mode
     CW_PP_CHANGE_SET_IMMEDIATELY = 0x0020  # Change set immediately in PP operation mode
-    CW_PP_ABSOLUTE = 0x0040  # Absolute mode in PP operation mode, default Absolute mode, Relative mode not support
+    CW_PP_RELATIVE = 0x0040  # Relative mode in PP operation mode, default Absolute mode, Relative mode not support
     CW_PP_HALT = 0x100  # Stop movement with halt option code
     # Profile Velocity Mode
     CW_PV_HALT = 0x100  # Motion is stopped, driver decelerates

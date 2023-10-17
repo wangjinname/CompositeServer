@@ -3,7 +3,7 @@ import os
 import time
 
 # Location
-from OmniLibs.driver.motors.zeroerr.profile_zeroerr import *
+from OmniLibs.driver.motors.leadshineld2can7010.profile_ld2can7010 import *
 
 # Utils
 from OmniLibs.driver.motors.motor import MotorBase
@@ -15,7 +15,7 @@ from OmniLibs import logger
 
 
 # /********************************************************************************************************************/
-# /*********************************************      Motor ZeroErr      **********************************************/
+# /**************************************      Motor LeadShine LD2-CAN 7010      **************************************/
 # /********************************************************************************************************************/
 class LeadShineLD2CAN7010(MotorBase):
     def __init__(self, aid, model, connection, mode=ONLINE, resources=None):
@@ -25,7 +25,7 @@ class LeadShineLD2CAN7010(MotorBase):
         # CAN网络节点句柄
         self.__eds_file = os.path.join(self.config.motor_config_path,
                                        self.config.get('motor'), "%s.eds" % self.config.get('motor'))
-        self.node = BaseNodeZeroErr(self.axis_id, self.__eds_file)
+        self.node = BaseNodeLD2CAN7010(self.axis_id, self.__eds_file)
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
@@ -55,48 +55,48 @@ class LeadShineLD2CAN7010(MotorBase):
                          "All data exchanges including SDOs and PDOs are allowed."
                          % (self.axis_id, self.node.nmt.state))
 
-            # Check error log
-            (index, subindex) = ODZeroErr.OD_PREDEFINED_ERROR_FIELD
-            error_log = self.node.sdo[index]
-            logger.debug(self.message_filter("checking error log from CAN-Open network"))
-            for error in error_log.values():
-                logger.warning(self.message_filter("error {0} was found in the log".format(error.raw)))
+            # # Check error log
+            # (index, subindex) = ODLD2CAN7010.OD_PREDEFINED_ERROR_FIELD
+            # error_log = self.node.sdo[index]
+            # logger.debug(self.message_filter("checking error log from CAN-Open network"))
+            # for error in error_log.values():
+            #     logger.warning(self.message_filter("error {0} was found in the log".format(error.raw)))
 
             # Load eds configuration
             self.node.load_configuration()
 
             # # Set Communication cycle period
-            # (index, subindex) = ODZeroErr.OD_COMMUNICATION_CYCLE_PERIOD
+            # (index, subindex) = ODLD2CAN7010.OD_COMMUNICATION_CYCLE_PERIOD
             # self.node.sdo[index].raw = 1
             # # Set Guard time
-            # (index, subindex) = ODZeroErr.OD_GUARD_TIME
+            # (index, subindex) = ODLD2CAN7010.OD_GUARD_TIME
             # self.node.sdo[index].raw = 100
             # # Set Life time factor
-            # (index, subindex) = ODZeroErr.OD_LIFE_TIME_FACTOR
+            # (index, subindex) = ODLD2CAN7010.OD_LIFE_TIME_FACTOR
             # self.node.sdo[index].raw = 3
             # # Set COB-ID EMCY
-            # (index, subindex) = ODZeroErr.OD_COBID_EMCY
+            # (index, subindex) = ODLD2CAN7010.OD_COBID_EMCY
             # self.node.sdo[index].raw = 0x80 + int(self.axis_id, 16)  # COB-ID = 0x80 + Node-ID
             # # Reset error log
-            # (index, subindex) = ODZeroErr.OD_PREDEFINED_ERROR_FIELD
+            # (index, subindex) = ODLD2CAN7010.OD_PREDEFINED_ERROR_FIELD
             # self.node.sdo[index][subindex].raw = 0
 
             # Read PDO configuration from node
             self.node.tpdo.read()
             # Re-map TxPDO1
             self.node.tpdo[1].clear()
-            (index, subindex) = ODZeroErr.OD_STATUS_WORD
+            (index, subindex) = ODLD2CAN7010.OD_STATUS_WORD
             self.node.tpdo[1].add_variable(index)
-            (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION_DISPLAY
+            (index, subindex) = ODLD2CAN7010.OD_MODES_OF_OPERATION_DISPLAY
             self.node.tpdo[1].add_variable(index)
             self.node.tpdo[1].trans_type = 1
             self.node.tpdo[1].event_timer = 0
             self.node.tpdo[1].enabled = True
             if self.config.get('host_callback_mode'):
                 self.node.tpdo[2].clear()
-                (index, subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
+                (index, subindex) = ODLD2CAN7010.OD_ACTUAL_POSITION_VALUE
                 self.node.tpdo[2].add_variable(index)
-                (index, subindex) = ODZeroErr.OD_ERROR_CODE
+                (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
                 self.node.tpdo[2].add_variable(index)
                 self.node.tpdo[2].trans_type = 1
                 self.node.tpdo[2].event_timer = 0
@@ -104,15 +104,15 @@ class LeadShineLD2CAN7010(MotorBase):
             # Save new Read PDO configuration to node
             self.node.tpdo.save()
 
-            # Write PDO configuration from node
+            # # Write PDO configuration from node
             self.node.rpdo.read()
             # Re-map RxPDO1
-            (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+            (index, subindex) = ODLD2CAN7010.OD_CONTROL_WORD
             self.node.rpdo[1].add_variable(index)
-            (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+            (index, subindex) = ODLD2CAN7010.OD_MODES_OF_OPERATION
             self.node.rpdo[1].add_variable(index)
             self.node.rpdo[1].trans_type = 0xFF
-            self.node.rpdo[1].event_timer = 0
+            # self.node.rpdo[1].event_timer = 0
             self.node.rpdo[1].enabled = True
             # Save new Write PDO configuration to node
             self.node.rpdo.save()
@@ -122,8 +122,8 @@ class LeadShineLD2CAN7010(MotorBase):
                 self.connection.sync.start(0.1)
             except Exception as err:
                 logger.warning(self.message_filter(str(err)))
-            # Setup ZeroErr Driver state machine
-            self.node.setup_ZeroErr_state_machine()
+            # Setup LeadShine LD2-CAN 7010 Driver state machine
+            self.node.setup_state_machine()
             # Make sure to load SYNC data
             time.sleep(0.5)
 
@@ -173,15 +173,15 @@ class LeadShineLD2CAN7010(MotorBase):
                 self.node.reset_from_fault()
                 logger.warning(self.message_filter("reset from fault state"))
             # Avoid fake Operation Enable state
-            self.node.state = 'SWITCH ON DISABLED'
+            # self.node.state = 'SWITCH ON DISABLED'
             # Make sure switch to SWITCH ON DISABLED state
-            time.sleep(1)
+            # time.sleep(1)
             if set_mode:
                 # Make sure switching in the OPERATION ENABLED state
                 # Before switching from another operation mode to position mode (PP, CSP)
                 # Assign the actual position to the target position
-                (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
-                (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
+                (target_index, target_subindex) = ODLD2CAN7010.OD_TARGET_POSITION
+                (actual_index, actual_subindex) = ODLD2CAN7010.OD_ACTUAL_POSITION_VALUE
                 self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
                 # Switch operation mode in the PROFILED POSITION mode
                 self.node.op_mode = 'PROFILED POSITION'
@@ -278,24 +278,24 @@ class LeadShineLD2CAN7010(MotorBase):
                     self.node.op_mode = 'PROFILED TORQUE'
                     # Before switching from another operation mode to PT mode
                     # Assign the target torque to 0 plus/s
-                    (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
+                    (index, subindex) = ODLD2CAN7010.OD_TARGET_TORQUE
                     self.node.sdo[index].raw = 0
                     # Switch to OPERATION ENABLED state
                     self.node.state = 'OPERATION ENABLED'
                     self.motion_mode = MOTION_PT
                 # Set initial torque
                 unit_initial = self.amp_to_ciu(initial)
-                (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
+                (index, subindex) = ODLD2CAN7010.OD_TARGET_TORQUE
                 self.node.sdo[index].raw = int(unit_initial)
                 # Wait for reaching target torque
                 while True:
                     statusword = self.node.check_statusword()
-                    (mask, bits) = StateZeroErr.SW_MASK['INTERNAL LIMIT ACTIVE']
+                    (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
                     if statusword & mask == bits:
                         error_message = self.message_filter("exseeds internal limit")
                         logger.error(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                    (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
+                    (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
                     if statusword & mask == bits:
                         break
                     time.sleep(0.01)
@@ -325,14 +325,14 @@ class LeadShineLD2CAN7010(MotorBase):
             # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
             time.sleep(1)
             # Clear target position
-            (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
-            (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
+            (target_index, target_subindex) = ODLD2CAN7010.OD_TARGET_POSITION
+            (actual_index, actual_subindex) = ODLD2CAN7010.OD_ACTUAL_POSITION_VALUE
             self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
             # Clear target velocity
-            (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
+            (index, subindex) = ODLD2CAN7010.OD_TARGET_VELOCITY
             self.node.sdo[index].raw = 0
             # Clear target torque
-            (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
+            (index, subindex) = ODLD2CAN7010.OD_TARGET_TORQUE
             self.node.sdo[index].raw = 0
             # re power on
             self.power_on(set_mode)
@@ -383,6 +383,7 @@ class LeadShineLD2CAN7010(MotorBase):
             unit_acceleration = abs(self.deg_to_enc(acceleration))
             unit_acceleration = self.enc_to_aiu(unit_acceleration)
 
+            print(unit_position, unit_velocity, unit_acceleration)
             if self.mode == OFFLINE:
                 self.simulator.move_absolute(unit_position, unit_velocity, unit_acceleration)
             else:
@@ -392,61 +393,61 @@ class LeadShineLD2CAN7010(MotorBase):
                     self.node.state = 'OPERATION ENABLED'
                     # Before switching from another operation mode to position mode (PP, CSP)
                     # Assign the actual position to the target position
-                    (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
-                    (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
+                    (target_index, target_subindex) = ODLD2CAN7010.OD_TARGET_POSITION
+                    (actual_index, actual_subindex) = ODLD2CAN7010.OD_ACTUAL_POSITION_VALUE
                     self.node.sdo[target_index].raw = node.sdo[actual_index].raw
                     # Switch operation mode in the PROFILED POSITION mode
                     self.node.op_mode = 'PROFILED POSITION'
                     self.motion_mode = MOTION_PP
                 # Clear Command Trigger
                 time.sleep(0.1)
-                self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED
+                self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED
                 # Set motion parameters
-                (index, subindex) = ODZeroErr.OD_TARGET_POSITION
+                (index, subindex) = ODLD2CAN7010.OD_TARGET_POSITION
                 self.node.sdo[index].raw = unit_position
                 time.sleep(0.1)
-                (index, subindex) = ODZeroErr.OD_PROFILE_VELOCITY
+                (index, subindex) = ODLD2CAN7010.OD_PROFILE_VELOCITY
                 self.node.sdo[index].raw = unit_velocity
                 time.sleep(0.1)
-                (index, subindex) = ODZeroErr.OD_PROFILE_ACCELERATION
+                (index, subindex) = ODLD2CAN7010.OD_PROFILE_ACCELERATION
                 self.node.sdo[index].raw = unit_acceleration
                 time.sleep(0.1)
-                (index, subindex) = ODZeroErr.OD_PROFILE_DECELERATION
+                (index, subindex) = ODLD2CAN7010.OD_PROFILE_DECELERATION
                 self.node.sdo[index].raw = unit_acceleration
                 time.sleep(0.1)
                 # Motion start (Set new point and Immediate update)
-                self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED \
-                    | StateZeroErr.CW_PP_NEW_SET_POINT
+                self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED \
+                    | StateLD2CAN7010.CW_PP_NEW_SET_POINT
                 # Wait for Target value acknowledge
-                timeout = time.monotonic() + 0.3
-                while True:
-                    statusword = self.node.check_statusword()
-                    (mask, bits) = StateZeroErr.SW_MASK['INTERNAL LIMIT ACTIVE']
-                    if statusword & mask == bits:
-                        error_message = self.message_filter("exseeds internal limit")
-                        logger.error(error_message)
-                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                    (mask, bits) = StateZeroErr.SW_MASK['TARGET VALUE ACKNOWLEDGE']
-                    if statusword & mask == bits:
-                        break
-                    if time.monotonic() > timeout:
-                        logger.warning(self.message_filter("wait for TARGET VALUE ACKNOWLEDGE timed out"))
-                        break
-                    time.sleep(0.1)
+                # timeout = time.monotonic() + 0.3
+                # while True:
+                #     statusword = self.node.check_statusword()
+                #     (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
+                #     if statusword & mask == bits:
+                #         error_message = self.message_filter("exseeds internal limit")
+                #         logger.error(error_message)
+                #         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                #     (mask, bits) = StateLD2CAN7010.SW_MASK['TARGET VALUE ACKNOWLEDGE']
+                #     if statusword & mask == bits:
+                #         break
+                #     if time.monotonic() > timeout:
+                #         logger.warning(self.message_filter("wait for TARGET VALUE ACKNOWLEDGE timed out"))
+                #         break
+                #     time.sleep(0.1)
                 # # Clear Command Trigger
                 # time.sleep(0.1)
-                # self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED
+                # self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED
                 time.sleep(0.2)
                 if position_range > 3:
                     # Wait for MOTION COMPLETE reset
                     while True:
                         statusword = self.node.check_statusword()
-                        (mask, bits) = StateZeroErr.SW_MASK['INTERNAL LIMIT ACTIVE']
+                        (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
                         if statusword & mask == bits:
                             error_message = self.message_filter("exseeds internal limit")
                             logger.error(error_message)
                             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                        (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
+                        (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
                         if statusword & mask == 0x00:
                             break
                         time.sleep(0.1)
@@ -504,26 +505,26 @@ class LeadShineLD2CAN7010(MotorBase):
                     self.node.op_mode = 'PROFILED VELOCITY'
                     # Before switching from another operation mode to PV mode
                     # Assign the target velocity to 0 plus/s
-                    (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
+                    (index, subindex) = ODLD2CAN7010.OD_TARGET_VELOCITY
                     self.node.sdo[index].raw = 0
                     # Switch to OPERATION ENABLED state
                     self.node.state = 'OPERATION ENABLED'
                     self.motion_mode = MOTION_PV
-                (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
+                (index, subindex) = ODLD2CAN7010.OD_TARGET_VELOCITY
                 self.node.sdo[index].raw = unit_velocity
-                (index, subindex) = ODZeroErr.OD_PROFILE_ACCELERATION
+                (index, subindex) = ODLD2CAN7010.OD_PROFILE_ACCELERATION
                 self.node.sdo[index].raw = unit_acceleration
-                (index, subindex) = ODZeroErr.OD_PROFILE_DECELERATION
+                (index, subindex) = ODLD2CAN7010.OD_PROFILE_DECELERATION
                 self.node.sdo[index].raw = unit_acceleration
                 # Wait for accelerating to target velocity
                 while True:
                     statusword = self.node.check_statusword()
-                    (mask, bits) = StateZeroErr.SW_MASK['INTERNAL LIMIT ACTIVE']
+                    (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
                     if statusword & mask == bits:
                         error_message = self.message_filter("exseeds internal limit")
                         logger.error(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                    (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
+                    (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
                     if statusword & mask == bits:
                         break
                     time.sleep(0.01)
@@ -616,17 +617,17 @@ class LeadShineLD2CAN7010(MotorBase):
             else:
                 # Set torque
                 unit_current = self.amp_to_ciu(current)
-                (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
+                (index, subindex) = ODLD2CAN7010.OD_TARGET_TORQUE
                 self.node.sdo[index].raw = int(unit_current)
                 # Wait for reaching target torque
                 while True:
                     statusword = self.node.check_statusword()
-                    (mask, bits) = StateZeroErr.SW_MASK['INTERNAL LIMIT ACTIVE']
+                    (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
                     if statusword & mask == bits:
                         error_message = self.message_filter("exseeds internal limit")
                         logger.error(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                    (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
+                    (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
                     if statusword & mask == bits:
                         break
                     time.sleep(0.01)
@@ -651,8 +652,8 @@ class LeadShineLD2CAN7010(MotorBase):
                     error_message = self.message_filter("signal out of range")
                     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
 
-                (index, subindex) = ODZeroErr.OD_DIGITAL_OUTPUTS
-                self.node.sdo[index].raw = signal << 16
+                # (index, subindex) = ODLD2CAN7010.OD_DIGITAL_OUTPUTS
+                # self.node.sdo[index].raw = signal << 16
         except Exception as err:
             error_message = self.message_filter("set output failed with error: %s" % repr(err))
             logger.error(error_message)
@@ -672,7 +673,7 @@ class LeadShineLD2CAN7010(MotorBase):
             if self.mode == OFFLINE:
                 return IO_input
             else:
-                (index, subindex) = ODZeroErr.OD_DIGITAL_INPUTS
+                (index, subindex) = ODLD2CAN7010.OD_DIGITAL_INPUTS
                 IO_input = self.node.sdo[index].raw >> 16
                 return IO_input
         except Exception as err:
@@ -694,7 +695,7 @@ class LeadShineLD2CAN7010(MotorBase):
                 position = self.enc_to_deg(position)
                 return position
             else:
-                (index, subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
+                (index, subindex) = ODLD2CAN7010.OD_ACTUAL_POSITION_VALUE
                 if not self.config.get('host_callback_mode'):
                     position = self.node.sdo[index].raw
                     position = self.enc_to_deg(position, encoder=True)
@@ -720,7 +721,7 @@ class LeadShineLD2CAN7010(MotorBase):
                 velocity = self.enc_to_deg(velocity)
                 return velocity
             else:
-                (index, subindex) = ODZeroErr.OD_ACTUAL_VELOCITY
+                (index, subindex) = ODLD2CAN7010.OD_ACTUAL_VELOCITY
                 if not self.config.get('host_callback_mode'):
                     velocity = self.node.sdo[index].raw
                     velocity = self.viu_to_enc(velocity)
@@ -746,7 +747,7 @@ class LeadShineLD2CAN7010(MotorBase):
             if self.mode == OFFLINE:
                 return current
             else:
-                (index, subindex) = ODZeroErr.OD_TORQUE_ACTUAL_VALUE
+                (index, subindex) = ODLD2CAN7010.OD_TORQUE_ACTUAL_VALUE
                 if not self.config.get('host_callback_mode'):
                     current = self.node.sdo[index].raw
                     return self.ciu_to_amp(current)
@@ -769,7 +770,7 @@ class LeadShineLD2CAN7010(MotorBase):
         if self.mode == OFFLINE:
             return status
         else:
-            (index, subindex) = ODZeroErr.OD_ERROR_CODE
+            (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
             if not self.config.get('host_callback_mode'):
                 error_status = self.node.sdo[index].raw
                 status["fault"] = error_status
@@ -789,7 +790,7 @@ class LeadShineLD2CAN7010(MotorBase):
             if self.mode == OFFLINE:
                 return self.simulator.get_event_status()
             else:
-                (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
+                (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
                 return bool(self.node.check_statusword() & mask == bits)
         except Exception as err:
             error_message = self.message_filter("read event status failed with error: %s" % repr(err))

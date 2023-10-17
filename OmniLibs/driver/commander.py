@@ -13,6 +13,7 @@ from OmniLibs.driver.motors.motor import MotorConfig
 from OmniLibs.driver.motors.zeroerr.motor import *
 from OmniLibs.driver.motors.leadshinecl2c485.motor import *
 from OmniLibs.driver.motors.leadshinel6p485.motor import *
+from OmniLibs.driver.motors.leadshineld2can7010.motor import *
 from OmniLibs.driver.motors.technosoft.motor import *
 from OmniLibs.driver.motors.zeroerrcustom.motor import *
 
@@ -89,6 +90,8 @@ class Commander:
                                              'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': 3},
                           LEADSHINEL6P485: {'port': '/dev/ttyLSBus', 'baudrate': 115200,
                                             'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': 3},
+                          LEADSHINELD2CAN7010: {'channel_name': 'PCAN_USBBUS1',
+                                                'bus_type': 'pcan', 'baud_rate': 1000000},
                           ZEROERR: {'channel_name': 'PCAN_USBBUS1', 'bus_type': 'pcan', 'baud_rate': 1000000},
                           ZEROERRCUSTOM: {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan', 'baud_rate': 1000000}}
 
@@ -194,7 +197,7 @@ class Commander:
                     else:
                         self.__connections[version] = None
                 # ZeroErr CANOpen
-                elif version == ZEROERR:
+                elif version == ZEROERR or version == LEADSHINELD2CAN7010:
                     if self.__mode == ONLINE:
                         if version not in self.__connections.keys():
                             bustype = self.__parameters[version]['bus_type']
@@ -237,6 +240,10 @@ class Commander:
                 elif version == LEADSHINEL6P485:
                     self.__joints[str(aid)] = LeadShineL6P485(aid, joint, self.__connections[version],
                                                               self.__mode, self.__resource)
+                # LeadShine LD2-CAN 7010
+                elif version == LEADSHINELD2CAN7010:
+                    self.__joints[str(aid)] = LeadShineLD2CAN7010(aid, joint, self.__connections[version],
+                                                                  self.__mode, self.__resource)
                 # ZeroErr CANOpen
                 elif version == ZEROERR:
                     self.__joints[str(aid)] = ZeroErr(aid, joint, self.__connections[version],
@@ -317,7 +324,7 @@ class Commander:
             for key in self.__connections.keys():
                 if key == LEADSHINECL2C485 or key == LEADSHINEL6P485:
                     self.__connections[key].close()
-                elif key == ZEROERR:
+                elif key == ZEROERR or key == LEADSHINELD2CAN7010:
                     # for node_id in self.__connections[ZEROERR]:
                     #     node = self.__connections[ZEROERR][node_id]
                     #     node.nmt.state = 'PRE-OPERATIONAL'

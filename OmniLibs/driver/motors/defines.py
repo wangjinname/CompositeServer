@@ -2,8 +2,10 @@
 TECHNOSOFT = "Technosoft"
 LEADSHINECL2C485 = "LeadShineCL2C485"
 LEADSHINEL6P485 = "LeadShineL6P485"
+LEADSHINELD2CAN7010 = "LeadShineLD2CAN7010"
 ZEROERR = "ZeroErr"
 ZEROERRCUSTOM = "ZeroErrCustom"
+
 
 # Constants used for working mode
 OFFLINE = 0

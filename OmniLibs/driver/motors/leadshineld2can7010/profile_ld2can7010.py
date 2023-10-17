@@ -112,15 +112,7 @@ class DeviceError(object):
     DE_IO_INPUT_PARAMETER_OUT_OF_RANGE = 0x6322  # 输入IO参数超过范围（I/O input parameter out of range）
 
 
-
-
-
-
-
-
-
-
-class ODZeroErr(object):
+class ODLD2CAN7010(object):
     # Communication Profile Area
     # TODO
 
@@ -406,8 +398,8 @@ class ODZeroErr(object):
     OD_SUPPORTED_DRIVE_MODES = (0x6502, 0x00)  # 支持伺服运行模式（Supported drive modes）
 
 
-class StateZeroErr(object):
-    # ZeroErr Driver Controlword (0x6040) commands
+class StateLD2CAN7010(object):
+    # LeadShine LD2-CAN 7010 Driver Controlword (0x6040) commands
     # Bit 0     | Switch on               | 1-valid, 0-invalid
     # Bit 1     | Enable voltage          | 1-valid, 0-invalid
     # Bit 2     | Quick stop              | 1-valid, 0-invalid
@@ -438,11 +430,11 @@ class StateZeroErr(object):
     CW_SWITCH_ON_DISABLED = 0x0080  # Valid Bit7
     # CW_HALT = 0x0100                     # Valid Bit8
 
-    # ZeroErr Specific
+    # LeadShine LD2-CAN 7010 Specific
     # Profile Position Mode
     CW_PP_NEW_SET_POINT = 0x0010  # New set-point in PP operation mode
     CW_PP_CHANGE_SET_IMMEDIATELY = 0x0020  # Change set immediately in PP operation mode
-    CW_PP_ABSOLUTE = 0x0040  # Absolute mode in PP operation mode, default Absolute mode, Relative mode not support
+    CW_PP_RELATIVE = 0x0040  # Relative mode in PP operation mode, default Absolute mode
     CW_PP_HALT = 0x100  # Stop movement with halt option code
     # Profile Velocity Mode
     CW_PV_HALT = 0x100  # Motion is stopped, driver decelerates
@@ -467,7 +459,7 @@ class StateZeroErr(object):
         'QUICK STOP ACTIVE': CW_QUICK_STOP,
     }
 
-    # ZeroErr Driver Statusword (0x6041) information (Bit7~15 reserverd)
+    # LeadShine LD2-CAN 7010 Driver Statusword (0x6041) information (Bit7~15 reserverd)
     # Bit 0     | Ready to switch on
     # Bit 1     | Switched on
     # Bit 2     | Operation enabled
@@ -508,7 +500,7 @@ class StateZeroErr(object):
         'FAULT REACTION ACTIVE': (0x004F, 0x000F),
         'QUICK STOP ACTIVE': (0x006F, 0x0007),
 
-        # ZeroErr Specific
+        # LeadShine LD2-CAN 7010 Specific
         'WARNING': (0x0080, 0x0080),  # Check error from 0x603F
         'MOTION COMPLETED': (0x0400, 0x0400),
 
@@ -540,20 +532,20 @@ class StateZeroErr(object):
         ('SWITCHED ON',): 'OPERATION ENABLED',
     }
 
-    # Not trasitionable table from The ZeroErr Device State Machine
+    # Not trasitionable table from The LeadShine LD2-CAN 7010 Device State Machine
     NOT_TRANSITIONTABLE_TABLE = ['START', 'NOT READY TO SWITCH ON',
                                  'FAULT REACTION ACTIVE', 'FAULT']
 
-    # Conditional tansition table from The ZeroErr Device State Machine
+    # Conditional tansition table from The LeadShine LD2-CAN 7010 Device State Machine
     CONDITIONAL_TRANSITIONTABLE = {'QUICK STOP ACTIVE': 'OPERATION ENABLED'}
 
-    # Automatic tansition table from the ZeroErr Device State Machine
+    # Automatic tansition table from the LeadShine LD2-CAN 7010 Device State Machine
     AUTOMATIC_TRANSITIONTABLE = [('NOT READY TO SWITCH ON', 'START'),
                                  ('SWITCH ON DISABLED', 'NOT READY TO SWITCH ON'),
                                  ('FAULT', 'QUICK STOP ACTIVE'),
                                  ('SWITCH ON DISABLED', 'QUICK STOP ACTIVE')]
 
-    # Tansition table from the ZeroErr Device State Machine
+    # Tansition table from the LeadShine LD2-CAN 7010 Device State Machine
     TRANSITIONTABLE = {
         # disable_voltage ---------------------------------------------------------------------
         ('READY TO SWITCH ON', 'SWITCH ON DISABLED'): CW_DISABLE_VOLTAGE,  # transition 7
@@ -596,7 +588,7 @@ class StateZeroErr(object):
 
             :return: Next target to change.
         """
-        for cond, next_state in StateZeroErr.NEXTSTATE2ANY.items():
+        for cond, next_state in StateLD2CAN7010.NEXTSTATE2ANY.items():
             if target in cond:
                 return next_state
 
@@ -658,10 +650,10 @@ class OperationMode(object):
 
 class BaseNodeLD2CAN7010(RemoteNode):
     """
-        A CANopen ZeroErr profile slave node.
+        A CANopen LeadShine LD2-CAN 7010 profile slave node.
 
         :param node_id: Node ID (set to None or 0 if specified by object dictionary)
-        :param object_dictionary: Object dictionary as an ODZeroErr.
+        :param object_dictionary: Object dictionary as an ODLD2CAN7010.
     """
     TIMEOUT_RESET_FAULT = 0.4  # seconds
     TIMEOUT_SWITCH_OP_MODE = 0.5  # seconds
@@ -704,7 +696,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
             :raises TypeError: When setting a mode not advertised as supported by the node.
             :raises RuntimeError: If the switch is not confirmed within the configured timeout.
         """
-        (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION_DISPLAY
+        (index, subindex) = ODLD2CAN7010.OD_MODES_OF_OPERATION_DISPLAY
         try:
             pdo = self.__tpdo_pointers[index].pdo_parent
             if pdo.is_periodic:
@@ -740,7 +732,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
             - 'OPEN LOOP VECTOR MODE' (Not supported)
         """
         try:
-            (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+            (index, subindex) = ODLD2CAN7010.OD_MODES_OF_OPERATION
             if mode not in OperationMode.SUPPORTED:
                 raise TypeError(
                     'Operation mode {m} not suppported on node {n}.'.format(n=self.id, m=mode))
@@ -775,7 +767,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
             If the object 0x6041 is not configured in any TPDO it will fall back to the SDO
             mechanism and try to get the value.
         """
-        (index, subindex) = ODZeroErr.OD_STATUS_WORD
+        (index, subindex) = ODLD2CAN7010.OD_STATUS_WORD
         try:
             # print("Status Word: %s" % self.__tpdo_values[index])
             return self.__tpdo_values[index]
@@ -796,7 +788,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
 
             :return: Updated value of the ``statusword`` property.
         """
-        (index, subindex) = ODZeroErr.OD_STATUS_WORD
+        (index, subindex) = ODLD2CAN7010.OD_STATUS_WORD
         if index in self.__tpdo_pointers:
             pdo = self.__tpdo_pointers[index].pdo_parent
             if pdo.is_periodic:
@@ -821,7 +813,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
         """
             Send a state change command using PDO or SDO.
         """
-        (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+        (index, subindex) = ODLD2CAN7010.OD_CONTROL_WORD
         if index in self.__rpdo_pointers:
             self.__rpdo_pointers[index].raw = value
             pdo = self.__rpdo_pointers[index].pdo_parent
@@ -833,7 +825,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
     @property
     def state(self):
         """
-            Manipulate current state of the ZeroErr State Machine on the node.
+            Manipulate current state of the LeadShine LD2-CAN 7010 State Machine on the node.
 
             Uses the last received Statusword value for read access, and manipulates the
             :attr:`controlword` for changing states.  The states are passed as one of the
@@ -851,7 +843,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
             :raises RuntimeError: If the switch is not confirmed within the configured timeout.
             :raises ValueError: Trying to execute a illegal transition in the state machine.
         """
-        for state, mask_val_pair in StateZeroErr.SW_MASK.items():
+        for state, mask_val_pair in StateLD2CAN7010.SW_MASK.items():
             bitmask, bits = mask_val_pair
             if self.statusword & bitmask == bits:
                 return state
@@ -860,7 +852,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
     @state.setter
     def state(self, target_state):
         """
-            Manipulate current state of the ZeroErr State Machine on the node.
+            Manipulate current state of the LeadShine LD2-CAN 7010 State Machine on the node.
             The states are passed as one of the
             following strings:
 
@@ -875,11 +867,11 @@ class BaseNodeLD2CAN7010(RemoteNode):
         """
         # Check Transitionable
         current_state = self.state
-        if target_state in StateZeroErr.NOT_TRANSITIONTABLE_TABLE:
+        if target_state in StateLD2CAN7010.NOT_TRANSITIONTABLE_TABLE:
             raise ValueError(
                 'Target state %s cannot be entered programmatically' % target_state)
-        if target_state in StateZeroErr.CONDITIONAL_TRANSITIONTABLE:
-            if current_state != StateZeroErr.CONDITIONAL_TRANSITIONTABLE[target_state]:
+        if target_state in StateLD2CAN7010.CONDITIONAL_TRANSITIONTABLE:
+            if current_state != StateLD2CAN7010.CONDITIONAL_TRANSITIONTABLE[target_state]:
                 raise ValueError(
                     'Target state %s cannot be entered programmatically '
                     'when current state is not %s' % (target_state, current_state))
@@ -887,7 +879,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
         timeout = time.monotonic() + self.TIMEOUT_SWITCH_STATE_SINGLE
         while True:
             if self.state == target_state \
-                    or (self.state, target_state) in StateZeroErr.AUTOMATIC_TRANSITIONTABLE:
+                    or (self.state, target_state) in StateLD2CAN7010.AUTOMATIC_TRANSITIONTABLE:
                 break
             next_state = self._next_state(target_state)
             if next_state is None:
@@ -902,35 +894,35 @@ class BaseNodeLD2CAN7010(RemoteNode):
 
     def _next_state(self, target_state):
         """
-            Next state of the ZeroErr State Machine on the node base target state and current state.
+            Next state of the LeadShine LD2-CAN 7010 State Machine on the node base target state and current state.
 
             :param target_state: Target state
 
             :return: Next state
         """
         from_state = self.state
-        if (from_state, target_state) in StateZeroErr.TRANSITIONTABLE:
+        if (from_state, target_state) in StateLD2CAN7010.TRANSITIONTABLE:
             return target_state
         else:
-            return StateZeroErr.next_state_indirect(from_state)
+            return StateLD2CAN7010.next_state_indirect(from_state)
 
     def _change_state(self, target_state):
         """
-            Change current to target state of the ZeroErr State Machine on the node
+            Change current to target state of the LeadShine LD2-CAN 7010 State Machine on the node
 
             :param target_state: Target state
 
             :return: True or Falce
         """
         try:
-            self.controlword = StateZeroErr.TRANSITIONTABLE[(self.state, target_state)]
+            self.controlword = StateLD2CAN7010.TRANSITIONTABLE[(self.state, target_state)]
         except KeyError:
             raise ValueError(
                 'Illegal state transition from {f} to {t}'.format(f=self.state, t=target_state))
         timeout = time.monotonic() + self.TIMEOUT_SWITCH_STATE_SINGLE
         while True:
             if self.state == target_state \
-                    or (self.state, target_state) in StateZeroErr.AUTOMATIC_TRANSITIONTABLE:
+                    or (self.state, target_state) in StateLD2CAN7010.AUTOMATIC_TRANSITIONTABLE:
                 break
             if time.monotonic() > timeout:
                 return False
@@ -940,7 +932,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
-    def setup_ZeroErr_state_machine(self, read_pdos=True):
+    def setup_state_machine(self, read_pdos=True):
         """
             Configure the state machine by searching for a TPDO that has the StatusWord mapped.
 
@@ -953,24 +945,24 @@ class BaseNodeLD2CAN7010(RemoteNode):
         """
         self.__setup_pdos(read_pdos)
         # check controlword_configured
-        (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+        (index, subindex) = ODLD2CAN7010.OD_CONTROL_WORD
         if index not in self.__rpdo_pointers:  # Controlword
             logger.warning(
                 "Controlword not configured in node {0}'s PDOs. Using SDOs can cause slow performance.".format(
                     self.id))
         # check statusword configured
-        (index, subindex) = ODZeroErr.OD_STATUS_WORD
+        (index, subindex) = ODLD2CAN7010.OD_STATUS_WORD
         if index not in self.__tpdo_values:  # Statusword
             logger.warning(
                 "Statusword not configured in node {0}'s PDOs. Using SDOs can cause slow performance.".format(
                     self.id))
         # check op mode configured
-        (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+        (index, subindex) = ODLD2CAN7010.OD_MODES_OF_OPERATION
         if index not in self.__rpdo_pointers:  # Operation Mode
             logger.warning(
                 "Operation Mode not configured in node {0}'s PDOs. "
                 "Using SDOs can cause slow performance.".format(self.id))
-        (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION_DISPLAY
+        (index, subindex) = ODLD2CAN7010.OD_MODES_OF_OPERATION_DISPLAY
         if index not in self.__tpdo_values:  # Operation Mode Display
             logger.warning(
                 "Operation Mode Display not configured in node {0}'s PDOs. "
@@ -984,7 +976,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
         """
         if self.state == 'FAULT':
             # Resets the Fault Reset bit (rising edge 0 -> 1)
-            self.controlword = StateZeroErr.CW_DISABLE_VOLTAGE
+            self.controlword = StateLD2CAN7010.CW_DISABLE_VOLTAGE
             # FIXME! The rising edge happens with the transitions toward OPERATION
             # ENABLED below, but until then the loop will always reach the timeout!
             timeout = time.monotonic() + self.TIMEOUT_RESET_FAULT
@@ -1000,7 +992,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
 
             :return: True or False
         """
-        bitmask, bits = StateZeroErr.SW_MASK['FAULT']
+        bitmask, bits = StateLD2CAN7010.SW_MASK['FAULT']
         return self.statusword & bitmask == bits
 
     def __setup_pdos(self, upload=True):

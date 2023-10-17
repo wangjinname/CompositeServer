@@ -8,20 +8,23 @@ from OmniLibs.driver.motors.leadshineld2can7010.profile_ld2can7010 import *
 # Utils
 from OmniLibs.driver.motors.motor import MotorBase
 from OmniLibs.driver.motors.defines import *
-
 from OmniLibs.utils.error import *
-
 from OmniLibs import logger
+
+# Local Thirdparty
+from SitePackages.canopen import Network
 
 
 # /********************************************************************************************************************/
 # /**************************************      Motor LeadShine LD2-CAN 7010      **************************************/
 # /********************************************************************************************************************/
-class LeadShineLD2CAN7010(MotorBase):
+class Motor(MotorBase):
     def __init__(self, aid, model, connection, mode=ONLINE, resources=None):
         MotorBase.__init__(self, aid, model, connection, mode, resources)
         # 轴ID (Node-ID)
         self.axis_id = self.config.get('id')
+        # 创建CAN-Open网络
+        self.canopen = Network()
         # CAN网络节点句柄
         self.__eds_file = os.path.join(self.config.motor_config_path,
                                        self.config.get('motor'), "%s.eds" % self.config.get('motor'))
@@ -43,7 +46,10 @@ class LeadShineLD2CAN7010(MotorBase):
                 return
 
             # region Initialize CAN-Open node
-            self.connection.add_node(self.node)
+            self.canopen.connect(bustype='pcan', channel='PCAN_USBBUS1', bitrate=1000000)
+            self.canopen.check()
+            time.sleep(1)
+            self.canopen.add_node(self.node)
 
             # Reset NMT communication node
             self.node.nmt.state = 'RESET COMMUNICATION'
@@ -119,7 +125,7 @@ class LeadShineLD2CAN7010(MotorBase):
 
             # Transmit SYNC every 100 ms
             try:
-                self.connection.sync.start(0.1)
+                self.canopen.sync.start(0.1)
             except Exception as err:
                 logger.warning(self.message_filter(str(err)))
             # Setup LeadShine LD2-CAN 7010 Driver state machine
@@ -383,7 +389,6 @@ class LeadShineLD2CAN7010(MotorBase):
             unit_acceleration = abs(self.deg_to_enc(acceleration))
             unit_acceleration = self.enc_to_aiu(unit_acceleration)
 
-            print(unit_position, unit_velocity, unit_acceleration)
             if self.mode == OFFLINE:
                 self.simulator.move_absolute(unit_position, unit_velocity, unit_acceleration)
             else:

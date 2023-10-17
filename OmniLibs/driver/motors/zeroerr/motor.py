@@ -8,16 +8,14 @@ from OmniLibs.driver.motors.zeroerr.profile_zeroerr import *
 # Utils
 from OmniLibs.driver.motors.motor import MotorBase
 from OmniLibs.driver.motors.defines import *
-
 from OmniLibs.utils.error import *
-
 from OmniLibs import logger
 
 
 # /********************************************************************************************************************/
 # /*********************************************      Motor ZeroErr      **********************************************/
 # /********************************************************************************************************************/
-class ZeroErr(MotorBase):
+class Motor(MotorBase):
     def __init__(self, aid, model, connection, mode=ONLINE, resources=None):
         MotorBase.__init__(self, aid, model, connection, mode, resources)
         # 轴ID (Node-ID)

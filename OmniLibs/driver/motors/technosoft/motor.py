@@ -31,7 +31,7 @@ def CallbackFunction(wAxisID, wAddress, Value):
         callback.put(wAxisID, RD_CURRENT, Value)
 
 
-class Technosoft(MotorBase):
+class Motor(MotorBase):
     def __init__(self, aid, model, connection, mode=ONLINE, resources=None):
         MotorBase.__init__(self, aid, model, connection, mode, resources)
         # 轴ID (Axis-ID)

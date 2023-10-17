@@ -16,8 +16,8 @@ KERNEL_CONFIG_PATH = os.path.abspath(os.path.join(APP_PATH, 'XimagingApp', 'kern
 LOG_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'logs'))     # 弃用
 DATA_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'data'))
 
-APPLICATION_MODULE_PATH = os.path.abspath(os.path.join(APP_PATH, 'applications'))
-
+# 2023.10.15 sjhuang add
+APPLICATION_MODULE_PATH = os.path.abspath(os.path.join(APP_PATH, 'Applications'))
 # 2023.07.10 sjhuang add
 NETPLAN_PATH = os.path.abspath(os.path.join('etc', 'netplay', '01-network-manager-all.yaml'))
 

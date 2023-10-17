@@ -1,4 +1,6 @@
 # Thirdparty
+import os
+import importlib
 import time
 import math
 import serial
@@ -10,18 +12,11 @@ from threading import get_ident
 
 # Location
 from OmniLibs.driver.motors.motor import MotorConfig
-from OmniLibs.driver.motors.zeroerr.motor import *
-from OmniLibs.driver.motors.leadshinecl2c485.motor import *
-from OmniLibs.driver.motors.leadshinel6p485.motor import *
-from OmniLibs.driver.motors.leadshineld2can7010.motor import *
-from OmniLibs.driver.motors.technosoft.motor import *
-from OmniLibs.driver.motors.zeroerrcustom.motor import *
+from OmniLibs.driver.motors.defines import *
 
 # Utils
 from OmniLibs.driver.context import Context
-
 from OmniLibs.utils.error import *
-
 from OmniLibs import logger
 
 
@@ -84,16 +79,11 @@ def format_parameters(func):
 
 
 class Commander:
-    DEFAULT_PARAMETERS = {TECHNOSOFT: {'channel_name': '/dev/pcanusb32', 'channel_type': 'PEAK_SYS_PCAN_USB',
-                                       'protocol': 'TMLCAN', 'host_id': 10, 'baud_rate': 500000},
-                          LEADSHINECL2C485: {'port': '/dev/ttyLSBus', 'baudrate': 115200,
-                                             'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': 3},
-                          LEADSHINEL6P485: {'port': '/dev/ttyLSBus', 'baudrate': 115200,
-                                            'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': 3},
-                          LEADSHINELD2CAN7010: {'channel_name': 'PCAN_USBBUS1',
-                                                'bus_type': 'pcan', 'baud_rate': 1000000},
-                          ZEROERR: {'channel_name': 'PCAN_USBBUS1', 'bus_type': 'pcan', 'baud_rate': 1000000},
-                          ZEROERRCUSTOM: {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan', 'baud_rate': 1000000}}
+    DEFAULT_PARAMETERS = {CANTECHNOSOFT: {'channel_name': '/dev/pcanusb32', 'channel_type': 'PEAK_SYS_PCAN_USB',
+                                          'protocol': 'TMLCAN', 'host_id': 10, 'baud_rate': 500000},
+                          MODBUS: {'port': '/dev/ttyLSBus', 'baudrate': 115200,
+                                   'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': 3},
+                          CAN: {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan', 'baud_rate': 1000000}}
 
     def __init__(self, mode=ONLINE, parameters=None, resource=None):
         # Load Parameters
@@ -172,87 +162,59 @@ class Commander:
                 version = config.get('version')
                 # Check joint version, create communication connection
                 # Technosoft
-                if version == TECHNOSOFT:
-                    self.__connections[TECHNOSOFT] = self.__parameters[TECHNOSOFT]
+                if COMMUNICATION_MAPS[version] == CANTECHNOSOFT:
+                    self.__connections[CANTECHNOSOFT] = self.__parameters[CANTECHNOSOFT]
                 # LeadShine CL2C 485 or LeadShine L6P 485
-                elif version == LEADSHINECL2C485 or version == LEADSHINEL6P485:
+                elif COMMUNICATION_MAPS[version] == MODBUS:
                     if self.__mode == ONLINE:
-                        if version not in self.__connections.keys():
-                            port = self.__parameters[version]['port']
-                            baudrate = self.__parameters[version]['baudrate']
-                            bytesize = self.__parameters[version]['bytesize']
-                            parity = self.__parameters[version]['parity']
-                            stopbits = self.__parameters[version]['stopbits']
-                            timeout = self.__parameters[version]['timeout']
+                        if MODBUS not in self.__connections.keys():
+                            port = self.__parameters[MODBUS]['port']
+                            baudrate = self.__parameters[MODBUS]['baudrate']
+                            bytesize = self.__parameters[MODBUS]['bytesize']
+                            parity = self.__parameters[MODBUS]['parity']
+                            stopbits = self.__parameters[MODBUS]['stopbits']
+                            timeout = self.__parameters[MODBUS]['timeout']
                             # Create modbus client
                             connection = ModbusClient(port=port, baudrate=baudrate,
                                                       databits=bytesize, parity=parity, stopbits=stopbits,
                                                       errorcheck="crc", method="RTU", timeout=timeout)
                             connected = connection.connect()
                             if not connected:
-                                error_message = "Open channel failed with %s" % self.__parameters[version]
+                                error_message = "Open channel failed with %s" % self.__parameters[MODBUS]
                                 raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
                             time.sleep(0.5)
-                            self.__connections[version] = connection
+                            self.__connections[MODBUS] = connection
                     else:
-                        self.__connections[version] = None
-                # ZeroErr CANOpen
-                elif version == ZEROERR or version == LEADSHINELD2CAN7010:
+                        self.__connections[MODBUS] = None
+                # ZeroErr CANOpen or ZeroErr Custom or LeadShine LD2-CAN 7010
+                elif COMMUNICATION_MAPS[version] == CAN:
                     if self.__mode == ONLINE:
-                        if version not in self.__connections.keys():
-                            bustype = self.__parameters[version]['bus_type']
-                            channel = self.__parameters[version]['channel_name']
-                            bitrate = self.__parameters[version]['baud_rate']
-                            connection = canopen.Network()
-                            connection.connect(bustype=bustype, channel=channel, bitrate=bitrate)
-                            connection.check()
-                            time.sleep(0.5)
-                            self.__connections[version] = connection
+                        if CAN not in self.__connections.keys():
+                            interface = self.__parameters[CAN]['interface']
+                            channel = self.__parameters[CAN]['channel_name']
+                            bitrate = self.__parameters[CAN]['baud_rate']
+                            # bus = can.interface.Bus(channel=channel, interface=interface, bitrate=bitrate)
+                            # notifier = can.Notifier(bus, [])
+                            # time.sleep(0.5)
+                            # self.__connections[CAN] = {'bus': bus, "notifier": notifier}
+                            self.__connections[CAN] = {'bus': None, "notifier": None}
                     else:
-                        self.__connections[version] = None
-                # ZeroErr Custom
-                elif version == ZEROERRCUSTOM:
-                    if self.__mode == ONLINE:
-                        if version not in self.__connections.keys():
-                            interface = self.__parameters[version]['interface']
-                            channel = self.__parameters[version]['channel_name']
-                            bitrate = self.__parameters[version]['baud_rate']
-                            bus = can.interface.Bus(channel=channel, interface=interface, bitrate=bitrate)
-                            notifier = can.Notifier(bus, [])
-                            time.sleep(0.5)
-                            self.__connections[version] = {'bus': bus, "notifier": notifier}
-                    else:
-                        self.__connections[version] = {'bus': None, "notifier": None}
+                        self.__connections[CAN] = {'bus': None, "notifier": None}
                 else:
                     raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT,
                                       "Failed in creating Joint[%s] communication connection with unknown version %s"
                                       % (str(aid), repr(version)))
                 # Load Joint
-                # Technosoft
-                if version == TECHNOSOFT:
-                    self.__joints[str(aid)] = Technosoft(aid, joint, self.__connections[version],
-                                                         self.__mode, self.__resource)
-                # LeadShine CL2C 485
-                elif version == LEADSHINECL2C485:
-                    self.__joints[str(aid)] = LeadShineCL2C485(aid, joint, self.__connections[version],
-                                                               self.__mode, self.__resource)
-                # LeadShine L6P 485
-                elif version == LEADSHINEL6P485:
-                    self.__joints[str(aid)] = LeadShineL6P485(aid, joint, self.__connections[version],
-                                                              self.__mode, self.__resource)
-                # LeadShine LD2-CAN 7010
-                elif version == LEADSHINELD2CAN7010:
-                    self.__joints[str(aid)] = LeadShineLD2CAN7010(aid, joint, self.__connections[version],
-                                                                  self.__mode, self.__resource)
-                # ZeroErr CANOpen
-                elif version == ZEROERR:
-                    self.__joints[str(aid)] = ZeroErr(aid, joint, self.__connections[version],
-                                                      self.__mode, self.__resource)
-                # ZeroErr Custom
-                elif version == ZEROERRCUSTOM:
-                    self.__joints[str(aid)] = ZeroErrCustom(aid, joint, self.__connections[version],
-                                                            self.__mode, self.__resource)
-                else:
+                # Add packages path into system path
+                try:
+                    import sys
+                    module_directory = os.path.join(os.path.abspath(os.path.dirname(__file__)), "motors")
+                    sys.path.append(module_directory)
+                    # Dynamic import
+                    module = importlib.import_module(".motor", package=".%s" % str(version).lower())
+                    self.__joints[str(aid)] = module.Motor(aid, joint, self.__connections[COMMUNICATION_MAPS[version]],
+                                                           self.__mode, self.__resource)
+                except ModuleNotFoundError as err:
                     raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT,
                                       "Failed in loading Joint[%s] with unknown version %s"
                                       % (str(aid), repr(version)))
@@ -322,15 +284,9 @@ class Commander:
         # Clear Communication Connection
         if self.__mode == ONLINE:
             for key in self.__connections.keys():
-                if key == LEADSHINECL2C485 or key == LEADSHINEL6P485:
+                if key == MODBUS:
                     self.__connections[key].close()
-                elif key == ZEROERR or key == LEADSHINELD2CAN7010:
-                    # for node_id in self.__connections[ZEROERR]:
-                    #     node = self.__connections[ZEROERR][node_id]
-                    #     node.nmt.state = 'PRE-OPERATIONAL'
-                    self.__connections[key].sync.stop()
-                    self.__connections[key].disconnect()
-                elif key == ZEROERRCUSTOM:
+                elif key == CAN:
                     # Stop notifier
                     if self.__connections[key]["notifier"] is not None:
                         self.__connections[key]["notifier"].stop()

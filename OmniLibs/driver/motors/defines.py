@@ -1,3 +1,8 @@
+# Constants used for communication type
+CAN = "CAN"
+MODBUS = "Modbus"
+CANTECHNOSOFT = "CAN-Technosoft"
+
 # Constants used for motor type (Supported motor version)
 TECHNOSOFT = "Technosoft"
 LEADSHINECL2C485 = "LeadShineCL2C485"
@@ -6,6 +11,9 @@ LEADSHINELD2CAN7010 = "LeadShineLD2CAN7010"
 ZEROERR = "ZeroErr"
 ZEROERRCUSTOM = "ZeroErrCustom"
 
+COMMUNICATION_MAPS = {TECHNOSOFT: CANTECHNOSOFT,
+                      LEADSHINECL2C485: MODBUS, LEADSHINEL6P485: MODBUS,
+                      LEADSHINELD2CAN7010: CAN, ZEROERR: CAN, ZEROERRCUSTOM: CAN}
 
 # Constants used for working mode
 OFFLINE = 0

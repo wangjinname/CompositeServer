@@ -370,7 +370,7 @@ class Peripheral(object):
         elif self.__model == 'ModbusTCP-Match':
             return ""
         elif self.__model == 'ModbusTCP-Standard':
-            self.__comm.execute(1, md.WRITE_MULTIPLE_REGISTERS, arg, output_value=self.write_dint(steps))
+            self.__comm.execute(1, md.WRITE_MULTIPLE_REGISTERS, arg, output_value=write_dint(steps))
     # 2023.05.04 nyz add end
 
     def steps(self, arg, steps, block=True, timeout=5):

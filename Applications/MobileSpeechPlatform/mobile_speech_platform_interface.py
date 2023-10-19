@@ -229,10 +229,12 @@ class MobileSpeechPlatformInterface(object):
                                % (ASR_RES_PATH, SAMPLE_RATE_16K, GRM_BUILD_PATH)
             with open(os.path.join(os.path.dirname(__file__), "bnf", GRM_FILE), "r", encoding="utf-8") as file:
                 grm_content = file.read()
-            grm_content = grm_content + '\0'
+            grm_content = grm_content
+            print("Construct offline recognition grammar")
             udata, ret = self.QISRBuildGrammar("bnf", grm_content, grm_build_params, build_grm_cb)
             if ret != MSP_SUCCESS:
                 raise Exception("Failed to build gammar %s" % ret)
+            print("Build Grammar succeed: %d" % ret)
             while user_data["build_fini"] != 1:
                 time.sleep(0.1)
             if user_data["errcode"] != MSP_SUCCESS:
@@ -242,7 +244,6 @@ class MobileSpeechPlatformInterface(object):
             asr_params = "engine_type = local, asr_res_path = %s, sample_rate = %d, " \
                          "grm_build_path = %s, local_grammar = %s, result_type = plain, result_encoding = utf8" \
                          % (ASR_RES_PATH, SAMPLE_RATE_16K, GRM_BUILD_PATH, user_data['grammar_id'])
-            time.sleep(1)
         else:
             asr_params = "sub = iat, domain = iat, language = zh_cn, accent = mandarin, " \
                          "sample_rate = %s, result_type = plain, result_encoding = utf8" \
@@ -258,6 +259,7 @@ class MobileSpeechPlatformInterface(object):
                 print("Voice wakeup with: %s" % self.__r818_comm.get_awaken_data())
             # arecord录制文件
             print("Detecting speech, automatically stopping in %s seconds" % duration)
+            self.playsound(os.path.abspath(os.path.join(os.path.dirname(__file__), 'wav', 'please.wav')))
             p = subprocess.Popen("sudo arecord -D hw:1,0 -r %s -f s16_LE -d %s -t wav %s"
                                  % (SAMPLE_RATE_16K, int(duration), asr_src),
                                  shell=True,

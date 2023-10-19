@@ -24,7 +24,7 @@ class Motor(MotorBase):
         # 轴ID (Node-ID)
         self.axis_id = self.config.get('id')
         # 创建CAN-Open网络
-        self.canopen = Network()
+        self.canopen = Network(self.connection['bus'], self.connection['notifier'])
         # CAN网络节点句柄
         self.__eds_file = os.path.join(self.config.motor_config_path,
                                        self.config.get('motor'), "%s.eds" % self.config.get('motor'))
@@ -46,9 +46,8 @@ class Motor(MotorBase):
                 return
 
             # region Initialize CAN-Open node
-            self.canopen.connect(bustype='pcan', channel='PCAN_USBBUS1', bitrate=1000000)
+            self.canopen.connect()
             self.canopen.check()
-            time.sleep(1)
             self.canopen.add_node(self.node)
 
             # Reset NMT communication node
@@ -405,59 +404,17 @@ class Motor(MotorBase):
                     self.node.op_mode = 'PROFILED POSITION'
                     self.motion_mode = MOTION_PP
                 # Clear Command Trigger
-                time.sleep(0.1)
                 self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED
                 # Set motion parameters
                 (index, subindex) = ODLD2CAN7010.OD_TARGET_POSITION
                 self.node.sdo[index].raw = unit_position
-                time.sleep(0.1)
                 (index, subindex) = ODLD2CAN7010.OD_PROFILE_VELOCITY
                 self.node.sdo[index].raw = unit_velocity
-                time.sleep(0.1)
                 (index, subindex) = ODLD2CAN7010.OD_PROFILE_ACCELERATION
                 self.node.sdo[index].raw = unit_acceleration
-                time.sleep(0.1)
                 (index, subindex) = ODLD2CAN7010.OD_PROFILE_DECELERATION
                 self.node.sdo[index].raw = unit_acceleration
-                time.sleep(0.1)
-                # Motion start (Set new point and Immediate update)
-                self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED \
-                    | StateLD2CAN7010.CW_PP_NEW_SET_POINT
-                # Wait for Target value acknowledge
-                # timeout = time.monotonic() + 0.3
-                # while True:
-                #     statusword = self.node.check_statusword()
-                #     (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
-                #     if statusword & mask == bits:
-                #         error_message = self.message_filter("exseeds internal limit")
-                #         logger.error(error_message)
-                #         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                #     (mask, bits) = StateLD2CAN7010.SW_MASK['TARGET VALUE ACKNOWLEDGE']
-                #     if statusword & mask == bits:
-                #         break
-                #     if time.monotonic() > timeout:
-                #         logger.warning(self.message_filter("wait for TARGET VALUE ACKNOWLEDGE timed out"))
-                #         break
-                #     time.sleep(0.1)
-                # # Clear Command Trigger
-                # time.sleep(0.1)
-                # self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED
-                time.sleep(0.2)
-                if position_range > 3:
-                    # Wait for MOTION COMPLETE reset
-                    while True:
-                        statusword = self.node.check_statusword()
-                        (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
-                        if statusword & mask == bits:
-                            error_message = self.message_filter("exseeds internal limit")
-                            logger.error(error_message)
-                            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                        (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
-                        if statusword & mask == 0x00:
-                            break
-                        time.sleep(0.1)
             self.motion_time = motion_time
-            self.motion_start_time = time.monotonic()
             self.motion_position = position
         except OmniError as err:
             raise err
@@ -465,6 +422,44 @@ class Motor(MotorBase):
             error_message = self.message_filter("run position trapezoidal failed with error: %s" % repr(err))
             logger.error(error_message)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def run_position_trigger(self):
+        # Motion start (Set new point and Immediate update)
+        self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED \
+                                | StateLD2CAN7010.CW_PP_NEW_SET_POINT
+        # Wait for Target value acknowledge
+        # timeout = time.monotonic() + 0.3
+        # while True:
+        #     statusword = self.node.check_statusword()
+        #     (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
+        #     if statusword & mask == bits:
+        #         error_message = self.message_filter("exseeds internal limit")
+        #         logger.error(error_message)
+        #         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        #     (mask, bits) = StateLD2CAN7010.SW_MASK['TARGET VALUE ACKNOWLEDGE']
+        #     if statusword & mask == bits:
+        #         break
+        #     if time.monotonic() > timeout:
+        #         logger.warning(self.message_filter("wait for TARGET VALUE ACKNOWLEDGE timed out"))
+        #         break
+        #     time.sleep(0.1)
+        # # Clear Command Trigger
+        # time.sleep(0.1)
+        # self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED
+        # if position_range > 3:
+        #     # Wait for MOTION COMPLETE reset
+        #     while True:
+        #         statusword = self.node.check_statusword()
+        #         (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
+        #         if statusword & mask == bits:
+        #             error_message = self.message_filter("exseeds internal limit")
+        #             logger.error(error_message)
+        #             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        #         (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
+        #         if statusword & mask == 0x00:
+        #             break
+        #         time.sleep(0.1)
+        self.motion_start_time = time.monotonic()
 
     def run_velocity_trapezoidal(self, velocity, acceleration):
         """

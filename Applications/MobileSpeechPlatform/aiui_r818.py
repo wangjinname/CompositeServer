@@ -275,6 +275,7 @@ class AIUIR818Communication(threading.Thread):
                                         callback(data)
                                 self.__is_awaken = True
                                 self.__awaken_data = data
+                            self.__receiving.pop_dpool(key)
                 else:
                     assert isinstance(msg, ControllerMessage)
                     try:

@@ -193,11 +193,10 @@ class Commander:
                             interface = self.__parameters[CAN]['interface']
                             channel = self.__parameters[CAN]['channel_name']
                             bitrate = self.__parameters[CAN]['baud_rate']
-                            # bus = can.interface.Bus(channel=channel, interface=interface, bitrate=bitrate)
-                            # notifier = can.Notifier(bus, [])
-                            # time.sleep(0.5)
-                            # self.__connections[CAN] = {'bus': bus, "notifier": notifier}
-                            self.__connections[CAN] = {'bus': None, "notifier": None}
+                            bus = can.interface.Bus(channel=channel, interface=interface, bitrate=bitrate)
+                            notifier = can.Notifier(bus, [])
+                            time.sleep(0.5)
+                            self.__connections[CAN] = {'bus': bus, "notifier": notifier}
                     else:
                         self.__connections[CAN] = {'bus': None, "notifier": None}
                 else:

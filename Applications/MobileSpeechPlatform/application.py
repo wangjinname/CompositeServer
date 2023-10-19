@@ -126,7 +126,6 @@ class Application(object):
         # 清除唤醒状态并等待唤醒
         print("清除唤醒状态并等待唤醒")
         self.__msp.qivw()
-        self.__msp.playsound("/home/ximaging/ximaging/Applications/MobileSpeechPlatform/wav/please.wav")
         # 开始识别
         print("开始识别")
         isr = self.__msp.qisr(duration=5, bnf="command.bnf")

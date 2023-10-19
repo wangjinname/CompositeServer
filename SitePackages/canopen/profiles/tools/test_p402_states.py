@@ -6,8 +6,8 @@ intermediate state which would be set automatically, depending on the
 assumed current state.
 """
 
-from canopen.objectdictionary import ObjectDictionary
-from canopen.profiles.p402 import State402, BaseNode402
+from ...objectdictionary import ObjectDictionary
+from ..p402 import State402, BaseNode402
 
 
 if __name__ == '__main__':

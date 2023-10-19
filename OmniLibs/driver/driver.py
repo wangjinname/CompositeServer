@@ -34,6 +34,7 @@ class RobotConfig:
     __KINEMATICS_SECTION = 'KINEMATICS'
     __BASEOFFSET_SECTION = 'BASEOFFSET'
     __LINK_SECTION = 'LINK'
+    __EOAT_SECTION = 'EOAT'
 
     @staticmethod
     def read_parameter(config_type, config_parameter, config_file):
@@ -68,6 +69,7 @@ class RobotConfig:
         self.__kinematics = None
         self.__handtype = None
         self.__links = dict()
+        self.__eoat = None
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
@@ -102,6 +104,7 @@ class RobotConfig:
             self.__read_motor_parameters(model_config_file)
             self.__read_links(model_config_file)
             self.__read_base_offset(model_config_file)
+            self.__read_eoat(model_config_file)
         except Exception as err:
             raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, "Read base parameters with error: %s" % repr(err))
         except configparser.DuplicateOptionError:
@@ -188,6 +191,17 @@ class RobotConfig:
             link_parameters = self.read_parameter(self.__LINK_SECTION, 'link'+str(i), file)
             self.__links['link'+str(i)] = dict(json.loads(link_parameters))
 
+    def __read_eoat(self, file):
+        """
+            Read EOAT parameters from config file.
+
+            :return:
+        """
+        if self.__EOAT_SECTION in file.sections():
+            self.__eoat = self.read_parameter(self.__EOAT_SECTION, 'end_effector', file)
+        else:
+            self.__eoat = None
+
     def __read_default_parameters(self, file):
         """
             Read default parameters from config file.
@@ -247,6 +261,14 @@ class RobotConfig:
             :return: Default hand-type for kinematics
         """
         return self.__handtype
+
+    def get_EOAT(self):
+        """
+            Get EOAT name.
+
+            :return: EOAT name
+        """
+        return self.__eoat
 
     def get_default_value(self, param_name):
         """
@@ -484,6 +506,17 @@ class Driver:
                 logger.warning(warning_message)
         else:
             logger.warning("Device(%s) do not have Kinematics model" % name)
+
+        # EOAT_name = self.__config.get_EOAT()
+        # if EOAT_name is not None:
+        #     try:
+        #         self.load_EOAT(EOAT_name)
+        #     except OmniError as err:
+        #         logger.warning("Device(%s) load %s default EOAT failed, %s" % (name, EOAT_name, repr(err)))
+        #     except Exception as err:
+        #         logger.warning("Device(%s) load %s default EOAT failed with unknow error %s"
+        #                        % (name, EOAT_name, repr(err)))
+
         self.__is_initialized = INITIALIZED
 
     def finalize(self):
@@ -775,7 +808,7 @@ class Driver:
         # Check kinematics module
         if not self.__kinematics:
             error_message = "There is no kinematic module for this Device(%s), " \
-                            "this function keeps disabled" % self.__name
+                            "move endpos keeps disabled" % self.__name
             err = ParamError(XIMAGING_ERROR_PARAMS, error_message)
             logger.error(err.message)
             raise err
@@ -1003,7 +1036,7 @@ class Driver:
         # Check kinematics module
         if not self.__kinematics:
             error_message = "There is no kinematic module for this Device(%s), " \
-                            "this function keeps disabled" % self.__name
+                            "get endpos keeps disabled" % self.__name
             err = ParamError(XIMAGING_ERROR_PARAMS, error_message)
             logger.error(err.message)
             raise err
@@ -1206,21 +1239,21 @@ class Driver:
         # Check kinematics module
         if not self.__kinematics:
             error_message = "There is no kinematic module for this Device(%s), " \
-                            "this function keeps kinematics offset disabled" % self.__name
+                            "load EOAT keeps kinematics offset disabled" % self.__name
             logger.warning(error_message)
 
         # Check EOAT module exist
         eoat_path = os.path.normpath(os.path.join(OMNILIBS_EOAT_CONFIG_PATH, name))
         if not os.path.exists(eoat_path):
             error_message = "EOAT does not exist."
-            err = aramError(XIMAGING_ERROR_PARAMS, error_message)
+            err = ParamError(XIMAGING_ERROR_PARAMS, error_message)
             logger.error(err.message)
             raise err
         # Check EOAT module config file exist
         eoat_params_path = os.path.join(eoat_path, 'parameters')
         if not os.path.exists(eoat_params_path):
             error_message = "EOAT's parameters does not exist."
-            err = aramError(XIMAGING_ERROR_PARAMS, error_message)
+            err = ParamError(XIMAGING_ERROR_PARAMS, error_message)
             logger.error(err.message)
             raise err
 
@@ -1235,7 +1268,7 @@ class Driver:
             self.__EOAT = EOAT()
             self.__EOAT.load(name, self.__mode, self.__commander.connections)
             # Set endpos offset
-            if not self.__kinematics:
+            if self.__kinematics:
                 point_offset = Point3D.fromlist([self.__EOAT.config.kinematics["x"],
                                                  self.__EOAT.config.kinematics["y"],
                                                  self.__EOAT.config.kinematics["z"]])
@@ -1277,7 +1310,7 @@ class Driver:
             if self.__EOAT is not None:
                 self.__EOAT.unload()
                 self.__EOAT = None
-                if not self.__kinematics:
+                if self.__kinematics:
                     point_offset = Point3D(0.0, 0.0, 0.0)
                     euler_offset = Euler(0.0, 0.0, 0.0)
                     self.__kinematics.set_endpos_offset(point_offset, euler_offset)

@@ -1,16 +1,12 @@
 import logging
 from typing import Union, TextIO
 
-from ..sdo import SdoClient
+from ..sdo import SdoClient, SdoCommunicationError, SdoAbortedError
 from ..nmt import NmtMaster
 from ..emcy import EmcyConsumer
 from ..pdo import TPDO, RPDO, PDO
-from ..objectdictionary import Record, Array, Variable
+from ..objectdictionary import ObjectDictionary, Record, Array, Variable
 from .base import BaseNode
-
-import canopen
-
-from canopen import objectdictionary
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +27,7 @@ class RemoteNode(BaseNode):
     def __init__(
         self,
         node_id: int,
-        object_dictionary: Union[objectdictionary.ObjectDictionary, str, TextIO],
+        object_dictionary: Union[ObjectDictionary, str, TextIO],
         load_od: bool = False,
     ):
         super(RemoteNode, self).__init__(node_id, object_dictionary)

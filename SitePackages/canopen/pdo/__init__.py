@@ -2,7 +2,6 @@ from .base import PdoBase, Maps, Map, Variable
 
 import logging
 import itertools
-import canopen
 
 logger = logging.getLogger(__name__)
 
@@ -39,18 +38,6 @@ class RPDO(PdoBase):
         self.map = Maps(0x1400, 0x1600, self, 0x200)
         logger.debug('RPDO Map as {0}'.format(len(self.map)))
 
-    def stop(self):
-        """Stop transmission of all RPDOs.
-
-        :raise TypeError: Exception is thrown if the node associated with the PDO does not
-        support this function.
-        """
-        if isinstance(self.node, canopen.RemoteNode):
-            for pdo in self.map.values():
-                pdo.stop()
-        else:
-            raise TypeError('The node type does not support this function.')
-
 
 class TPDO(PdoBase):
     """Transmit PDO to broadcast data from the represented node to the network.
@@ -64,14 +51,3 @@ class TPDO(PdoBase):
         self.map = Maps(0x1800, 0x1A00, self, 0x180)
         logger.debug('TPDO Map as {0}'.format(len(self.map)))
 
-    def stop(self):
-        """Stop transmission of all TPDOs.
-
-        :raise TypeError: Exception is thrown if the node associated with the PDO does not
-        support this function.
-        """
-        if isinstance(canopen.LocalNode, self.node):
-            for pdo in self.map.values():
-                pdo.stop()
-        else:
-            raise TypeError('The node type does not support this function.')

@@ -6,8 +6,9 @@ try:
     from configparser import RawConfigParser, NoOptionError, NoSectionError
 except ImportError:
     from ConfigParser import RawConfigParser, NoOptionError, NoSectionError
-from canopen import objectdictionary
-from canopen.sdo import SdoClient
+
+from .. import objectdictionary
+from ..sdo import SdoClient
 
 logger = logging.getLogger(__name__)
 

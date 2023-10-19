@@ -3,7 +3,7 @@ try:
 except ImportError:
     import xml.etree.ElementTree as etree
 import logging
-from canopen import objectdictionary
+from .. import objectdictionary
 
 logger = logging.getLogger(__name__)
 

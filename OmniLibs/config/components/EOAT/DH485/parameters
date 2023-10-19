@@ -1,5 +1,5 @@
 [CONNECTION]
-bus = LeadShine485
+bus = MODBUS
 connections = {"id": 10, "port": "COM26", "baudrate": 115200,
                "bytesize": 8, "parity": "N", "stopbits": 1, "timeout": 3}
 

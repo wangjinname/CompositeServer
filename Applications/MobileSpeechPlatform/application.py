@@ -3,7 +3,7 @@ import os
 import threading
 import time
 import requests
-import http.server
+import json
 
 from .mobile_speech_platform_interface import *
 
@@ -111,6 +111,7 @@ class Application(object):
         self.__msp_port = configureloader.get_config("MSP", "port")
         self.__msp_baudrate = int(configureloader.get_config("MSP", "baudrate"))
         self.__msp_timeout = int(configureloader.get_config("MSP", "timeout"))
+        self.__msp_bnf = configureloader.get_config("MSP", "bnf")
         # 实验相关配置
         # 动作相关配置
         self.__experiment_address = configureloader.get_config("EXPERIMENT", "address")
@@ -118,6 +119,16 @@ class Application(object):
         # 启动语音模块
         self.__msp = MobileSpeechPlatformInterface()
         self.__msp.initialize(self.__msp_port, self.__msp_baudrate, self.__msp_timeout)
+        self.__command_maps = {"中控语音接口有异常": "http_error.wav",
+                               "抱歉，我没有听清，请重说一遍": "respeech.wav",
+                               "没有找到您想要的": "no_match.wav",
+                               "未找到此AGV": "can_not_find_robots.wav",
+                               "此AGV无相关地图信息": "no_map.wav",
+                               "用户未登录,请登录后重试": "no_login.wav",
+                               "未匹配到目的地信息": "no_destination.wav",
+                               "无节点信息": "no_node.wav",
+                               "生成agv订单失败": "order_failed.wav",
+                               "下单成功": "order_succeed.wav"}
 
     def loop(self, interface):
         # Application manager will execute this function in 100ms
@@ -127,31 +138,44 @@ class Application(object):
         print("清除唤醒状态并等待唤醒")
         self.__msp.qivw()
         # 开始识别
+        try:
+            interface.VehicleSetPosition(155, 10, 20)
+            interface.VehicleSetPosition(165, 10, 20)
+        except Exception as err:
+            print(err)
         print("开始识别")
-        isr = self.__msp.qisr(duration=5, bnf="command.bnf")
+        isr = self.__msp.qisr(duration=5, bnf=self.__msp_bnf)
         print(isr)
-        # isr = "查询正在运行的实验"
-        # 请求实验接口，获取数据
-        try:
-            payload = {'command': isr}
-            response = requests.post(self.__experiment_address, data=payload, timeout=0.5)
-            result = response.text
-        except Exception as err:
-            result = "当前实验接口有异常"
-            print(result)
-        # 请求中控语音接口
-        try:
-            payload = {'agvName': 'AMB-01', 'text': isr}
-            headers = {'Content-Type': 'application/json'}
-            response = requests.post('http://192.168.10.181:8075/scheduleApp/api/audio/acceptText',
-                                     headers=headers, data=json.dumps(payload), timeout=0.5)
-        except Exception as err:
-            result = "中控语音接口有异常"
-            print(result)
+        result = "抱歉，我没有听清，请重说一遍"
+        if isr:
+            if "实验" in isr:
+                # 请求实验接口，获取数据
+                try:
+                    payload = {'command': isr}
+                    response = requests.post(self.__experiment_address, data=payload, timeout=1)
+                    result = response.text
+                except Exception as err:
+                    print(err)
+                    result = "中控语音接口有异常"
+            else:
+                # 请求中控语音接口
+                try:
+                    payload = {'agvName': 'AMB-01', 'text': isr}
+                    headers = {'Content-Type': 'application/json'}
+                    response = requests.post('http://192.168.10.181:8075/scheduleApp/api/audio/acceptText',
+                                             headers=headers, data=json.dumps(payload), timeout=1)
+                except Exception as err:
+                    print(err)
+                    result = "中控语音接口有异常"
         # 语音播报
         print("语音播报")
-        wav = self.__msp.qtts(result)
-        self.__msp.playsound(wav)
+        print(result)
+        if result in self.__command_maps.keys():
+            self.__msp.playsound(os.path.abspath(os.path.join(os.path.dirname(__file__),
+                                                              'wav', self.__command_maps[result])))
+        else:
+            wav = self.__msp.qtts(result)
+            self.__msp.playsound(wav)
         time.sleep(1)
         return
 

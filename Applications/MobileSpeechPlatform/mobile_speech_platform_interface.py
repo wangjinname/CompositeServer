@@ -107,7 +107,7 @@ class MobileSpeechPlatformInterface(object):
                 raise Exception("Can not find output device %s" % channel_name)
 
     @staticmethod
-    def playsound(wav, volume=80, device=None, blocking=True):
+    def playsound(wav, volume=100, device=None, blocking=True):
         if device is not None:
             device = MobileSpeechPlatformInterface.get_output_device_id_by_name(device)
         p = subprocess.Popen('su ximaging -c "amixer -D pulse set Master %s;'
@@ -117,6 +117,7 @@ class MobileSpeechPlatformInterface(object):
                              stderr=subprocess.STDOUT,
                              encoding='utf-8')
         if blocking:
+            p.wait()
             result = p.communicate()[0]
             print(result)
 
@@ -258,8 +259,9 @@ class MobileSpeechPlatformInterface(object):
             else:
                 print("Voice wakeup with: %s" % self.__r818_comm.get_awaken_data())
             # arecord录制文件
-            print("Detecting speech, automatically stopping in %s seconds" % duration)
             self.playsound(os.path.abspath(os.path.join(os.path.dirname(__file__), 'wav', 'please.wav')))
+            print("Detecting speech, automatically stopping in %s seconds" % duration)
+            time.sleep(1)
             p = subprocess.Popen("sudo arecord -D hw:1,0 -r %s -f s16_LE -d %s -t wav %s"
                                  % (SAMPLE_RATE_16K, int(duration), asr_src),
                                  shell=True,
@@ -267,11 +269,11 @@ class MobileSpeechPlatformInterface(object):
                                  stderr=subprocess.STDOUT,
                                  encoding='utf-8')
             # 等待录音完成
+            p.wait()
             result = p.communicate()[0]
             print(result)
             if "arecord" in result:
                 raise Exception(result)
-            time.sleep(1)
 
         if not os.path.exists(asr_src):
             raise Exception("Can not find wav file in %s" % asr_src)

@@ -422,31 +422,12 @@ class Motor(MotorBase):
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
     def run_position_trigger(self):
-        # Motion start (Set new point and Immediate update)
-        self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED \
-                                | StateZeroErr.CW_PP_NEW_SET_POINT
-        # Wait for Target value acknowledge
-        timeout = time.monotonic() + 0.3
-        while True:
-            statusword = self.node.check_statusword()
-            (mask, bits) = StateZeroErr.SW_MASK['INTERNAL LIMIT ACTIVE']
-            if statusword & mask == bits:
-                error_message = self.message_filter("exseeds internal limit")
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-            (mask, bits) = StateZeroErr.SW_MASK['TARGET VALUE ACKNOWLEDGE']
-            if statusword & mask == bits:
-                break
-            if time.monotonic() > timeout:
-                logger.warning(self.message_filter("wait for TARGET VALUE ACKNOWLEDGE timed out"))
-                break
-            time.sleep(0.1)
-        # # Clear Command Trigger
-        # time.sleep(0.1)
-        # self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED
-        time.sleep(0.2)
-        if position_range > 3:
-            # Wait for MOTION COMPLETE reset
+        if self.mode == ONLINE:
+            # Motion start (Set new point and Immediate update)
+            self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED \
+                                    | StateZeroErr.CW_PP_NEW_SET_POINT
+            # Wait for Target value acknowledge
+            timeout = time.monotonic() + 0.3
             while True:
                 statusword = self.node.check_statusword()
                 (mask, bits) = StateZeroErr.SW_MASK['INTERNAL LIMIT ACTIVE']
@@ -454,10 +435,30 @@ class Motor(MotorBase):
                     error_message = self.message_filter("exseeds internal limit")
                     logger.error(error_message)
                     raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
-                if statusword & mask == 0x00:
+                (mask, bits) = StateZeroErr.SW_MASK['TARGET VALUE ACKNOWLEDGE']
+                if statusword & mask == bits:
+                    break
+                if time.monotonic() > timeout:
+                    logger.warning(self.message_filter("wait for TARGET VALUE ACKNOWLEDGE timed out"))
                     break
                 time.sleep(0.1)
+            # # Clear Command Trigger
+            # time.sleep(0.1)
+            # self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED
+            time.sleep(0.2)
+            if position_range > 3:
+                # Wait for MOTION COMPLETE reset
+                while True:
+                    statusword = self.node.check_statusword()
+                    (mask, bits) = StateZeroErr.SW_MASK['INTERNAL LIMIT ACTIVE']
+                    if statusword & mask == bits:
+                        error_message = self.message_filter("exseeds internal limit")
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                    (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
+                    if statusword & mask == 0x00:
+                        break
+                    time.sleep(0.1)
         self.motion_start_time = time.monotonic()
 
     def run_velocity_trapezoidal(self, velocity, acceleration):

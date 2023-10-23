@@ -32,6 +32,28 @@ RI_IO_SIGNAL = 13
 # Max read attempt
 MAX_ATTEMPT = 3
 
+# Constants used for motion status
+ST_NONE = 0  # None status 无状态
+
+ST_RUN_MOVE = 1  # In motion 运动中
+ST_RUN_PVT = 2  # In PVT motion PVT运动中
+
+ST_PAUSE = 1  # Pause 暂停
+ST_STOP = 2  # Stop 停止
+ST_CEASE = 3  # Cease 空闲
+ST_HALT = 4  # Halt 急停
+
+ST_BIT0 = 1
+ST_BIT1 = 2
+ST_BIT2 = 4
+ST_BIT3 = 8
+ST_BIT4 = 16
+ST_BIT5 = 32
+ST_BIT6 = 64
+ST_BIT7 = 128
+ST_BIT8 = 256
+ST_BIT9 = 512
+
 # Constants used for motion type
 MOTION_PP = 0  # Profile Position mode 轮廓位置模式
 MOTION_PV = 1  # Profile Velocity mode 轮廓速度模式

@@ -85,7 +85,7 @@ class Commander:
                                    'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': 3},
                           CAN: {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan', 'baud_rate': 1000000}}
 
-    def __init__(self, mode=ONLINE, parameters=None, resource=None):
+    def __init__(self, mode=ONLINE, parameters=None, resource=None, motion_status=None):
         # Load Parameters
         if parameters is None:
             self.__parameters = self.DEFAULT_PARAMETERS
@@ -94,6 +94,8 @@ class Commander:
         # Load setup parameters
         self.__mode = mode
         self.__resource = resource
+        # Motion Status handle
+        self.__motion_status = motion_status
         # Joint variable
         self.__joints = {}
         self.__joint_ids = []
@@ -494,6 +496,7 @@ class Commander:
         # Motion trigger
         for aid in joint_ids:
             self.__append_command({aid}, 'run_position_trigger')
+        self.__context.add_parameters_to_discover("event_status")
 
     @format_parameters
     def run_velocity(self, joint_ids, velocity, acceleration):
@@ -570,6 +573,9 @@ class Commander:
                 time.sleep(0.1)
                 break
             time.sleep(0.1)
+        if not self.__motion_status.value & ST_BIT8:
+            self.__context.remove_parameters_to_discover("event_status")
+            self.__motion_status.Cease()
 
     @format_parameters
     def reset_fault_status(self, joint_ids):
@@ -1050,6 +1056,11 @@ class Commander:
             return
         for aid in joint_ids:
             self.__context.parameters['event_status'][aid] = event_status[aid]
+
+        if False not in event_status.values():
+            if not self.__motion_status.value & ST_BIT8:
+                self.__context.remove_parameters_to_discover("event_status")
+                self.__motion_status.Cease()
 
     @format_parameters
     def update_input(self, joint_ids):

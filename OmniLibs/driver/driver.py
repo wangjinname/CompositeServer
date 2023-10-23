@@ -8,8 +8,10 @@ import json
 # Location
 from OmniLibs import OMNILIBS_COMPO_PATH, OMNILIBS_ROBOT_CONFIG_PATH, OMNILIBS_EOAT_CONFIG_PATH
 from OmniLibs.driver.commander import *
+from OmniLibs.driver.context import MotionStatus
 from OmniLibs.driver.kinematics.kinematics import *
 from OmniLibs.driver.EOAT.EOAT import *
+from OmniLibs.driver.extensions.statelight.statelight import StateLight, RED, GREEN, BLUE
 
 # Utils
 from OmniLibs.utils.error import *
@@ -35,6 +37,7 @@ class RobotConfig:
     __BASEOFFSET_SECTION = 'BASEOFFSET'
     __LINK_SECTION = 'LINK'
     __EOAT_SECTION = 'EOAT'
+    __EXTENSIONS_SECTION = 'EXTENSIONS'
 
     @staticmethod
     def read_parameter(config_type, config_parameter, config_file):
@@ -69,7 +72,10 @@ class RobotConfig:
         self.__kinematics = None
         self.__handtype = None
         self.__links = dict()
+        # EOAT related cache
         self.__eoat = None
+        # Extensions related cache
+        self.__statelight = None
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
@@ -105,6 +111,7 @@ class RobotConfig:
             self.__read_links(model_config_file)
             self.__read_base_offset(model_config_file)
             self.__read_eoat(model_config_file)
+            self.__read_extensions(model_config_file)
         except Exception as err:
             raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, "Read base parameters with error: %s" % repr(err))
         except configparser.DuplicateOptionError:
@@ -202,6 +209,18 @@ class RobotConfig:
         else:
             self.__eoat = None
 
+    def __read_extensions(self, file):
+        """
+            Read extensions parameters from config file.
+
+            :return:
+        """
+        if self.__EXTENSIONS_SECTION in file.sections():
+            try:
+                self.__statelight = json.loads(self.read_parameter(self.__EXTENSIONS_SECTION, 'state_light', file))
+            except Exception as err:
+                self.__statelight = None
+
     def __read_default_parameters(self, file):
         """
             Read default parameters from config file.
@@ -269,6 +288,14 @@ class RobotConfig:
             :return: EOAT name
         """
         return self.__eoat
+
+    def get_state_light(self):
+        """
+            Get state light params.
+
+            :return: State light params
+        """
+        return self.__statelight
 
     def get_default_value(self, param_name):
         """
@@ -381,6 +408,8 @@ class Driver:
         self.__parameters = None
         self.__name = ''
         self.__mode = OFFLINE
+        # Motion Status handle
+        self.__motion_status = MotionStatus()
         # Robot config handle
         self.__config = None
         # Robot commander handle
@@ -391,6 +420,8 @@ class Driver:
         self.__dh_table = dict()
         # Robot EOAT handle
         self.__EOAT = None
+        # Extensions handle
+        self.__statelight = None
         # Robot initialization filag
         self.__is_initialized = UNINITIALIZED
 
@@ -421,6 +452,13 @@ class Driver:
            Kinematics model name
         """
         return self.__kinematics_name
+
+    @property
+    def motion_status(self):
+        """
+           Motion Status
+        """
+        return self.__motion_status
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
@@ -463,7 +501,7 @@ class Driver:
             self.__is_initialized = UNINITIALIZED
             raise e
         # Load Robot commander
-        self.__commander = Commander(mode, self.__parameters, OMNILIBS_COMPO_PATH)
+        self.__commander = Commander(mode, self.__parameters, OMNILIBS_COMPO_PATH, self.__motion_status)
         try:
             # Add joints into commander
             self.__commander.add_joints(self.__config.get_motors())
@@ -517,6 +555,19 @@ class Driver:
         #         logger.warning("Device(%s) load %s default EOAT failed with unknow error %s"
         #                        % (name, EOAT_name, repr(err)))
 
+        # Load State Light extension
+        state_light_connection = self.__config.get_state_light()
+        if state_light_connection is not None:
+            try:
+                self.__statelight = StateLight(state_light_connection, self.__mode)
+                self.__statelight.initialize()
+                self.__motion_status.set_state_light(self.__statelight)
+            except OmniError as err:
+                logger.warning("Device(%s) load default State Light failed, %s" % (name, repr(err)))
+            except Exception as err:
+                logger.warning("Device(%s) load default State Light failed with unknow error %s"
+                               % (name, repr(err)))
+
         self.__is_initialized = INITIALIZED
 
     def finalize(self):
@@ -529,6 +580,8 @@ class Driver:
         if self.__is_initialized != UNINITIALIZED:
             # Unload EOAT
             self.unload_EOAT()
+            # Power off
+            self.power_off()
             # Clear flag
             self.__is_initialized = UNINITIALIZED
             self.__parameters = None
@@ -572,6 +625,12 @@ class Driver:
             :return:
         """
         try:
+            # Check motion status
+            if not self.__motion_status.isReady():
+                self.hold()
+            if not self.__motion_status.value & ST_BIT8:
+                self.stop()
+
             self.__commander.power_off(joint_ids)
         except OmniError as err:
             logger.error(err.message)
@@ -609,11 +668,24 @@ class Driver:
 
             :return:
         """
+        if not self.__motion_status.value & ST_BIT8:
+            error_message = "It can't release robot when it's moving"
+            raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
+
+        if self.__motion_status.value & ST_BIT4:
+            error_message = "It can't release robot when it's pause"
+            raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
+
         try:
             self.__commander.release(joint_ids)
         except OmniError as err:
             logger.error(err.message)
             raise err
+
+        if True in self.__commander.check_released(self.get_joint_ids()):
+            if not self.__motion_status.Release():
+                error_message = "It can't Release robot"
+                raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
 
     @initialized
     @format_parameters
@@ -625,11 +697,20 @@ class Driver:
 
             :return:
         """
+        if self.__motion_status.isReady():
+            error_message = "It can't hold robot when it's ready"
+            raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
+
         try:
             self.__commander.hold(joint_ids)
         except OmniError as err:
             logger.error(err.message)
             raise err
+
+        if True not in self.__commander.check_released(self.get_joint_ids()):
+            if not self.__motion_status.Release():
+                error_message = "It can't Hold robot"
+                raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
 
     # ///////////////////////////////////////////////////////////
     # Motion control function declarations
@@ -641,11 +722,36 @@ class Driver:
 
             :return:
         """
+        if not self.__motion_status.isReady():
+            error_message = "It can't stop robot when it's released"
+            raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
+
+        if not self.__motion_status.Stop():
+            error_message = "It can't stop when it's halt"
+            raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
+
         try:
             self.__commander.stop()
         except OmniError as err:
+            self.__motion_status.Rollback()
             logger.error(err.message)
             raise err
+
+    @initialized
+    def halt(self):
+        pass
+
+    @initialized
+    def recover(self):
+        pass
+
+    @initialized
+    def pause(self):
+        pass
+
+    @initialized
+    def resume(self):
+        pass
 
     @initialized
     @format_parameters
@@ -657,9 +763,21 @@ class Driver:
 
             :return:
         """
+        if (not self.__motion_status.isReady()) \
+                or self.__motion_status & ST_BIT1 \
+                or self.__motion_status & ST_BIT4 \
+                or (not self.__motion_status & ST_BIT8):
+            error_message = "It can't calibrate robot when it's not ready"
+            raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
+
+        if not self.__motion_status.Move_Joint():
+            error_message = "It can't calibrate in this state"
+            raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
+
         try:
-            return self.__commander.calibrate(joint_ids)
+            self.__commander.calibrate(joint_ids)
         except OmniError as err:
+            self.__motion_status.Error(e.message_code)
             logger.error(err.message)
             raise err
 
@@ -707,6 +825,15 @@ class Driver:
                     parameters[aid] *= 0.999 * ratio
             return parameters
 
+        # Check motion status
+        if not self.__motion_status.isReady():
+            error_message = "It can't move joints when it's released"
+            raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
+
+        if not self.__motion_status.Move_Joint():
+            error_message = "It can't move joints in this state"
+            raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
+
         try:
             if velocity is None:
                 # Set velocity as default value
@@ -749,11 +876,7 @@ class Driver:
                     error_message = "'%s' needs to be a number " \
                                     "or a list matching the length of the joint ids" % current_parameter
                     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-        except ParamError as e:
-            logger.error(e.message_text)
-            raise e
 
-        try:
             # Recalculate velocity and acceleration
             velocity_limits = self.__commander.get_joint_parameters(joint_ids, 'velocity_limit')
             parameters['velocity'] = recalculate_parameter_for_movement(joint_ids, parameters['position'],
@@ -780,6 +903,12 @@ class Driver:
                 if abs(parameters['acceleration'][aid]) > acceleration_limit[aid]:
                     error_message = "The planned motion would exceed the acceleration limit of joint %s" % aid
                     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+        except ParamError as e:
+            self.__motion_status.Rollback()
+            logger.error(e.message_text)
+            raise e
+
+        try:
             # Motion start
             self.__commander.run_position(joint_ids,
                                           parameters['position'],
@@ -854,6 +983,7 @@ class Driver:
             # Move joints
             self.move_joints(joint_ids, target_joints, velocity, acceleration, block)
         except OmniError as err:
+            self.__motion_status.Error(e.message_code)
             logger.error(err.message)
             raise err
 
@@ -869,35 +999,49 @@ class Driver:
 
             :return:
         """
-        # Check acceleration
-        if acceleration is None:
-            acceleration = velocity / self.__config.get_default_value(
-                'velocity_in_deg') * self.__config.get_default_value('acceleration_in_deg')
-        elif not CheckTypes.is_number(acceleration) and not CheckTypes.is_list_of_numbers(acceleration):
-            error_message = "'acceleration' needs to be a number or a list matching the length or the joint ids"
-            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+        # Check motion status
+        if not self.__motion_status.isReady():
+            error_message = "It can't move joints when it's released"
+            raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
 
-        parameters = {'velocity': velocity, 'acceleration': acceleration}
-        format_parameters = {'velocity': velocity, 'acceleration': acceleration}
-        # Check validity and format parameters
-        for current_parameter in parameters.keys():
-            if not CheckTypes.is_number(parameters[current_parameter]):
-                error_message = "'%s' must be a number if only one motor is to be moved" % current_parameter
+        # if not self.__motion_status.Move_Joint():
+        #     error_message = "It can't move joints in this state"
+        #     raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
+
+        try:
+            # Check acceleration
+            if acceleration is None:
+                acceleration = velocity / self.__config.get_default_value(
+                    'velocity_in_deg') * self.__config.get_default_value('acceleration_in_deg')
+            elif not CheckTypes.is_number(acceleration) and not CheckTypes.is_list_of_numbers(acceleration):
+                error_message = "'acceleration' needs to be a number or a list matching the length or the joint ids"
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-            if not CheckTypes.is_dictionary(parameters[current_parameter]):
-                format_parameters[current_parameter] = dict()
-                for aid in joint_ids:
-                    format_parameters[current_parameter][aid] = parameters[current_parameter]
-            else:
-                if len(parameters[current_parameter]) != len(joint_ids):
-                    error_message = "Length of '%s' need to match the joint ids" % current_parameter
+
+            parameters = {'velocity': velocity, 'acceleration': acceleration}
+            format_parameters = {'velocity': velocity, 'acceleration': acceleration}
+            # Check validity and format parameters
+            for current_parameter in parameters.keys():
+                if not CheckTypes.is_number(parameters[current_parameter]):
+                    error_message = "'%s' must be a number if only one motor is to be moved" % current_parameter
                     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-                format_parameters[current_parameter] = dict()
-                for aid in parameters[current_parameter]:
-                    if aid not in joint_ids:
-                        error_message = "Dictionary keys of '%s' need to match the joint ids" % current_parameter
+                if not CheckTypes.is_dictionary(parameters[current_parameter]):
+                    format_parameters[current_parameter] = dict()
+                    for aid in joint_ids:
+                        format_parameters[current_parameter][aid] = parameters[current_parameter]
+                else:
+                    if len(parameters[current_parameter]) != len(joint_ids):
+                        error_message = "Length of '%s' need to match the joint ids" % current_parameter
                         raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-                    format_parameters[current_parameter][aid] = parameters[current_parameter]
+                    format_parameters[current_parameter] = dict()
+                    for aid in parameters[current_parameter]:
+                        if aid not in joint_ids:
+                            error_message = "Dictionary keys of '%s' need to match the joint ids" % current_parameter
+                            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+                        format_parameters[current_parameter][aid] = parameters[current_parameter]
+        except ParamError as e:
+            self.__motion_status.Rollback()
+            logger.error(e.message_text)
+            raise e
 
         try:
             # Motion start
@@ -905,6 +1049,7 @@ class Driver:
                                           format_parameters['velocity'],
                                           format_parameters['acceleration'])
         except OmniError as e:
+            self.__motion_status.Error(e.message_code)
             logger.error(e.message_text)
             raise e
 
@@ -919,9 +1064,14 @@ class Driver:
 
             :return:
         """
+        if not self.__motion_status.value & ST_BIT7:
+            error_message = "It can't wait joints in this state"
+            raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
+
         try:
             return self.__commander.wait_for_motors(joint_ids)
         except OmniError as e:
+            self.__motion_status.Error(e.message_code)
             logger.error(e.message_text)
             raise e
 
@@ -1290,7 +1440,6 @@ class Driver:
 
             :return: Function return
         """
-
         try:
             if self.__EOAT is not None:
                 return self.__EOAT.emit_signal(func, args)
@@ -1314,6 +1463,24 @@ class Driver:
                     point_offset = Point3D(0.0, 0.0, 0.0)
                     euler_offset = Euler(0.0, 0.0, 0.0)
                     self.__kinematics.set_endpos_offset(point_offset, euler_offset)
+        except OmniError as err:
+            logger.error(err.message)
+            raise err
+
+    @initialized
+    def set_light_color(self, r, g, b):
+        """
+            Set color to State Light.
+
+            :param r: Red value
+            :param g: Green value
+            :param b: Blue value
+
+            :return:
+        """
+        try:
+            if self.__statelight is not None:
+                return self.__statelight.set_rgb(r, g, b)
         except OmniError as err:
             logger.error(err.message)
             raise err

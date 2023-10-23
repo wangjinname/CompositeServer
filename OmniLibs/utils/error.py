@@ -17,6 +17,7 @@ XIMAGING_ERROR_DRIVER_EXECUTE                   = "EC-25-0057" # 指令执行异
 XIMAGING_ERROR_DRIVER_MOTION_FAULT              = "EC-25-0058" # 电机运动时报错
 XIMAGING_ERROR_DRIVER_MOTION_TIMEOUT            = "EC-25-0059" # 电机运动时超时
 XIMAGING_ERROR_DRIVER_MOTION_LOST_TIMING        = "EC-25-0060" # 电机运动丢步
+XIMAGING_ERROR_DRIVER_CONFLICT                  = "EC-25-0061" # 运动状态冲突
 
 XIMAGING_ERROR_KINEMATIC_ASSERT                 = "EC-25-0100" # 断言错误
 XIMAGING_ERROR_KINEMATIC_ILLPARAM               = "EC-25-0101" # 解算参数错误
@@ -31,6 +32,12 @@ XIMAGING_ERROR_EOAT_ILLPARAM                    = "EC-25-0151" # 末端工具参
 XIMAGING_ERROR_EOAT_LOAD                        = "EC-25-0152" # 末端工具加载错误
 XIMAGING_ERROR_EOAT_EXEC                        = "EC-25-0153" # 执行方法异常
 XIMAGING_ERROR_EOAT_CONFIG                      = "EC-25-0154" # 末端工具文件异常
+
+XIMAGING_ERROR_STATELIGHT_ASSERT                = "EC-25-0200" # 断言错误
+XIMAGING_ERROR_STATELIGHT_ILLPARAM              = "EC-25-0201" # 末端工具参数错误
+XIMAGING_ERROR_STATELIGHT_LOAD                  = "EC-25-0202" # 末端工具加载错误
+XIMAGING_ERROR_STATELIGHT_EXEC                  = "EC-25-0203" # 执行方法异常
+XIMAGING_ERROR_STATELIGHT_CONFIG                = "EC-25-0204" # 末端工具文件异常
 
 XIMAGING_ERROR_UNIT_ADD                         = "EC-25-0200" # 加数异常
 XIMAGING_ERROR_UNIT_RADD                        = "EC-25-0201" # 被加数异常

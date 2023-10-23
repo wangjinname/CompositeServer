@@ -1,10 +1,13 @@
 # Thirdparty
 import threading
 import time
+import copy
+
+# Location
+from OmniLibs.driver.motors.defines import *
 
 # Utils
-from OmniLibs.utils.error import OmniError
-
+from OmniLibs.utils.error import OmniError, XIMAGING_OK
 from OmniLibs import logger
 
 L = threading.Lock()
@@ -160,3 +163,261 @@ class Context:
         """
         self.active = False
         self.discovery_thread.join()
+
+
+# /********************************************************************************************************************/
+# /*********************************************      Motion Status      **********************************************/
+# /********************************************************************************************************************/
+#    ready     |             run(6-8)              |                 quiescence(1-5)                     |  emergency
+#      9       |     8          7            6     |     5         4         3          2          1     |      0
+#  true/false  |  ST_NONE  ST_RUN_MOVE  ST_RUN_PVT |  ST_NONE   ST_PAUSE   ST_STOP   ST_CEASE   ST_HALT  |  true/false
+
+class MStatus:
+    def __init__(self, ready=True, run=ST_NONE, quiescence=ST_CEASE, error=XIMAGING_OK, emergency=False):
+        self.ready = ready
+        self.run = run
+        self.quiescence = quiescence
+        self.error = error
+        self.emergency = emergency
+
+    def value(self):
+        _value = 0
+        if self.ready:
+            _value |= ST_BIT9
+        if self.run == ST_NONE:
+            _value |= ST_BIT8
+        elif self.run == ST_RUN_MOVE:
+            _value |= ST_BIT7
+        elif self.run == ST_RUN_PVT:
+            _value |= ST_BIT6
+
+        if self.quiescence == ST_NONE:
+            _value |= ST_BIT5
+        elif self.quiescence == ST_PAUSE:
+            _value |= ST_BIT4
+        elif self.quiescence == ST_STOP:
+            _value |= ST_BIT3
+        elif self.quiescence == ST_CEASE:
+            _value |= ST_BIT2
+        elif self.quiescence == ST_HALT:
+            _value |= ST_BIT1
+
+        if self.emergency:
+            _value |= ST_BIT0
+        return _value
+
+
+class MotionStatus:
+    def __init__(self):
+        self.image_status = MStatus()
+        self.status = MStatus()
+        self.state_light = None
+
+    @property
+    def value(self):
+        return self.status.value()
+
+    def set_state_light(self, state_light):
+        self.state_light = state_light
+        try:
+            if self.state_light is not None:
+                self.state_light.set_state("cease")
+        except Exception as err:
+            logger.warning(err)
+
+    def isReady(self):
+        return self.status.ready
+
+    def pause(self):
+        result = False
+        if self.status.run > ST_NONE and self.status.quiescence == ST_NONE:
+            self.image_status = copy.copy(self.status)
+            self.status.quiescence = ST_PAUSE
+            result = True
+        try:
+            if self.state_light is not None and result:
+                self.state_light.set_state("pause")
+        except Exception as err:
+            logger.warning(err)
+        return result
+
+    def Stop(self):
+        result = False
+        if (self.status.run > ST_NONE and self.status.quiescence == ST_NONE) \
+                or self.status.quiescence == ST_PAUSE:
+            self.image_status = copy.copy(self.status)
+            self.status.quiescence = ST_STOP
+            self.status.run = ST_NONE
+            result = True
+        elif self.status.run == ST_NONE and self.status.quiescence == ST_CEASE:
+            self.status.quiescence = ST_STOP
+            result = True
+        elif self.status.run == ST_NONE and self.status.quiescence == ST_STOP:
+            result = True
+        try:
+            if self.state_light is not None and result:
+                self.state_light.set_state("cease")
+        except Exception as err:
+            logger.warning(err)
+        return result
+
+    def halt(self):
+        self.status.run = ST_NONE
+        self.status.quiescence = ST_HALT
+        try:
+            if self.state_light is not None and result:
+                self.state_light.set_state("halt")
+        except Exception as err:
+            logger.warning(err)
+        return True
+
+    def Cease(self):
+        result = False
+        if self.status.run > ST_NONE and self.status.quiescence == ST_NONE:
+            self.image_status = copy.copy(self.status)
+            self.status.quiescence = ST_CEASE
+            self.status.run = ST_NONE
+            result = True
+        try:
+            if self.state_light is not None and result:
+                self.state_light.set_state("cease")
+        except Exception as err:
+            logger.warning(err)
+        return result
+
+    def Resume(self):
+        result = False
+        if self.status.quiescence == ST_PAUSE and self.image_status.run > ST_NONE:
+            self.status.quiescence = ST_NONE
+            self.status.run = self.image_status.run
+            result = True
+        try:
+            if self.state_light is not None and result:
+                self.state_light.set_state("cease")
+        except Exception as err:
+            logger.warning(err)
+        return result
+
+    def Move_Joint(self):
+        result = False
+        if self.status.quiescence == ST_HALT:
+            result = False
+        else:
+            if self.status.run != ST_RUN_PVT:
+                if self.status.run == ST_NONE:
+                    self.image_status = copy.copy(self.status)
+                self.status.run = ST_RUN_MOVE
+                self.status.quiescence = ST_NONE
+                result = True
+            else:
+                result = False
+        try:
+            if self.state_light is not None and result:
+                self.state_light.set_state("move")
+        except Exception as err:
+            logger.warning(err)
+        return result
+
+    def Move_PVT(self):
+        result = False
+        if self.status.quiescence == ST_HALT:
+            result = False
+        else:
+            if self.status.run == ST_NONE:
+                self.image_status = copy.copy(self.status)
+                self.status.run = ST_RUN_PVT
+                self.status.quiescence = ST_NONE
+                result = True
+            else:
+                result = False
+        try:
+            if self.state_light is not None and result:
+                self.state_light.set_state("move")
+        except Exception as err:
+            logger.warning(err)
+        return result
+
+    def Rollback(self):
+        self.status = copy.copy(self.image_status)
+        if not self.status.ready:
+            state = 'release'
+        elif self.status.run != ST_NONE:
+            state = 'move'
+        elif self.status.quiescence != ST_PAUSE:
+            state = 'pause'
+        elif self.status.quiescence != ST_HALT:
+            state = 'halt'
+        elif self.status.emergency:
+            state = 'error'
+        else:
+            state = 'cease'
+        try:
+            if self.state_light is not None and result:
+                self.state_light.set_state(state)
+        except Exception as err:
+            logger.warning(err)
+
+    def Error(self, error):
+        self.status.run = ST_NONE
+        self.status.error = error
+        self.status.quiescence = ST_STOP
+        self.status.emergency = True
+        try:
+            if self.state_light is not None and result:
+                self.state_light.set_state("error")
+        except Exception as err:
+            logger.warning(err)
+
+    def Recover(self):
+        result = False
+        if self.status.ready and self.status.quiescence == ST_HALT:
+            self.status.error = XIMAGING_OK
+            self.status.emergency = False
+            self.status.run = ST_NONE
+            self.status.quiescence = ST_CEASE
+            self.image_status = copy.copy(self.status)
+            result = True
+        try:
+            if self.state_light is not None and result:
+                self.state_light.set_state("cease")
+        except Exception as err:
+            logger.warning(err)
+        return result
+
+    def Hold(self):
+        result = False
+        if not self.status.ready:
+            self.status.ready = True
+            result = True
+        else:
+            if self.status.quiescence == ST_CEASE \
+                    or self.status.quiescence == ST_STOP \
+                    or self.status.quiescence == ST_HALT:
+                result = True
+            else:
+                result = False
+        try:
+            if self.state_light is not None and result:
+                self.state_light.set_state("cease")
+        except Exception as err:
+            logger.warning(err)
+        return result
+
+    def Release(self):
+        result = False
+        if not self.status.ready:
+            result = True
+        else:
+            if self.status.quiescence == ST_CEASE \
+                    or self.status.quiescence == ST_STOP \
+                    or self.status.quiescence == ST_HALT:
+                self.status.ready = False
+                result = True
+            else:
+                result = False
+        try:
+            if self.state_light is not None and result:
+                self.state_light.set_state("cease")
+        except Exception as err:
+            logger.warning(err)
+        return result

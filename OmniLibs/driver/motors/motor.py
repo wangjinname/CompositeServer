@@ -334,6 +334,8 @@ class MotorConfig:
         self.__parameters['id'] = int(self.read_parameter(self.DETAIL, 'id', file))
         # Get motor name
         self.__parameters['motor'] = self.read_parameter(self.DETAIL, 'motor', file)
+        # Get Joint type
+        self.__parameters['type'] = self.read_parameter(self.DETAIL, 'type', file)
         # Get limit
         lower_angle_limit = float(self.read_parameter(self.DETAIL, 'lower_angle_limit', file))
         upper_angle_limit = float(self.read_parameter(self.DETAIL, 'upper_angle_limit', file))

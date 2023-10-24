@@ -1,6 +1,6 @@
 [DETAIL]
-name                    = ZeroErrTest-M1
-id                      = 1
+name                    = RS5-M3
+id                      = 3
 motor                   = eRob70H100I-FHM-18CT
 type                    = WRIST
 
@@ -8,6 +8,10 @@ lower_angle_limit       = -600.0
 upper_angle_limit       = 600.0
 velocity_limit          = 180
 acceleration_limit      = 180
+
+kinematics_flip         = 0
+kinematics_offset       = 0.0
+
 motion_complete_limit   = 0.1
 motion_complete_ratio   = 1.5
 control_error_time      = 3

@@ -528,8 +528,10 @@ class Driver:
                     upper = self.__commander.get_joint_parameters(joint, "upper_angle_limit")
                     flip = self.__commander.get_joint_parameters(joint, "kinematics_flip")
                     offset = self.__commander.get_joint_parameters(joint, "kinematics_offset")
+                    joint_type = self.__commander.get_joint_parameters(joint, "type")
                     self.__dh_table["joint" + str(joint)] = {"lower": lower[joint], "upper": upper[joint],
-                                                             "flip": flip[joint], "offset": offset[joint]}
+                                                             "flip": flip[joint], "offset": offset[joint],
+                                                             "type": joint_type[joint]}
                 # Load kinematics model
                 self.__kinematics.load(self.__dh_table, handtype)
                 # Set base offset

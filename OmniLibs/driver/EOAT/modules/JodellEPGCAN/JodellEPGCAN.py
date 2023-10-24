@@ -392,7 +392,8 @@ class JodellEPGCAN(object):
             :return: Gripper position (0-255)
         """
         try:
-            request = ReadInputRegistersRequest(address=ADDRESS_ERROR_AND_POSITION_REGISTER, count=1, unit=0x09)
+            request = ReadInputRegistersRequest(address=ADDRESS_ERROR_AND_POSITION_REGISTER,
+                                                count=1, unit=self.__slave_id)
             data = self.__framer.buildPacket(request).hex().upper()
             response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
             response = HEXS2INT(response[6:10])

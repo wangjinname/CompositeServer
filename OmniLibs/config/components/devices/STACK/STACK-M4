@@ -8,6 +8,10 @@ lower_angle_limit       = -360.0
 upper_angle_limit       = 360.0
 velocity_limit          = 150
 acceleration_limit      = 300
+
+kinematics_flip         = 0
+kinematics_offset       = 0.0
+
 motion_complete_limit   = 0.1
 motion_complete_ratio   = 1.5
 control_error_time      = 3

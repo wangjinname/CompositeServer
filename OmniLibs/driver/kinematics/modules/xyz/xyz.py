@@ -42,13 +42,23 @@ class XYZ(IKinematics):
                 if joint_cnt >= 0:
                     offset = self.dh_table["joint%s" % (joint_cnt + 1)]["offset"]
                     flip = self.dh_table["joint%s" % (joint_cnt + 1)]["flip"]
+                    type = self.dh_table["joint%s" % (joint_cnt + 1)]["type"]
                     delta = (joints[joint_cnt] + offset) * -1 if flip else joints[joint_cnt] + offset
                 else:
+                    offset = 0.0
+                    flip = 0
+                    type = 'WRIST'
                     delta = 0.0
-                theta = math.radians(self.dh_table[key]["theta"])
-                alpha = math.radians(self.dh_table[key]["alpha"])
-                d = self.dh_table[key]["d"] + delta
-                a = self.dh_table[key]["a"]
+                if type == 'SLIDE':
+                    theta = math.radians(self.dh_table[key]["theta"])
+                    alpha = math.radians(self.dh_table[key]["alpha"])
+                    d = self.dh_table[key]["d"] + delta
+                    a = self.dh_table[key]["a"]
+                else:
+                    theta = math.radians(self.dh_table[key]["theta"] + delta)
+                    alpha = math.radians(self.dh_table[key]["alpha"])
+                    d = self.dh_table[key]["d"]
+                    a = self.dh_table[key]["a"]
                 matrix = self.dh_trans(alpha, a, d, theta)
                 rotation = numpy.dot(rotation, matrix)
                 joint_cnt += 1

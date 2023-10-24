@@ -1,7 +1,6 @@
 # Thirdparty
 import math
 import time
-
 import numpy
 from pymodbus.client.sync import ModbusSerialClient as ModbusClient
 
@@ -16,7 +15,7 @@ logger = LoggerManager().getLogger('DH485')
 
 
 # /********************************************************************************************************************/
-# /****************************************      DH485 module kinematics      *****************************************/
+# /**********************************************      DH485 module      **********************************************/
 # /********************************************************************************************************************/
 class DH485:
     def __init__(self, bus, config, connections):
@@ -72,7 +71,7 @@ class DH485:
             connected = self.__connection.connect()
             if not connected:
                 error_message = "Open channel failed with %s" % self.__config
-                raise AssertError(XIMAGING_ERROR_EOAT_ASSERT, error_message)
+                raise AssertError(XIMAGING_ERROR_DH485_EXEC, error_message)
             time.sleep(0.5)
 
         try:

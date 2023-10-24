@@ -101,6 +101,9 @@ XIMAGING_ERROR_RANGING_MEASURE                  = "EC-24-5505" # 测距传感器
 XIMAGING_ERROR_DH485_EXEC                       = "EC-24-5600" # 大寰485抓手执行错误
 XIMAGING_ERROR_DH485_ILLPARAM                   = "EC-24-5601" # 大寰485抓手参数错误
 
+XIMAGING_ERROR_JODELLEPG_EXEC                   = "EC-24-5700" # 钧舵EPG 485抓手执行错误
+XIMAGING_ERROR_JODELLEPG_ILLPARAM               = "EC-24-5701" # 钧舵EPG 485抓手参数错误
+
 
 ########################################################################################################################
 class BaseError(Exception):

@@ -12,7 +12,7 @@ from OmniLibs.utils.unit import *
 
 
 # /********************************************************************************************************************/
-# /*****************************************      SSS module kinematics      ******************************************/
+# /*****************************************      XYZ module kinematics      ******************************************/
 # /********************************************************************************************************************/
 class SWWW(IKinematics):
     def __init__(self, joint_size, dh_table, handtype):
@@ -34,6 +34,7 @@ class SWWW(IKinematics):
             if self.dh_table["joint%s" % (i + 1)]["lower"] > joints[i] \
                     or joints[i] > self.dh_table["joint%s" % (i + 1)]["upper"]:
                 raise AssertError(XIMAGING_ERROR_KINEMATIC_ASSERT, "Joint %s out of range" % (i + 1))
+
         # Calc base rotation matrix
         rotation = numpy.identity(4)
         joint_cnt = -1
@@ -42,16 +43,27 @@ class SWWW(IKinematics):
                 if joint_cnt >= 0:
                     offset = self.dh_table["joint%s" % (joint_cnt + 1)]["offset"]
                     flip = self.dh_table["joint%s" % (joint_cnt + 1)]["flip"]
+                    type = self.dh_table["joint%s" % (joint_cnt + 1)]["type"]
                     delta = (joints[joint_cnt] + offset) * -1 if flip else joints[joint_cnt] + offset
                 else:
+                    offset = 0.0
+                    flip = 0
+                    type = 'WRIST'
                     delta = 0.0
-                theta = math.radians(self.dh_table[key]["theta"])
-                alpha = math.radians(self.dh_table[key]["alpha"])
-                d = self.dh_table[key]["d"] + delta
-                a = self.dh_table[key]["a"]
+                if type == 'SLIDE':
+                    theta = math.radians(self.dh_table[key]["theta"])
+                    alpha = math.radians(self.dh_table[key]["alpha"])
+                    d = self.dh_table[key]["d"] + delta
+                    a = self.dh_table[key]["a"]
+                else:
+                    theta = math.radians(self.dh_table[key]["theta"] + delta)
+                    alpha = math.radians(self.dh_table[key]["alpha"])
+                    d = self.dh_table[key]["d"]
+                    a = self.dh_table[key]["a"]
                 matrix = self.dh_trans(alpha, a, d, theta)
                 rotation = numpy.dot(rotation, matrix)
                 joint_cnt += 1
+
         # Calc offset rotation matrix
         rotation = numpy.dot(self.base_offset, rotation)
         rotation = numpy.dot(rotation, self.end_offset)
@@ -61,15 +73,6 @@ class SWWW(IKinematics):
         return point, euler
 
     def inverse(self, point, euler, previews):
-        """
-            Transfrom position and orientation of robot end to joints of robot
-
-            :param point: position of robot end.
-            :param euler: orientation of robot end.
-            :param previews: base joints of robot.
-
-            :return: joints of robot
-        """
         # Solutions
         solutions = list()
         # Transfrom to offset rotation matrix
@@ -80,48 +83,65 @@ class SWWW(IKinematics):
         # Calc base rotation matrix
         rotation = numpy.dot(self.base_offset_inv, rotation)
         rotation = numpy.dot(rotation, self.end_offset_inv)
-        # x = a0 + a3 + (d1 + (joint1 + offset1) @ flip1))
-        # y = a1 + (d2 + (joint2 + offset2) @ flip2))
-        # z = a2 + d0 + (d3 + (joint3 + offset3) @ flip3))
         # Calc joint1
-        x_axis = rotation[0, 3]
-        a0 = self.dh_table["link0"]["a"]
-        a3 = self.dh_table["link3"]["a"]
-        d1 = self.dh_table["link1"]["d"]
-        offset1 = self.dh_table["joint1"]["offset"]
-        flip1 = self.dh_table["joint1"]["flip"]
-        joint1 = x_axis - a0 - a3 - d1
-        joint1 = -joint1 - offset1 if flip1 else joint1 - offset1
-        # Calc joint2
-        y_axis = rotation[1, 3]
-        a1 = self.dh_table["link1"]["a"]
-        d2 = self.dh_table["link2"]["d"]
-        offset2 = self.dh_table["joint2"]["offset"]
-        flip2 = self.dh_table["joint2"]["flip"]
-        joint2 = y_axis - a1 - d2
-        joint2 = -joint2 - offset2 if flip2 else joint2 - offset2
-        # Calc joint3
         z_axis = rotation[2, 3]
-        a2 = self.dh_table["link0"]["a"]
-        d0 = self.dh_table["link0"]["d"]
-        d3 = self.dh_table["link3"]["d"]
-        offset3 = self.dh_table["joint3"]["offset"]
-        flip3 = self.dh_table["joint3"]["flip"]
-        joint3 = z_axis - a2 - d0 - d3
-        joint3 = -joint3 - offset3 if flip3 else joint3 - offset3
-        solutions.append([joint1, joint2, joint3])
+        d1 = self.dh_table["link1"]["d"]
+        joint1 = z_axis - d1
+        # Calc joint2
+        x_axis = rotation[0, 3]
+        y_axis = rotation[1, 3]
+        a1 = self.dh_table["link3"]["a"]
+        a2 = self.dh_table["link4"]["a"]
+        a3 = self.dh_table["link2"]["a"]
+        c2 = ((x_axis-a3)**2 + y_axis**2 - a1**2 - a2**2) / (2 * a1 * a2)
+        s2_values = [math.sqrt(1 - c2 ** 2), -math.sqrt(1 - c2 ** 2)]
+        for s2 in s2_values:
+            m = math.atan2(y_axis, x_axis-a3)
+            n = math.atan2(a2*s2, a1+a2*c2)
+            u = math.degrees(m-n)
+            if abs(u) > 180:
+                joint2 = 360 + u
+            else:
+                joint2 = u
+            # Calc joint3
+            q = math.atan2(s2, c2)
+            joint3 = math.degrees(q)
+            # Calc joint4
+            t = euler.yaw - joint2 - joint3
+            if abs(t) > 180:
+                joint4 = 360 + t
+            else:
+                joint4 = t
+            solutions.append([joint1, joint2, joint3, joint4])
+        # Judgment of left and right hand
+        if self.handtype == KINEMATIC_HANDTYPE_RIGHT:
+            b_solutions = []
+            for sol in solutions:
+                if sol[2] < 0:
+                    continue
+                b_solutions.append(sol)
+            return b_solutions
+        elif self.handtype == KINEMATIC_HANDTYPE_LEFT:
+            b_solutions = []
+            for sol in solutions:
+                if sol[2] > 0:
+                    continue
+                b_solutions.append(sol)
+            return b_solutions
+        else:
+            b_solutions = solutions
         # Check solution
-        if not solutions:
+        if not b_solutions:
             raise ExecuteError(XIMAGING_ERROR_KINEMATIC_NO_SOLUTION,
-                               "Point(%s, %s, %s), Euler(%s, %s, %s) do not have any solutions in %s kinematics module"
-                               % (point.x, point.y, point.z, euler.roll, euler.pitch, euler.yaw, "XYZ"))
+                               "Point(%s, %s, %s), Euler(%s, %s, %s) don't have any"" solutions in %s kinematics module"
+                               % (point.x, point.y, point.z, euler.roll, euler.pitch, euler.yaw, "swww"))
         # Select best solution
-        best_solution = solutions[0]
+        best_solution = b_solutions
         distance = MAX_DISTANCE
-        for solution in solutions:
+        for solution in b_solutions:
             joint_dis = 0.0
             for i in range(self.joint_size):
-                joint_dis += solution[i] - previews[i]
+                joint_dis += abs(solution[i] - previews[i])
             if joint_dis < distance:
                 best_solution = solution
                 distance = joint_dis

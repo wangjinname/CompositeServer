@@ -131,9 +131,9 @@ class WSWWW(IKinematics):
             joint3 = m - n
             joint4 = math.atan2(s2, c2) - th4
             joint2 = pz - d0 - d1 - d2 - d3 - d4 - d5
-            joint5s = [math.radians(euler.yaw) - joint3 - joint4 - th5,
-                       math.atan2(ny, nx) - joint3 - joint4 - math.pi - th5]
-            for joint5 in joint5s:
+            joint5_case = [math.atan2(ny, nx) - joint3 - joint4 - th5,
+                           math.atan2(ny, nx) - joint3 - joint4 - th5 - math.pi]
+            for joint5 in joint5_case:
                 if joint5 < -math.pi:
                     joint5 += math.pi * 2
                 solutions.append([math.degrees(self.adjust(joint1)), joint2, math.degrees(self.adjust(joint3)),

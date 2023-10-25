@@ -1,5 +1,6 @@
 # Thirdparty
 import importlib
+import copy
 
 # Location
 from OmniLibs.driver.kinematics.modules.defines import *
@@ -143,7 +144,7 @@ class Kinematics:
 
         # Forward kinematics
         try:
-            return self.__kinematics.forward(joints)
+            return self.__kinematics.forward(copy.deepcopy(joints))
         except OmniError as err:
             raise err
         except Exception as err:
@@ -180,7 +181,7 @@ class Kinematics:
 
         # Inverse kinematics
         try:
-            return self.__kinematics.inverse(point, euler, previews)
+            return self.__kinematics.inverse(copy.deepcopy(point), copy.deepcopy(euler), copy.deepcopy(previews))
         except OmniError as err:
             raise err
         except Exception as err:

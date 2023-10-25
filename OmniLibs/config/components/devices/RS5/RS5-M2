@@ -4,8 +4,8 @@ id                      = 2
 motor                   = LEADSHINE-LD2-CAN7010B
 type                    = SLIDE
 
-lower_angle_limit       = -600.0
-upper_angle_limit       = 600.0
+lower_angle_limit       = -0.5
+upper_angle_limit       = 480.0
 velocity_limit          = 180
 acceleration_limit      = 180
 

@@ -17,13 +17,14 @@ type    = FREE
 offset  = {"x": 0.0, "y": 0.0, "z": 0.0, "roll": 0.0, "pitch": 0.0, "yaw": 0.0}
 
 [LINK]
-count = 4
+count = 5
 # modified DH model (MDH)
-link0 = {"alpha": 0.0,  "a": 0.0, "d": 0.0, "theta": 90.0}
-link1 = {"alpha": 90.0, "a": 0.0, "d": 0.0, "theta": 90.0}
-link2 = {"alpha": 90.0, "a": 0.0, "d": 0.0, "theta": 90.0}
-link3 = {"alpha": 90.0, "a": 0.0, "d": 0.0, "theta": 0.0}
-
+link0 = {'alpha': 0.0, 'a': 0.0, 'd': 60.0, 'theta': 0.0}
+link1 = {'alpha': 0.0, 'a': 0.0, 'd': 30.0, 'theta': 0.0}
+link2 = {'alpha': 0.0, 'a': 0.0, 'd': -15.0, 'theta': 0.0}
+link3 = {'alpha': 0.0, 'a': 10.0, 'd': -15.0, 'theta': 0.0}
+link4 = {'alpha': 0.0, 'a': 230.0, 'd': -15.0, 'theta': 180.0}
+link5 = {'alpha': 0.0, 'a': 220.0, 'd': 0.0, 'theta': 180.0}
 
 [EXTENSIONS]
 state_light = {"id": 1, "port": "COM31", "baudrate": 115200, "bytesize": 8, "parity": "N", "stopbits": 1, "timeout": 3}

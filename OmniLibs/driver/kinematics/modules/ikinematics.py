@@ -28,6 +28,15 @@ class IKinematics(object):
     # Main function declarations
     # ///////////////////////////////////////////////////////////
     @staticmethod
+    def adjust(r):
+        ar = r
+        if ar > math.pi:
+            ar -= math.pi * 2
+        if ar < -math.pi:
+            ar += math.pi * 2
+        return ar
+
+    @staticmethod
     def dh_trans(alpha, a, d, theta):
         """
             Return DH matrix base DH params (alpha, a, d, theta)

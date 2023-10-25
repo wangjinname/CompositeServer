@@ -5,3 +5,6 @@ KINEMATIC_HANDTYPE_RIGHT = 2
 
 # Max joint distance
 MAX_DISTANCE = 0xFFFF
+
+# Minimum accuracy
+EPS = 0.0000001

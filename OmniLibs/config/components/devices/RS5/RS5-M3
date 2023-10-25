@@ -4,8 +4,8 @@ id                      = 3
 motor                   = eRob70H100I-FHM-18CT
 type                    = WRIST
 
-lower_angle_limit       = -600.0
-upper_angle_limit       = 600.0
+lower_angle_limit       = -179.9
+upper_angle_limit       = 179.9
 velocity_limit          = 180
 acceleration_limit      = 180
 

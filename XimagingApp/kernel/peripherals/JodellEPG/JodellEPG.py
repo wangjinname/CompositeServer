@@ -284,7 +284,6 @@ class JodellEPG(object):
                         continue
                     else:
                         raise Exception(response.message)
-                print(response.registers[0])
                 return response.registers[0] & STATUS_REGISTER_OBJ_UNCATCHED
         except Exception as err:
             error_message = "Failed to get gripper status with error: %s" % str(err)

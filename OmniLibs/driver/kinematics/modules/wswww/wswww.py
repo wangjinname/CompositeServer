@@ -83,66 +83,93 @@ class WSWWW(IKinematics):
         # Calc base rotation matrix
         rotation = numpy.dot(self.base_offset_inv, rotation)
         rotation = numpy.dot(rotation, self.end_offset_inv)
-        # Calc joint1
-        z_axis = rotation[2, 3]
+        # Get joint1
+        joint1 = 0.0
+        if previews is not None:
+            joint1 = math.radians(previews[0])
+        rotation_joint1 = numpy.array(OrientationMethod.euler_matrix(0.0, 0.0, -math.degrees(joint1)))
+        rotation = numpy.dot(rotation_joint1, rotation)
+
+        _nx = rotation[0][0]
+        _ny = rotation[1][0]
+
+        a3 = self.dh_table["link3"]["a"]
+        a4 = self.dh_table["link4"]["a"]
+        a5 = self.dh_table["link5"]["a"]
+
+        d0 = self.dh_table["link0"]["d"]
         d1 = self.dh_table["link1"]["d"]
-        joint1 = z_axis - d1
-        # Calc joint2
-        x_axis = rotation[0, 3]
-        y_axis = rotation[1, 3]
-        a1 = self.dh_table["link3"]["a"]
-        a2 = self.dh_table["link4"]["a"]
-        a3 = self.dh_table["link2"]["a"]
-        c2 = ((x_axis-a3)**2 + y_axis**2 - a1**2 - a2**2) / (2 * a1 * a2)
-        s2_values = [math.sqrt(1 - c2 ** 2), -math.sqrt(1 - c2 ** 2)]
+        d2 = self.dh_table["link2"]["d"]
+        d3 = self.dh_table["link3"]["d"]
+        d4 = self.dh_table["link4"]["d"]
+        d5 = self.dh_table["link5"]["d"]
+
+        th1 = math.radians(self.dh_table["link1"]["theta"])
+        th3 = math.radians(self.dh_table["link3"]["theta"])
+        th4 = math.radians(self.dh_table["link4"]["theta"])
+        th5 = math.radians(self.dh_table["link5"]["theta"])
+
+        _px = rotation[0][3]
+        _py = rotation[1][3]
+        pz = rotation[2][3]
+
+        nx = _nx
+        ny = _ny
+        px = _px - a3
+        py = _py
+        if th1 != 0.0:
+            nx = _nx * math.cos(th1) + _ny * math.sin(th1)
+            ny = -_nx * math.sin(th1) + _ny * math.cos(th1)
+            px = _px * math.cos(th1) + _py * math.sin(th1) - a3
+            py = -_px * math.sin(th1) + _py * math.cos(th1)
+
+        c2 = (math.pow(px, 2) + math.pow(py, 2) - math.pow(a4, 2) - math.pow(a5, 2)) / (2 * a4 * a5)
+        s2_values = [math.sqrt(1 - math.pow(c2, 2)), -math.sqrt(1 - math.pow(c2, 2))]
         for s2 in s2_values:
-            m = math.atan2(y_axis, x_axis-a3)
-            n = math.atan2(a2*s2, a1+a2*c2)
-            u = math.degrees(m-n)
-            if abs(u) > 180:
-                joint2 = 360 + u
-            else:
-                joint2 = u
-            # Calc joint3
-            q = math.atan2(s2, c2)
-            joint3 = math.degrees(q)
-            # Calc joint4
-            t = euler.yaw - joint2 - joint3
-            if abs(t) > 180:
-                joint4 = 360 + t
-            else:
-                joint4 = t
-            solutions.append([joint1, joint2, joint3, joint4])
-        # Judgment of left and right hand
-        if self.handtype == KINEMATIC_HANDTYPE_RIGHT:
-            b_solutions = []
-            for sol in solutions:
-                if sol[2] < 0:
-                    continue
-                b_solutions.append(sol)
-            return b_solutions
-        elif self.handtype == KINEMATIC_HANDTYPE_LEFT:
-            b_solutions = []
-            for sol in solutions:
-                if sol[2] > 0:
-                    continue
-                b_solutions.append(sol)
-            return b_solutions
-        else:
-            b_solutions = solutions
-        # Check solution
-        if not b_solutions:
-            raise ExecuteError(XIMAGING_ERROR_KINEMATIC_NO_SOLUTION,
-                               "Point(%s, %s, %s), Euler(%s, %s, %s) don't have any"" solutions in %s kinematics module"
-                               % (point.x, point.y, point.z, euler.roll, euler.pitch, euler.yaw, "swww"))
+            m = math.atan2(py, px)
+            n = math.atan2(a5 * s2, a4 + a5 * c2)
+            joint3 = m - n
+            joint4 = math.atan2(s2, c2) - th4
+            joint2 = pz - d0 - d1 - d2 - d3 - d4 - d5
+            joint5s = [math.radians(euler.yaw) - joint3 - joint4 - th5,
+                       math.atan2(ny, nx) - joint3 - joint4 - math.pi - th5]
+            for joint5 in joint5s:
+                if joint5 < -math.pi:
+                    joint5 += math.pi * 2
+                solutions.append([math.degrees(self.adjust(joint1)), joint2, math.degrees(self.adjust(joint3)),
+                                  math.degrees(self.adjust(joint4)), math.degrees(self.adjust(joint5))])
         # Select best solution
-        best_solution = b_solutions
+        best_solution = None
         distance = MAX_DISTANCE
-        for solution in b_solutions:
-            joint_dis = 0.0
+        for solution in solutions:
+            # Range
             for i in range(self.joint_size):
-                joint_dis += abs(solution[i] - previews[i])
-            if joint_dis < distance:
-                best_solution = solution
-                distance = joint_dis
+                upper = self.dh_table["joint%s" % (i + 1)]["upper"]
+                lower = self.dh_table["joint%s" % (i + 1)]["lower"]
+                if solution[i] < lower or solution[i] > upper:
+                    continue
+
+            # Judgment of left and right hand
+            if self.handtype == KINEMATIC_HANDTYPE_RIGHT:
+                if solution[3] < 0:
+                    continue
+            elif self.handtype == KINEMATIC_HANDTYPE_LEFT:
+                if solution[3] > 0:
+                    continue
+            # Calc distance
+            if previews is not None:
+                joint_dis = 0.0
+                for i in range(self.joint_size):
+                    joint_dis += abs(solution[i] - previews[i])
+                if joint_dis < distance:
+                    best_solution = solution
+                    distance = joint_dis
+            else:
+                return solution
+        # Check solution
+        if best_solution is None:
+            raise ExecuteError(XIMAGING_ERROR_KINEMATIC_NO_SOLUTION,
+                               "Point(%s, %s, %s), Euler(%s, %s, %s) "
+                               "don't have any solutions in %s kinematics module"
+                               % (point.x, point.y, point.z, euler.roll, euler.pitch, euler.yaw, "wswww"))
         return best_solution

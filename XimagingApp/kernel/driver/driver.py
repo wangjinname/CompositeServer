@@ -21,6 +21,7 @@ from ..peripherals.Ximaging.bewis_sensing import BWSensing
 from ..peripherals.Ximaging.peripheral import Peripheral
 from ..peripherals.DHRobotics.dh485_api import *
 from ..peripherals.DHMEC485.DH485 import *
+from ..peripherals.JodellEPG.JodellEPG import *
 from ..peripherals.Realsense.realsense_localization import RealsenseLocalization
 from ..peripherals.Daheng.daheng_localization import DahengLocalization
 
@@ -394,26 +395,19 @@ class RobotDriver(object):
                         try:
                             if not self.robot.connected:
                                 logger.info("Connecting Robot")
-                                result = self.robot.connect(self.robot_ip, self.robot_port)
-                                if result != RobotErrorType.RobotError_SUCC:
-                                    error_message = "Connect Robot%s:%s failed" \
-                                                    % (self.robot_ip, str(self.robot_port))
-                                    logger.warning(error_message)
-                                    raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
-                                else:
-                                    # 加载机器人
-                                    self.load_robot()
-                                    # 设置状态回调
-                                    self.events.clear()
-                                    self.robot.enable_robot_event()
-                                    self.robot.robot_register_callback(self.robot_callback)
+                                self.robot.connect()
+                                # 加载机器人
+                                self.load_robot()
+                                # 设置状态回调
+                                self.events.clear()
+                                self.robot.enable_robot_event()
+                                self.robot.robot_register_callback(self.robot_callback)
                             # 初始化成功
                             self.is_robot_connected = True
                         except RobotError as err:
                             # 清理机械臂加载错误
                             self.robot.reset_event()
-                            error_message = "Connect Robot%s:%s failed with error: %s" \
-                                            % (self.robot_ip, str(self.robot_port), str(err))
+                            error_message = "Connect Robot failed with error: %s" %  str(err)
                             logger.error(error_message)
                             raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
                     # 加载外围设备
@@ -485,19 +479,15 @@ class RobotDriver(object):
         if not self.is_robot_startup:
             logger.info("Loading Robot")
             # Modify by sjhuang 20230919
-            # 上电
-            tool_dynamics = RobotDefaultParameters.tool_dynamics
-            tool_dynamics["payload"] = self.robot_payload
-            tool_dynamics["position"] = self.robot_COM
-            self.robot.robot_startup(self.robot_collision, tool_dynamics)
+            self.robot.robot_startup()
             # 获取机械臂末端最大线速度(m/s)
-            self.robot.set_end_max_line_velc(self.jvel)
+            self.robot.set_line_vel(self.jvel)
             # 设置机械臂末端最大加速度(m/s)
-            self.robot.set_end_max_line_acc(self.jacc)
+            self.robot.set_line_acc(self.jacc)
             # 设置关节最大速度
-            self.robot.set_joint_maxvelc((self.jvel, self.jvel, self.jvel, self.jvel, self.jvel, self.jvel))
+            self.robot.set_joint_vel(self.jvel)
             # 设置关节最大加速度
-            self.robot.set_joint_maxacc((self.jacc, self.jacc, self.jacc, self.jacc, self.jacc, self.jacc))
+            self.robot.set_joint_acc(self.jacc)
             # Modify by sjhuang 20230919 end
             self.is_robot_startup = True
             logger.info("Robot Startup")
@@ -1947,7 +1937,7 @@ class RobotDriver(object):
                                 preview = eval(way_point3["Joints"])
                             elif row >= area_row / 2 and col >= area_col / 2:
                                 preview = eval(way_point4["Joints"])
-                            calc_waypoint = self.robot.inverse_kin(tuple(preview), tuple(pos), tuple(ori))
+                            calc_waypoint = self.robot.inverse_kin(preview, pos, ori)
                             calc_area = "%s_R%dC%dD%d" % (area, row + 1, col + 1, 1)
                             self.sql.commit("UPDATE t_waypoints SET Joints='%s', Pos='%s', Ori='%s', Location='%s' "
                                             "WHERE Area='%s' AND Pose='%s';"
@@ -1995,7 +1985,7 @@ class RobotDriver(object):
                             preview = eval(way_point1["Joints"])
                         elif row >= area_row / 2:
                             preview = eval(way_point2["Joints"])
-                        calc_waypoint = self.robot.inverse_kin(tuple(preview), tuple(pos), tuple(ori))
+                        calc_waypoint = self.robot.inverse_kin(preview, pos, ori)
                         calc_area = "%s_R%dC%dD%d" % (area, row + 1, 1, 1)
                         self.sql.commit("UPDATE t_waypoints SET Joints='%s', Pos='%s', Ori='%s', Location='%s' "
                                         "WHERE Area='%s' AND Pose='%s';"
@@ -2197,9 +2187,9 @@ class RobotDriver(object):
                                                   + (camera_dis * self.camera_mounting_direction)
                                                   * math.sin(math.radians(rotate_loc)) / 1000,
                                                   new_current_pos["pos"][2]]
-                    waypoints = self.robot.inverse_kin(tuple(new_current_pos["joint"]),
-                                                       tuple(new_current_pos["pos"]),
-                                                       tuple(new_current_pos["ori"]))
+                    waypoints = self.robot.inverse_kin(new_current_pos["joint"],
+                                                       new_current_pos["pos"],
+                                                       new_current_pos["ori"])
                     print("姿态偏移-计算后姿态: %s" % new_current_pos)
                     print("姿态偏移-逆解后姿态: %s" % waypoints)
                     waypoints = robot2normal(waypoints)
@@ -2252,9 +2242,9 @@ class RobotDriver(object):
                                          new_target_matrix[1][3],
                                          new_target_matrix[2][3]]
                     print("姿态偏移-解算: %s" % new_target)
-                    waypoints = self.robot.inverse_kin(tuple(new_target["joint"]),
-                                                       tuple(new_target["pos"]),
-                                                       tuple(new_target["ori"]))
+                    waypoints = self.robot.inverse_kin(new_target["joint"],
+                                                       new_target["pos"],
+                                                       new_target["ori"])
                     print("位置偏移-计算后姿态: %s" % new_target)
                     print("位置偏移-逆解后姿态: %s" % waypoints)
                     waypoints = robot2normal(waypoints)
@@ -2301,9 +2291,9 @@ class RobotDriver(object):
                                       calc_target_pos_matrix[1][3],
                                       calc_target_pos_matrix[2][3]]
             # 逆解算
-            calc_target_pos = self.robot.inverse_kin(tuple(calc_target_pos["joint"]),
-                                                     tuple(calc_target_pos["pos"]),
-                                                     tuple(calc_target_pos["ori"]))
+            calc_target_pos = self.robot.inverse_kin(calc_target_pos["joint"],
+                                                     calc_target_pos["pos"],
+                                                     calc_target_pos["ori"])
             return robot2normal(calc_target_pos)
         except BaseError as err:
             raise err
@@ -2477,7 +2467,7 @@ class RobotDriver(object):
         """
         try:
             if directions in ("z+", "z-", "x+", "x-", "y+", "y-"):
-                wpMax = self.robot.getMaxValue(directions, self.work_radius, vel)
+                wpMax = self.robot.get_max_value(directions, self.work_radius, vel)
                 motion_vel_percent = vel / 100
                 motion_acc_percent = acc / 100
                 lvel = self.lvel * motion_vel_percent
@@ -2486,14 +2476,14 @@ class RobotDriver(object):
                 return True
             elif directions in ("rz+", "rz-", "rx+", "rx-", "ry+", "ry-"):
                 Rotate_vel_percent = vel / 100
-                self.robot.rotate.setVelc(Rotate_vel_percent)
+                self.robot.rotate.set_vel(Rotate_vel_percent)
                 # 开始示教运动
                 if directions in ("rz+", "rz-"):
-                    self.robot.rotate.setRotate("rz", self.getMaxAngle(directions))
+                    self.robot.rotate.set_rotate("rz", self.getMaxAngle(directions))
                 elif directions in ("rx+", "rx-"):
-                    self.robot.rotate.setRotate("rx", self.getMaxAngle(directions))
+                    self.robot.rotate.set_rotate("rx", self.getMaxAngle(directions))
                 elif directions in ("ry+", "ry-"):
-                    self.robot.rotate.setRotate("ry", self.getMaxAngle(directions))
+                    self.robot.rotate.set_rotate("ry", self.getMaxAngle(directions))
 
                 self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
                 self.motionKeepThread.daemon = True
@@ -2593,8 +2583,8 @@ class RobotDriver(object):
                     self.motionStartMoveJ(robot_joints, robot_pos, robot_ori, jvel, jacc)
                 elif motion_mode == MotionType.LMove:
                     now_wp = self.robot.get_current_waypoint()
-                    waypoint_kin = self.robot.inverse_kin(tuple(now_wp['joint']),
-                                                          tuple(waypoint['pos']), tuple(waypoint['ori']))
+                    waypoint_kin = self.robot.inverse_kin(now_wp['joint'],
+                                                          waypoint['pos'], waypoint['ori'])
                     lvel = self.lvel * motion_vel_percent
                     lacc = self.lacc * motion_acc_percent
                     self.motionStartMoveL(waypoint_kin['joint'], waypoint['pos'], waypoint['ori'], lvel, lacc)
@@ -2607,11 +2597,11 @@ class RobotDriver(object):
 
     def motionStartMoveL(self, joints, pos, ori, lvel, lacc):
         # 获取机械臂末端最大线速度(m/s)
-        self.robot.set_end_max_line_velc(lvel)
+        self.robot.set_line_vel(lvel)
         # 设置机械臂末端最大加速度(m/s)
-        self.robot.set_end_max_line_acc(lacc)
+        self.robot.set_line_acc(lacc)
         # 开始示教运动
-        self.robot.teachMotionStart("MoveL", tuple(joints), pos, ori)
+        self.robot.teach_motion_start("MoveL", tuple(joints), pos, ori)
         # 开始Keep线程
         self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
         self.motionKeepThread.daemon = True
@@ -2620,11 +2610,11 @@ class RobotDriver(object):
 
     def motionStartMoveJ(self, joints, pos, ori, jvel, jacc):
         # 设置关节最大速度
-        self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
+        self.robot.set_joint_vel(jvel)
         # 设置关节最大加速度
-        self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
+        self.robot.set_joint_acc(jacc)
         # 开始示教运动
-        self.robot.teachMotionStart("MoveJ", tuple(joints), pos, ori)
+        self.robot.teach_motion_start("MoveJ", tuple(joints), pos, ori)
         # 开始Keep线程
         self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
         self.motionKeepThread.daemon = True
@@ -2640,14 +2630,14 @@ class RobotDriver(object):
         """
         while True:
             # 超时200毫秒没有收到keep，停止机械臂
-            now = time.monotonic() # datetime.datetime.now()
+            now = time.monotonic()  # datetime.datetime.now()
             if now > self.motionTimestamp:
                 dtime = now - self.motionTimestamp
                 if dtime > 0.5:
-                    if self.robot.rotate.isMove():
+                    if self.robot.rotate.is_move():
                         self.robot.rotate.stop()
                     else:
-                        self.robot.stopMotion()
+                        self.robot.stop_motion()
                     return
 
     def keepMotion(self):
@@ -2667,7 +2657,7 @@ class RobotDriver(object):
             :param 无
             :return True
         """
-        self.robot.stopMotion()
+        self.robot.stop_motion()
         self.motionKeepThread.join(0.1)
 
     def getMaxAngle(self, direction):
@@ -2743,12 +2733,12 @@ class RobotDriver(object):
     #             y = y + (changeflg * addflg * changeV)
     #         elif direction == "z+" or direction == "z-":
     #             z = z + (changeflg * addflg * changeV)
-    #         ik = self.robot.inverse_kin(current_wp['joint'], (x, y, z), current_wp['ori'])
+    #         ik = self.robot.inverse_kin(current_wp['joint'], [x, y, z], current_wp['ori'])
     #         if (changeflg < 0 and ik != None) or (changeflg > 0 and ik == None):
     #             changeCnt = changeCnt + 1
     #             changeflg = changeflg * -1
     #             changeV = changeV * 0.1
-    #     ik_result = self.robot.inverse_kin(current_wp['joint'], (x + offset_x, y + offset_y, z + offset_z), current_wp['ori'])
+    #     ik_result = self.robot.inverse_kin(current_wp['joint'], [x + offset_x, y + offset_y, z + offset_z], current_wp['ori'])
     #     return {'joint': ik_result["joint"], 'pos': (x + offset_x, y + offset_y, z + offset_z), 'ori': current_wp['ori']}
 
     # 2023.04.11 nyz add end
@@ -2793,25 +2783,24 @@ class RobotDriver(object):
                     jvel = self.jvel * motion_vel_percent
                     jacc = self.jacc * motion_acc_percent
                     # 设置关节最大加速度
-                    self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
+                    self.robot.set_joint_vel(jvel)
                     # 设置关节最大加速度
-                    self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-                    self.robot.move_joint(tuple(robot_joints), tuple(waypoint['pos']), tuple(waypoint['ori']), issync=False)
+                    self.robot.set_joint_acc(jacc)
+                    self.robot.move_joint(robot_joints, waypoint['pos'], waypoint['ori'], block=False)
                     while True:
                         time.sleep(0.2)
                         if self.robot.get_robot_state() != RobotStatus.Running:
                             break
                 elif motion_mode == MotionType.LMove:
-                    kin = self.robot.inverse_kin(tuple(waypoint['joint']),
-                                                 tuple(waypoint['pos']), tuple(waypoint['ori']))
+                    kin = self.robot.inverse_kin(waypoint['joint'], waypoint['pos'], waypoint['ori'])
                     robot_joints = kin['joint']
                     lvel = self.lvel * motion_vel_percent
                     lacc = self.lacc * motion_acc_percent
                     # 获取机械臂末端最大线加速度(m/s)
-                    self.robot.set_end_max_line_velc(lvel)
+                    self.robot.set_line_vel(lvel)
                     # 设置机械臂末端最大线加速度(m/s)
-                    self.robot.set_end_max_line_acc(lacc)
-                    self.robot.move_line(tuple(robot_joints), tuple(waypoint['pos']), tuple(waypoint['ori']))
+                    self.robot.set_line_acc(lacc)
+                    self.robot.move_line(robot_joints, waypoint['pos'], waypoint['ori'])
             else:
                 time.sleep(1)
         except RobotError as err:
@@ -2833,7 +2822,7 @@ class RobotDriver(object):
             logger.error(error_message)
             raise ParamError(XIMAGING_ERROR_PARAMS, error_message)
         waypoint = normal2robot(waypoint)
-        waypoint_forward = self.robot.forward_kin(tuple(waypoint['joint']))
+        waypoint_forward = self.robot.forward_kin(waypoint['joint'])
         return robot2normal(waypoint_forward)
 
     @_initialized
@@ -2852,9 +2841,9 @@ class RobotDriver(object):
             logger.error(error_message)
             raise ParamError(XIMAGING_ERROR_PARAMS, error_message)
         waypoint = normal2robot(waypoint)
-        waypoint_inverse = self.robot.inverse_kin(tuple(waypoint["joint"]),
-                                                  tuple(waypoint["pos"]),
-                                                  tuple(waypoint["ori"]))
+        waypoint_inverse = self.robot.inverse_kin(waypoint["joint"],
+                                                  waypoint["pos"],
+                                                  waypoint["ori"])
         return robot2normal(waypoint_inverse)
     # endregion
 
@@ -3413,7 +3402,7 @@ class RobotDriver(object):
                 if is_offset:
                     if offset_grip != 0.0:
                         robot_pos[2] = robot_pos[2] + offset_grip / 1000
-                        inverse = self.robot.inverse_kin(tuple(robot_joints), tuple(robot_pos), tuple(robot_ori))
+                        inverse = self.robot.inverse_kin(robot_joints, robot_pos, robot_ori)
                         if inverse is None:
                             error_message = "Can not inverse waypoint %s in %s" % (pose, area)
                             logger.error(error_message)
@@ -3457,10 +3446,10 @@ class RobotDriver(object):
                         jvel = self.jvel * motion_vel_percent
                         jacc = self.jacc * motion_acc_percent
                         # 设置关节最大加速度
-                        self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
+                        self.robot.set_joint_vel(jvel)
                         # 设置关节最大加速度
-                        self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-                        self.robot.move_joint(tuple(robot_joints), tuple(robot_pos), tuple(robot_ori), issync=False)
+                        self.robot.set_joint_acc(jacc)
+                        self.robot.move_joint(robot_joints, robot_pos, robot_ori, block=False)
                         while True:
                             time.sleep(0.2)
                             if self.robot.get_robot_state() != RobotStatus.Running:
@@ -3469,19 +3458,19 @@ class RobotDriver(object):
                         lvel = self.lvel * motion_vel_percent
                         lacc = self.lacc * motion_acc_percent
                         # 获取机械臂末端最大线加速度(m/s)
-                        self.robot.set_end_max_line_velc(lvel)
+                        self.robot.set_line_vel(lvel)
                         # 设置机械臂末端最大线加速度(m/s)
-                        self.robot.set_end_max_line_acc(lacc)
-                        self.robot.move_line(tuple(robot_joints), tuple(robot_pos), tuple(robot_ori))
+                        self.robot.set_line_acc(lacc)
+                        self.robot.move_line(robot_joints, robot_pos, robot_ori)
                 else:
                     if motion_mode == MotionType.JMoveFirst:
                         jvel = self.jvel * motion_vel_percent
                         jacc = self.jacc * motion_acc_percent
                         # 设置关节最大加速度
-                        self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
+                        self.robot.set_joint_vel(jvel)
                         # 设置关节最大加速度
-                        self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-                        self.robot.move_joint(tuple(robot_joints), tuple(robot_pos), tuple(robot_ori), issync=False)
+                        self.robot.set_joint_acc(jacc)
+                        self.robot.move_joint(robot_joints, robot_pos, robot_ori, block=False)
                         while True:
                             time.sleep(0.2)
                             if self.robot.get_robot_state() != RobotStatus.Running:
@@ -3490,10 +3479,10 @@ class RobotDriver(object):
                         lvel = self.lvel * motion_vel_percent
                         lacc = self.lacc * motion_acc_percent
                         # 获取机械臂末端最大线加速度(m/s)
-                        self.robot.set_end_max_line_velc(lvel)
+                        self.robot.set_end_velc(lvel)
                         # 设置机械臂末端最大线加速度(m/s)
-                        self.robot.set_end_max_line_acc(lacc)
-                        self.robot.move_line(tuple(robot_joints), tuple(robot_pos), tuple(robot_ori))
+                        self.robot.set_end_acc(lacc)
+                        self.robot.move_line(robot_joints, robot_pos, robot_ori)
 
                     # vehicle
                     if vehicle and self.vehicle_enable:
@@ -4269,7 +4258,7 @@ class RobotDriver(object):
             event_type = event['type']
             event_code = event['code']
             event_content = event['content']
-            if event_type not in self.robot.getEventTypeNoError():
+            if event_type not in self.robot.get_event_type_no_error():
                 # 检查事件，清除30天前事件
                 sql_time = self.sql.fetch_one("SELECT MIN(Timestamp) AS timestamp FROM t_events;")['timestamp']
                 before_time = datetime.datetime.now() - datetime.timedelta(days=30)
@@ -4366,10 +4355,10 @@ class RobotDriver(object):
                     logger.error(error_message)
                     raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
             # 设置关节最大加速度
-            self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
+            self.robot.set_joint_vel(jvel)
             # 设置关节最大加速度
-            self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-            self.robot.move_joint(joint_radian=tuple(joints), issync=False)
+            self.robot.set_joint_acc(jacc)
+            self.robot.move_joint(joints, waypoint['pos'], waypoint['ori'], block=False)
             while True:
                 time.sleep(0.2)
                 if self.robot.get_robot_state() != RobotStatus.Running:
@@ -4436,8 +4425,7 @@ class RobotDriver(object):
             waypoint['joint'] = normal_waypoint['joint']
             waypoint['pose'] = pose
             waypoint = normal2robot(waypoint)
-            calc_waypoint = self.robot.inverse_kin(tuple(waypoint['joint']),
-                                                   tuple(waypoint['pos']), tuple(waypoint['ori']))
+            calc_waypoint = self.robot.inverse_kin(waypoint['joint'], waypoint['pos'], waypoint['ori'])
             for i in range(0, len(calc_waypoint['joint'])):
                 if math.radians(self.robot_lower[i]) > calc_waypoint['joint'][i] \
                         or math.radians(self.robot_upper[i]) < calc_waypoint['joint'][i]:
@@ -4448,65 +4436,65 @@ class RobotDriver(object):
                 jvel = self.jvel * motion_vel_percent
                 jacc = self.jacc * motion_acc_percent
                 # 设置关节最大加速度
-                self.robot.set_joint_maxvelc((jvel, jvel, jvel, jvel, jvel, jvel))
+                self.robot.set_joint_vel(jvel)
                 # 设置关节最大加速度
-                self.robot.set_joint_maxacc((jacc, jacc, jacc, jacc, jacc, jacc))
-                self.robot.move_joint(tuple(calc_waypoint['joint']), tuple(waypoint['pos']), tuple(waypoint['ori']))
+                self.robot.set_joint_acc(jacc)
+                self.robot.move_joint(calc_waypoint['joint'], waypoint['pos'], waypoint['ori'])
             else:
                 lvel = self.lvel * motion_vel_percent
                 lacc = self.lacc * motion_acc_percent
-                self.robot.set_end_max_line_velc(lvel)
-                self.robot.set_end_max_line_acc(lacc)
-                self.robot.move_line(tuple(calc_waypoint['joint']), tuple(waypoint['pos']), tuple(waypoint['ori']))
+                self.robot.set_line_vel(lvel)
+                self.robot.set_line_acc(lacc)
+                self.robot.move_line(calc_waypoint['joint'], waypoint['pos'], waypoint['ori'])
         else:
             pass
 
-    # 2023.06.13 nyz add
-    @_initialized
-    def adjustPoseLevel(self, source_rx, source_ry, target_rx, target_ry):
-        jvel = self.jvel * 0.1
-        jacc = self.jacc * 0.1
-        return self.robot.adjustPoseLevel(source_rx, source_ry, target_rx, target_ry, jvel, jacc)
-
-    def findPeripheralByType(self, peripheralType):
-        for peripheral in self.peripheral_group.keys():
-            interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
-            peripheral_type = PeripheralType.check(self.peripheral_group[peripheral]["type"])  # 检查类型
-            if peripheral_type == peripheralType:
-                return interface
-        return None
-
-    @_initialized
-    def autoAdjustPoseLevel(self, target_rx, target_ry):
-        bw_sensing = self.findPeripheralByType(PeripheralType.Sensing)
-        now_rxry = bw_sensing.get_rxry()
-        cnt = 0
-        while (abs(now_rxry["rx"] - target_rx) > 0.04 or abs(now_rxry["ry"] - target_ry) > 0.04) and cnt < 4:
-            self.adjustPoseLevel(now_rxry["rx"], now_rxry["ry"], target_rx, target_ry)
-            now_rxry = bw_sensing.get_rxry()
-            cnt = cnt + 1
-        return True
-
-    @_initialized
-    def getRxRy(self):
-        bw_sensing = self.findPeripheralByType(PeripheralType.Sensing)
-        if bw_sensing == None:
-            raise Exception("Sensing is None.")
-        return bw_sensing.get_rxry()
-
-    @_initialized
-    def setRelativeZero(self):
-        bw_sensing = self.findPeripheralByType(PeripheralType.Sensing)
-        return bw_sensing.set_zero_relative()
-
-    @_initialized
-    def setAbsoluteZero(self):
-        bw_sensing = self.findPeripheralByType(PeripheralType.Sensing)
-        return bw_sensing.set_zero_absolute()
-
-    @_initialized
-    def toRxRyZero(self):
-        return self.robot.toRxRyZero()
+    # 2023.06.13 nyz add 倾角传感器相关
+    # @_initialized
+    # def adjustPoseLevel(self, source_rx, source_ry, target_rx, target_ry):
+    #     jvel = self.jvel * 0.1
+    #     jacc = self.jacc * 0.1
+    #     return self.robot.adjustPoseLevel(source_rx, source_ry, target_rx, target_ry, jvel, jacc)
+    #
+    # def findPeripheralByType(self, peripheralType):
+    #     for peripheral in self.peripheral_group.keys():
+    #         interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
+    #         peripheral_type = PeripheralType.check(self.peripheral_group[peripheral]["type"])  # 检查类型
+    #         if peripheral_type == peripheralType:
+    #             return interface
+    #     return None
+    #
+    # @_initialized
+    # def autoAdjustPoseLevel(self, target_rx, target_ry):
+    #     bw_sensing = self.findPeripheralByType(PeripheralType.Sensing)
+    #     now_rxry = bw_sensing.get_rxry()
+    #     cnt = 0
+    #     while (abs(now_rxry["rx"] - target_rx) > 0.04 or abs(now_rxry["ry"] - target_ry) > 0.04) and cnt < 4:
+    #         self.adjustPoseLevel(now_rxry["rx"], now_rxry["ry"], target_rx, target_ry)
+    #         now_rxry = bw_sensing.get_rxry()
+    #         cnt = cnt + 1
+    #     return True
+    #
+    # @_initialized
+    # def getRxRy(self):
+    #     bw_sensing = self.findPeripheralByType(PeripheralType.Sensing)
+    #     if bw_sensing == None:
+    #         raise Exception("Sensing is None.")
+    #     return bw_sensing.get_rxry()
+    #
+    # @_initialized
+    # def setRelativeZero(self):
+    #     bw_sensing = self.findPeripheralByType(PeripheralType.Sensing)
+    #     return bw_sensing.set_zero_relative()
+    #
+    # @_initialized
+    # def setAbsoluteZero(self):
+    #     bw_sensing = self.findPeripheralByType(PeripheralType.Sensing)
+    #     return bw_sensing.set_zero_absolute()
+    #
+    # @_initialized
+    # def toRxRyZero(self):
+    #     return self.robot.toRxRyZero()
     # 2023.06.13 nyz add end
     # endregion
 

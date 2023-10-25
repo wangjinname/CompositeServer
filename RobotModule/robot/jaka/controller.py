@@ -1,191 +1,208 @@
+# Thirdparty
 from .linux.libs import jkrc
+
+# Location
 from ..defines import *
+
+# Utils
 from Utils.logger import LoggerManager
 from Utils.unit import OrientationMethod
 logger = LoggerManager().getLogger('jaka')
-
-class JakaEventType:
-    RobotEvent_None = 999999
-    # 非错误事件
-    NoError = ()
-    UserPostEvent = ()
-    ClearErrorEvent = ()
-    def __init__(self):
-        pass
-
-class JakaErrorType(int):
-    JakaError_SUCC = 0                  # 无错误
-    JakaError_INVALID_HANDLER = -1      # 无效的句柄
-    JakaError_INVALID_PARAMETER = -2    # 无效的参数
-    JakaError_COMMUNICATION_ERR = -3    # 通信错误
-    JakaError_KINE_INVERSE_ERR = -4     # 逆解失败
-    JakaError_EMERGENCY_PRESSED = -5    # 急停键没有松开
-    JakaError_NOT_POWERED = -6          # 机器人未上电
-    JakaError_NOT_ENABLED = -7          # 机器人未使能
-    JakaError_DISABLE_SERVOMODE = -8    # 未进入SERVOMODE模式
-    JakaError_NOT_OFF_ENABLE = -9       # 关闭电源前未先下使能
-    JakaError_PROGRAM_IS_RUNNING = -10  # 程序正在运行
-    JakaError_CANNOT_OPEN_FILE = -11    # 打开文件失败
-    JakaError_Move = -12                # 运动过程中发生异常
-    JakaError_FTP_PREFROM = -14         # ftp异常
-    JakaError_IO_ControlError = -100    # IO控制失败
-    JakaError_LOGIN_ERR = -101          # login失败
-    JakaError_STARTUP = -102            # STARTUP失败
 
 
 IO_CABINET = 0  # 控制柜面板IO
 IO_TOOL = 1  # 工具IO
 IO_EXTEND = 2  # 扩展IO
 
-class JakaRobot:
+
+class JakaRobot(object):
     # 客户端个数
     __client_count = 0
 
-    def __init__(self):
+    def __init__(self, config):
+        JakaRobot.__client_count += 1
+        # Config
+        self.config = config
+        # State related
         self.connected = False
         self.last_error = RobotError()
         self.last_event = RobotEvent()
-        self.atTrackTargetPos = False
+        self.is_estop = False
+        # Callback handle
+        self.callback = None
+        # Event Enabled flag
+        self.event_enabled = False
+        # Robot handle
         self.robot = None
-        self.jaka_robot = None
+        # Motion related
         self.joint_speed = 1.0      # rad/s
         self.linear_speed = 100.0      # mm/s
+        # Rotate related
         self.rotate = self
-        self.moveStat = False
-        JakaRobot.__client_count += 1
-
-        self.is_estop = False
-        self.callback = None
+        self.move_state = False
 
     def __del__(self):
         JakaRobot.__client_count -= 1
         self.uninitialize()
 
-    def initialize(self):
-        """"
-        * FUNCTION:    initialize
-        * DESCRIPTION: 初始化机械臂控制库
-        * INPUTS:
-        * OUTPUTS:
-        * RETURNS:     成功返回: RobotError.JakaError_SUCC
-        *              失败返回: 其他
-        * NOTES:
+    # ///////////////////////////////////////////////////////////
+    # Main function declarations
+    # ///////////////////////////////////////////////////////////
+    @staticmethod
+    def raise_error(error_type, error_code, error_msg):
         """
-        return True
+            抛出异常事件
+        """
+        raise RobotError(error_type, error_code, error_msg)
+
+    @staticmethod
+    def get_event_type_no_error():
+        return RobotEventType.NoError
+
+    def initialize(self):
+        """
+            初始化机械臂控制库
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
+        return RobotErrorType.RobotError_SUCC
 
     def uninitialize(self):
+        """
+            反初始化机械臂控制库
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
         JakaRobot.logout()
         self.connected = False
+        return RobotErrorType.RobotError_SUCC
 
-    def connect(self, ip='localhost', port=8899):
-        """"
-       * FUNCTION:    connect
-       * DESCRIPTION: 链接机械臂服务器
-       * INPUTS:      ip 机械臂服务器地址
-       *              port 端口号
-       * OUTPUTS:
-       * RETURNS:     成功返回: RobotError.JakaError_SUCC
-       *              失败返回: 其他
-       *
-       * NOTES:
-       """
+    def connect(self):
+        """
+            链接机械臂
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
         # 登录
-        self.jaka_robot = jkrc.RC(ip)
+        robot_ip = '127.0.0.1'
+        if "ip" in self.config.keys():
+            robot_ip = self.config["ip"]
+        self.robot = jkrc.RC(robot_ip)
         logger.info("jaka_login")
-        ret = self.jaka_robot.login()
+        ret = self.robot.login()
         if ret[0] != 0:
             logger.info("Jaka login error, code = {0}".format(ret[0]))
-            self.raise_error(JakaErrorType.JakaError_LOGIN_ERR, ret[0], "Jaka login error")
+            self.raise_error(RobotErrorType.RobotError_LOGIN_FAILED, ret[0], "Jaka login error")
         self.connected = True
-        return JakaErrorType.JakaError_SUCC
+        return RobotErrorType.RobotError_SUCC
 
     def disconnect(self):
-        """"
-        * FUNCTION:    disconnect
-        * DESCRIPTION: 断开机械臂服务器链接
-        * INPUTS:
-        * OUTPUTS:
-        * RETURNS:     成功返回: RobotError.JakaError_SUCC
-        * NOTES:
+        """
+            断开机械臂链接
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
         """
         self.uninitialize()
-        return JakaErrorType.JakaError_SUCC
+        return RobotErrorType.RobotError_SUCC
 
-    def robot_startup(self, collision=1, tool_dynamics=0):
+    def robot_startup(self):
         """
-        * FUNCTION:    robot_startup
-        * DESCRIPTION: 启动机械臂
-        * INPUTS:      collision：碰撞等级范围(0~5) 缺省：1  0:为关闭碰撞; 1:为碰撞阈值25N; 2:为碰撞阈值50N; 3:为碰撞阈值75N; 4:为碰撞阈值100N; 5 为碰撞阈值125N
-        *              tool_dynamics:运动学参数
-        *              tool_dynamics = 位置，单位(m) ：{"position": (0.0, 0.0, 0.0),
-        *                              负载，单位(kg)： "payload": 1.0,
-        *                              惯量：          "inertia": (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)}
-        *
-        * OUTPUTS:
-        * RETURNS:     成功返回: RobotError.JakaError_SUCC
-        *              失败返回: 其他
-        * NOTES:
+            启动机械臂（使能上电，设置碰撞等级，末端工具，运动学参数等）
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
         """
+        collision = 5
+        if "collision" in self.config.keys():
+            collision = self.config["collision"]
         # 上电
         logger.info("jaka_power_on")
-        ret = self.jaka_robot.power_on()
+        ret = self.robot.power_on()
         if ret[0] != 0:
             logger.info("jaka_power_on error, code = {0}".format(ret[0]))
-            self.raise_error(JakaErrorType.JakaError_STARTUP, ret[0], "jaka_power_on error")
+            self.raise_error(RobotErrorType.RobotError_Base, ret[0], "jaka_power_on error")
         # 上使能
         logger.info("jaka_enable_robot")
-        ret = self.jaka_robot.enable_robot()
+        ret = self.robot.enable_robot()
         if ret[0] != 0:
             logger.info("jaka_enable_robot error, code = {0}".format(ret[0]))
-            self.raise_error(JakaErrorType.JakaError_STARTUP, ret[0], "jaka_enable_robot error")
+            self.raise_error(RobotErrorType.RobotError_Base, ret[0], "jaka_enable_robot error")
         # 设置机器人碰撞等级
         if collision > 5:
             collision = 5
         logger.info("设置机器人碰撞等级 collision: {0}".format(collision))
-        ret = self.jaka_robot.set_collision_level(collision)
+        ret = self.robot.set_collision_level(collision)
         if ret[0] != 0:
             logger.info("设置机器人碰撞等级 error, code = {0}".format(ret[0]))
-            self.raise_error(JakaErrorType.JakaError_STARTUP, ret[0], "设置机器人碰撞等级 error")
+            self.raise_error(RobotErrorType.RobotError_Base, ret[0], "设置机器人碰撞等级 error")
         # 设置机器人负载
-        ret = self.jaka_robot.set_payload(tool_dynamics["payload"], tool_dynamics["position"])
+        ret = self.robot.set_payload(tool_dynamics["payload"], tool_dynamics["position"])
         if ret[0] != 0:
             logger.info("设置机器人负载 error, code = {0}".format(ret[0]))
-            self.raise_error(JakaErrorType.JakaError_STARTUP, ret[0], "设置机器人负载 error")
-        return JakaErrorType.JakaError_SUCC
+            self.raise_error(RobotErrorType.RobotError_Base, ret[0], "设置机器人负载 error")
+        return RobotErrorType.RobotError_SUCC
 
     def robot_shutdown(self):
         """
-        * FUNCTION:    robot_shutdown
-        * DESCRIPTION: 关闭机械臂
-        * INPUTS:
-        * OUTPUTS:
-        * RETURNS:     成功返回: RobotError.JakaError_SUCC
-        *              失败返回: 其他
-        * NOTES:
+            关闭机械臂（失能掉电等）
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
         """
         JakaRobot.power_off()
-        return JakaErrorType.JakaError_SUCC
+        return RobotErrorType.RobotError_SUCC
 
+    def check_event(self):
+        """
+            检查机械臂是否发生异常事件
+        """
+        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+            raise self.last_error
+        if self.rshd == -1 or not self.connected:
+            self.raise_error(RobotErrorType.RobotError_NoLink, 0, "no socket link")
+
+    def reset_event(self):
+        """
+            重置机械臂异常
+        """
+        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+            self.last_error = RobotError()
+
+    # ///////////////////////////////////////////////////////////
+    # Callback function declarations
+    # ///////////////////////////////////////////////////////////
     def enable_robot_event(self):
-        if self.connected == True:
+        """
+            使能事件回调
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
+        if self.connected:
             logger.info("enable_robot_event")
-            ret = self.jaka_robot.set_error_handler(self.robot_event_callback)
+            ret = self.robot.set_error_handler(self.robot_event_callback)
             # if ret[0] != 0:  文档不正确，ret是None
             #     logger.info("set_error_handler error : {0}".format(ret[1]))
             #     return JakaErrorType.JakaError_Error
-            return JakaErrorType.JakaError_SUCC
+            return RobotErrorType.RobotError_SUCC
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return JakaErrorType.JakaError_NOT_POWERED
+            return RobotErrorType.RobotError_NotLogin
 
     def robot_event_callback(self, event):
-        """"
-        * FUNCTION:    robot_event_callback
-        * DESCRIPTION: 机械臂事件
-        * INPUTS:      无输入
-        * OUTPUTS:
-        * RETURNS:     系统事件回调函数
-        * NOTES:
+        """
+            回调事件，调用注册的回调函数
         """
         logger.info("callback event = {0}".format(event))
         # 外部回调
@@ -199,185 +216,203 @@ class JakaRobot:
             self.callback(callback_event)
 
     def get_event_content(self, code):
+        """
+            解析，获取事件内容
+
+            :return 事件内容
+        """
         return code
 
-    def robot_register_callback(self, callback_event):
-        """"
-        * FUNCTION:    robot_register_callback
-        * DESCRIPTION: 注册aubo事件回调
-        * INPUTS:      无输入
-        * OUTPUTS:
-        * RETURNS:     系统事件回调函数
-        * NOTES:
+    def robot_register_callback(self, callback):
+        """
+            注册事件回调
         """
         logger.info("robot_register_callback")
-        self.callback = callback_event
+        self.callback = callback
 
-    def reset_event(self):
-        """"
-        * FUNCTION:    reset_event
-        * DESCRIPTION: 重置机械臂异常
-        * INPUTS:      input
-        * OUTPUTS:     output
-        * RETURNS:     void
-        """
-        self.jaka_robot.clear_error()
-
+    # ///////////////////////////////////////////////////////////
+    # IO function declarations
+    # ///////////////////////////////////////////////////////////
     def set_tool_power_type(self, power_type=0):
-        return JakaErrorType.JakaError_SUCC
-
-    def set_tool_io_type(self, io_addr=RobotToolIoAddr.TOOL_DIGITAL_IO_0,
-                         io_type=RobotToolDigitalIoDir.IO_OUT):
-        pass
-
-    def init_profile(self):
-        return JakaErrorType.JakaError_SUCC
-
-    def check_event(self):
-        """"
-        * FUNCTION:    check_event
-        * DESCRIPTION: 检查机械臂是否发生异常事件
-        * INPUTS:      input
-        * OUTPUTS:     output
-        * RETURNS:     void
-        * NOTES:       如果接收到的是异常事件，则函数抛出异常事件
         """
-        pass
+            设置末端工具供电类型（该机械臂无效）
+
+            :prams power_type: 末端工具供电类型
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
+        return RobotErrorType.RobotError_SUCC
 
     def set_tool_io_type(self, io_addr, io_type):
-        pass
+        """
+            设置末端工具IO类型（该机械臂无效）
+
+            :prams io_addr: 末端工具IO
+            :prams io_type: 末端工具IO类型
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
+        return RobotErrorType.RobotError_SUCC
 
     def set_board_io_status(self, io_type, io_name, io_value):
+        """
+            设置面板IO状态
+
+            :prams io_type: 面板IO类型
+            :prams io_name: 面板IO名称
+            :prams io_value: 面板IO状态值
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
         return self.set_io_status(io_type, io_name, io_value)
 
     def set_io_status(self, io_type, io_name, io_value):
+        """
+            设置IO状态
+
+            :prams io_type: 面板IO类型
+            :prams io_name: 面板IO名称
+            :prams io_value: 面板IO状态值
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
         if io_type not in (IO_CABINET, IO_TOOL, IO_EXTEND):
             logger.warn("JAKA set_io_status io_type error !!!")
-            return JakaErrorType.JakaError_IO_ControlError
+            return RobotErrorType.RobotError_Base
         if not isinstance(io_name, int):
             logger.warn("JAKA set_io_status io_name error !!!")
-            return JakaErrorType.JakaError_IO_ControlError
-        ret = self.jaka_robot.set_digital_output(io_type, io_name, io_value)
+            return RobotErrorType.RobotError_Base
+        ret = self.robot.set_digital_output(io_type, io_name, io_value)
         if ret[0] == 0:
-            return JakaErrorType.JakaError_SUCC
+            return RobotErrorType.RobotError_SUCC
         else:
             logger.warn("JAKA set_io_status error !!! error code:{0}".format(ret[0]))
-            return JakaErrorType.JakaError_IO_ControlError
+            return RobotErrorType.RobotError_Base
 
-    def get_board_io_status(self, io_type, io_name):
-        if io_type not in (IO_CABINET, IO_TOOL, IO_EXTEND):
-            logger.warn("JAKA get_board_io_status io_type error !!!")
-            return JakaErrorType.JakaError_IO_ControlError
-        if not isinstance(io_name, int):
-            logger.warn("JAKA get_board_io_status io_name error !!!")
-            return JakaErrorType.JakaError_IO_ControlError
-        ret = self.jaka_robot.get_digital_output(io_type, io_name)
-        if ret[0] == 0:
-            return ret[1]
-        else:
-            logger.warn("JAKA get_board_io_status error !!! error code:{0}".format(ret[0]))
-            return JakaErrorType.JakaError_IO_ControlError
-
-    def set_joint_maxacc(self, joint_maxacc=(1.0, 1.0, 1.0, 1.0, 1.0, 1.0)):
-        return JakaErrorType.JakaError_SUCC
-
-
-    def set_joint_maxvelc(self, joint_maxvelc=(1.0, 1.0, 1.0, 1.0, 1.0, 1.0)):
-        self.joint_speed = 1.0 * joint_maxvelc[0]
-        return JakaErrorType.JakaError_SUCC
-
-    def set_end_max_line_velc(self, end_maxvelc=0.01):
-        logger.info("set_end_max_line_velc :{0}".format(end_maxvelc))
-        self.linear_speed = 1000.0 * end_maxvelc
-        if self.linear_speed > 500:
-            self.linear_speed = 500
-        return JakaErrorType.JakaError_SUCC
-
-    def setVelc(self, velc):
-        self.joint_speed = 1.0 * velc
-        self.linear_speed = 1000.0 * velc
-        if self.linear_speed > 500:
-            self.linear_speed = 500
-        return JakaErrorType.JakaError_SUCC
-
-
-    def set_end_max_line_acc(self, end_maxacc=0.1):
-        return JakaErrorType.JakaError_SUCC
-
-
-    def move_joint(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000), pos=(0, 0, 0), ori=(0, 0, 0, 0), issync=True):
+    # ///////////////////////////////////////////////////////////
+    # Motion function declarations
+    # ///////////////////////////////////////////////////////////
+    def set_joint_acc(self, maxacc):
         """
-        * FUNCTION:    move_joint
-        * DESCRIPTION: 机械臂轴动
-        * INPUTS:      joint_radian:六个关节的关节角，单位(rad)
-        * OUTPUTS:
-        * RETURNS:     成功返回: RobotError.JakaError_SUCC
-        *              失败返回: 其他
-        * NOTES:
+            设置关节运动加速度
+
+            :prams maxacc: 关节运动最大加速度
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
+        return RobotErrorType.RobotError_SUCC
+
+    def set_joint_vel(self, maxvel):
+        """
+            设置关节运动速度
+
+            :prams maxvel: 关节运动最大速度
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
+        self.joint_speed = maxvel
+        return RobotErrorType.RobotError_SUCC
+
+    def set_line_acc(self, maxacc):
+        """
+            设置末端直线运动加速度
+
+            :prams maxvel: 末端直线运动加速度
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
+        return RobotErrorType.RobotError_SUCC
+
+    def set_line_vel(self, maxvel):
+        """
+            设置末端直线运动速度
+
+            :prams maxvel: 末端直线运动速度
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
+        logger.info("set_end_max_line_velc :{0}".format(maxvel))
+        self.linear_speed = 1000.0 * maxvel
+        if self.linear_speed > 500:
+            self.linear_speed = 500
+        return RobotErrorType.RobotError_SUCC
+
+    def move_joint(self, joints, pos, ori, block=True):
+        """
+            机械臂轴动
+
+            :prams joints: 关节目标
+            :prams pos: 位置目标[x, y, z]
+            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :prams block: 运动是否阻塞
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
         """
         logger.info("moveJ joint_speed:{0}".format(self.joint_speed))
-        ret = self.jaka_robot.joint_move(joint_radian, 0, issync, self.joint_speed)
+        ret = self.robot.joint_move(joints, 0, block, self.joint_speed)
         if ret[0] == 0:
-            return JakaErrorType.JakaError_SUCC
+            return RobotErrorType.RobotError_SUCC
         else:
             logger.info("move_joint error code = {0}".format(ret[0]))
-            self.raise_error(JakaErrorType.JakaError_Move, ret[0], "move_joint error")
+            self.raise_error(RobotErrorType.RobotError_Move, ret[0], "move_joint error")
 
-    def move_line(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000), pos=(0, 0, 0), ori=(0, 0, 0, 0), issync=True):
+    def move_line(self, joints, pos, ori, block=True):
         """
-        * FUNCTION:    move_line
-        * DESCRIPTION: 机械臂保持当前姿态直线运动
-        * INPUTS:      joint_radian:六个关节的关节角，单位(rad) 不用
-        * INPUTS:      pos 位置  单位：米
-        * INPUTS:      ori 姿态  欧拉角 弧度
-        * OUTPUTS:
-        * RETURNS:     成功返回: RobotError.JakaError_SUCC
-        *              失败返回: 其他
-        * NOTES:
+            机械臂保持当前姿态直线运动
+
+            :prams joints: 关节目标
+            :prams pos: 位置目标[x, y, z]
+            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :prams block: 运动是否阻塞
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
         """
-        if len(ori) > 3:
-            rotation_matrix = OrientationMethod.quaternion_matrix(ori)
-            euler = OrientationMethod.euler_from_matrix(rotation_matrix)
-        ret = self.jaka_robot.linear_move([pos[0]*1000, pos[1]*1000, pos[2]*1000, euler[0], euler[1], euler[2]], 0, issync, self.linear_speed)
+        rotation_matrix = OrientationMethod.quaternion_matrix(ori)
+        euler = OrientationMethod.euler_from_matrix(rotation_matrix)
+        ret = self.robot.linear_move([pos[0]*1000, pos[1]*1000, pos[2]*1000,
+                                      euler[0], euler[1], euler[2]], 0, block, self.linear_speed)
         if ret[0] == 0:
-            return JakaErrorType.JakaError_SUCC
+            return RobotErrorType.RobotError_SUCC
         else:
             logger.info("move_line error code = {0}".format(ret[0]))
-            self.raise_error(JakaErrorType.JakaError_Move, ret[0], "move_line error")
+            self.raise_error(RobotErrorType.RobotError_Move, ret[0], "move_line error")
 
-    def setRotate(self, direction, angle):
-        self.moveStat = True
-        current_wp = self.get_current_waypoint()
-        if direction == "rx":
-            current_wp['ori'][0] += angle
-        elif direction == "ry":
-            current_wp['ori'][1] += angle
-        elif direction == "rz":
-            current_wp['ori'][2] += angle
-        # self.move_line(tuple(current_wp['joint']), tuple(current_wp['pos']), tuple(current_wp['ori']))
-        joint = self.inverse_kin(tuple(current_wp['joint']), tuple(current_wp['pos']), tuple(current_wp['ori']))
-        self.move_joint(joint['joint'], issync=False)
-
-
-    def forward_kin(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000)):
+    def forward_kin(self, joints):
         """
-        * FUNCTION:    forward_kin
-        * DESCRIPTION: 正解
-        * INPUTS:      joint_radian:六个关节的关节角，单位(rad)
-        * OUTPUTS:
-        * RETURNS:     成功返回: 关节正解结果，结果为详见NOTES
-        *              失败返回: None
-        *
-        * NOTES:       六个关节角 {'joint': [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
-        *              位置 'pos': [-0.06403157614989634, -0.4185973810159096, 0.816883228463401], 单位 米
-        *              姿态 'ori': [-0.11863209307193756, 0.3820514380931854, 0.0, 0.9164950251579285]}
+            正解
+
+            :prams joints: 关节目标
+
+            :return 解算后的位姿信息，
+                六个关节角 {'joint': [],
+                位置 'pos': []
+                姿态 'ori': []}
         """
-        ret = self.jaka_robot.kine_forward(joint_radian)
+        ret = self.robot.kine_forward(joints)
         if ret[0] == 0:
             rpy = [ret[1][3], ret[1][4], ret[1][5]]
             rotation_matrix = OrientationMethod.euler_matrix(rpy[0], rpy[1], rpy[2])
             ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
-
             fk = {
                 'joint': joint_radian,
                 'pos': [ret[1][0]/1000, ret[1][1]/1000, ret[1][2]/1000],
@@ -385,27 +420,163 @@ class JakaRobot:
             }
             return fk
         else:
-            self.raise_error(JakaErrorType.JakaError_Move, ret[0], "forward_kin error")
+            self.raise_error(RobotErrorType.RobotError_Move, ret[0], "forward_kin error")
 
-    def quaternion_to_rpy(self, quaternion):
-        ret = self.jaka_robot.quaternion_to_rot_matrix(quaternion)
-        matrix = ret[1]
-        ret = self.jaka_robot.rot_matrix_to_rpy(matrix)
-        rpy = ret[1]
-        return rpy
-
-    def rpy_to_quaternion(self, rpy):
-        ret = self.jaka_robot.rpy_to_rot_matrix(rpy)
-        matrix = ret[1]
-        ret = self.jaka_robot.rot_matrix_to_quaternion(matrix)
-        quaternion = ret[1]
-        return quaternion
-
-    def getMaxValue(self, direction, work_radius, vel):
+    def inverse_kin(self, joints, pos, ori):
         """
-            计算 机械臂XYZ平移最大值时 关节角度
+            逆解
+
+            :prams joints: 关节目标
+            :prams pos: 位置目标[x, y, z]
+            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+
+            :return 解算后的位姿信息，
+                六个关节角 {'joint': [],
+                位置 'pos': []
+                姿态 'ori': []}
+        """
+        rotation_matrix = OrientationMethod.quaternion_matrix(ori)
+        euler = OrientationMethod.euler_from_matrix(rotation_matrix)
+        position_new = (pos[0]*1000, pos[1]*1000, pos[2]*1000, euler[0], euler[1], euler[2])
+        ret = self.robot.kine_inverse(joints, position_new)
+        if ret[0] == 0:
+            ik = {"joint": ret[1], "pos": pos, "ori": ori}
+            return ik
+        else:
+            return None
+
+    def set_vel(self, vel):
+        """
+            设置示教速度
+
+            :prams vel: 示教速度
+        """
+        self.joint_speed = 1.0 * vel
+        self.linear_speed = 1000.0 * vel
+        if self.linear_speed > 500:
+            self.linear_speed = 500
+        return RobotErrorType.RobotError_SUCC
+
+    def set_rotate(self, direction, angle):
+        """
+            转动姿态
+
+            :prams direction: 转动方向
+            :prams angle: 转动角度
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
+        self.move_state = True
+        current_wp = self.get_current_waypoint()
+        if direction == "rx":
+            current_wp['ori'][0] += angle
+        elif direction == "ry":
+            current_wp['ori'][1] += angle
+        elif direction == "rz":
+            current_wp['ori'][2] += angle
+        joint = self.inverse_kin(current_wp['joint'], current_wp['pos'], current_wp['ori'])
+        self.move_joint(joint['joint'], current_wp['pos'], current_wp['ori'], block=False)
+
+    def teach_motion_start(self, move_type, joints, pos, ori):
+        """
+            设置示教运动开始
+
+            :prams move_type: 示教运动类型  "MoveL"  or "MoveJ"
+            :prams joints: 关节目标
+            :prams pos: 位置目标[x, y, z]
+            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
+        if moveType == "MoveL":
+            logger.info("teachMotionStart moveType={0}, joints={1}, "
+                        "pos={2}, ori={3}".format(moveType, joints, pos, ori))
+            self.move_state = True
+            self.move_line(joints, pos, ori, block=False)
+        elif moveType == "MoveJ":
+            self.move_state = True
+            self.move_joint(joints, pos, ori, block=False)
+
+    def stop(self):
+        """
+            结束示教运动
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
+        self.robot.motion_abort()
+        self.move_state = False
+        logger.info("stopMotion jaka motion_stop")
+
+    def stop_motion(self):
+        """
+            停止示教运动
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
+        self.robot.motion_abort()
+        self.move_state = False
+        logger.info("stopMotion jaka motion_abort")
+
+    # ///////////////////////////////////////////////////////////
+    # State function declarations
+    # ///////////////////////////////////////////////////////////
+    def get_current_waypoint(self):
+        """
+            获取机械臂当前位姿信息
+
+            :return 当前位姿信息，
+                六个关节角 {'joint': [],
+                位置 'pos': []
+                姿态 'ori': []}
+        """
+        ret = self.robot.get_joint_position()
+        joint = list(ret[1])
+        ret = self.robot.get_tcp_position()
+        pos = [ret[1][0]/1000.0, ret[1][1]/1000.0, ret[1][2]/1000.0]
+        rpy = [ret[1][3], ret[1][4], ret[1][5]]
+        rotation_matrix = OrientationMethod.euler_matrix(rpy[0], rpy[1], rpy[2])
+        ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
+        return {'joint': joint, 'pos': pos, 'ori': ori}
+
+    def get_robot_state(self):
+        """
+            获取机械臂当前状态
+
+            :return 机械臂当前状态
+                    机械臂当前停止:RobotStatus.Stopped
+                    机械臂当前运行:RobotStatus.Running
+                    机械臂当前暂停:RobotStatus.Paused
+                    机械臂当前暂停:RobotStatus.Error
+        """
+        ret = self.robot.get_program_state()
+        if ret[0] == 0:
+            if ret[1] == 0:
+                return RobotStatus.Stopped
+            elif ret[1] == 1:
+                return RobotStatus.Running
+            elif ret[1] == 2:
+                return RobotStatus.Paused
+            else:
+                self.raise_error(RobotErrorType.RobotError_Move, ret[0], "get_robot_state error")
+        else:
+            self.raise_error(RobotErrorType.RobotError_Move, ret[0], "get_robot_state error")
+
+    def get_max_value(self, direction, work_radius, vel):
+        """
+            计算机械臂XYZ平移最大值时的关节角度
 
             :param direction: 方向
+            :param work_radius: 工作半径
+            :param vel: 速度
+
             :return 最大值时关节角度
         """
         # 获取当前位置
@@ -417,9 +588,9 @@ class JakaRobot:
         rate_offset = 1.0
         if vel > 30:
             rate_offset = 0.3
-        elif vel >= 10 and vel <= 30:
+        elif 10 <= vel <= 30:
             rate_offset = vel / 100
-        elif vel > 1 and vel < 10:
+        elif 1 < vel < 10:
             rate_offset = 0.05
         else:
             rate_offset = 0.02
@@ -437,128 +608,15 @@ class JakaRobot:
         elif direction == "z-":
             z = z - rate_offset
         ik_result = self.inverse_kin(current_wp['joint'], (x, y, z), current_wp['ori'])
-        if ik_result != None:
+        if ik_result is not None:
             return {'joint': current_wp["joint"], 'pos': (x, y, z), 'ori': current_wp['ori']}
         else:
             return {'joint': current_wp["joint"], 'pos': (current_wp['pos'][0], current_wp['pos'][1], current_wp['pos'][2]), 'ori': current_wp['ori']}
 
-    def inverse_kin(self, joint_radian=(0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000),
-                    pos=(0.0, 0.0, 0.0), ori=(0.0, 0.0, 0.0, 0.0)):
+    def is_move(self):
         """
-        * FUNCTION:    inverse_kin
-        * DESCRIPTION: 逆解
-        * INPUTS:      joint_radian:起始点六个关节的关节角，单位(rad)
-        *              pos位置(x, y, z)单位(m)
-        *              ori姿态(rx, ry, rz)或四元数(w, x, y, z)
-        * OUTPUTS:
-        * RETURNS:     成功返回: 关节逆解结果，结果为详见NOTES
-        *              失败返回: None
+            是否运动中
+
+            :return 运动状态
         """
-        position_new = (0, 0, 0, 0, 0, 0)
-        if len(ori) == 3:
-            position_new = (pos[0]*1000, pos[1]*1000, pos[2]*1000, ori[0], ori[1], ori[2])
-        elif len(ori) == 4:
-            rpy = self.quaternion_to_rpy(ori)
-            position_new = (pos[0]*1000, pos[1]*1000, pos[2]*1000, rpy[0], rpy[1], rpy[2])
-        ret = self.jaka_robot.kine_inverse(joint_radian, position_new)
-        if ret[0] == 0:
-            ik = {"joint": ret[1], "pos": pos, "ori": ori}
-            return ik
-        else:
-            return None
-
-    def get_current_waypoint(self):
-        """
-        * FUNCTION:    get_current_waypoint
-        * DESCRIPTION: 获取机械臂当前位置信息
-        * INPUTS:      grade碰撞等级:碰撞等级 范围（0～10）
-        * OUTPUTS:
-        * RETURNS:     成功返回: 关节位置信息，结果为详见NOTES
-        *              失败返回: None
-        *
-        * NOTES:       六个关节角 {'joint': [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
-        *              位置 'pos': [-0.06403157614989634, -0.4185973810159096, 0.816883228463401],
-        *              姿态 'ori': [-0.11863209307193756, 0.3820514380931854, 0.0, 0.9164950251579285]}
-        """
-        ret = self.jaka_robot.get_joint_position()
-        joint = list(ret[1])
-        ret = self.jaka_robot.get_tcp_position()
-        pos = [ret[1][0]/1000.0, ret[1][1]/1000.0, ret[1][2]/1000.0]
-        rpy = [ret[1][3], ret[1][4], ret[1][5]]
-
-        rotation_matrix = OrientationMethod.euler_matrix(rpy[0], rpy[1], rpy[2])
-        ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
-        return {'joint': joint, 'pos': pos, 'ori': ori}
-
-    def get_robot_state(self):
-        """
-        * FUNCTION:    get_robot_state
-        * DESCRIPTION: 获取机械臂当前状态
-        * INPUTS:
-        * OUTPUTS:
-        * RETURNS:     成功返回: 机械臂当前状态
-        *              机械臂当前停止:RobotStatus.Stopped
-        *              机械臂当前运行:RobotStatus.Running
-        *              机械臂当前暂停:RobotStatus.Paused
-        *              机械臂当前暂停:RobotStatus.Error
-        *
-        *              失败返回: None
-        * NOTES:
-        """
-        ret = self.jaka_robot.get_program_state()
-        if ret[0] == 0:
-            if ret[1] == 0:
-                return RobotStatus.Stopped
-            elif ret[1] == 1:
-                return RobotStatus.Running
-            elif ret[1] == 2:
-                return RobotStatus.Paused
-            else:
-                self.raise_error(JakaErrorType.JakaError_Move, ret[0], "get_robot_state error")
-        else:
-            self.raise_error(JakaErrorType.JakaError_Move, ret[0], "get_robot_state error")
-
-    @staticmethod
-    def raise_error(error_type, error_code, error_msg):
-        """"
-        * FUNCTION:    raise_error
-        * DESCRIPTION: 抛出异常事件
-        * INPUTS:      无输入
-        * OUTPUTS:
-        * RETURNS:     无
-        * NOTES:
-        """
-        raise RobotError(error_type, error_code, error_msg)
-
-    def isMove(self):
-        return self.moveStat
-
-    def teachMotionStart(self, moveType, joints, pos=[0, 0, 0], ori=[0, 0, 0, 0]):
-        """"
-        * FUNCTION:    teachMotionStart
-        * DESCRIPTION: 设置示教运动开始
-        * INPUTS:      moveType:示教运动类型  "MoveL"  or "MoveJ"
-        * OUTPUTS:
-        * RETURNS:     无
-        * NOTES:
-        """
-        if moveType == "MoveL":
-            logger.info("teachMotionStart moveType={0}, joints={1}, pos={2}, ori={3}".format(moveType, joints, pos, ori))
-            self.moveStat = True
-            self.move_line(joints, pos, ori, False)
-        elif moveType == "MoveJ":
-            self.moveStat = True
-            self.move_joint(joints, issync=False)
-
-    def stop(self):
-        self.jaka_robot.motion_abort()
-        self.moveStat = False
-        logger.info("stopMotion jaka motion_stop")
-
-    def stopMotion(self):
-        self.jaka_robot.motion_abort()
-        self.moveStat = False
-        logger.info("stopMotion jaka motion_abort")
-
-    def getEventTypeNoError(self):
-        return JakaEventType.NoError
+        return self.move_state

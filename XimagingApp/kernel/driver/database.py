@@ -775,7 +775,7 @@ class Database(object):
                 if "Out" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Out', 'LMove',
                                                      actionClose, 0, self.checkGraspValue(areaType, 1),
-                                                     self.getIsOffsetValue("Turn", areaType))
+                                                     self.getIsOffsetValue("Out", areaType))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Place--Prepare

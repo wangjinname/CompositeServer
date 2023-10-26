@@ -204,9 +204,7 @@ class Database(object):
             :return 当前路点信息
         """
         position = self.__driver.get_current_position()
-        logger.info("GetCurrentWaypoint position: {0}".format(position))
         value = robot2normal(position)
-        logger.info("robot2normal value: {0}".format(value))
         value["location"] = position['location']
         return value
 

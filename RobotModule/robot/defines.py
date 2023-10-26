@@ -131,7 +131,7 @@ class RobotErrorType:
     RobotError_RSHD_UNINIT = RobotError_Base + 2  # 库未初始化
     RobotError_NoLink = RobotError_Base + 3  # 无链接
     RobotError_Move = RobotError_Base + 4  # 机械臂移动错误
-    RobotError_ControlError = RobotError_Base + RobotErrorType.RobotEvent_robotControllerError
+    RobotError_ControlError = RobotError_Base + RobotEventType.RobotEvent_robotControllerError
     RobotError_LOGIN_FAILED = RobotError_Base + 5  # 机械臂登录失败
     RobotError_NotLogin = RobotError_Base + 6  # 机械臂未登录
     RobotError_ERROR_ARGS = RobotError_Base + 7  # 参数错误

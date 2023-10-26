@@ -6,7 +6,7 @@ from .controller import *
 # /********************************************************************************************************************/
 def load(config):
     robot = RS5(config)
-    if not robot.initialize():
+    if robot.initialize() != RobotErrorType.RobotError_SUCC:
         error_message = "Robot RSHD init failed"
         raise Exception(error_message)
     return robot

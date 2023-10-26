@@ -1,0 +1,13 @@
+# TODO 动态加载支持的抓手模组
+class SupportedModule:
+    DH485 = "dh485"
+    JodellEPG = "jodellepg"
+
+    Modules = [DH485, JodellEPG]
+
+
+# 夹持状态
+STATUS_GRIPING = 0x00  # 运动中
+STATUS_GRIP_NO_CATCH = 0x01  # 到达位置
+STATUS_GRIP_CATCH = 0x02  # 夹住物体
+STATUS_GRIP_FALL = 0x03  # 物体掉落

@@ -607,11 +607,11 @@ class JakaRobot(object):
             z = z + rate_offset
         elif direction == "z-":
             z = z - rate_offset
-        ik_result = self.inverse_kin(current_wp['joint'], (x, y, z), current_wp['ori'])
+        ik_result = self.inverse_kin(current_wp['joint'], [x, y, z], current_wp['ori'])
         if ik_result is not None:
-            return {'joint': current_wp["joint"], 'pos': (x, y, z), 'ori': current_wp['ori']}
+            return {'joint': current_wp["joint"], 'pos': [x, y, z], 'ori': current_wp['ori']}
         else:
-            return {'joint': current_wp["joint"], 'pos': (current_wp['pos'][0], current_wp['pos'][1], current_wp['pos'][2]), 'ori': current_wp['ori']}
+            return {'joint': current_wp["joint"], 'pos': [current_wp['pos'][0], current_wp['pos'][1], current_wp['pos'][2]], 'ori': current_wp['ori']}
 
     def is_move(self):
         """

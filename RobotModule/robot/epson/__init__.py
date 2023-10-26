@@ -5,8 +5,8 @@ from .controller import *
 # /*************************************************      Import      *************************************************/
 # /********************************************************************************************************************/
 def load(config):
-    robot = EpsonRobot()
-    if not robot.initialize():
+    robot = EpsonRobot(config)
+    if robot.initialize() != RobotErrorType.RobotError_SUCC:
         error_message = "Robot RSHD init failed"
         raise Exception(error_message)
     return robot

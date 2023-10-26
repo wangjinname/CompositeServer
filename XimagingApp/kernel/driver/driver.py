@@ -1,4 +1,5 @@
 import copy
+import json
 import numbers
 import random
 import re
@@ -11,7 +12,9 @@ from .listener import StatusListener
 from .cache import Cache
 from .database import Database
 
-from RobotModule.robot.defines import *
+from RobotModule.robot import defines as robot_defines
+from RobotModule.gripper import defines as gripper_defines
+
 from RobotModule.vehicle.plc.controller import *
 from RobotModule.vehicle.SEER.netprotocol import *
 from RobotModule.vehicle.omni.controller import *
@@ -19,9 +22,7 @@ from RobotModule.vehicle.omni.controller import *
 from ..peripherals.Ximaging.barcode_scanner import ScanCode
 from ..peripherals.Ximaging.bewis_sensing import BWSensing
 from ..peripherals.Ximaging.peripheral import Peripheral
-from ..peripherals.DHRobotics.dh485_api import *
 from ..peripherals.DHMEC485.DH485 import *
-from ..peripherals.JodellEPG.JodellEPG import *
 from ..peripherals.Realsense.realsense_localization import RealsenseLocalization
 from ..peripherals.Daheng.daheng_localization import DahengLocalization
 
@@ -100,10 +101,6 @@ class RobotDriver(object):
             return self.plc
 
     @property
-    def grip(self):
-        return self.dh_gripper
-
-    @property
     def camera(self):
         if self.camera_model == "Daheng":
             return self.daheng_localize
@@ -131,9 +128,6 @@ class RobotDriver(object):
         # OMNI
         self.omni = OMNI()
 
-        # 抓手
-        self.dh_gripper = DHRobotics485Controller()
-
         # 视觉定位
         self.realsense_localize = RealsenseLocalization()
         self.daheng_localize = DahengLocalization()
@@ -156,13 +150,10 @@ class RobotDriver(object):
 
         # 上装机器人配置
         # Modify by sjhuang 20230919 TODO 临时用于机器人数据加载
-        self.robot_config = {}
+        self.robot_address = eval(self.config_loader.get_config("ROBOT", "address"))
+        self.robot_config = self.robot_address
         self.robot_model = self.config_loader.get_config("ROBOT", "model")
         self.robot_config["model"] = self.robot_model
-        self.robot_ip = self.config_loader.get_config("ROBOT", "ip")
-        self.robot_config["ip"] = self.robot_ip
-        self.robot_port = int(self.config_loader.get_config("ROBOT", "port"))
-        self.robot_config["port"] = self.robot_port
         self.robot_axis_number = int(self.config_loader.get_config("ROBOT", "axis_number"))
         self.robot_config["axis_number"] = self.robot_axis_number
         self.robot_lower = eval(self.config_loader.get_config("ROBOT", "lower"))
@@ -187,13 +178,14 @@ class RobotDriver(object):
         self.work_radius = float(self.config_loader.get_config("ROBOT", "work_radius"))
         # 2023.04.11 nyz add end
         self.robot_config["work_radius"] = self.work_radius
+        print(self.robot_config)
         # Modify by sjhuang 20230919 end
 
         # 机械臂
         # Modify by sjhuang 20230919
         # 动态模型加载
         model = None
-        for module in SupportedModule.Modules:
+        for module in robot_defines.SupportedModule.Modules:
             if module in self.robot_model.lower():
                 model = module
         # 检查动态模型加载情况
@@ -214,27 +206,40 @@ class RobotDriver(object):
             raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
         # Modify by sjhuang 20230919 end
 
-        # 摄像头配置
-        self.camera_enable = int(self.config_loader.get_config("CAMERA", "enable"))
-        self.camera_model = self.config_loader.get_config("CAMERA", "model")
-        self.camera_mounting_direction = 1
-        if self.config_loader.check_config("CAMERA", "mounting_direction"):
-            self.camera_mounting_direction = int(self.config_loader.get_config("CAMERA", "mounting_direction"))
-        if self.camera_model == "Daheng":
-            self.ranging_address = eval(self.config_loader.get_config("CAMERA", "ranging_address"))
-
         # 末端工具配置
         self.grip_enable = int(self.config_loader.get_config("GRIPPER", "enable"))
         self.grip_model = self.config_loader.get_config("GRIPPER", "model")
-        self.grip_timeout = float(self.config_loader.get_config("GRIPPER", "timeout"))
+        self.grip_address = eval(self.config_loader.get_config("GRIPPER", "address"))
         self.grip_force_induction = int(self.config_loader.get_config("GRIPPER", "force_induction"))
-        if self.grip_model == "DH485":
-            self.grip_port = self.config_loader.get_config("GRIPPER", "port")
-            self.grip_baudrate = self.config_loader.get_config("GRIPPER", "baudrate")
-            self.grip_force = int(self.config_loader.get_config("GRIPPER", "force"))
-            self.grip_position = eval(self.config_loader.get_config("GRIPPER", "position"))
-            self.grip_upper = eval(self.config_loader.get_config("GRIPPER", "upper"))
-            self.grip_lower = eval(self.config_loader.get_config("GRIPPER", "lower"))
+        self.grip_force = int(self.config_loader.get_config("GRIPPER", "force"))
+        self.grip_position = eval(self.config_loader.get_config("GRIPPER", "position"))
+        self.grip_upper = eval(self.config_loader.get_config("GRIPPER", "upper"))
+        self.grip_lower = eval(self.config_loader.get_config("GRIPPER", "lower"))
+
+        # 末端工具配置
+        # Modify by sjhuang 20231025
+        # 动态模型加载
+        model = None
+        for module in gripper_defines.SupportedModule.Modules:
+            if module in self.grip_model.lower():
+                model = module
+        # 检查动态模型加载情况
+        if model is None:
+            error_message = "Unrecognized gripper model: %s" % self.grip_model
+            raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+        # 动态引入
+        try:
+            package = "RobotModule.gripper"
+            module = importlib.import_module(".%s" % model, package=package)
+            self.grip = module.load(self.grip_address)
+        except ModuleNotFoundError as err:
+            error_message = "Could not find %s package" % model
+            raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+        except Exception as err:
+            error_message = "Load %s package failed with error: %s" \
+                            % (model, repr(err))
+            raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+        # Modify by sjhuang 20231025 end
 
         # 下装移动工具
         self.vehicle_enable = int(self.config_loader.get_config("VEHICLE", "enable"))
@@ -246,6 +251,15 @@ class RobotDriver(object):
         self.vehicle_auto_charge = dict()
         if self.config_loader.check_config("VEHICLE", "auto_charge"):
             self.vehicle_auto_charge = eval(self.config_loader.get_config("VEHICLE", "auto_charge"))
+
+        # 摄像头配置
+        self.camera_enable = int(self.config_loader.get_config("CAMERA", "enable"))
+        self.camera_model = self.config_loader.get_config("CAMERA", "model")
+        self.camera_mounting_direction = 1
+        if self.config_loader.check_config("CAMERA", "mounting_direction"):
+            self.camera_mounting_direction = int(self.config_loader.get_config("CAMERA", "mounting_direction"))
+        if self.camera_model == "Daheng":
+            self.ranging_address = eval(self.config_loader.get_config("CAMERA", "ranging_address"))
 
         # 外围设备
         self.peripheral_interface = eval(self.config_loader.get_config("PERIPHERALS", "interfaces"))
@@ -542,11 +556,9 @@ class RobotDriver(object):
         try:
             logger.info("Loading EOAT")
             if self.grip_enable:
-                if self.grip_model == "DH485":
-                    self.grip.initialize(self.grip_port, self.grip_baudrate, self.grip_timeout)
-                    self.grip.init_gripper(forced=True)
-                    self.grip.set_force(self.grip_force)
-                    self.__gripper_action(GripperActionType.Open, value=None)
+                self.grip.initialize()
+                self.grip.set_gripper_force(self.grip_force)
+                self.__gripper_action(GripperActionType.Open, value=None)
             logger.info("EOAT startup successfully")
         except Exception as err:
             error_message = "EOAT startup error: %s" % repr(err)
@@ -560,8 +572,7 @@ class RobotDriver(object):
             :return:
         """
         if self.grip_enable:
-            if self.grip_model == "DH485":
-                self.grip.finalize()
+            self.grip.finalize()
 
     def load_peripherals(self):
         """
@@ -3561,12 +3572,11 @@ class RobotDriver(object):
         cur_grip_status = GripStatus.check(self.cache.get_grip())       # 获取当前抓手状态
         # 掉板检测（力控）
         if self.grip_enable and grasp and not access:
-            if self.grip_model == "DH485":
-                pass
-                # if self.grip.get_grip_status(self.grip_timeout) == STATUS_GRIP_FALL:
-                #     error_message = "Object Falling"
-                #     logger.error(error_message)
-                #     raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Object Falling")
+            pass
+            # if self.grip.get_gripper_status() == gripper_defines.STATUS_GRIP_FALL:
+            #     error_message = "Object Falling"
+            #     logger.error(error_message)
+            #     raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Object Falling")
         # 打开抓手
         if action_type == GripperActionType.Open:
             # 竖板
@@ -3576,8 +3586,7 @@ class RobotDriver(object):
                 if self.grip_enable:
                     if self.grip_model == "DH485":
                         try:
-                            status = self.grip.set_position(int(self.grip_position["VOpen"]),
-                                                            block=not access, timeout=self.grip_timeout)
+                            self.grip.set_gripper_position(int(self.grip_position["VOpen"]), block=not access)
                         except Exception as err:
                             error_message = "Open Gripper error: %s" % repr(err)
                             logger.error(error_message)
@@ -3591,8 +3600,7 @@ class RobotDriver(object):
                 if self.grip_enable:
                     if self.grip_model == "DH485":
                         try:
-                            status = self.grip.set_position(int(self.grip_position["HOpen"]),
-                                                            block=not access, timeout=self.grip_timeout)
+                            self.grip.set_gripper_position(int(self.grip_position["HOpen"]), block=not access)
                         except Exception as err:
                             error_message = "Open Gripper error: %s" % repr(err)
                             logger.error(error_message)
@@ -3612,21 +3620,22 @@ class RobotDriver(object):
                 if self.grip_enable:
                     if self.grip_model == "DH485":
                         try:
-                            status = self.grip.set_position(int(self.grip_position["VClose"]),
-                                                            block=not access, timeout=self.grip_timeout)
-                            if self.grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
+                            self.grip.set_gripper_position(int(self.grip_position["VClose"]), block=not access)
+                            if self.grip_force_induction != 0 and grasp != 0 \
+                                    and self.cache.get_eoat() == self.DEFAULT_EOAT:
                                 error_message = ""
-                                if status == STATUS_GRIP_NO_CATCH:
+                                status = self.grip.get_gripper_status()
+                                if status == gripper_defines.STATUS_GRIP_NO_CATCH:
                                     cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
                                     if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:  # 纵板
                                         error_message = "Close Gripper error：Grip catch nothing"
                                     else:
                                         error_message = "Close Gripper error：The direction of the plate is incorrect. Or Grip catch nothing"
-                                if status == STATUS_GRIP_CATCH:
-                                    position_now = self.grip.get_position_status()
+                                if status == gripper_defines.STATUS_GRIP_CATCH:
+                                    position_now = self.grip.get_gripper_position()
                                     if position_now - int(self.grip_position["VClose"]) > 200:
                                         error_message = "Close Gripper error：The direction of the plate is incorrect."
-                                if status == STATUS_GRIP_FALL:
+                                if status == gripper_defines.STATUS_GRIP_FALL:
                                     error_message = "Close Gripper error：The plate Dropped."
                                 if error_message != "":
                                     logger.error(error_message)
@@ -3634,7 +3643,7 @@ class RobotDriver(object):
 
                         except Exception as err:
                             # TODO 打开抓手
-                            # self.grip.set_position(int(self.grip_position["VOpen"]))
+                            # self.grip.set_gripper_position(int(self.grip_position["VOpen"]))
                             # error_message = "Close Gripper error: %s" % repr(err)
                             # logger.error(error_message)
                             # raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
@@ -3647,28 +3656,28 @@ class RobotDriver(object):
                 if self.grip_enable:
                     if self.grip_model == "DH485":
                         try:
-                            status = self.grip.set_position(int(self.grip_position["HClose"]),
-                                                            block=not access, timeout=self.grip_timeout)
+                            self.grip.set_position(int(self.grip_position["HClose"]), block=not access)
                             if self.grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
                                 error_message = ""
-                                if status == STATUS_GRIP_NO_CATCH:
+                                status = self.grip.get_gripper_status()
+                                if status == gripper_defines.STATUS_GRIP_NO_CATCH:
                                     cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
                                     if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:  # 纵板
                                         error_message = "Close Gripper error：Grip catch nothing"
                                     else:
                                         error_message = "Close Gripper error：The direction of the plate is incorrect. Or Grip catch nothing"
-                                if status == STATUS_GRIP_CATCH:
-                                    position_now = self.grip.get_position_status()
+                                if status == gripper_defines.STATUS_GRIP_CATCH:
+                                    position_now = self.grip.get_gripper_position()
                                     if position_now - int(self.grip_position["HClose"]) > 200:
                                         error_message = "Close Gripper error：The direction of the plate is incorrect."
-                                if status == STATUS_GRIP_FALL:
+                                if status == gripper_defines.STATUS_GRIP_FALL:
                                     error_message = "Close Gripper error：The plate Dropped."
                                 if error_message != "":
                                     logger.error(error_message)
                                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                         except Exception as err:
                             # TODO 打开抓手
-                            # self.grip.set_position(int(self.grip_position["VOpen"]))
+                            # self.grip.set_gripper_position(int(self.grip_position["VOpen"]))
                             # error_message = "Close Gripper error: %s" % repr(err)
                             # logger.error(error_message)
                             # raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
@@ -3683,28 +3692,29 @@ class RobotDriver(object):
             if self.grip_enable:
                 if self.grip_model == "DH485":
                     if value == "Home":
-                        self.grip.init_gripper(forced=True)
-                        self.grip.set_force(self.grip_force)
+                        self.grip.initialize()
+                        self.grip.set_gripper_force(self.grip_force)
                         self.cache.set_grip(GripStatus.Empty)
                         self.cache.set_offset_z(0.0)
                         return
                     try:
                         # update by nyz 2023.07.12
                         # self.grip.set_position(int(value), block=not access, timeout=self.grip_timeout)
-                        status = self.grip.set_position(int(value), block=not access, timeout=self.grip_timeout)
+                        self.grip.set_gripper_position(int(value), block=not access)
                         if self.grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
                             error_message = ""
-                            if status == STATUS_GRIP_NO_CATCH:
+                            status = self.grip.get_gripper_status()
+                            if status == gripper_defines.STATUS_GRIP_NO_CATCH:
                                 cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
                                 if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:    # 纵板
                                     error_message = "Close Gripper error：Grip catch nothing"
                                 else:
                                     error_message = "Close Gripper error：The direction of the plate is incorrect. Or Grip catch nothing"
-                            if status == STATUS_GRIP_CATCH:
-                                position_now = self.grip.get_position_status()
+                            if status == gripper_defines.STATUS_GRIP_CATCH:
+                                position_now = self.grip.get_gripper_position()
                                 if position_now - int(value) > 200:
                                     error_message = "Close Gripper error：The direction of the plate is incorrect."
-                            if status == STATUS_GRIP_FALL:
+                            if status == gripper_defines.STATUS_GRIP_FALL:
                                 error_message = "Close Gripper error：The plate Dropped."
                             if error_message != "":
                                 logger.error(error_message)
@@ -3727,7 +3737,7 @@ class RobotDriver(object):
             if self.grip_enable:
                 if self.grip_model == "DH485":
                     try:
-                        self.grip.set_force(int(value))
+                        self.grip.set_gripper_force(int(value))
                     except Exception as err:
                         error_message = "Execute Force action failed with error: %s" % repr(err)
                         logger.error(error_message)

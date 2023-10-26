@@ -5,7 +5,6 @@ import time
 import math
 import serial
 import can
-import canopen
 from pymodbus.client.sync import ModbusSerialClient as ModbusClient
 from queue import Queue
 from threading import get_ident

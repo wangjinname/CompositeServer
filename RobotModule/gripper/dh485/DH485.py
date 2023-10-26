@@ -93,6 +93,12 @@ class DH485:
             error_message = "Failed to initialize with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+        while True:
+            gripper_status = self.get_gripper_initialize_status()
+            if gripper_status == GRIPPER_INITIALIZED:
+                break
+            time.sleep(0.1)
+
     def finalize(self):
         """
             Finalize DH gripper, close communication connection.

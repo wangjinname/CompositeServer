@@ -3619,13 +3619,12 @@ class RobotDriver(object):
                     or cur_rotation == RotationType.Forward180 \
                     or cur_rotation == RotationType.VAdapting:
                 if self.grip_enable:
-                    if self.grip_model == "DH485":
-                        try:
-                            self.grip.set_gripper_position(int(self.grip_position["VOpen"]), block=not access)
-                        except Exception as err:
-                            error_message = "Open Gripper error: %s" % repr(err)
-                            logger.error(error_message)
-                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+                    try:
+                        self.grip.set_gripper_position(int(self.grip_position["VOpen"]), block=not access)
+                    except Exception as err:
+                        error_message = "Open Gripper error: %s" % repr(err)
+                        logger.error(error_message)
+                        raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                 self.cache.set_grip(GripStatus.Empty)
                 self.cache.set_offset_z(0.0)
             # 横板
@@ -3633,13 +3632,12 @@ class RobotDriver(object):
                     or cur_rotation == RotationType.Forward270 \
                     or cur_rotation == RotationType.HAdapting:
                 if self.grip_enable:
-                    if self.grip_model == "DH485":
-                        try:
-                            self.grip.set_gripper_position(int(self.grip_position["HOpen"]), block=not access)
-                        except Exception as err:
-                            error_message = "Open Gripper error: %s" % repr(err)
-                            logger.error(error_message)
-                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+                    try:
+                        self.grip.set_gripper_position(int(self.grip_position["HOpen"]), block=not access)
+                    except Exception as err:
+                        error_message = "Open Gripper error: %s" % repr(err)
+                        logger.error(error_message)
+                        raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                 self.cache.set_grip(GripStatus.Empty)
                 self.cache.set_offset_z(0.0)
             else:
@@ -3653,89 +3651,42 @@ class RobotDriver(object):
                     or cur_rotation == RotationType.Forward180 \
                     or cur_rotation == RotationType.VAdapting:
                 if self.grip_enable:
-                    if self.grip_model == "DH485":
-                        try:
-                            self.grip.set_gripper_position(int(self.grip_position["VClose"]), block=not access)
-                            if self.grip_force_induction != 0 and grasp != 0 \
-                                    and self.cache.get_eoat() == self.DEFAULT_EOAT:
-                                error_message = ""
-                                status = self.grip.get_gripper_status()
-                                if status == gripper_defines.STATUS_GRIP_NO_CATCH:
-                                    cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
-                                    if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:  # 纵板
-                                        error_message = "Close Gripper error：Grip catch nothing"
-                                    else:
-                                        error_message = "Close Gripper error：The direction of the plate is incorrect. Or Grip catch nothing"
-                                if status == gripper_defines.STATUS_GRIP_CATCH:
-                                    position_now = self.grip.get_gripper_position()
-                                    if position_now - int(self.grip_position["VClose"]) > 200:
-                                        error_message = "Close Gripper error：The direction of the plate is incorrect."
-                                if status == gripper_defines.STATUS_GRIP_FALL:
-                                    error_message = "Close Gripper error：The plate Dropped."
-                                if error_message != "":
-                                    logger.error(error_message)
-                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-
-                        except Exception as err:
-                            # TODO 打开抓手
-                            # self.grip.set_gripper_position(int(self.grip_position["VOpen"]))
-                            # error_message = "Close Gripper error: %s" % repr(err)
-                            # logger.error(error_message)
-                            # raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-                            pass
+                    try:
+                        self.grip.set_gripper_position(int(self.grip_position["VClose"]), block=not access)
+                        if self.grip_force_induction != 0 and grasp != 0 \
+                                and self.cache.get_eoat() == self.DEFAULT_EOAT:
+                            error_message = ""
+                            status = self.grip.get_gripper_status()
+                            if status == gripper_defines.STATUS_GRIP_NO_CATCH:
+                                cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
+                                if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:  # 纵板
+                                    error_message = "Close Gripper error：Grip catch nothing"
+                                else:
+                                    error_message = "Close Gripper error：The direction of the plate is incorrect. Or Grip catch nothing"
+                            if status == gripper_defines.STATUS_GRIP_CATCH:
+                                position_now = self.grip.get_gripper_position()
+                                if position_now - int(self.grip_position["VClose"]) > 200:
+                                    error_message = "Close Gripper error：The direction of the plate is incorrect."
+                            if status == gripper_defines.STATUS_GRIP_FALL:
+                                error_message = "Close Gripper error：The plate Dropped."
+                            if error_message != "":
+                                logger.error(error_message)
+                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+                    except Exception as err:
+                        # TODO 打开抓手
+                        # self.grip.set_gripper_position(int(self.grip_position["VOpen"]))
+                        # error_message = "Close Gripper error: %s" % repr(err)
+                        # logger.error(error_message)
+                        # raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+                        pass
                 self.cache.set_grip(GripStatus.InHand)
             # 横板
             elif cur_rotation == RotationType.Forward90 \
                     or cur_rotation == RotationType.Forward270 \
                     or cur_rotation == RotationType.HAdapting:
                 if self.grip_enable:
-                    if self.grip_model == "DH485":
-                        try:
-                            self.grip.set_position(int(self.grip_position["HClose"]), block=not access)
-                            if self.grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
-                                error_message = ""
-                                status = self.grip.get_gripper_status()
-                                if status == gripper_defines.STATUS_GRIP_NO_CATCH:
-                                    cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
-                                    if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:  # 纵板
-                                        error_message = "Close Gripper error：Grip catch nothing"
-                                    else:
-                                        error_message = "Close Gripper error：The direction of the plate is incorrect. Or Grip catch nothing"
-                                if status == gripper_defines.STATUS_GRIP_CATCH:
-                                    position_now = self.grip.get_gripper_position()
-                                    if position_now - int(self.grip_position["HClose"]) > 200:
-                                        error_message = "Close Gripper error：The direction of the plate is incorrect."
-                                if status == gripper_defines.STATUS_GRIP_FALL:
-                                    error_message = "Close Gripper error：The plate Dropped."
-                                if error_message != "":
-                                    logger.error(error_message)
-                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-                        except Exception as err:
-                            # TODO 打开抓手
-                            # self.grip.set_gripper_position(int(self.grip_position["VOpen"]))
-                            # error_message = "Close Gripper error: %s" % repr(err)
-                            # logger.error(error_message)
-                            # raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-                            pass
-                self.cache.set_grip(GripStatus.InHand)
-            else:
-                error_message = "Can not execute gripper action in rotation type: %s" % cur_rotation.name
-                logger.error(error_message)
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-        # 位置控制
-        elif action_type == GripperActionType.Position:
-            if self.grip_enable:
-                if self.grip_model == "DH485":
-                    if value == "Home":
-                        self.grip.initialize()
-                        self.grip.set_gripper_force(self.grip_force)
-                        self.cache.set_grip(GripStatus.Empty)
-                        self.cache.set_offset_z(0.0)
-                        return
                     try:
-                        # update by nyz 2023.07.12
-                        # self.grip.set_position(int(value), block=not access, timeout=self.grip_timeout)
-                        self.grip.set_gripper_position(int(value), block=not access)
+                        self.grip.set_position(int(self.grip_position["HClose"]), block=not access)
                         if self.grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
                             error_message = ""
                             status = self.grip.get_gripper_status()
@@ -3747,38 +3698,72 @@ class RobotDriver(object):
                                     error_message = "Close Gripper error：The direction of the plate is incorrect. Or Grip catch nothing"
                             if status == gripper_defines.STATUS_GRIP_CATCH:
                                 position_now = self.grip.get_gripper_position()
-                                if position_now - int(value) > 200:
+                                if position_now - int(self.grip_position["HClose"]) > 200:
                                     error_message = "Close Gripper error：The direction of the plate is incorrect."
                             if status == gripper_defines.STATUS_GRIP_FALL:
                                 error_message = "Close Gripper error：The plate Dropped."
                             if error_message != "":
                                 logger.error(error_message)
                                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-                        if grasp:
-                            self.cache.set_grip(GripStatus.InHand)
-                        else:
-                            self.cache.set_grip(GripStatus.Empty)
-                            self.cache.set_offset_z(0.0)
                     except Exception as err:
-                        error_message = "Execute Position action failed with error: %s" % repr(err)
-                        logger.error(error_message)
-                        raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-                else:
-                    error_message = "Position action is not supported in %s model" % self.grip_model
+                        # TODO 打开抓手
+                        # self.grip.set_gripper_position(int(self.grip_position["VOpen"]))
+                        # error_message = "Close Gripper error: %s" % repr(err)
+                        # logger.error(error_message)
+                        # raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+                        pass
+                self.cache.set_grip(GripStatus.InHand)
+            else:
+                error_message = "Can not execute gripper action in rotation type: %s" % cur_rotation.name
+                logger.error(error_message)
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+        # 位置控制
+        elif action_type == GripperActionType.Position:
+            if self.grip_enable:
+                if value == "Home":
+                    self.grip.initialize()
+                    self.grip.set_gripper_force(self.grip_force)
+                    self.cache.set_grip(GripStatus.Empty)
+                    self.cache.set_offset_z(0.0)
+                    return
+                try:
+                    # update by nyz 2023.07.12
+                    # self.grip.set_position(int(value), block=not access, timeout=self.grip_timeout)
+                    self.grip.set_gripper_position(int(value), block=not access)
+                    if self.grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
+                        error_message = ""
+                        status = self.grip.get_gripper_status()
+                        if status == gripper_defines.STATUS_GRIP_NO_CATCH:
+                            cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
+                            if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:  # 纵板
+                                error_message = "Close Gripper error：Grip catch nothing"
+                            else:
+                                error_message = "Close Gripper error：The direction of the plate is incorrect. Or Grip catch nothing"
+                        if status == gripper_defines.STATUS_GRIP_CATCH:
+                            position_now = self.grip.get_gripper_position()
+                            if position_now - int(value) > 200:
+                                error_message = "Close Gripper error：The direction of the plate is incorrect."
+                        if status == gripper_defines.STATUS_GRIP_FALL:
+                            error_message = "Close Gripper error：The plate Dropped."
+                        if error_message != "":
+                            logger.error(error_message)
+                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+                    if grasp:
+                        self.cache.set_grip(GripStatus.InHand)
+                    else:
+                        self.cache.set_grip(GripStatus.Empty)
+                        self.cache.set_offset_z(0.0)
+                except Exception as err:
+                    error_message = "Execute Position action failed with error: %s" % repr(err)
                     logger.error(error_message)
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
         # 力控制
         elif action_type == GripperActionType.Force:
             if self.grip_enable:
-                if self.grip_model == "DH485":
-                    try:
-                        self.grip.set_gripper_force(int(value))
-                    except Exception as err:
-                        error_message = "Execute Force action failed with error: %s" % repr(err)
-                        logger.error(error_message)
-                        raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-                else:
-                    error_message = "Force action is not supported in %s model" % self.grip_model
+                try:
+                    self.grip.set_gripper_force(int(value))
+                except Exception as err:
+                    error_message = "Execute Force action failed with error: %s" % repr(err)
                     logger.error(error_message)
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
 

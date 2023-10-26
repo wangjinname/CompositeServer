@@ -170,7 +170,7 @@ class RobotConfig:
         if self.__BASEOFFSET_SECTION in file.sections():
             self.__base_offset = {}
             params = self.read_parameter(self.__BASEOFFSET_SECTION, 'offset', file)
-            self.__base_offset = dict(json.loads(params))
+            self.__base_offset = eval(params)
         else:
             self.__base_offset = {'x': 0.0, 'y': 0.0, 'z': 0.0, 'roll': 0.0, 'pitch': 0.0, 'yaw': 0.0}
 
@@ -196,7 +196,7 @@ class RobotConfig:
         self.__link_count = int(self.read_parameter(self.__LINK_SECTION, 'count', file))
         for i in range(self.__link_count):
             link_parameters = self.read_parameter(self.__LINK_SECTION, 'link'+str(i), file)
-            self.__links['link'+str(i)] = dict(json.loads(link_parameters))
+            self.__links['link'+str(i)] = eval(link_parameters)
 
     def __read_eoat(self, file):
         """
@@ -217,7 +217,7 @@ class RobotConfig:
         """
         if self.__EXTENSIONS_SECTION in file.sections():
             try:
-                self.__statelight = json.loads(self.read_parameter(self.__EXTENSIONS_SECTION, 'state_light', file))
+                self.__statelight = eval(self.read_parameter(self.__EXTENSIONS_SECTION, 'state_light', file))
             except Exception as err:
                 self.__statelight = None
 

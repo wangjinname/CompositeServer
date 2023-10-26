@@ -27,5 +27,5 @@ link4 = {'alpha': 0.0, 'a': 230.0, 'd': -15.0, 'theta': 180.0}
 link5 = {'alpha': 0.0, 'a': 220.0, 'd': 0.0, 'theta': 180.0}
 
 [EXTENSIONS]
-state_light = {"id": 1, "port": "COM31", "baudrate": 115200, "bytesize": 8, "parity": "N", "stopbits": 1, "timeout": 3}
+state_light = {"id": 1, "port": "/dev/ttyLight", "baudrate": 115200, "bytesize": 8, "parity": "N", "stopbits": 1, "timeout": 3}
 

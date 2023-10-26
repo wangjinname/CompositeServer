@@ -88,6 +88,12 @@ class JodellEPG(object):
             error_message = "Failed to initialize with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)
 
+        while True:
+            gripper_status = self.get_gripper_initialize_status()
+            if gripper_status == STATUS_REGISTER_ACT_ENABLE:
+                break
+            time.sleep(0.1)
+
     def finalize(self):
         """
             Finalize Jodell EPG gripper, close communication connection.
@@ -246,7 +252,7 @@ class JodellEPG(object):
                         continue
                     else:
                         raise Exception(response.message)
-                return response.registers[0] & CONTROL_REGISTER_ACT_ENABLE
+                return response.registers[0] & STATUS_REGISTER_ACT_ENABLE
         except Exception as err:
             error_message = "Failed to get gripper initialize status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)

@@ -1408,8 +1408,9 @@ class RobotDriver(object):
                                         rotation=rotation, cover_type=cover_type, covered=covered)
                     # 当前动作到初始工作区域是否有捷径
                     link, link_direction_type = self.__get_link(target)  # 获取当前关联的捷径路线
-                    # 有捷径
-                    if link is not None:
+                    # 有捷径 并已经转过方向了
+                    # if link is not None:
+                    if link is not None and self.cache.get_rotation() == rotation:
                         self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable, cover_type=cover_type, covered=covered)
                         next_process_type = ProcessType.Place
                     # 无捷径
@@ -1570,8 +1571,8 @@ class RobotDriver(object):
                                                 rotation=rotation, covered=covered)
                             # 当前动作到初始工作区域是否有捷径
                             link, link_direction_type = self.__get_link(target)  # 获取当前关联的捷径路线
-                            # 有捷径
-                            if link is not None:
+                            # 有捷径 并已经转过方向了
+                            if link is not None and self.cache.get_rotation() == rotation:
                                 self.__exec_link_process(link, link_direction_type,
                                                          vel=vel, acc=acc, consumable=consumable, covered=covered)
                                 next_process_type = target_process_type
@@ -3302,6 +3303,7 @@ class RobotDriver(object):
         pose = process.pose
         is_offset = process.is_offset
         motion_type = ProcessType.check(motion_type)
+
         waypoint_data = self.sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (area, pose))
         if waypoint_data is None:
             error_message = "Can not find waypoint %s in %s" % (pose, area)
@@ -3311,72 +3313,73 @@ class RobotDriver(object):
         offset_grip = 0.0
         offset = self.cache.get_offset_z()
         # if area not in SpecialArea.names():
-        area_data = self.sql.fetch_one("SELECT * FROM t_areas WHERE AreaName='%s'" % area)
-        if area_data is None:
-            error_message = "Can not find area %s" % area
-            logger.error(error_message)
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-
-        if consumable is not None:
-            consumable_data = self.sql.fetch_one("SELECT * FROM t_consumable WHERE id='%s'" % consumable)
-            if consumable_data is None:
-                error_message = "Can not find consumable %s" % consumable
+        if area != "LINK":
+            area_data = self.sql.fetch_one("SELECT * FROM t_areas WHERE AreaName='%s'" % area)
+            if area_data is None:
+                error_message = "Can not find area %s" % area
                 logger.error(error_message)
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-            if motion_type == ProcessType.Pick or motion_type == ProcessType.Work:
-                offset_bottom = consumable_data["offset_bottom"]
-                if covered == 1:
-                    offset_bottom = consumable_data["offset_covered"]
-                # 内部凸起的点位，耗材内底边着陆
-                if (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] < area_data["UplandZ"]):
-                    offset_grip = (offset_bottom - area_data["OffsetZ"]) + (area_data["TeachPlateInsideZ"] - consumable_data["offset_inside_z"])
-                    offset = offset_bottom
-                # 内部凸起的点位，但耗材底边着陆
-                elif (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] >= area_data["UplandZ"]):
-                    offset_grip = (offset_bottom - area_data["OffsetZ"]) - (area_data["UplandZ"] - area_data["TeachPlateInsideZ"])
-                    offset = offset_bottom
-                # 正常平面点位
+
+            if consumable is not None:
+                consumable_data = self.sql.fetch_one("SELECT * FROM t_consumable WHERE id='%s'" % consumable)
+                if consumable_data is None:
+                    error_message = "Can not find consumable %s" % consumable
+                    logger.error(error_message)
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+                if motion_type == ProcessType.Pick or motion_type == ProcessType.Work:
+                    offset_bottom = consumable_data["offset_bottom"]
+                    if covered == 1:
+                        offset_bottom = consumable_data["offset_covered"]
+                    # 内部凸起的点位，耗材内底边着陆
+                    if (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] < area_data["UplandZ"]):
+                        offset_grip = (offset_bottom - area_data["OffsetZ"]) + (area_data["TeachPlateInsideZ"] - consumable_data["offset_inside_z"])
+                        offset = offset_bottom
+                    # 内部凸起的点位，但耗材底边着陆
+                    elif (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] >= area_data["UplandZ"]):
+                        offset_grip = (offset_bottom - area_data["OffsetZ"]) - (area_data["UplandZ"] - area_data["TeachPlateInsideZ"])
+                        offset = offset_bottom
+                    # 正常平面点位
+                    else:
+                        offset_grip = offset_bottom - area_data["OffsetZ"]
+                        offset = offset_bottom
+
+                    # 开盖、关盖 动作
+                    if cover_type == CoverType.Uncover:
+                        uncover_z = consumable_data["offset_uncover_z"]
+                        offset_grip = (uncover_z - offset_bottom) + offset_grip
+                    elif cover_type == CoverType.Cover:
+                        lid_bottom = consumable_data["offset_lid_bottom"]
+                        offset_grip = (lid_bottom - offset_bottom) + offset_grip
+                        # offset = (lid_bottom - offset_bottom)
+
+                elif motion_type == ProcessType.Place:
+                    offset_bottom = self.cache.get_offset_z()
+                    # 内部凸起的点位，耗材内底边着陆
+                    if (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] < area_data["UplandZ"]):
+                        offset_grip = (offset_bottom - area_data["OffsetZ"]) + (area_data["TeachPlateInsideZ"] - consumable_data["offset_inside_z"])
+                    # 内部凸起的点位，但耗材底边着陆
+                    elif (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] >= area_data["UplandZ"]):
+                        offset_grip = (offset_bottom - area_data["OffsetZ"]) - (area_data["UplandZ"] - area_data["TeachPlateInsideZ"])
+                    # 正常平面点位
+                    else:
+                        offset_grip = offset_bottom - area_data["OffsetZ"]
+                    # 开盖、关盖 动作
+                    if cover_type == CoverType.Uncover:
+                        lid_bottom = consumable_data["offset_lid_bottom"]
+                        offset_grip = (lid_bottom - offset_bottom) + offset_grip
+                    elif cover_type == CoverType.Cover:
+                        uncover_z = consumable_data["offset_uncover_z"]
+                        offset_grip = (uncover_z - offset_bottom) + offset_grip
+
                 else:
-                    offset_grip = offset_bottom - area_data["OffsetZ"]
-                    offset = offset_bottom
-
-                # 开盖、关盖 动作
-                if cover_type == CoverType.Uncover:
-                    uncover_z = consumable_data["offset_uncover_z"]
-                    offset_grip = (uncover_z - offset_bottom) + offset_grip
-                elif cover_type == CoverType.Cover:
-                    lid_bottom = consumable_data["offset_lid_bottom"]
-                    offset_grip = (lid_bottom - offset_bottom) + offset_grip
-                    # offset = (lid_bottom - offset_bottom)
-
-            elif motion_type == ProcessType.Place:
-                offset_bottom = self.cache.get_offset_z()
-                # 内部凸起的点位，耗材内底边着陆
-                if (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] < area_data["UplandZ"]):
-                    offset_grip = (offset_bottom - area_data["OffsetZ"]) + (area_data["TeachPlateInsideZ"] - consumable_data["offset_inside_z"])
-                # 内部凸起的点位，但耗材底边着陆
-                elif (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] >= area_data["UplandZ"]):
-                    offset_grip = (offset_bottom - area_data["OffsetZ"]) - (area_data["UplandZ"] - area_data["TeachPlateInsideZ"])
-                # 正常平面点位
-                else:
-                    offset_grip = offset_bottom - area_data["OffsetZ"]
-                # 开盖、关盖 动作
-                if cover_type == CoverType.Uncover:
-                    lid_bottom = consumable_data["offset_lid_bottom"]
-                    offset_grip = (lid_bottom - offset_bottom) + offset_grip
-                elif cover_type == CoverType.Cover:
-                    uncover_z = consumable_data["offset_uncover_z"]
-                    offset_grip = (uncover_z - offset_bottom) + offset_grip
-
+                    offset_bottom = self.cache.get_offset_z()
+                    if (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] < area_data["UplandZ"]):
+                        offset_grip = (offset_bottom - area_data["OffsetZ"]) + (area_data["TeachPlateInsideZ"] - consumable_data["offset_inside_z"])
+                    else:
+                        offset_grip = offset_bottom - area_data["OffsetZ"]
             else:
-                offset_bottom = self.cache.get_offset_z()
-                if (area_data["UplandZ"] != 0) and (consumable_data["offset_inside_z"] < area_data["UplandZ"]):
-                    offset_grip = (offset_bottom - area_data["OffsetZ"]) + (area_data["TeachPlateInsideZ"] - consumable_data["offset_inside_z"])
-                else:
-                    offset_grip = offset_bottom - area_data["OffsetZ"]
-        else:
-            if motion_type == ProcessType.Pick or motion_type == ProcessType.Work:
-                self.cache.set_offset_z(area_data["OffsetZ"])
+                if motion_type == ProcessType.Pick or motion_type == ProcessType.Work:
+                    self.cache.set_offset_z(area_data["OffsetZ"])
 
         try:
             position = waypoint_data
@@ -3408,23 +3411,24 @@ class RobotDriver(object):
             robot_pos = eval(position["Pos"])
             robot_ori = eval(position["Ori"])
 
-            print("offsetGrip: " + str(offset_grip))
-            if self.base_mode != OFFLINE:
-                if is_offset:
-                    if offset_grip != 0.0:
-                        robot_pos[2] = robot_pos[2] + offset_grip / 1000
-                        inverse = self.robot.inverse_kin(tuple(robot_joints), tuple(robot_pos), tuple(robot_ori))
-                        if inverse is None:
-                            error_message = "Can not inverse waypoint %s in %s" % (pose, area)
-                            logger.error(error_message)
-                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-                        else:
-                            robot_joints = inverse['joint']
-                            self.cache.set_offset_z(offset)
+            if area != "LINK":
+                print("offsetGrip: " + str(offset_grip))
+                if self.base_mode != OFFLINE:
+                    if is_offset:
+                        if offset_grip != 0.0:
+                            robot_pos[2] = robot_pos[2] + offset_grip / 1000
+                            inverse = self.robot.inverse_kin(tuple(robot_joints), tuple(robot_pos), tuple(robot_ori))
+                            if inverse is None:
+                                error_message = "Can not inverse waypoint %s in %s" % (pose, area)
+                                logger.error(error_message)
+                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+                            else:
+                                robot_joints = inverse['joint']
+                                self.cache.set_offset_z(offset)
+                    else:
+                        self.cache.set_offset_z(offset)
                 else:
-                    self.cache.set_offset_z(offset)
-            else:
-                time.sleep(0.5)
+                    time.sleep(0.5)
 
             if self.base_mode != OFFLINE:
                 # robot

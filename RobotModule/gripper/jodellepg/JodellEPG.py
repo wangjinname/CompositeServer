@@ -5,7 +5,8 @@ import numpy
 from pymodbus.client.sync import ModbusSerialClient as ModbusClient
 
 # Location
-from XimagingApp.kernel.peripherals.JodellEPG.defines import *
+from .defines import *
+from ..defines import *
 
 # Utils
 from Utils.error import *
@@ -30,7 +31,7 @@ class JodellEPG(object):
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
-    def initialize(self):
+    def initialize(self, enable=ONLINE):
         """
             Initialize Jodell EPG gripper.
 
@@ -58,14 +59,15 @@ class JodellEPG(object):
                 stopbits = 1
             timeout = self.__config['timeout']
             # Create modbus client
-            self.__connection = ModbusClient(port=port, baudrate=baudrate,
-                                             databits=bytesize, parity=parity, stopbits=stopbits,
-                                             errorcheck="crc", method="RTU", timeout=timeout)
-            connected = self.__connection.connect()
-            if not connected:
-                error_message = "Open channel failed with %s" % self.__config
-                raise AssertError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)
-            time.sleep(0.5)
+            if self.__connection is None:
+                self.__connection = ModbusClient(port=port, baudrate=baudrate,
+                                                 databits=bytesize, parity=parity, stopbits=stopbits,
+                                                 errorcheck="crc", method="RTU", timeout=timeout)
+                connected = self.__connection.connect()
+                if not connected:
+                    error_message = "Open channel failed with %s" % self.__config
+                    raise AssertError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)
+                time.sleep(0.5)
 
         try:
             attempt = 0
@@ -131,12 +133,13 @@ class JodellEPG(object):
 
         self.__torque = force
 
-    def set_gripper_position(self, position=POSITION_MAX):
+    def set_gripper_position(self, position=POSITION_MAX, block=True):
         """
             Set gripper position,
             transform to actual position base actual position range.
 
             :param position: Position value (0-255)
+            :param block: Is blocked motion
 
             :return:
         """
@@ -195,6 +198,14 @@ class JodellEPG(object):
         except Exception as err:
             error_message = "Failed to set gripper position with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)
+
+        if block:
+            time.sleep(0.1)
+            while True:
+                status = self.get_gripper_status()
+                if status != STATUS_GRIPING:
+                    break
+                time.sleep(0.1)
 
     def set_gripper_velocity(self, velocity=VELOCITY_MAX):
         """
@@ -284,7 +295,14 @@ class JodellEPG(object):
                         continue
                     else:
                         raise Exception(response.message)
-                return response.registers[0] & STATUS_REGISTER_OBJ_UNCATCHED
+                status = response.registers[0] & STATUS_REGISTER_OBJ_UNCATCHED
+                if status == STATUS_REGISTER_OBJ_TARGETING:
+                    return STATUS_GRIPING
+                elif status == STATUS_REGISTER_OBJ_OPEN_CATCHED \
+                        or status == STATUS_REGISTER_OBJ_CLOSE_CATCHED:
+                    return STATUS_GRIP_CATCH
+                else:
+                    return STATUS_GRIP_NO_CATCH
         except Exception as err:
             error_message = "Failed to get gripper status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)

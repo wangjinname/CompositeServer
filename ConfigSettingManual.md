@@ -34,8 +34,10 @@ charset=utf8 _# 数据库字符格式，一般utf8_
 [ROBOT] _# 上装机械臂设置_  
 - AUBO机械臂配置  
 model = Aubo i5 _# 机械臂产品型号_  
-ip = 192.168.80.111 _# 机械臂通讯地址_  
-port = 8899 _# 机械臂通讯端口_  
+address = {'ip': '192.168.193.20', 'port': 0} _# 机械臂通讯参数_  
+axis_number = 5 _# 机械臂轴数_  
+lower = [-180.0, -180.0, -225.0, -180.0, -180.0, -270.0] _# 机械臂关节上限_  
+upper = [180.0, 180.0, 85.0, 180.0, 180.0, 270.0] _# 机械臂关节下限_  
 collision = 7 _# 机械臂碰撞等级_  
 payload = 1.0 _# 机械臂末端负载，单位kg_  
 com = (0.0, 0.0, 0.0) _# 机械臂末端重心，单位m_  
@@ -43,6 +45,7 @@ jvel = 2.0 _# 机械臂关节运动速度，单位rad/s_
 jacc = 2.0 _# 机械臂关节运动速度，单位rad/s2_  
 lvel = 1.0 _# 机械臂末端运动速度，单位m/s_  
 lacc = 1.0 _# 机械臂末端运动速度，单位m/s_  
+work_radius = 0.900 _# 机械臂工作半径_  
 
 [VEHICLE] _# 下装移动机构设置_  
 enable = 0 _# 下装工具是否使能_  
@@ -51,6 +54,8 @@ model = PLC _# 模组型号_
 address = {'ip': '192.168.90.6', 'port': 502}  _# 模组通讯地址_  
 vel = 50000 _# PLC模组运动速度，单位步数steps_  
 acc = 1500 _# PLC模组运动加速度，单位时间-加速时间_  
+auto_charge = {'enable': 1, 'charge_need': 45, 'charge_only': 20, 'charged_full': 50, 
+'charged_ok': 40, 'charge_point': 'CP19', 'park_point': 'LM9'} _# 自动充电参数_  
 
 - 仙工AGV  
 model = SEER _# AGV型号_  
@@ -72,12 +77,10 @@ ranging_address = {'port': '/dev/ttyRanging',
 'baudrate': 115200, 'timeout': 3} _# 测距传感器通讯地址_   
 
 [GRIP] _# 抓手相关设置_  
-enable = 1 _# 抓手是否使能_  
-- 大寰抓手  
+enable = 1 _# 抓手是否使能_
 model = DH485 _# 抓手型号_  
-timeout = 2.5 _# 抓手动作超时_  
-port = /dev/ttyGrip _# 抓手通讯IP_  
-baudrate = 115200 _# 抓手通讯波特率_  
+address = {'id': 10, 'port': '/dev/ttyGrip', 'baudrate': 115200,
+'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': 3} _# 抓手连接参数_  
 force = 20 _# 抓手初始抓握力_  
 position = {'HOpen': 1000, 'HClose': 550, 'VOpen': 1000, 'VClose': 0} _# 横竖抓握位置_  
 

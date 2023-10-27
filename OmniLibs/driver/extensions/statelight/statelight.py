@@ -8,6 +8,7 @@ from pymodbus.client.sync import ModbusSerialClient as ModbusClient
 
 # Utils
 from OmniLibs.utils.error import *
+from OmniLibs import logger
 
 
 # /********************************************************************************************************************/
@@ -97,9 +98,9 @@ class StateLight(threading.Thread):
                 color = self.__queue.get(timeout=0.1)
                 self.set_rgb(color[0], color[1], color[2])
             except Exception as err:
-                pass
+                logger.warning(repr(err))
             finally:
-                time.sleep(0.1)
+                time.sleep(0.2)
 
     def set_rgb(self, r, g, b, w=0x00):
         """

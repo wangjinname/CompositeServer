@@ -131,13 +131,13 @@ class WSWWW(IKinematics):
             joint3 = m - n
             joint4 = math.atan2(s2, c2) - th4
             joint2 = pz - d0 - d1 - d2 - d3 - d4 - d5
-            joint5_case = [math.atan2(ny, nx) - joint3 - joint4 - th5,
-                           math.atan2(ny, nx) - joint3 - joint4 - th5 - math.pi]
-            for joint5 in joint5_case:
-                if joint5 < -math.pi:
-                    joint5 += math.pi * 2
-                solutions.append([math.degrees(self.adjust(joint1)), joint2, math.degrees(self.adjust(joint3)),
-                                  math.degrees(self.adjust(joint4)), math.degrees(self.adjust(joint5))])
+            joint5 = math.atan2(ny, nx) - joint3 - math.atan2(s2, c2) - th5
+            if joint5 < -math.pi:
+                joint5 += math.pi * 2
+            if joint5 > math.pi:
+                joint5 -= math.pi * 2
+            solutions.append([math.degrees(self.adjust(joint1)), joint2, math.degrees(self.adjust(joint3)),
+                              math.degrees(self.adjust(joint4)), math.degrees(self.adjust(joint5))])
         # Select best solution
         best_solution = None
         distance = MAX_DISTANCE
@@ -150,11 +150,11 @@ class WSWWW(IKinematics):
                     continue
 
             # Judgment of left and right hand
-            if self.handtype == KINEMATIC_HANDTYPE_RIGHT:
-                if solution[3] < 0:
+            if self.handtype == KINEMATIC_HANDTYPE_LEFT:
+                if solution[3] + th4 < 0:
                     continue
-            elif self.handtype == KINEMATIC_HANDTYPE_LEFT:
-                if solution[3] > 0:
+            elif self.handtype == KINEMATIC_HANDTYPE_RIGHT:
+                if solution[3] + th4 > 0:
                     continue
             # Calc distance
             if previews is not None:

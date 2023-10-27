@@ -1078,6 +1078,122 @@ class Driver:
             raise e
 
     @initialized
+    def move_process(self, points):
+        """
+            Force the robot to move along the planned route in PVT mode.
+
+            :param points: a list of PVT points.
+
+            :return:
+        """
+        if len(points) < 2:
+            error_message = 'The points are not enought'
+            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+        joint_ids = self.get_joint_ids()
+        for cnt in range(len(points)):
+            if len(points[cnt]) is not 3:
+                error_message = 'The %d PVT point in points is nonstandard PVT point' % (cnt + 1)
+                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+            if not CheckTypes.is_list_of_numbers(points[cnt][0], len(joint_ids)):
+                error_message = "Position of the %d PVT point must be matching number of joints" % (cnt + 1)
+                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+            if CheckTypes.is_number(points[cnt][1]):
+                points[cnt][1] = [points[cnt][1]]*len(joint_ids)
+
+            if not CheckTypes.is_list_of_numbers(points[cnt][1], len(joint_ids)):
+                error_message = "Velocity of the %d PVT point must be matching number of joints" % (cnt + 1)
+                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+            if not CheckTypes.is_number(points[cnt][2]):
+                error_message = "Duration of the %d PVT point must be type of number" % (cnt + 1)
+                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+        initial_position = points[0][0]
+        # Confirm that if robot is on departure point
+        _on_departure = True
+        current_position = self.get_joints(joint_ids)
+        for _id_index in range(len(joint_ids)):
+            if abs(current_position[_id_index] - initial_position[_id_index]) > 0.2:
+                _on_departure = False
+                break
+
+        # if not, move to departure point
+        if not _on_departure:
+            error_message = "robot is on departure point"
+            logger.warning(error_message)
+            raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+
+        try:
+            self.__commander.create_motion()
+            for cnt in range(len(points)):
+                point = points[cnt]
+                self.__commander.send_pvt_point(joint_ids, point[0], point[1], point[2])
+                while self.__commander.get_motion_buffer_size() > 15:
+                    time.sleep(0.01)
+
+            while True:
+                status = self.__motion_status.value()
+                if (status & ST_STOP) or (status & ST_HALT):
+                    error_message = "PVT motion is interrupted"
+                    raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+                elif not (status & ST_RUN_PVT):
+                    break
+                time.sleep(0.01)
+            logger.info("PVT motion is finished")
+        except OmniError as e:
+            logger.error(e.message_text)
+            raise e
+
+    @initialized
+    def setup_pvt_motion(self):
+        """
+            Setup PVT motion, use send_pvt_point to force robot move in pvt mode.
+
+            :return:
+        """
+        try:
+            self.__commander.create_motion()
+            logger.info("Setup PVT motion successfully.")
+        except OmniError as e:
+            logger.error(e.message_text)
+            raise e
+
+    @initialized
+    def send_pvt_point(self, joint_ids, p, v, t):
+        """
+            Send pvt point to force robot move in pvt mode.
+
+            :param joint_ids: joint ids that are to be included in the pvt motion.
+            :param p: position
+            :param v: velocity
+            :param t: time
+
+            :return:
+        """
+
+        try:
+            self.__commander.send_pvt_point(joint_ids, p, v, t)
+        except OmniError as e:
+            logger.error(e.message_text)
+            raise e
+
+    @initialized
+    def get_pvt_motion_buffer_size(self):
+        """
+            Send pvt point to force robot move in pvt mode.
+
+            :return: pvt motion buffer size.
+        """
+        try:
+            return self.__commander.get_motion_buffer_size()
+        except OmniError as e:
+            logger.error(e.message_text)
+            raise e
+
+    @initialized
     @format_parameters
     def reset_fault_status(self, joint_ids):
         """

@@ -10,5 +10,5 @@ def load(config):
     if Auboi5Robot.initialize() != RobotErrorType.RobotError_SUCC:
         error_message = "Robot RSHD init failed"
         raise Exception(error_message)
-    handle = aubo.create_context()
+    handle = robot.create_context()
     return robot

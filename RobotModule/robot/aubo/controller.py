@@ -49,7 +49,7 @@ class Auboi5Robot:
         self.event_enabled = False
         # 2023.04.11 nyz add
         self.motionQueue = Queue()
-        self.motionProcess = multiprocessing.Process(target=self.teachMotion, args=(self.motionQueue,))
+        self.motionProcess = multiprocessing.Process(target=self.teach_motion, args=(self.motionQueue,))
         self.motionProcess.daemon = True
         self.motionRobotJoints = (0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000)
         self.rotate = None

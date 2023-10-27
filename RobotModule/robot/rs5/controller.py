@@ -1,5 +1,6 @@
 # Thirdparty
 import math
+import numpy
 
 # Location
 from OmniLibs.driver import driver as omni
@@ -49,6 +50,7 @@ class RS5(object):
         """
             抛出异常事件
         """
+        logger.error("Robot raise error: [%s]code %s: %s" % (error_type, error_code, error_msg))
         raise RobotError(error_type, error_code, error_msg)
 
     @staticmethod
@@ -91,7 +93,7 @@ class RS5(object):
             robot_parameters = None
             if "parameters" in self.config.keys():
                 robot_parameters = self.config["parameters"]
-            if self.robot.isInitialized == omni.INITIALIZED:
+            if self.robot.isInitialized != omni.INITIALIZED:
                 self.robot.load("RS5", mode=robot_mode, parameters=robot_parameters)
             self.connected = True
             return RobotErrorType.RobotError_SUCC
@@ -394,16 +396,27 @@ class RS5(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        self.move_state = True
-        current_waypoint = self.get_current_waypoint()
-        if direction == "rx":
-            current_waypoint['ori'][0] += angle
-        elif direction == "ry":
-            current_waypoint['ori'][1] += angle
-        elif direction == "rz":
-            current_waypoint['ori'][2] += angle
-        waypoint = self.inverse_kin(current_waypoint['joint'], current_waypoint['pos'], current_waypoint['ori'])
-        return self.move_joint(waypoint['joint'], waypoint['pos'], waypoint['ori'], block=False)
+        try:
+            self.move_state = True
+            current_waypoint = self.get_current_waypoint()
+            if direction == "rx":
+                offset_angle = [angle, 0.0, 0.0]
+            elif direction == "ry":
+                offset_angle = [0.0, angle, 0.0]
+            elif direction == "rz":
+                offset_angle = [0.0, 0.0, angle]
+            else:
+                offset_angle = [0.0, 0.0, 0.0]
+            matrix_origin = OrientationMethod.quaternion_matrix(current_waypoint['ori'])
+            matrix_offset = OrientationMethod.euler_matrix(offset_angle[0], offset_angle[1], offset_angle[2])
+            matrix = numpy.dot(numpy.array(matrix_origin), numpy.array(matrix_offset))
+            ori = OrientationMethod.quaternion_from_matrix(matrix)
+            waypoint = self.inverse_kin(current_waypoint['joint'], current_waypoint['pos'], ori)
+            return self.move_joint(waypoint['joint'], waypoint['pos'], waypoint['ori'], block=False)
+        except RobotError as err:
+            raise err
+        except Exception as err:
+            self.raise_error(RobotErrorType.RobotError_Base, RobotErrorType.RobotError_Base, repr(err))
 
     def teach_motion_start(self, move_type, joints, pos, ori):
         """

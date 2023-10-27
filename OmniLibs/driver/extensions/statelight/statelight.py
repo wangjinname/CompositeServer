@@ -96,11 +96,17 @@ class StateLight(threading.Thread):
         while self.__is_active:
             try:
                 color = self.__queue.get(timeout=0.1)
-                self.set_rgb(color[0], color[1], color[2])
             except Exception as err:
-                logger.warning(repr(err))
-            finally:
-                time.sleep(0.2)
+                pass
+            else:
+                while True:
+                    try:
+                        self.set_rgb(color[0], color[1], color[2])
+                        break
+                    except Exception as err:
+                        logger.warning(repr(err))
+                        time.sleep(0.1)
+            time.sleep(0.2)
 
     def set_rgb(self, r, g, b, w=0x00):
         """

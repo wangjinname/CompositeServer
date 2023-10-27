@@ -180,7 +180,6 @@ class RobotDriver(object):
         self.work_radius = float(self.config_loader.get_config("ROBOT", "work_radius"))
         # 2023.04.11 nyz add end
         self.robot_config["work_radius"] = self.work_radius
-        print(self.robot_config)
         # Modify by sjhuang 20230919 end
 
         # 机械臂

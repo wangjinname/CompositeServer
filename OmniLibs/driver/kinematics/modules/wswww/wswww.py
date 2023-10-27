@@ -75,6 +75,11 @@ class WSWWW(IKinematics):
     def inverse(self, point, euler, previews):
         # Solutions
         solutions = list()
+        if euler.roll != 0.0 or euler.pitch != 0.0:
+            raise ExecuteError(XIMAGING_ERROR_KINEMATIC_NO_SOLUTION,
+                               "Point(%s, %s, %s), Euler(%s, %s, %s) "
+                               "don't have any solutions in %s kinematics module"
+                               % (point.x, point.y, point.z, euler.roll, euler.pitch, euler.yaw, "wswww"))
         # Transfrom to offset rotation matrix
         rotation = numpy.array(OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw))
         rotation[0, 3] = point.x
@@ -124,6 +129,15 @@ class WSWWW(IKinematics):
             py = -_px * math.sin(th1) + _py * math.cos(th1)
 
         c2 = (math.pow(px, 2) + math.pow(py, 2) - math.pow(a4, 2) - math.pow(a5, 2)) / (2 * a4 * a5)
+        c2_r = 1.0 - math.pow(c2, 2)
+        if c2_r < 0.0:
+            if c2_r > -EPS:
+                temp = 0.0
+            else:
+                raise ExecuteError(XIMAGING_ERROR_KINEMATIC_NO_SOLUTION,
+                                   "Point(%s, %s, %s), Euler(%s, %s, %s) "
+                                   "don't have any solutions in %s kinematics module"
+                                   % (point.x, point.y, point.z, euler.roll, euler.pitch, euler.yaw, "wswww"))
         s2_values = [math.sqrt(1 - math.pow(c2, 2)), -math.sqrt(1 - math.pow(c2, 2))]
         for s2 in s2_values:
             m = math.atan2(py, px)
@@ -143,11 +157,15 @@ class WSWWW(IKinematics):
         distance = MAX_DISTANCE
         for solution in solutions:
             # Range
+            range_flag = True
             for i in range(self.joint_size):
                 upper = self.dh_table["joint%s" % (i + 1)]["upper"]
                 lower = self.dh_table["joint%s" % (i + 1)]["lower"]
                 if solution[i] < lower or solution[i] > upper:
-                    continue
+                    range_flag = False
+                    break
+            if not range_flag:
+                continue
 
             # Judgment of left and right hand
             if self.handtype == KINEMATIC_HANDTYPE_LEFT:

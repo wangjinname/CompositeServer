@@ -3,11 +3,11 @@ name    = RS5
 
 [MOTORS]
 count   = 5
-motor1  = ZeroErrTest-M1
-motor2  = ZeroErrTest-M2
-motor3  = ZeroErrTest-M3
-motor4  = ZeroErrTest-M4
-motor5  = ZeroErrTest-M5
+motor1  = RS5-M1
+motor2  = RS5-M2
+motor3  = RS5-M3
+motor4  = RS5-M4
+motor5  = RS5-M5
 
 [KINEMATICS]
 model   = wswww
@@ -17,7 +17,7 @@ type    = FREE
 offset  = {"x": 0.0, "y": 0.0, "z": 0.0, "roll": 0.0, "pitch": 0.0, "yaw": 0.0}
 
 [LINK]
-count = 5
+count = 6
 # modified DH model (MDH)
 link0 = {'alpha': 0.0, 'a': 0.0, 'd': 60.0, 'theta': 0.0}
 link1 = {'alpha': 0.0, 'a': 0.0, 'd': 30.0, 'theta': 0.0}

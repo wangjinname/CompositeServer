@@ -84,8 +84,20 @@ class RS5(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        self.connected = True
-        return RobotErrorType.RobotError_SUCC
+        try:
+            robot_mode = omni.ONLINE
+            if "mode" in self.config.keys():
+                robot_mode = self.config["mode"]
+            robot_parameters = None
+            if "parameters" in self.config.keys():
+                robot_parameters = self.config["parameters"]
+            if self.robot.isInitialized == omni.INITIALIZED:
+                self.robot.load("RS5", mode=robot_mode, parameters=robot_parameters)
+            self.connected = True
+            return RobotErrorType.RobotError_SUCC
+        except omni.OmniError as err:
+            self.robot.finalize()
+            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
 
     def disconnect(self):
         """
@@ -96,7 +108,7 @@ class RS5(object):
             失败返回: 其他
         """
         self.robot_shutdown()
-        self.connected = True
+        self.connected = False
         return RobotErrorType.RobotError_SUCC
 
     def robot_startup(self):
@@ -107,17 +119,7 @@ class RS5(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        try:
-            robot_mode = omni.ONLINE
-            if "mode" in self.config.keys():
-                robot_mode = self.config["mode"]
-            robot_parameters = None
-            if "parameters" in self.config.keys():
-                robot_parameters = self.config["parameters"]
-            self.robot.load("RS5", mode=robot_mode, parameters=robot_parameters)
-            return RobotErrorType.RobotError_SUCC
-        except omni.OmniError as err:
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+        return RobotErrorType.RobotError_SUCC
 
     def robot_shutdown(self):
         """

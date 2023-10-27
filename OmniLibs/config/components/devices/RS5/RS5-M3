@@ -16,8 +16,9 @@ motion_complete_limit   = 0.1
 motion_complete_ratio   = 1.5
 control_error_time      = 3
 
-mounting_direction      = 1
+mounting_direction      = -1
 mechanical_stop         = 1
+mechanical_offset       = 173.8201904296875
 
 host_callback_mode      = 1
 

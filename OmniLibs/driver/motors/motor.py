@@ -374,10 +374,12 @@ class MotorConfig:
             raise Exception(error_message)
         self.__parameters['mounting_direction'] = mounting_direction
         mechanical_stop = int(self.read_parameter(self.DETAIL, 'mechanical_stop', file))
-        if abs(mechanical_stop) != 1:
-            error_message = "'mechanical_stop' of component '%s' has to be either 1 or -1" % self.DETAIL
+        if mechanical_stop != 0 and mechanical_stop != 1:
+            error_message = "'mechanical_stop' of component '%s' has to be either 0 or 1" % self.DETAIL
             raise Exception(error_message)
         self.__parameters['mechanical_stop'] = mechanical_stop
+        mechanical_offset = mounting_direction * float(self.read_parameter(self.DETAIL, 'mechanical_offset', file))
+        self.__parameters['mechanical_offset'] = mechanical_offset
         # Get host callback mode
         host_callback_mode = int(self.read_parameter(self.DETAIL, 'host_callback_mode', file))
         if host_callback_mode != 0 and host_callback_mode != 1:

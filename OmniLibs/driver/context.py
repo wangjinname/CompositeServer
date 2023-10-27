@@ -265,7 +265,7 @@ class MotionStatus:
         self.status.run = ST_NONE
         self.status.quiescence = ST_HALT
         try:
-            if self.state_light is not None and result:
+            if self.state_light is not None:
                 self.state_light.set_state("halt")
         except Exception as err:
             logger.warning(err)
@@ -352,7 +352,7 @@ class MotionStatus:
         else:
             state = 'cease'
         try:
-            if self.state_light is not None and result:
+            if self.state_light is not None:
                 self.state_light.set_state(state)
         except Exception as err:
             logger.warning(err)
@@ -363,7 +363,7 @@ class MotionStatus:
         self.status.quiescence = ST_STOP
         self.status.emergency = True
         try:
-            if self.state_light is not None and result:
+            if self.state_light is not None:
                 self.state_light.set_state("error")
         except Exception as err:
             logger.warning(err)

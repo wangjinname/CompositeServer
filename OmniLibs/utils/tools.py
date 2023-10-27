@@ -90,7 +90,7 @@ def read_multi_int(raw, reverse=False):
     return value
 
 
-def write_multi_int(value, byte_num=1, unsigned=True, reverse=False):
+def write_multi_int(value, byte_num=1, unsigned=False, reverse=False):
     if unsigned:
         value = hex(value)
         value = value.replace("0x", "")

@@ -152,7 +152,7 @@ class Motor(MotorBase):
         """
         try:
             self.shutdown()
-            self.power_off()
+            # self.power_off()
         except OmniError as err:
             raise err
         except Exception as err:
@@ -326,21 +326,19 @@ class Motor(MotorBase):
                 return
 
             # Quick stop
-            self.node.state = 'QUICK STOP ACTIVE'
-            # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
-            time.sleep(1)
-            # Clear target position
-            (target_index, target_subindex) = ODLD2CAN7010.OD_TARGET_POSITION
-            (actual_index, actual_subindex) = ODLD2CAN7010.OD_ACTUAL_POSITION_VALUE
-            self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
-            # Clear target velocity
-            (index, subindex) = ODLD2CAN7010.OD_TARGET_VELOCITY
-            self.node.sdo[index].raw = 0
-            # Clear target torque
-            (index, subindex) = ODLD2CAN7010.OD_TARGET_TORQUE
-            self.node.sdo[index].raw = 0
-            # re power on
-            self.power_on(set_mode)
+            if self.node.state != 'QUICK STOP ACTIVE':
+                (quick_stop_index, quick_stop_subindex) = ODLD2CAN7010.OD_QUICK_STOP_OPTION_CODE
+                self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_SLOW_AND_ENERGIZED
+                self.node.state = 'QUICK STOP ACTIVE'
+                # Make sure quick stop is done
+                # TODO 需要判断急停是否结束
+                while True:
+                    (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
+                    if bool(self.node.check_statusword() & mask == bits):
+                        break
+                    time.sleep(0.1)
+                # re power on
+                self.power_on(set_mode)
         except OmniError as err:
             raise err
         except Exception as err:
@@ -382,15 +380,21 @@ class Motor(MotorBase):
             position_range = abs(current_position - position)
             motion_time = ((position_range * 2 / abs(velocity))
                            + control_error_time) * motion_complete_ratio
-            unit_position = int(round(self.deg_to_enc(position)))
-            unit_velocity = abs(self.deg_to_enc(velocity))
-            unit_velocity = self.enc_to_viu(unit_velocity)
-            unit_acceleration = abs(self.deg_to_enc(acceleration))
-            unit_acceleration = self.enc_to_aiu(unit_acceleration)
-
             if self.mode == OFFLINE:
+                unit_position = int(round(self.deg_to_enc(position)))
+                unit_velocity = abs(self.deg_to_enc(velocity))
+                unit_velocity = self.enc_to_viu(unit_velocity)
+                unit_acceleration = abs(self.deg_to_enc(acceleration))
+                unit_acceleration = self.enc_to_aiu(unit_acceleration)
+
                 self.simulator.move_absolute(unit_position, unit_velocity, unit_acceleration)
             else:
+                unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
+                unit_velocity = abs(self.deg_to_enc(velocity))
+                unit_velocity = self.enc_to_viu(unit_velocity)
+                unit_acceleration = abs(self.deg_to_enc(acceleration))
+                unit_acceleration = self.enc_to_aiu(unit_acceleration)
+
                 # Operation mode not match
                 if self.node.op_mode != 'PROFILED POSITION':
                     # Make sure switching in the OPERATION ENABLED state
@@ -699,10 +703,10 @@ class Motor(MotorBase):
                 (index, subindex) = ODLD2CAN7010.OD_ACTUAL_POSITION_VALUE
                 if not self.config.get('host_callback_mode'):
                     position = self.node.sdo[index].raw
-                    position = self.enc_to_deg(position, encoder=True)
+                    position = self.enc_to_deg(position, encoder=True) - self.config.get('mechanical_offset')
                 else:
                     position = self.node.tpdo_value[index]
-                    position = self.enc_to_deg(position, encoder=True)
+                    position = self.enc_to_deg(position, encoder=True) - self.config.get('mechanical_offset')
                 return position
         except Exception as err:
             error_message = self.message_filter("read position failed with error: %s" % repr(err))

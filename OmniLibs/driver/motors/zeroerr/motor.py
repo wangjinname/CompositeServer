@@ -375,15 +375,20 @@ class Motor(MotorBase):
             position_range = abs(current_position - position)
             motion_time = ((position_range * 2 / abs(velocity))
                            + control_error_time) * motion_complete_ratio
-            unit_position = int(round(self.deg_to_enc(position)))
-            unit_velocity = abs(self.deg_to_enc(velocity))
-            unit_velocity = self.enc_to_viu(unit_velocity)
-            unit_acceleration = abs(self.deg_to_enc(acceleration))
-            unit_acceleration = self.enc_to_aiu(unit_acceleration)
 
             if self.mode == OFFLINE:
+                unit_position = int(round(self.deg_to_enc(position)))
+                unit_velocity = abs(self.deg_to_enc(velocity))
+                unit_velocity = self.enc_to_viu(unit_velocity)
+                unit_acceleration = abs(self.deg_to_enc(acceleration))
+                unit_acceleration = self.enc_to_aiu(unit_acceleration)
                 self.simulator.move_absolute(unit_position, unit_velocity, unit_acceleration)
             else:
+                unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
+                unit_velocity = abs(self.deg_to_enc(velocity))
+                unit_velocity = self.enc_to_viu(unit_velocity)
+                unit_acceleration = abs(self.deg_to_enc(acceleration))
+                unit_acceleration = self.enc_to_aiu(unit_acceleration)
                 # Operation mode not match
                 if self.node.op_mode != 'PROFILED POSITION':
                     # Make sure switching in the OPERATION ENABLED state
@@ -698,10 +703,10 @@ class Motor(MotorBase):
                 (index, subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
                 if not self.config.get('host_callback_mode'):
                     position = self.node.sdo[index].raw
-                    position = self.enc_to_deg(position, encoder=True)
+                    position = self.enc_to_deg(position, encoder=True) - self.config.get('mechanical_offset')
                 else:
                     position = self.node.tpdo_value[index]
-                    position = self.enc_to_deg(position, encoder=True)
+                    position = self.enc_to_deg(position, encoder=True) - self.config.get('mechanical_offset')
                 return position
         except Exception as err:
             error_message = self.message_filter("read position failed with error: %s" % repr(err))

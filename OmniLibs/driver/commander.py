@@ -374,7 +374,7 @@ class Commander:
         """
         if joint_ids is None:
             joint_ids = self.__joint_ids
-        self.__append_command(joint_ids, 'stop')
+        self.__append_command(joint_ids, 'stop', block=False)
 
     @format_parameters
     def calibrate(self, joint_ids):
@@ -1087,7 +1087,7 @@ class Commander:
     # ///////////////////////////////////////////////////////////
     # Command appending function declarations
     # ///////////////////////////////////////////////////////////
-    def __append_command(self, joint_ids, function_name, function_arguments=()):
+    def __append_command(self, joint_ids, function_name, function_arguments=(), block=True):
         """
             Append command to motor handle
 
@@ -1100,13 +1100,13 @@ class Commander:
         # Check validity
         if not isinstance(joint_ids, set):
             error_message = "'joint_ids' needs to be of type set"
-            raise ParamError(XIMAGING_ERROR_TM_DRIVER_ILLPARAM, error_message)
+            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
         if not isinstance(function_name, str):
             error_message = "Function name needs to be of type string"
-            raise ParamError(XIMAGING_ERROR_TM_DRIVER_ILLPARAM, error_message)
+            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
         if not isinstance(function_arguments, tuple):
             error_message = "Function arguments needs to be of type tuple"
-            raise ParamError(XIMAGING_ERROR_TM_DRIVER_ILLPARAM, error_message)
+            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
 
         thread_id = get_ident()
         result = {}
@@ -1118,10 +1118,14 @@ class Commander:
                 self.__joints[aid].response[thread_id] = Queue()
             if self.__joints[aid].enabled:
                 self.__joints[aid].request.put([function_name, function_arguments, thread_id])
-                answer, error = self.__joints[aid].response[thread_id].get()
+                if block:
+                    answer, error = self.__joints[aid].response[thread_id].get()
+                else:
+                    answer = None
+                    error = None
             else:
                 assertion_message = "Commands can only be appended while enabled"
-                raise AssertError(XIMAGING_ERROR_TM_DRIVER_ASSERT, assertion_message)
+                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, assertion_message)
             # Error manage
             if error is not None:
                 if isinstance(error, CommError):

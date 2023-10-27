@@ -407,15 +407,19 @@ class Motor(MotorBase):
         motion_time = ((position_range * 2 / abs(velocity))
                        + control_error_time) * motion_complete_ratio
         # Unit transform
-        unit_position = int(round(self.deg_to_enc(position)))
-        unit_velocity = self.deg_to_enc(velocity)
-        unit_velocity = abs(self.enc_to_viu(unit_velocity))
-        unit_acceleration = self.deg_to_enc(acceleration)
-        unit_acceleration = abs(self.enc_to_aiu(unit_acceleration))
-
         if self.mode == OFFLINE:
+            unit_position = int(round(self.deg_to_enc(position)))
+            unit_velocity = self.deg_to_enc(velocity)
+            unit_velocity = abs(self.enc_to_viu(unit_velocity))
+            unit_acceleration = self.deg_to_enc(acceleration)
+            unit_acceleration = abs(self.enc_to_aiu(unit_acceleration))
             self.simulator.move_absolute(unit_position, unit_velocity, unit_acceleration)
         else:
+            unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
+            unit_velocity = self.deg_to_enc(velocity)
+            unit_velocity = abs(self.enc_to_viu(unit_velocity))
+            unit_acceleration = self.deg_to_enc(acceleration)
+            unit_acceleration = abs(self.enc_to_aiu(unit_acceleration))
             try:
                 # 设置位置控制
                 attempt = 0
@@ -774,19 +778,26 @@ class Motor(MotorBase):
 
             :return: flag on whether point was successfully sent.
         """
-        # Unit transform
-        unit_initial_position = int(round(self.deg_to_enc(initial_position)))
-        unit_position = int(round(self.deg_to_enc(position)))
-        unit_velocity = self.deg_to_enc(velocity)
-        unit_velocity = abs(self.enc_to_viu(unit_velocity))
-        unit_duration = self.sec_to_tiu(duration)
-
         self.point_count = 0
         self.motion_mode = MOTION_IP
         if self.mode == OFFLINE:
+            # Unit transform
+            unit_initial_position = int(round(self.deg_to_enc(initial_position)))
+            unit_position = int(round(self.deg_to_enc(position)))
+            unit_velocity = self.deg_to_enc(velocity)
+            unit_velocity = abs(self.enc_to_viu(unit_velocity))
+            unit_duration = self.sec_to_tiu(duration)
+
             self.simulator.pvt_setup(unit_position, unit_velocity, unit_duration,
                                      self.point_count, unit_initial_position)
         else:
+            # Unit transform
+            unit_initial_position = int(round(self.deg_to_enc(initial_position + self.config.get('mechanical_offset'))))
+            unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
+            unit_velocity = self.deg_to_enc(velocity)
+            unit_velocity = abs(self.enc_to_viu(unit_velocity))
+            unit_duration = self.sec_to_tiu(duration)
+
             for i in range(self.MAX_PVT_COUNT):
                 try:
                     # Set Path motion mode
@@ -938,15 +949,21 @@ class Motor(MotorBase):
 
             :return: Flag on whether point was successfully sent.
         """
-        # Unit transform
-        unit_position = int(round(self.deg_to_enc(position)))
-        unit_velocity = self.deg_to_enc(velocity)
-        unit_velocity = abs(self.enc_to_viu(unit_velocity))
-        unit_duration = self.sec_to_tiu(duration)
-
         if self.mode == OFFLINE:
+            # Unit transform
+            unit_position = int(round(self.deg_to_enc(position)))
+            unit_velocity = self.deg_to_enc(velocity)
+            unit_velocity = abs(self.enc_to_viu(unit_velocity))
+            unit_duration = self.sec_to_tiu(duration)
+
             self.simulator.send_pvt_point(unit_position, unit_velocity, unit_duration, self.point_count, last)
         else:
+            # Unit transform
+            unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
+            unit_velocity = self.deg_to_enc(velocity)
+            unit_velocity = abs(self.enc_to_viu(unit_velocity))
+            unit_duration = self.sec_to_tiu(duration)
+
             if last:
                 try:
                     # Set Path motion mode
@@ -1111,10 +1128,11 @@ class Motor(MotorBase):
             logger.error(error_message)
             raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
 
-        unit_position = int(round(self.deg_to_enc(position)))
         if self.mode == OFFLINE:
+            unit_position = int(round(self.deg_to_enc(position)))
             self.simulator.set_position(unit_position)
         else:
+            unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
             try:
                 # 设置当前位置为零位
                 attempt = 0
@@ -1187,7 +1205,7 @@ class Motor(MotorBase):
                 if response.isError():
                     raise Exception(response.message)
                 position = read_dint(response.registers, reverse=True)
-                position = self.enc_to_deg(position)
+                position = self.enc_to_deg(position) - self.config.get('mechanical_offset')
                 return position
             except Exception as err:
                 error_message = self.message_filter("failed to read position with error: %s" % str(err))

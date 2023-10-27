@@ -241,7 +241,7 @@ class Listener(can.Listener):
 
 class CANBusCustom(threading.Thread):
     # Transmit timed out
-    TIMEOUT = 0.5
+    TIMEOUT = 5
 
     def __init__(self, aid, bus: can.interface.BusABC, notifier: can.Notifier):
         threading.Thread.__init__(self)
@@ -294,11 +294,11 @@ class CANBusCustom(threading.Thread):
                         if time.monotonic() > timeout:
                             raise Exception("timed out")
                         if self.__recv_cob_id in self.__listener.dpool:
-                            # if self.__listener.dpool[self.__recv_cob_id].timestamp >= msg.message.timestamp:
-                            self.__recv_pool[msg.uuid] = self.__listener.dpool[self.__recv_cob_id]
-                            # print(self.__listener.dpool[self.__recv_cob_id])
-                            self.__listener.dpool.pop(self.__recv_cob_id)
-                            break
+                            if self.__listener.dpool[self.__recv_cob_id].timestamp >= msg.message.timestamp:
+                                self.__recv_pool[msg.uuid] = self.__listener.dpool[self.__recv_cob_id]
+                                # print(self.__listener.dpool[self.__recv_cob_id])
+                                self.__listener.dpool.pop(self.__recv_cob_id)
+                                break
                 except Exception as err:
                     self.__recv_pool[msg.uuid] = err
 

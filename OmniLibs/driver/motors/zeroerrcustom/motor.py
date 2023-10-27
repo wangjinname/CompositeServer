@@ -254,7 +254,10 @@ class Motor(MotorBase):
                 self.simulator.stop()
                 return
 
+            start = time.monotonic()
             # Quick stop
+            default_dec = 218451  # 50 degree/s
+            self.bus.transmit(OD.OD_PROFILE_DECELERATION, default_dec)
             self.bus.transmit(OD.OD_MOTION_STOP)
             # Make sure quick stop is done
             # TODO 需要判断急停是否结束
@@ -263,11 +266,12 @@ class Motor(MotorBase):
                 if time.monotonic() > timeout:
                     break
                 state = self.bus.transmit(OD.OD_TARGET_REACH_STATE)
-                if state == TargetReachState.TARGET_REACH:
+                if state != TargetReachState.RUNNING:
                     break
                 time.sleep(0.1)
             # Re-power on
-            self.power_on(set_mode)
+            # self.power_on(set_mode)
+            print("%s stop time: %s" % (self.axis_id, time.monotonic() - start))
         except OmniError as err:
             raise err
         except Exception as err:
@@ -309,15 +313,20 @@ class Motor(MotorBase):
             position_range = abs(current_position - position)
             motion_time = ((position_range * 2 / abs(velocity))
                            + control_error_time) * motion_complete_ratio
-            unit_position = int(round(self.deg_to_enc(position)))
-            unit_velocity = abs(self.deg_to_enc(velocity))
-            unit_velocity = self.enc_to_viu(unit_velocity)
-            unit_acceleration = abs(self.deg_to_enc(acceleration))
-            unit_acceleration = self.enc_to_aiu(unit_acceleration)
 
             if self.mode == OFFLINE:
+                unit_position = int(round(self.deg_to_enc(position)))
+                unit_velocity = abs(self.deg_to_enc(velocity))
+                unit_velocity = self.enc_to_viu(unit_velocity)
+                unit_acceleration = abs(self.deg_to_enc(acceleration))
+                unit_acceleration = self.enc_to_aiu(unit_acceleration)
                 self.simulator.move_absolute(unit_position, unit_velocity, unit_acceleration)
             else:
+                unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
+                unit_velocity = abs(self.deg_to_enc(velocity))
+                unit_velocity = self.enc_to_viu(unit_velocity)
+                unit_acceleration = abs(self.deg_to_enc(acceleration))
+                unit_acceleration = self.enc_to_aiu(unit_acceleration)
                 # Operation mode not match
                 if self.motion_mode != MOTION_PP:
                     # Make sure switching in the power off state
@@ -588,7 +597,8 @@ class Motor(MotorBase):
                 return position
             else:
                 position = self.bus.transmit(OD.OD_ACTUAL_POSITION)
-                position = self.enc_to_deg(position, encoder=True)
+                print("%s get position: %s" % (self.axis_id, position))
+                position = self.enc_to_deg(position, encoder=True) - self.config.get('mechanical_offset')
                 return position
         except OmniError as err:
             raise err

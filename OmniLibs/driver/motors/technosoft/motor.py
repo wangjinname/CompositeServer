@@ -468,15 +468,20 @@ class Motor(MotorBase):
         position_range = abs(current_position - position)
         motion_time = ((position_range * 2 / abs(velocity))
                        + control_error_time) * motion_complete_ratio
-        unit_position = int(round(self.deg_to_enc(position)))
-        unit_velocity = abs(self.deg_to_enc(velocity))
-        unit_velocity = self.enc_to_viu(unit_velocity)
-        unit_acceleration = abs(self.deg_to_enc(acceleration))
-        unit_acceleration = self.enc_to_aiu(unit_acceleration)
 
         if self.mode == OFFLINE:
+            unit_position = int(round(self.deg_to_enc(position)))
+            unit_velocity = abs(self.deg_to_enc(velocity))
+            unit_velocity = self.enc_to_viu(unit_velocity)
+            unit_acceleration = abs(self.deg_to_enc(acceleration))
+            unit_acceleration = self.enc_to_aiu(unit_acceleration)
             self.simulator.move_absolute(unit_position, unit_velocity, unit_acceleration)
         else:
+            unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
+            unit_velocity = abs(self.deg_to_enc(velocity))
+            unit_velocity = self.enc_to_viu(unit_velocity)
+            unit_acceleration = abs(self.deg_to_enc(acceleration))
+            unit_acceleration = self.enc_to_aiu(unit_acceleration)
             if not tp.TS_MoveAbsolute(unit_position, unit_velocity, unit_acceleration,
                                       tp.UPDATE_IMMEDIATE, tp.FROM_REFERENCE):
                 error_message = self.message_filter("could not send MoveAbsolute command", last_err=True)
@@ -598,18 +603,23 @@ class Motor(MotorBase):
             :return: Flag on whether point was successfully sent.
         """
         position_type = tp.ABSOLUTE_POSITION
-        unit_initial_position = int(round(self.deg_to_enc(initial_position)))
-        unit_position = int(round(self.deg_to_enc(position)))
-        unit_velocity = self.deg_to_enc(velocity)
-        unit_velocity = self.enc_to_viu(unit_velocity)
-        unit_duration = self.sec_to_tiu(duration)
         self.point_count = 0
         self.set_buffer_status(0)
         self.motion_mode = MOTION_CSP
         if self.mode == OFFLINE:
+            unit_initial_position = int(round(self.deg_to_enc(initial_position)))
+            unit_position = int(round(self.deg_to_enc(position)))
+            unit_velocity = self.deg_to_enc(velocity)
+            unit_velocity = self.enc_to_viu(unit_velocity)
+            unit_duration = self.sec_to_tiu(duration)
             self.simulator.pvt_setup(unit_position, unit_velocity, unit_duration,
                                      self.point_count, unit_initial_position)
         else:
+            unit_initial_position = int(round(self.deg_to_enc(initial_position + self.config.get('mechanical_offset'))))
+            unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
+            unit_velocity = self.deg_to_enc(velocity)
+            unit_velocity = self.enc_to_viu(unit_velocity)
+            unit_duration = self.sec_to_tiu(duration)
             if not tp.TS_PVTSetup(tp.TRUE, tp.TRUE, tp.TRUE, tp.TRUE, tp.TRUE, 0, 8):
                 logger.warning(self.message_filter("could not setup PVT motion", last_err=True))
                 return False
@@ -635,14 +645,18 @@ class Motor(MotorBase):
         if duration > 0.5:
             error_message = self.message_filter("pvt duration can not be greater than 0.5 seconds")
             raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-        unit_position = int(round(self.deg_to_enc(position)))
-        unit_velocity = self.deg_to_enc(velocity)
-        unit_velocity = self.enc_to_viu(unit_velocity)
-        unit_duration = self.sec_to_tiu(duration)
         if self.point_count > 0:
             if self.mode == OFFLINE:
+                unit_position = int(round(self.deg_to_enc(position)))
+                unit_velocity = self.deg_to_enc(velocity)
+                unit_velocity = self.enc_to_viu(unit_velocity)
+                unit_duration = self.sec_to_tiu(duration)
                 self.simulator.send_pvt_point(unit_position, unit_velocity, unit_duration, self.point_count % 128, last)
             else:
+                unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
+                unit_velocity = self.deg_to_enc(velocity)
+                unit_velocity = self.enc_to_viu(unit_velocity)
+                unit_duration = self.sec_to_tiu(duration)
                 if not tp.TS_SendPVTPoint(unit_position, unit_velocity, unit_duration, self.point_count % 128):
                     error_message = self.message_filter("could not send SendPVTPoint command", last_err=True)
                     raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
@@ -692,10 +706,11 @@ class Motor(MotorBase):
 
             :return:
         """
-        unit_position = int(round(self.deg_to_enc(position)))
         if self.mode == OFFLINE:
+            unit_position = int(round(self.deg_to_enc(position)))
             self.simulator.set_position(unit_position)
         else:
+            unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
             if not tp.TS_SetPosition(unit_position):
                 error_message = self.message_filter("could not set position", last_err=True)
                 raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
@@ -770,18 +785,20 @@ class Motor(MotorBase):
                 success, position = tp.TS_GetLongVariable('APOS')
                 if success:
                     if self.config.get('loop_control') == CLOSE:
-                        position = self.enc_to_deg(position)
+                        position = self.enc_to_deg(position - self.config.get('mechanical_offset'))
                     else:
-                        position = self.enc_to_deg(position, encoder=True)
+                        position = self.enc_to_deg(position - self.config.get('mechanical_offset'), encoder=True)
                     return position
                 error_message = self.message_filter("could not read position", last_err=True)
                 raise CommError(XIMAGING_ERROR_DRIVER_COMM, error_message)
             else:
                 try:
                     if self.config.get('loop_control') == CLOSE:
-                        position = self.enc_to_deg(self.callback.get(self.axis_id, RD_POSITION))
+                        position = self.enc_to_deg(self.callback.get(self.axis_id, RD_POSITION)) \
+                                   - self.config.get('mechanical_offset')
                     else:
-                        position = self.enc_to_deg(self.callback.get(self.axis_id, RD_POSITION), encoder=True)
+                        position = self.enc_to_deg(self.callback.get(self.axis_id, RD_POSITION), encoder=True) \
+                                   - self.config.get('mechanical_offset')
                     return position
                 except Exception as err:
                     error_message = self.message_filter("could not read position from callback")

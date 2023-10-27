@@ -2826,7 +2826,7 @@ class RobotDriver(object):
                     self.robot.move_joint(robot_joints, waypoint['pos'], waypoint['ori'], block=False)
                     while True:
                         time.sleep(0.2)
-                        if self.robot.get_robot_state() != RobotStatus.Running:
+                        if self.robot.get_robot_state() != robot_defines.RobotStatus.Running:
                             break
                 elif motion_mode == MotionType.LMove:
                     kin = self.robot.inverse_kin(waypoint['joint'], waypoint['pos'], waypoint['ori'])
@@ -3498,7 +3498,7 @@ class RobotDriver(object):
                         self.robot.move_joint(robot_joints, robot_pos, robot_ori, block=False)
                         while True:
                             time.sleep(0.2)
-                            if self.robot.get_robot_state() != RobotStatus.Running:
+                            if self.robot.get_robot_state() != robot_defines.RobotStatus.Running:
                                 break
                     elif motion_mode == MotionType.LMove:
                         lvel = self.lvel * motion_vel_percent
@@ -3519,7 +3519,7 @@ class RobotDriver(object):
                         self.robot.move_joint(robot_joints, robot_pos, robot_ori, block=False)
                         while True:
                             time.sleep(0.2)
-                            if self.robot.get_robot_state() != RobotStatus.Running:
+                            if self.robot.get_robot_state() != robot_defines.RobotStatus.Running:
                                 break
                     elif motion_mode == MotionType.LMoveFirst:
                         lvel = self.lvel * motion_vel_percent
@@ -4395,7 +4395,7 @@ class RobotDriver(object):
             self.robot.move_joint(joints, waypoint['pos'], waypoint['ori'], block=False)
             while True:
                 time.sleep(0.2)
-                if self.robot.get_robot_state() != RobotStatus.Running:
+                if self.robot.get_robot_state() != robot_defines.RobotStatus.Running:
                     break
         else:
             pass

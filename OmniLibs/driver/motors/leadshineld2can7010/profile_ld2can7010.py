@@ -20,6 +20,29 @@ from SitePackages.canopen.sdo import SdoCommunicationError
 from OmniLibs import logger
 
 
+# Report by Quick stop(0x605A)
+class OptionQuickStop(object):
+    # Switch off driver without deceleration ramp;
+    # drive function blocked – motor can turn freely
+    SWITCH_OFF_AND_TURN_FREE = 0x00
+    # Braking with slow down ramp (deceleration ramp depending on operating mode)
+    # and subsequent state change to Switch on disabled
+    BRAKING_SLOW_AND_TURN_DISABLE = 0x01
+    # Braking with quick stop ramp (6085h)
+    # and subsequent state change to Switch on disabled
+    BRAKING_FAST_AND_TURN_DISABLE = 0x02
+    # Braking with slow down ramp (deceleration ramp depending on operating mode)
+    # and subsequent state change to Quick stop active;
+    # control does not switch off and the motor remains energized.
+    # You can switch back to the Operation enabled state.
+    BRAKING_SLOW_AND_ENERGIZED = 0x05
+    # Braking with quick stop ramp (6085h)
+    # and subsequent state change to Quick Stop Active;
+    # control does not switch off and the motor remains energized.
+    # You can switch back to the Operation enabled state
+    BRAKING_FAST_AND_ENERGIZED = 0x05
+
+
 # Report by Error Register(0x1001)
 class ErrorRegister(object):
     ER_GENERIC_ERROR = 0x01  # 一般性错误（Generic error）
@@ -541,8 +564,7 @@ class StateLD2CAN7010(object):
     # Automatic tansition table from the LeadShine LD2-CAN 7010 Device State Machine
     AUTOMATIC_TRANSITIONTABLE = [('NOT READY TO SWITCH ON', 'START'),
                                  ('SWITCH ON DISABLED', 'NOT READY TO SWITCH ON'),
-                                 ('FAULT', 'QUICK STOP ACTIVE'),
-                                 ('SWITCH ON DISABLED', 'QUICK STOP ACTIVE')]
+                                 ('FAULT', 'QUICK STOP ACTIVE')]  # ('SWITCH ON DISABLED', 'QUICK STOP ACTIVE')]
 
     # Tansition table from the LeadShine LD2-CAN 7010 Device State Machine
     TRANSITIONTABLE = {
@@ -550,10 +572,10 @@ class StateLD2CAN7010(object):
         ('READY TO SWITCH ON', 'SWITCH ON DISABLED'): CW_DISABLE_VOLTAGE,  # transition 7
         ('OPERATION ENABLED', 'SWITCH ON DISABLED'): CW_DISABLE_VOLTAGE,  # transition 9
         ('SWITCHED ON', 'SWITCH ON DISABLED'): CW_DISABLE_VOLTAGE,  # transition 10
+        ('QUICK STOP ACTIVE', 'SWITCH ON DISABLED'): CW_DISABLE_VOLTAGE,  # transition 12
         # automatic ---------------------------------------------------------------------------
         ('START', 'NOT READY TO SWITCH ON'): None,  # transition 0
         ('NOT READY TO SWITCH ON', 'SWITCH ON DISABLED'): None,  # transition 1
-        ('QUICK STOP ACTIVE', 'SWITCH ON DISABLED'): None,  # transition 12
         ('FAULT REACTION ACTIVE', 'FAULT'): None,  # transition 14
         # shutdown ----------------------------------------------------------------------------
         ('SWITCH ON DISABLED', 'READY TO SWITCH ON'): CW_SHUTDOWN,  # transition 2
@@ -566,7 +588,7 @@ class StateLD2CAN7010(object):
         ('SWITCHED ON', 'OPERATION ENABLED'): CW_OPERATION_ENABLED,  # transition 4
         # Quick Stopping, keep driver enable in transition 13
         ('QUICK STOP ACTIVE', 'FAULT REACTION ACTIVE'): CW_OPERATION_ENABLED,  # transition 13
-        # ('QUICK STOP ACTIVE', 'OPERATION ENABLED'):       CW_OPERATION_ENABLED,  # transition 16
+        ('QUICK STOP ACTIVE', 'OPERATION ENABLED'): CW_OPERATION_ENABLED,  # transition 16
         # quickstop ---------------------------------------------------------------------------
         ('OPERATION ENABLED', 'QUICK STOP ACTIVE'): CW_QUICK_STOP,  # transition 11
         # fault -------------------------------------------------------------------------------

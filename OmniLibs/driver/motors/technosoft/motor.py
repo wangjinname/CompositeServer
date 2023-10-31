@@ -1,5 +1,6 @@
 # Thirdparty
 import time
+import ast
 
 # Location
 from OmniLibs.driver.motors.technosoft import TML_LIB_Python as tp
@@ -86,8 +87,8 @@ class Motor(MotorBase):
 
         channel_name = self.connection['channel_name']
         try:
-            channel_type = eval('tp.CHANNEL_' + self.connection['channel_type'].upper()) | eval(
-                'tp.PROTOCOL_' + self.connection['protocol'].upper())
+            channel_type = ast.literal_eval('tp.CHANNEL_' + self.connection['channel_type'].upper()) \
+                           | ast.literal_eval('tp.PROTOCOL_' + self.connection['protocol'].upper())
         except AttributeError:
             error_message = "chosen protocol '" + str(self.connection['protocol']) + "' does not exist"
             raise ConnError(XIMAGING_ERROR_DRIVER_INIT, error_message)

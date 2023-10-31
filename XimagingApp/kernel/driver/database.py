@@ -1,5 +1,6 @@
 import copy
 import math
+import ast
 
 from ..utils.defines import *
 from ..utils.tools import robot2normal, normal2robot
@@ -78,7 +79,7 @@ class Database(object):
             :param areaOffsetZ:区域纵向便宜量
         """
         if isinstance(areaNameList, str):
-            areaNameList = eval(areaNameList)
+            areaNameList = ast.literal_eval(areaNameList)
         # check
         areaForward = RotationType.check(areaForward.strip())
         if (areaForward == RotationType.Forward0 or areaForward == RotationType.Forward90 or \
@@ -175,9 +176,9 @@ class Database(object):
         waypoint = self.__driver.sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s';"
                                                % (areaName, Pose))
         if waypoint is not None:
-            joints = eval(waypoint['Joints'])
-            pos = eval(waypoint['Pos'])
-            ori = eval(waypoint['Ori'])
+            joints = ast.literal_eval(waypoint['Joints'])
+            pos = ast.literal_eval(waypoint['Pos'])
+            ori = ast.literal_eval(waypoint['Ori'])
             value = robot2normal({"joint": joints, "pos": pos, "ori": ori})
             value["location"] = waypoint['Location']
             return value
@@ -257,7 +258,7 @@ class Database(object):
             :return 执行结果
         """
         if isinstance(processList, str):
-            processList = eval(processList)
+            processList = ast.literal_eval(processList)
 
         sqlTextList = []
         sqlText = "DELETE FROM t_process WHERE Area = '%s' AND ProcessType = '%s' " % (areaName, processType)
@@ -284,7 +285,7 @@ class Database(object):
             :return 执行结果
         """
         if isinstance(processList, str):
-            processList = eval(processList)
+            processList = ast.literal_eval(processList)
 
         sqlTextList = []
         sqlText = "DELETE FROM t_link_process WHERE Link = '%s' " % (link)
@@ -330,7 +331,7 @@ class Database(object):
         if area == "":
             areaNameList = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas")
         else:
-            areaNameList.append(eval(area))
+            areaNameList.append(ast.literal_eval(area))
 
         for area in areaNameList:
             checkProcessSafe = []
@@ -487,7 +488,7 @@ class Database(object):
             wOut = self.__driver.sql.fetch_one(
                 "SELECT * FROM t_waypoints WHERE Area = '" + area['AreaName'] + "' AND Pose = 'Out'")
             if wPrepare != None and wOut != None:
-                if abs(eval(wPrepare['Pos'])[2] - eval(wOut['Pos'])[2]) > 0.001:
+                if abs(ast.literal_eval(wPrepare['Pos'])[2] - ast.literal_eval(wOut['Pos'])[2]) > 0.001:
                     checkReport.append(
                         {'Area': area['Description'], 'type': 'Waypoint', 'id': 0, 'Warn': WARN_OUTPREPARE_DIFF})
 
@@ -594,7 +595,7 @@ class Database(object):
         """
 
         if isinstance(waypoint, str):
-            waypoint = eval(waypoint)
+            waypoint = ast.literal_eval(waypoint)
 
         # 数据转换 角度转弧度，欧拉转四元数
         value = {'joint': "", 'pos': "", 'ori': "", 'location': None}
@@ -642,10 +643,10 @@ class Database(object):
 
         try:
             if isinstance(nameList, str):
-                nameList = eval(nameList)
+                nameList = ast.literal_eval(nameList)
 
             if isinstance(pose, str):
-                pose = eval(pose)
+                pose = ast.literal_eval(pose)
 
             # 获取夹爪默认值
             actionOpen = ""

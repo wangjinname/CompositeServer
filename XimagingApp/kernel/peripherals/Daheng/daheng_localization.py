@@ -4,6 +4,7 @@ import cv2
 import apriltag
 import os
 import time
+import ast
 
 from ..BOJKA.RangingSensor import RangingSensor
 
@@ -146,7 +147,7 @@ class DahengLocalization(object):
         if location_data is None:
             raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "Illegal Location.")
 
-        record = eval(location_data["Value"])
+        record = ast.literal_eval(location_data["Value"])
         return [current[i] - record[i] for i in range(len(record))]
 
     def get_location(self, timeout=15):

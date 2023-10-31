@@ -90,7 +90,8 @@ class JodellEPG(object):
 
         while True:
             gripper_status = self.get_gripper_initialize_status()
-            if gripper_status == STATUS_REGISTER_ACT_ENABLE:
+            if gripper_status & STATUS_REGISTER_ACT_ENABLE == STATUS_REGISTER_ACT_ENABLE \
+                    and gripper_status & STATUS_REGISTER_STA_ACTIVATED == STATUS_REGISTER_STA_ACTIVATED:
                 break
             time.sleep(0.1)
 
@@ -252,8 +253,7 @@ class JodellEPG(object):
                         continue
                     else:
                         raise Exception(response.message)
-                print(response.registers[0])
-                return response.registers[0] & STATUS_REGISTER_ACT_ENABLE
+                return response.registers[0]
         except Exception as err:
             error_message = "Failed to get gripper initialize status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)

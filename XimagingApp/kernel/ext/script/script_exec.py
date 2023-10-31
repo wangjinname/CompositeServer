@@ -1,6 +1,7 @@
 import threading
 import inspect
 import ctypes
+import ast
 
 from Utils.error import ScriptError, \
     XIMAGING_ERROR_SCRIPT_UNKNOWN, \
@@ -64,7 +65,7 @@ class ScriptExec(object, metaclass=ScriptExecSingleton):
     def Exec(self, component, contents, params, block=True):
         if not self.__is_running:
             if isinstance(params, str):
-                params = eval(params)
+                params = ast.literal_eval(params)
 
             if contents is None:
                 raise ScriptError(XIMAGING_ERROR_SCRIPT_FAILED, "Content is None")

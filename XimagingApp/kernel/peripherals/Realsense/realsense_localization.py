@@ -5,6 +5,7 @@ import cv2
 import apriltag
 import os
 import time
+import ast
 
 from Utils.error import *
 from Utils.defines import *
@@ -128,7 +129,7 @@ class RealsenseLocalization(object):
         location_data = self.__db.fetch_one("SELECT * FROM t_location WHERE Area='%s';" % area)
         if location_data is None:
             raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "Illegal Location.")
-        record = eval(location_data["Value"])
+        record = ast.literal_eval(location_data["Value"])
 
         current = self.get_location(fixed_depth=record[3], timeout=timeout)
         if current is None:

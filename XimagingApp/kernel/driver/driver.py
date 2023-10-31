@@ -7,6 +7,7 @@ import math
 import threading
 import importlib
 import os
+import ast
 
 from .listener import StatusListener
 from .cache import Cache
@@ -152,21 +153,21 @@ class RobotDriver(object):
 
         # 上装机器人配置
         # Modify by sjhuang 20230919 TODO 临时用于机器人数据加载
-        self.robot_address = eval(self.config_loader.get_config("ROBOT", "address"))
+        self.robot_address = ast.literal_eval(self.config_loader.get_config("ROBOT", "address"))
         self.robot_config = self.robot_address
         self.robot_model = self.config_loader.get_config("ROBOT", "model")
         self.robot_config["model"] = self.robot_model
         self.robot_axis_number = int(self.config_loader.get_config("ROBOT", "axis_number"))
         self.robot_config["axis_number"] = self.robot_axis_number
-        self.robot_lower = eval(self.config_loader.get_config("ROBOT", "lower"))
+        self.robot_lower = ast.literal_eval(self.config_loader.get_config("ROBOT", "lower"))
         self.robot_config["lower"] = self.robot_lower
-        self.robot_upper = eval(self.config_loader.get_config("ROBOT", "upper"))
+        self.robot_upper = ast.literal_eval(self.config_loader.get_config("ROBOT", "upper"))
         self.robot_config["upper"] = self.robot_upper
         self.robot_collision = int(self.config_loader.get_config("ROBOT", "collision"))
         self.robot_config["collision"] = self.robot_collision
         self.robot_payload = float(self.config_loader.get_config("ROBOT", "payload"))
         self.robot_config["payload"] = self.robot_payload
-        self.robot_COM = eval(self.config_loader.get_config("ROBOT", "com"))
+        self.robot_COM = ast.literal_eval(self.config_loader.get_config("ROBOT", "com"))
         self.robot_config["com"] = self.robot_COM
         self.jvel = float(self.config_loader.get_config("ROBOT", "jvel"))
         self.robot_config["jvel"] = self.jvel
@@ -210,12 +211,12 @@ class RobotDriver(object):
         # 末端工具配置
         self.grip_enable = int(self.config_loader.get_config("GRIPPER", "enable"))
         self.grip_model = self.config_loader.get_config("GRIPPER", "model")
-        self.grip_address = eval(self.config_loader.get_config("GRIPPER", "address"))
+        self.grip_address = ast.literal_eval(self.config_loader.get_config("GRIPPER", "address"))
         self.grip_force_induction = int(self.config_loader.get_config("GRIPPER", "force_induction"))
         self.grip_force = int(self.config_loader.get_config("GRIPPER", "force"))
-        self.grip_position = eval(self.config_loader.get_config("GRIPPER", "position"))
-        self.grip_upper = eval(self.config_loader.get_config("GRIPPER", "upper"))
-        self.grip_lower = eval(self.config_loader.get_config("GRIPPER", "lower"))
+        self.grip_position = ast.literal_eval(self.config_loader.get_config("GRIPPER", "position"))
+        self.grip_upper = ast.literal_eval(self.config_loader.get_config("GRIPPER", "upper"))
+        self.grip_lower = ast.literal_eval(self.config_loader.get_config("GRIPPER", "lower"))
 
         # 末端工具配置
         # Modify by sjhuang 20231025
@@ -246,25 +247,27 @@ class RobotDriver(object):
         self.vehicle_enable = int(self.config_loader.get_config("VEHICLE", "enable"))
         self.vehicle_model = self.config_loader.get_config("VEHICLE", "model")
         self.vehicle_needed_to_locate = int(self.config_loader.get_config("VEHICLE", "needed_to_locate"))
-        self.vehicle_address = eval(self.config_loader.get_config("VEHICLE", "address"))
+        self.vehicle_address = ast.literal_eval(self.config_loader.get_config("VEHICLE", "address"))
         self.vehicle_vel = float(self.config_loader.get_config("VEHICLE", "vel"))
         self.vehicle_acc = float(self.config_loader.get_config("VEHICLE", "acc"))
         self.vehicle_auto_charge = dict()
         if self.config_loader.check_config("VEHICLE", "auto_charge"):
-            self.vehicle_auto_charge = eval(self.config_loader.get_config("VEHICLE", "auto_charge"))
+            self.vehicle_auto_charge = ast.literal_eval(self.config_loader.get_config("VEHICLE", "auto_charge"))
 
         # 摄像头配置
         self.camera_enable = int(self.config_loader.get_config("CAMERA", "enable"))
         self.camera_model = self.config_loader.get_config("CAMERA", "model")
-        self.camera_mounting_direction = 1
-        if self.config_loader.check_config("CAMERA", "mounting_direction"):
-            self.camera_mounting_direction = int(self.config_loader.get_config("CAMERA", "mounting_direction"))
+        self.camera_mounting_rotation = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+        if self.config_loader.check_config("CAMERA", "mounting_rotation"):
+            self.camera_mounting_rotation = ast.literal_eval(self.config_loader.get_config("CAMERA",
+                                                                                           "mounting_rotation"))
+
         if self.camera_model == "Daheng":
-            self.ranging_address = eval(self.config_loader.get_config("CAMERA", "ranging_address"))
+            self.ranging_address = ast.literal_eval(self.config_loader.get_config("CAMERA", "ranging_address"))
 
         # 外围设备
-        self.peripheral_interface = eval(self.config_loader.get_config("PERIPHERALS", "interfaces"))
-        self.peripheral_group = eval(self.config_loader.get_config("PERIPHERALS", "group"))
+        self.peripheral_interface = ast.literal_eval(self.config_loader.get_config("PERIPHERALS", "interfaces"))
+        self.peripheral_group = ast.literal_eval(self.config_loader.get_config("PERIPHERALS", "group"))
 
         # 相关状态
         self.is_robot_connected = False
@@ -976,7 +979,7 @@ class RobotDriver(object):
                 logger.error(error_message)
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
             for pose in poses:
-                if pose not in eval(areas[key_area]["Poses"]):
+                if pose not in ast.literal_eval(areas[key_area]["Poses"]):
                     error_message = "Area %s is not support. missing key pose %s" % pose
                     logger.error(error_message)
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
@@ -1888,7 +1891,7 @@ class RobotDriver(object):
         areas, area_row, area_col, area_deep = self.__real_area_check(area)
         # 检查poses类型
         if isinstance(poses, str):
-            poses = eval(poses)
+            poses = ast.literal_eval(poses)
         if not isinstance(poses, list):
             error_message = "Unrecognized poses type"
             logger.error(error_message)
@@ -1913,20 +1916,20 @@ class RobotDriver(object):
                     way_point4 = key_poses[pose][area4]
                     # Joints
                     # Pos
-                    pos1 = copy.deepcopy(eval(way_point1["Pos"]))
-                    pos2 = copy.deepcopy(eval(way_point2["Pos"]))
-                    pos3 = copy.deepcopy(eval(way_point3["Pos"]))
-                    pos4 = copy.deepcopy(eval(way_point4["Pos"]))
+                    pos1 = copy.deepcopy(ast.literal_eval(way_point1["Pos"]))
+                    pos2 = copy.deepcopy(ast.literal_eval(way_point2["Pos"]))
+                    pos3 = copy.deepcopy(ast.literal_eval(way_point3["Pos"]))
+                    pos4 = copy.deepcopy(ast.literal_eval(way_point4["Pos"]))
                     # Ori
-                    ori1 = copy.deepcopy(eval(way_point1["Ori"]))
-                    ori2 = copy.deepcopy(eval(way_point2["Ori"]))
-                    ori3 = copy.deepcopy(eval(way_point3["Ori"]))
-                    ori4 = copy.deepcopy(eval(way_point4["Ori"]))
+                    ori1 = copy.deepcopy(ast.literal_eval(way_point1["Ori"]))
+                    ori2 = copy.deepcopy(ast.literal_eval(way_point2["Ori"]))
+                    ori3 = copy.deepcopy(ast.literal_eval(way_point3["Ori"]))
+                    ori4 = copy.deepcopy(ast.literal_eval(way_point4["Ori"]))
                     # Vehicle
-                    location1 = copy.deepcopy(eval(way_point1["Location"]))
-                    location2 = copy.deepcopy(eval(way_point2["Location"]))
-                    location3 = copy.deepcopy(eval(way_point3["Location"]))
-                    location4 = copy.deepcopy(eval(way_point4["Location"]))
+                    location1 = copy.deepcopy(ast.literal_eval(way_point1["Location"]))
+                    location2 = copy.deepcopy(ast.literal_eval(way_point2["Location"]))
+                    location3 = copy.deepcopy(ast.literal_eval(way_point3["Location"]))
+                    location4 = copy.deepcopy(ast.literal_eval(way_point4["Location"]))
                     # 计算
                     pos = None
                     ori = None
@@ -1960,15 +1963,15 @@ class RobotDriver(object):
                                     location = ""
                                 else:
                                     location = 0.0
-                            preview = eval(way_point1["Joints"])
+                            preview = ast.literal_eval(way_point1["Joints"])
                             if row < area_row / 2 and col < area_col / 2:
-                                preview = eval(way_point1["Joints"])
+                                preview = ast.literal_eval(way_point1["Joints"])
                             elif row < area_row / 2 and col >= area_col / 2:
-                                preview = eval(way_point2["Joints"])
+                                preview = ast.literal_eval(way_point2["Joints"])
                             elif row >= area_row / 2 and col < area_col / 2:
-                                preview = eval(way_point3["Joints"])
+                                preview = ast.literal_eval(way_point3["Joints"])
                             elif row >= area_row / 2 and col >= area_col / 2:
-                                preview = eval(way_point4["Joints"])
+                                preview = ast.literal_eval(way_point4["Joints"])
                             calc_waypoint = self.robot.inverse_kin(preview, pos, ori)
                             calc_area = "%s_R%dC%dD%d" % (area, row + 1, col + 1, 1)
                             self.sql.commit("UPDATE t_waypoints SET Joints='%s', Pos='%s', Ori='%s', Location='%s' "
@@ -1992,14 +1995,14 @@ class RobotDriver(object):
                     way_point2 = key_poses[pose][area2]
                     # Joints
                     # Pos
-                    pos1 = copy.deepcopy(eval(way_point1["Pos"]))
-                    pos2 = copy.deepcopy(eval(way_point2["Pos"]))
+                    pos1 = copy.deepcopy(ast.literal_eval(way_point1["Pos"]))
+                    pos2 = copy.deepcopy(ast.literal_eval(way_point2["Pos"]))
                     # Ori
-                    ori1 = copy.deepcopy(eval(way_point1["Ori"]))
-                    ori2 = copy.deepcopy(eval(way_point2["Ori"]))
+                    ori1 = copy.deepcopy(ast.literal_eval(way_point1["Ori"]))
+                    ori2 = copy.deepcopy(ast.literal_eval(way_point2["Ori"]))
                     # Vehicle
-                    location1 = copy.deepcopy(eval(way_point1["Location"]))
-                    location2 = copy.deepcopy(eval(way_point2["Location"]))
+                    location1 = copy.deepcopy(ast.literal_eval(way_point1["Location"]))
+                    location2 = copy.deepcopy(ast.literal_eval(way_point2["Location"]))
                     for row in range(area_row):
                         pos = [0.0, 0.0, 0.0]
                         for index in range(3):
@@ -2012,11 +2015,11 @@ class RobotDriver(object):
                                 location = ""
                             else:
                                 location = 0.0
-                        preview = eval(way_point1["Joints"])
+                        preview = ast.literal_eval(way_point1["Joints"])
                         if row < area_row / 2:
-                            preview = eval(way_point1["Joints"])
+                            preview = ast.literal_eval(way_point1["Joints"])
                         elif row >= area_row / 2:
-                            preview = eval(way_point2["Joints"])
+                            preview = ast.literal_eval(way_point2["Joints"])
                         calc_waypoint = self.robot.inverse_kin(preview, pos, ori)
                         calc_area = "%s_R%dC%dD%d" % (area, row + 1, 1, 1)
                         self.sql.commit("UPDATE t_waypoints SET Joints='%s', Pos='%s', Ori='%s', Location='%s' "
@@ -2174,25 +2177,16 @@ class RobotDriver(object):
             align_times = 0
             while True:
                 align_times += 1
-                print("The %s times align" % align_times)
-
                 if align_times > max_align_times:
                     raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "Too much align times")
-
+                print("The %s times align" % align_times)
                 offset = self.get_location_offset(area)
-                print("rotate_loc: %s" % offset)
-                rotate_loc = offset[2]
-                x_loc = offset[0]
-                y_loc = offset[1]
-                d_loc = offset[3]
-                if abs(rotate_loc) < r_range and abs(x_loc) < p_range and abs(y_loc) < p_range:
+                if abs(offset[2]) < r_range and abs(offset[0]) < p_range and abs(offset[1]) < p_range:
                     print("match range")
                     break
-
+                print("rotate_loc: %s" % offset)
+                rotate_loc = offset[2]
                 rotate_loc = rotate_loc * 0.98
-                x_loc = x_loc * 0.98
-                y_loc = y_loc * 0.98
-
                 if abs(rotate_loc) >= 0:
                     # 获取当前位置信息
                     current_pos = self.robot.get_current_waypoint()
@@ -2201,71 +2195,59 @@ class RobotDriver(object):
                     current_pos_matrix[1][3] = current_pos["pos"][1]
                     current_pos_matrix[2][3] = current_pos["pos"][2]
                     print("姿态偏移-当前姿态: %s" % current_pos_matrix)
-
                     # 姿态偏移
-                    current_pos_ori = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
-                    current_pos_euler = OrientationMethod.euler_from_matrix(current_pos_ori)
-                    current_pos_euler[2] = current_pos_euler[2] - rotate_loc
-                    new_current_pos_ori = OrientationMethod.euler_matrix(current_pos_euler[0],
-                                                                         current_pos_euler[1],
-                                                                         current_pos_euler[2])
-                    new_current_pos_qua = OrientationMethod.quaternion_from_matrix(new_current_pos_ori)
+                    rotate_matrix = numpy.array(OrientationMethod.euler_matrix(0.0, 0.0, -rotate_loc))
+                    new_current_pos_matrix = numpy.dot(current_pos_matrix, rotate_matrix)
+                    if abs(rotate_loc) > 10:
+                        # 计算不同安装角度彩色摄像头偏置对应的旋转量
+                        camera_dis_matrix = numpy.array([[1.0, 0.0, 0.0, camera_dis],
+                                                         [0.0, 1.0, 0.0, camera_dis],
+                                                         [0.0, 0.0, 1.0, 0.0],
+                                                         [0.0, 0.0, 0.0, 1.0]])
+                        camera_dis_matrix = numpy.dot(self.camera_mounting_rotation, camera_dis_matrix)
+                        camera_offset_matrix = numpy.dot(rotate_matrix, camera_dis_matrix)
+                        new_current_pos_matrix[0][3] = new_current_pos_matrix[0][3] \
+                            + (camera_offset_matrix[0][3] - camera_dis_matrix[0][3]) / 1000
+                        new_current_pos_matrix[1][3] = new_current_pos_matrix[1][3] \
+                            + (camera_offset_matrix[1][3] - camera_dis_matrix[1][3]) / 1000
+                    new_current_pos_qua = OrientationMethod.quaternion_from_matrix(new_current_pos_matrix)
                     new_current_pos = copy.deepcopy(current_pos)
                     new_current_pos["ori"] = new_current_pos_qua
-                    if abs(rotate_loc) > 10:
-                        new_current_pos["pos"] = [new_current_pos["pos"][0]
-                                                  + (camera_dis * self.camera_mounting_direction)
-                                                  * (1 - math.cos(math.radians(rotate_loc))) / 1000,
-                                                  new_current_pos["pos"][1]
-                                                  + (camera_dis * self.camera_mounting_direction)
-                                                  * math.sin(math.radians(rotate_loc)) / 1000,
-                                                  new_current_pos["pos"][2]]
+                    new_current_pos["pos"] = [new_current_pos["pos"][0] + new_current_pos_qua[0][3],
+                                              new_current_pos["pos"][1] + new_current_pos_qua[1][3],
+                                              new_current_pos["pos"][2]]
+                    print("姿态偏移-计算后姿态: %s" % new_current_pos)
                     waypoints = self.robot.inverse_kin(new_current_pos["joint"],
                                                        new_current_pos["pos"],
                                                        new_current_pos["ori"])
-                    print("姿态偏移-计算后姿态: %s" % new_current_pos)
                     print("姿态偏移-逆解后姿态: %s" % waypoints)
                     waypoints = robot2normal(waypoints)
-                    self.robot_move(waypoints, "JMove", 10, 10)
-                    time.sleep(1)
+                    time.sleep(0.2)
 
                 offset = self.get_location_offset(area)
-                print("pos_loc: %s" % offset)
-                rotate_loc = offset[2]
-                x_loc = offset[1]  # x in camera = y in robot
-                y_loc = offset[0]  # y in camera = x in robot
-                d_loc = offset[3]
-                if abs(rotate_loc) < r_range and abs(x_loc) < p_range and abs(y_loc) < p_range:
+                if abs(offset[2]) < r_range and abs(offset[0]) < p_range and abs(offset[1]) < p_range:
                     print("match range")
                     break
-
-                rotate_loc = rotate_loc * 0.98
-                x_loc = x_loc * 0.98
-                y_loc = y_loc * 0.98
-
-                if abs(x_loc) >= 0 or abs(y_loc) >= 0:
-                    pos_loc = [x_loc, y_loc, d_loc]
+                print("pos_loc: %s" % offset)
+                if abs(offset[0]) >= 0 or abs(ooffset[1]) >= 0:
                     current_pos = self.robot.get_current_waypoint()
                     current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
                     current_pos_matrix[0][3] = current_pos["pos"][0]
                     current_pos_matrix[1][3] = current_pos["pos"][1]
                     current_pos_matrix[2][3] = current_pos["pos"][2]
                     print("位置偏移-当前姿态: %s" % current_pos_matrix)
-
                     # 位置偏移
-                    if pos_loc[2] < 3.0:
-                        target_matrix = numpy.array(
-                            [[1.0, 0.0, 0.0, pos_loc[0] * self.camera_mounting_direction / 1000],
-                             [0.0, 1.0, 0.0, -(pos_loc[1] * self.camera_mounting_direction) / 1000],
-                             [0.0, 0.0, 1.0, -pos_loc[2] / 1000],
-                             [0.0, 0.0, 0.0, 1.0]])
-                    else:
-                        target_matrix = numpy.array(
-                            [[1.0, 0.0, 0.0, pos_loc[0] * self.camera_mounting_direction / 1000],
-                             [0.0, 1.0, 0.0, -(pos_loc[1] * self.camera_mounting_direction) / 1000],
-                             [0.0, 0.0, 1.0, 0.0],
-                             [0.0, 0.0, 0.0, 1.0]])
-
+                    if abs(offset[3]) < 3.0:
+                        offset[3] = 0.0
+                    pos_offset_matrix = numpy.array([[1.0, 0.0, 0.0, offset[1] / 1000],
+                                                     [0.0, 1.0, 0.0, -offset[0] / 1000],
+                                                     [0.0, 0.0, 1.0, -offset[0] / 1000],
+                                                     [0.0, 0.0, 0.0, 1.0]])
+                    pos_offset_matrix = numpy.dot(self.camera_mounting_rotation, pos_offset_matrix)
+                    target_matrix = numpy.array([[1.0, 0.0, 0.0, pos_offset_matrix[0][3]],
+                                                 [0.0, 1.0, 0.0, pos_offset_matrix[1][3]],
+                                                 [0.0, 0.0, 1.0, pos_offset_matrix[2][3]],
+                                                 [0.0, 0.0, 0.0, 1.0]])
                     new_target_matrix = numpy.dot(current_pos_matrix, target_matrix)
                     print("位置偏移-位置目标: %s" % new_target_matrix)
                     new_target_qua = OrientationMethod.quaternion_from_matrix(new_target_matrix[0:3, 0:3])
@@ -2274,15 +2256,13 @@ class RobotDriver(object):
                     new_target["pos"] = [new_target_matrix[0][3],
                                          new_target_matrix[1][3],
                                          new_target_matrix[2][3]]
-                    print("姿态偏移-解算: %s" % new_target)
+                    print("位置偏移-计算后姿态: %s" % new_target)
                     waypoints = self.robot.inverse_kin(new_target["joint"],
                                                        new_target["pos"],
                                                        new_target["ori"])
-                    print("位置偏移-计算后姿态: %s" % new_target)
                     print("位置偏移-逆解后姿态: %s" % waypoints)
                     waypoints = robot2normal(waypoints)
-                    self.robot_move(waypoints, "LMove", 10, 10)
-                    time.sleep(1)
+                    time.sleep(0.2)
         except BaseError as err:
             raise err
         except Exception as err:
@@ -2602,7 +2582,7 @@ class RobotDriver(object):
             :return:
         """
         if isinstance(waypoint, str):
-            waypoint = eval(waypoint)
+            waypoint = ast.literal_eval(waypoint)
 
         try:
             waypoint = normal2robot(waypoint)
@@ -2800,7 +2780,7 @@ class RobotDriver(object):
             :return:
         """
         if isinstance(waypoint, str):
-            waypoint = eval(waypoint)
+            waypoint = ast.literal_eval(waypoint)
 
         try:
             waypoint = normal2robot(waypoint)
@@ -2852,7 +2832,7 @@ class RobotDriver(object):
             :return:
         """
         if isinstance(waypoint, str):
-            waypoint = eval(waypoint)
+            waypoint = ast.literal_eval(waypoint)
         if "joint" not in waypoint:
             error_message = "key 'joint' not in waypoint"
             logger.error(error_message)
@@ -2871,7 +2851,7 @@ class RobotDriver(object):
             :return:
         """
         if isinstance(waypoint, str):
-            waypoint = eval(waypoint)
+            waypoint = ast.literal_eval(waypoint)
         if "pose" not in waypoint:
             error_message = "key 'pose' not in waypoint"
             logger.error(error_message)
@@ -3437,9 +3417,9 @@ class RobotDriver(object):
                 else:
                     vehicle_location = float(position["Location"])
 
-            robot_joints = eval(position["Joints"])
-            robot_pos = eval(position["Pos"])
-            robot_ori = eval(position["Ori"])
+            robot_joints = ast.literal_eval(position["Joints"])
+            robot_pos = ast.literal_eval(position["Pos"])
+            robot_ori = ast.literal_eval(position["Ori"])
 
             if area != "LINK":
                 print("offsetGrip: " + str(offset_grip))
@@ -4549,9 +4529,9 @@ class RobotDriver(object):
             logger.error(error_message)
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
         waypoint = dict()
-        waypoint["joint"] = eval(waypoint_data["Joints"])
-        waypoint["pos"] = eval(waypoint_data["Pos"])
-        waypoint["ori"] = eval(waypoint_data["Ori"])
+        waypoint["joint"] = ast.literal_eval(waypoint_data["Joints"])
+        waypoint["pos"] = ast.literal_eval(waypoint_data["Pos"])
+        waypoint["ori"] = ast.literal_eval(waypoint_data["Ori"])
         return robot2normal(waypoint)
 
     @_initialized

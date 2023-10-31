@@ -301,6 +301,16 @@ class Auboi5Robot:
         """
         self.callback = callback
 
+    def set_robot_event_callback(self, callback):
+        """
+            设置机械臂事件回调函数
+        """
+        if self.rshd >= 0 and self.connected:
+            return libpyauboi5.set_robot_event_callback(self.rshd, callback)
+        else:
+            logger.warn("RSHD uninitialized or not login!!!")
+            return AuboErrorType.RobotError_LOGIN_FAILED
+
     # ///////////////////////////////////////////////////////////
     # IO function declarations
     # ///////////////////////////////////////////////////////////

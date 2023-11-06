@@ -8,6 +8,7 @@ import threading
 import importlib
 import os
 import ast
+import time
 
 from .listener import StatusListener
 from .cache import Cache
@@ -434,11 +435,11 @@ class RobotDriver(object):
                     self.load_grip()
                     # 加载标签定位
                     self.load_camera()
-                # 初始化机械臂
-                self.__robot_to_safe()
-                self.__vehicle_home()
                 # 到初始位
                 if homed:
+                    # 初始化机械臂
+                    self.__robot_to_safe()
+                    self.__vehicle_home()
                     logger.info("Go to SAFE area")
                     safe_area_data = self.sql.fetch_one("SELECT * FROM t_areas WHERE AreaName='%s'" % self.SAFE_AREA)
                     if safe_area_data is not None:
@@ -687,7 +688,6 @@ class RobotDriver(object):
         if self.camera_model == "Daheng":
             if self.camera.is_connected:
                 self.camera.finalize()
-
     # endregion
 
     def __robot_to_safe(self):
@@ -2655,6 +2655,7 @@ class RobotDriver(object):
                     else:
                         self.robot.stop_motion()
                     return
+            time.sleep(0.1)
 
     def keepMotion(self):
         """
@@ -3045,7 +3046,6 @@ class RobotDriver(object):
                 else:
                     act = self.__get_cover_action(process.action, consumable, process.grasp)
                     result = self.__action(act, set_value=rotation, grasp=process.grasp)
-
             except ExecuteError as err:
                 if "Close Gripper error" in err.message_text or "Object Falling" in err.message_text:
                     if force_check:
@@ -3438,7 +3438,7 @@ class RobotDriver(object):
                     else:
                         self.cache.set_offset_z(offset)
                 else:
-                    time.sleep(0.5)
+                    time.sleep(0.1)
 
             if self.base_mode != OFFLINE:
                 # robot
@@ -3474,11 +3474,9 @@ class RobotDriver(object):
                         self.robot.set_joint_vel(jvel)
                         # 设置关节最大加速度
                         self.robot.set_joint_acc(jacc)
-                        self.robot.move_joint(robot_joints, robot_pos, robot_ori, block=False)
-                        while True:
-                            time.sleep(0.2)
-                            if self.robot.get_robot_state() != robot_defines.RobotStatus.Running:
-                                break
+                        start = time.monotonic()
+                        print("move_joint start: ", start)
+                        self.robot.move_joint(robot_joints, robot_pos, robot_ori)
                     elif motion_mode == MotionType.LMove:
                         lvel = self.lvel * motion_vel_percent
                         lacc = self.lacc * motion_acc_percent
@@ -3486,6 +3484,8 @@ class RobotDriver(object):
                         self.robot.set_line_vel(lvel)
                         # 设置机械臂末端最大线加速度(m/s)
                         self.robot.set_line_acc(lacc)
+                        start = time.monotonic()
+                        print("move_line start: ", start)
                         self.robot.move_line(robot_joints, robot_pos, robot_ori)
                 else:
                     if motion_mode == MotionType.JMoveFirst:
@@ -3495,11 +3495,9 @@ class RobotDriver(object):
                         self.robot.set_joint_vel(jvel)
                         # 设置关节最大加速度
                         self.robot.set_joint_acc(jacc)
-                        self.robot.move_joint(robot_joints, robot_pos, robot_ori, block=False)
-                        while True:
-                            time.sleep(0.2)
-                            if self.robot.get_robot_state() != robot_defines.RobotStatus.Running:
-                                break
+                        start = time.monotonic()
+                        print("move_joint start: ", start)
+                        self.robot.move_joint(robot_joints, robot_pos, robot_ori)
                     elif motion_mode == MotionType.LMoveFirst:
                         lvel = self.lvel * motion_vel_percent
                         lacc = self.lacc * motion_acc_percent
@@ -3507,6 +3505,8 @@ class RobotDriver(object):
                         self.robot.set_end_velc(lvel)
                         # 设置机械臂末端最大线加速度(m/s)
                         self.robot.set_end_acc(lacc)
+                        start = time.monotonic()
+                        print("move_line start: ", start)
                         self.robot.move_line(robot_joints, robot_pos, robot_ori)
 
                     # vehicle
@@ -3527,7 +3527,7 @@ class RobotDriver(object):
                             sacc = self.vehicle_acc * motion_acc_percent
                             self.vehicle.servo_set_position(vehicle_location, svel, sacc)
             else:
-                time.sleep(1)
+                time.sleep(0.1)
             self.cache.set_pose(area, pose)
         except robot_defines.RobotError as err:
             logger.error(str(err))

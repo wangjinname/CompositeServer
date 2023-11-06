@@ -242,6 +242,8 @@ class Listener(can.Listener):
 class CANBusCustom(threading.Thread):
     # Transmit timed out
     TIMEOUT = 5
+    # Max Transmit count
+    MAX_COUNT = 65536
 
     def __init__(self, aid, bus: can.interface.BusABC, notifier: can.Notifier):
         threading.Thread.__init__(self)
@@ -260,6 +262,8 @@ class CANBusCustom(threading.Thread):
         self.__recv_pool = dict()
         # Flag
         self.__is_active = False
+        # uuid count
+        self.__count = 0
 
     @property
     def bus(self):
@@ -278,14 +282,13 @@ class CANBusCustom(threading.Thread):
         while self.__is_active:
             # Get message from queue
             msg = self.__send_queue.get()
-            assert isinstance(msg, ICANBusMessage)
+            # assert isinstance(msg, ICANBusMessage)
             # Check data valid
             if msg.empty:
                 self.__is_active = False
                 break
             else:
                 try:
-                    # print(msg.uuid, msg.message)
                     # Send message and check return
                     self.__bus.send(msg.message, timeout=self.TIMEOUT)
                     # Wait for receiving message
@@ -296,9 +299,9 @@ class CANBusCustom(threading.Thread):
                         if self.__recv_cob_id in self.__listener.dpool:
                             if self.__listener.dpool[self.__recv_cob_id].timestamp >= msg.message.timestamp:
                                 self.__recv_pool[msg.uuid] = self.__listener.dpool[self.__recv_cob_id]
-                                # print(self.__listener.dpool[self.__recv_cob_id])
                                 self.__listener.dpool.pop(self.__recv_cob_id)
                                 break
+                        time.sleep(0.005)
                 except Exception as err:
                     self.__recv_pool[msg.uuid] = err
 
@@ -364,7 +367,7 @@ class CANBusCustom(threading.Thread):
             if value is not None:
                 raise Exception("This object dictionary is Read Only or '-'")
         # Generate CAN bus message
-        transmit_uuid = uuid.uuid1()
+        transmit_uuid = self.get_uuid()
         transmit_msg = can.Message(timestamp=time.monotonic(),
                                    arbitration_id=self.__send_cob_id,
                                    data=data, is_extended_id=False)
@@ -397,7 +400,12 @@ class CANBusCustom(threading.Thread):
                     raise recv
                 else:
                     raise Exception("Unexpected return")
-            time.sleep(0.01)
+            time.sleep(0.005)
+
+    def get_uuid(self):
+        self.__count += 1
+        self.__count = self.__count % self.MAX_COUNT
+        return self.__count
 
 
 if __name__ == "__main__":

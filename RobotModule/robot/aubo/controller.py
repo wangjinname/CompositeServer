@@ -570,11 +570,16 @@ class Auboi5Robot:
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            result = libpyauboi5.move_joint(self.rshd, tuple(joints), block)
+            result = libpyauboi5.move_joint(self.rshd, tuple(joints), block=False)
             if result != RobotErrorType.RobotError_SUCC:
                 self.raise_error(RobotErrorType.RobotError_Move, result, "move error")
             else:
                 return RobotErrorType.RobotError_SUCC
+            if block:
+                while True:
+                    time.sleep(0.1)
+                    if self.get_robot_state() != RobotStatus.Running:
+                        break
         else:
             logger.warn("RSHD uninitialized or not login!!!")
             return RobotErrorType.RobotError_NotLogin

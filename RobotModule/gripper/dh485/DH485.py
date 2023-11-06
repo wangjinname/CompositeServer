@@ -173,11 +173,12 @@ class DH485:
                 break
 
             if block:
-                time.sleep(0.1)
+                time.sleep(0.05)
                 while True:
                     status = self.get_gripper_status()
                     if status != GRIPING:
                         break
+                    time.sleep(0.01)
         except Exception as err:
             error_message = "Failed to set gripper position with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)

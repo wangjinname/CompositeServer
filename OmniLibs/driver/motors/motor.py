@@ -61,7 +61,10 @@ class Simulator(threading.Thread):
                     # Execute and delay
                     time.sleep(self.interval)
                     # Set to simulation params
-                    self.position = int(self.motor.deg_to_enc(self.motor.enc_to_deg(self.position) + delta_position))
+                    delta = int(self.motor.deg_to_enc(delta_position))
+                    if abs(delta_position) > 0.0 and delta == 0:
+                        delta = 1 if error_posiiton > 0 else -1
+                    self.position = self.position + delta
             # Profile velocity mode
             if self.motor.motion_mode == MOTION_PV:
                 while self.motor.motion_mode == MOTION_PV and self.active:
@@ -629,15 +632,15 @@ class MotorBase(threading.Thread):
         # Check request funtion exist
         if hasattr(self, function_name):
             current_function = getattr(self, function_name)
-            if OMNI_ML.acquire():
-                try:
-                    # Prepare for function execution
-                    self.prepare_for_execute()
-                    # Execute function
-                    answer = [current_function(*function_arguments), None]
-                except Exception as error:
-                    answer = [0, error]
-                OMNI_ML.release()
+            # if OMNI_ML.acquire():
+            try:
+                # Prepare for function execution
+                self.prepare_for_execute()
+                # Execute function
+                answer = [current_function(*function_arguments), None]
+            except Exception as error:
+                answer = [0, error]
+                # OMNI_ML.release()
         else:
             assertion_message = self.message_filter('does not have a function called "%s"' % str(function_name))
             answer = [0, AssertError(XIMAGING_ERROR_DRIVER_ILLFUNC, assertion_message)]

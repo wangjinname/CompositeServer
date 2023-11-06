@@ -6,8 +6,8 @@ type                    = SLIDE
 
 lower_angle_limit       = -0.5
 upper_angle_limit       = 480.0
-velocity_limit          = 180
-acceleration_limit      = 180
+velocity_limit          = 400
+acceleration_limit      = 600
 
 kinematics_flip         = 0
 kinematics_offset       = 0.0

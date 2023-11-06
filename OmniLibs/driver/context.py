@@ -59,6 +59,7 @@ class Context:
                                 elif parameter == "io_input":
                                     self.context.interface.update_input(joint_ids)
                             except KeyboardInterrupt as e:
+                                logger.info("Connection has lost, Shutdown context")
                                 self.context.active = False
                                 break
                             except OmniError as e:
@@ -121,11 +122,11 @@ class Context:
 
             :return:
         """
-        for id in joint_ids:
+        for aid in joint_ids:
             for (element, default) in self._ELEMENTS.items():
-                del self.parameters[element][id]
-            del self.last_position[id]
-            del self.velocity_estimation_timings[id]
+                self.parameters[element].pop(aid)
+            self.last_position.pop(aid)
+            self.velocity_estimation_timings.pop(aid)
 
     def add_parameters_to_discover(self, parameters):
         """
@@ -228,7 +229,7 @@ class MotionStatus:
     def isReady(self):
         return self.status.ready
 
-    def pause(self):
+    def Pause(self):
         result = False
         if self.status.run > ST_NONE and self.status.quiescence == ST_NONE:
             self.image_status = copy.copy(self.status)
@@ -261,7 +262,7 @@ class MotionStatus:
             logger.warning(err)
         return result
 
-    def halt(self):
+    def Halt(self):
         self.status.run = ST_NONE
         self.status.quiescence = ST_HALT
         try:
@@ -304,19 +305,21 @@ class MotionStatus:
             result = False
         else:
             if self.status.run != ST_RUN_PVT:
-                if self.status.run == ST_NONE:
-                    self.image_status = copy.copy(self.status)
-                self.status.run = ST_RUN_MOVE
-                self.status.quiescence = ST_NONE
                 result = True
             else:
                 result = False
+        return result
+
+    def Start_Move_Joint(self):
+        if self.status.run == ST_NONE:
+            self.image_status = copy.copy(self.status)
+        self.status.run = ST_RUN_MOVE
+        self.status.quiescence = ST_NONE
         try:
-            if self.state_light is not None and result:
+            if self.state_light is not None:
                 self.state_light.set_state("move")
         except Exception as err:
             logger.warning(err)
-        return result
 
     def Move_PVT(self):
         result = False

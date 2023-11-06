@@ -254,24 +254,24 @@ class Motor(MotorBase):
                 self.simulator.stop()
                 return
 
-            start = time.monotonic()
-            # Quick stop
-            default_dec = 218451  # 50 degree/s
-            self.bus.transmit(OD.OD_PROFILE_DECELERATION, default_dec)
-            self.bus.transmit(OD.OD_MOTION_STOP)
-            # Make sure quick stop is done
-            # TODO 需要判断急停是否结束
-            timeout = time.monotonic() + self.TIMEOUT
-            while True:
-                if time.monotonic() > timeout:
-                    break
-                state = self.bus.transmit(OD.OD_TARGET_REACH_STATE)
-                if state != TargetReachState.RUNNING:
-                    break
-                time.sleep(0.1)
-            # Re-power on
-            # self.power_on(set_mode)
-            print("%s stop time: %s" % (self.axis_id, time.monotonic() - start))
+            state = self.bus.transmit(OD.OD_TARGET_REACH_STATE)
+            if state == TargetReachState.RUNNING:
+                # Quick stop
+                default_dec = 524288  # 180 degree/s
+                self.bus.transmit(OD.OD_PROFILE_DECELERATION, default_dec)
+                self.bus.transmit(OD.OD_MOTION_STOP)
+                # Make sure quick stop is done
+                # TODO 需要判断急停是否结束
+                timeout = time.monotonic() + self.TIMEOUT
+                while True:
+                    if time.monotonic() > timeout:
+                        break
+                    state = self.bus.transmit(OD.OD_TARGET_REACH_STATE)
+                    if state != TargetReachState.RUNNING:
+                        break
+                    time.sleep(0.01)
+                # Re-power on
+                # self.power_on(set_mode)
         except OmniError as err:
             raise err
         except Exception as err:
@@ -292,20 +292,21 @@ class Motor(MotorBase):
             :return:
         """
         try:
-            velocity_limit_in_deg = self.config.get('velocity_limit')
-            acceleration_limit_in_deg = self.config.get('acceleration_limit')
-            if velocity is None:
-                velocity = self.config.get('velocity_in_deg')
-            else:
-                if velocity > velocity_limit_in_deg:
-                    error_message = self.message_filter("velocity out of range")
-                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-            if acceleration is None:
-                acceleration = self.config.get('acceleration_in_deg')
-            else:
-                if acceleration > acceleration_limit_in_deg:
-                    error_message = self.message_filter("acceleration out of range")
-                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            start = time.monotonic()
+            # velocity_limit_in_deg = self.config.get('velocity_limit')
+            # acceleration_limit_in_deg = self.config.get('acceleration_limit')
+            # if velocity is None:
+            #     velocity = self.config.get('velocity_in_deg')
+            # else:
+            #     if velocity > velocity_limit_in_deg:
+            #         error_message = self.message_filter("velocity out of range")
+            #         raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            # if acceleration is None:
+            #     acceleration = self.config.get('acceleration_in_deg')
+            # else:
+            #     if acceleration > acceleration_limit_in_deg:
+            #         error_message = self.message_filter("acceleration out of range")
+            #         raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
 
             control_error_time = self.config.get('control_error_time')
             motion_complete_ratio = self.config.get('motion_complete_ratio')
@@ -313,7 +314,6 @@ class Motor(MotorBase):
             position_range = abs(current_position - position)
             motion_time = ((position_range * 2 / abs(velocity))
                            + control_error_time) * motion_complete_ratio
-
             if self.mode == OFFLINE:
                 unit_position = int(round(self.deg_to_enc(position)))
                 unit_velocity = abs(self.deg_to_enc(velocity))
@@ -331,13 +331,13 @@ class Motor(MotorBase):
                 if self.motion_mode != MOTION_PP:
                     # Make sure switching in the power off state
                     # Before switching from another operation mode to position mode (PP)
-                    self.power_off()
-                    # Set operation mode to position mode (PP)
-                    self.bus.transmit(OD.OD_OPERATION_MODE, OperationMode.POSITION_MODE)
-                    self.bus.transmit(OD.OD_MOTION_MODE, MotionMode.TARGET_POSITIOM_MODE)
+                    # self.power_off()
                     # Set initial variables
                     self.bus.transmit(OD.OD_RELATIVE_POSITION, 0)
                     self.bus.transmit(OD.OD_TARGET_POSITION, 0)
+                    # Set operation mode to position mode (PP)
+                    self.bus.transmit(OD.OD_OPERATION_MODE, OperationMode.POSITION_MODE)
+                    self.bus.transmit(OD.OD_MOTION_MODE, MotionMode.TARGET_POSITIOM_MODE)
                     self.motion_mode = MOTION_PP
                 # Set acceleration and deceleration
                 self.bus.transmit(OD.OD_PROFILE_ACCELERATION, unit_acceleration)
@@ -346,11 +346,11 @@ class Motor(MotorBase):
                 self.bus.transmit(OD.OD_PROFILE_VELOCITY, unit_velocity)
                 # Set target position
                 self.bus.transmit(OD.OD_TARGET_POSITION, unit_position)
-                # Check power state
-                state = self.bus.transmit(OD.OD_TARGET_REACH_STATE)
-                if state == TargetReachState.MOTOR_OFF:
-                    # Power on
-                    self.power_on(set_mode=False)
+                # # Check power state
+                # state = self.bus.transmit(OD.OD_TARGET_REACH_STATE)
+                # if state == TargetReachState.MOTOR_OFF:
+                #     # Power on
+                #     self.power_on(set_mode=False)
                 # Records motion variables
                 self.motion_time = motion_time
                 self.motion_position = position
@@ -366,14 +366,23 @@ class Motor(MotorBase):
             if self.mode == ONLINE:
                 # Trigger motion start
                 self.bus.transmit(OD.OD_MOTION_START)
+                # Wait for MOTION COMPLETE reset
+                start = time.monotonic()
+                while True:
+                    state = self.bus.transmit(OD.OD_TARGET_REACH_STATE)
+                    if state != TargetReachState.TARGET_REACH:
+                        break
+                    if time.monotonic() - start > 0.1:
+                        break
+                    time.sleep(0.001)
+            # Records motion variables
+            self.motion_start_time = time.monotonic()
         except OmniError as err:
             raise err
         except Exception as err:
             error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
             logger.error(error_message)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-        # Records motion variables
-        self.motion_start_time = time.monotonic()
 
     def run_velocity_trapezoidal(self, velocity, acceleration):
         """
@@ -597,7 +606,6 @@ class Motor(MotorBase):
                 return position
             else:
                 position = self.bus.transmit(OD.OD_ACTUAL_POSITION)
-                print("%s get position: %s" % (self.axis_id, position))
                 position = self.enc_to_deg(position, encoder=True) - self.config.get('mechanical_offset')
                 return position
         except OmniError as err:

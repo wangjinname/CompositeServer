@@ -325,8 +325,9 @@ class Motor(MotorBase):
                 self.simulator.stop()
                 return
 
-            # Quick stop
-            if self.node.state != 'QUICK STOP ACTIVE':
+            (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
+            if not bool(self.node.check_statusword() & mask == bits):
+                # Quick stop
                 (quick_stop_index, quick_stop_subindex) = ODLD2CAN7010.OD_QUICK_STOP_OPTION_CODE
                 self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_SLOW_AND_ENERGIZED
                 self.node.state = 'QUICK STOP ACTIVE'
@@ -359,20 +360,21 @@ class Motor(MotorBase):
             :return:
         """
         try:
-            velocity_limit_in_deg = self.config.get('velocity_limit')
-            acceleration_limit_in_deg = self.config.get('acceleration_limit')
-            if velocity is None:
-                velocity = self.config.get('velocity_in_deg')
-            else:
-                if velocity > velocity_limit_in_deg:
-                    error_message = self.message_filter("velocity out of range")
-                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-            if acceleration is None:
-                acceleration = self.config.get('acceleration_in_deg')
-            else:
-                if acceleration > acceleration_limit_in_deg:
-                    error_message = self.message_filter("acceleration out of range")
-                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            start = time.monotonic()
+            # velocity_limit_in_deg = self.config.get('velocity_limit')
+            # acceleration_limit_in_deg = self.config.get('acceleration_limit')
+            # if velocity is None:
+            #     velocity = self.config.get('velocity_in_deg')
+            # else:
+            #     if velocity > velocity_limit_in_deg:
+            #         error_message = self.message_filter("velocity out of range")
+            #         raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            # if acceleration is None:
+            #     acceleration = self.config.get('acceleration_in_deg')
+            # else:
+            #     if acceleration > acceleration_limit_in_deg:
+            #         error_message = self.message_filter("acceleration out of range")
+            #         raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
 
             control_error_time = self.config.get('control_error_time')
             motion_complete_ratio = self.config.get('motion_complete_ratio')
@@ -428,43 +430,29 @@ class Motor(MotorBase):
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
     def run_position_trigger(self):
-        if self.mode == ONLINE:
-            # Motion start (Set new point and Immediate update)
-            self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED \
-                                    | StateLD2CAN7010.CW_PP_NEW_SET_POINT
-            # Wait for Target value acknowledge
-            # timeout = time.monotonic() + 0.3
-            # while True:
-            #     statusword = self.node.check_statusword()
-            #     (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
-            #     if statusword & mask == bits:
-            #         error_message = self.message_filter("exseeds internal limit")
-            #         logger.error(error_message)
-            #         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-            #     (mask, bits) = StateLD2CAN7010.SW_MASK['TARGET VALUE ACKNOWLEDGE']
-            #     if statusword & mask == bits:
-            #         break
-            #     if time.monotonic() > timeout:
-            #         logger.warning(self.message_filter("wait for TARGET VALUE ACKNOWLEDGE timed out"))
-            #         break
-            #     time.sleep(0.1)
-            # # Clear Command Trigger
-            # time.sleep(0.1)
-            # self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED
-            # if position_range > 3:
-            #     # Wait for MOTION COMPLETE reset
-            #     while True:
-            #         statusword = self.node.check_statusword()
-            #         (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
-            #         if statusword & mask == bits:
-            #             error_message = self.message_filter("exseeds internal limit")
-            #             logger.error(error_message)
-            #             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-            #         (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
-            #         if statusword & mask == 0x00:
-            #             break
-            #         time.sleep(0.1)
-        self.motion_start_time = time.monotonic()
+        try:
+            if self.mode == ONLINE:
+                # Motion start (Set new point and Immediate update)
+                self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED \
+                                        | StateLD2CAN7010.CW_PP_NEW_SET_POINT
+                # Wait for MOTION COMPLETE reset
+                start = time.monotonic()
+                while True:
+                    statusword = self.node.check_statusword()
+                    (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
+                    if statusword & mask == 0x00:
+                        break
+                    if time.monotonic() - start > 0.1:
+                        break
+                    time.sleep(0.001)
+            # Records motion variables
+            self.motion_start_time = time.monotonic()
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
     def run_velocity_trapezoidal(self, velocity, acceleration):
         """

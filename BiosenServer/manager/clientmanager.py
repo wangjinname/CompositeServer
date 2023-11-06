@@ -24,14 +24,15 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
         """
         configureloader = ConfigureLoader()
         # Biosen驱动服务句柄
-        self.__socket = None
-        self.__addr = None
+        self.__socket = dict()
+        self.__addr = dict()
         # Biosen驱动服务读取配置
         self.__bufsize = int(configureloader.get_config("NETWORK", "buffer"))
         self.__isLogin = False
+
         # Biosen驱动调试服务句柄
-        self.__debug = None
-        self.__debug_addr = None
+        self.__debug = dict()
+        self.__debug_addr = dict()
         # Biosen驱动调试服务读取配置
         self.__debug_bufsize = int(configureloader.get_config("DEBUG", "buffer"))
         self.__debug_isLogin = False
@@ -46,10 +47,6 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
             self.__bufsize = value
 
     @property
-    def isLogin(self):
-        return self.__isLogin
-
-    @property
     def debug_bufsize(self):
         return self.__debug_bufsize
 
@@ -58,22 +55,33 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
         if isinstance(value, int):
             self.__debug_bufsize = value
 
-    @property
-    def debug_isLogin(self):
-        return self.__debug_isLogin
-
-    # 2023.07.10 sjhuang add
     def clients(self, server="socket"):
         if server == "socket":
-            socket_client = dict()
+            socket_client = list()
             if self.__socket is not None:
-                socket_client = {'ip': self.__addr[0], 'port': self.__addr[1]}
+                for index in self.__socket.keys():
+                    socket_client.append({'ip': self.__addr[index][0], 'port': self.__addr[index][1]})
             return socket_client
         else:
-            debug_client = dict()
+            debug_client = list()
             if self.__debug is not None:
-                debug_client = {'ip': self.__debug_addr[0], 'port': self.__debug_addr[1]}
+                for index in self.__socket.keys():
+                    debug_client.append({'ip': self.__debug_addr[index][0], 'port': self.__debug_addr[index][1]})
             return debug_client
+
+    def isLogin(self, addr=None):
+        if addr is None:
+            return self.__isLogin
+        else:
+            index = "%s:%s" % (str(addr[0]), str(addr[1]))
+            return index in self.__socket.keys()
+
+    def debug_isLogin(self, addr=None):
+        if addr is None:
+            return self.__debug_isLogin
+        else:
+            index = "%s:%s" % (str(addr[0]), str(addr[1]))
+            return index in self.__debug.keys()
 
     def login(self, socket, addr, server="socket"):
         """
@@ -85,100 +93,166 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
             :return:
         """
         if server == "socket":
-            self.__socket = socket
-            self.__addr = addr
+            index = "%s:%s" % (str(addr[0]), str(addr[1]))
+            self.__socket[index] = socket
+            self.__addr[index] = addr
             self.__isLogin = True
         else:
-            self.__debug = socket
-            self.__debug_addr = addr
+            index = "%s:%s" % (str(addr[0]), str(addr[1]))
+            self.__debug[index] = socket
+            self.__debug_addr[index] = addr
             self.__debug_isLogin = True
 
-    def logout(self, server="socket"):
+    def logout(self, addr=None, server="socket"):
         """
             客户端登出
 
+            :param addr: 客户端地址
             :param server: 注册的服务类别
             :return:
         """
         if server == "socket":
-            self.__socket = None
-            self.__addr = None
-            self.__isLogin = False
+            if addr is not None:
+                index = "%s:%s" % (str(addr[0]), str(addr[1]))
+                if index in self.__socket.keys():
+                    self.__socket.pop(index)
+                    self.__addr.pop(index)
+                if not self.__socket:
+                    self.__isLogin = False
+            else:
+                self.__socket = dict()
+                self.__addr = dict()
+                self.__isLogin = False
         else:
-            self.__debug = None
-            self.__debug_addr = None
-            self.__debug_isLogin = False
+            if addr is not None:
+                index = "%s:%s" % (str(addr[0]), str(addr[1]))
+                if index in self.__debug.keys():
+                    self.__debug.pop(index)
+                    self.__debug_addr.pop(index)
+                if not self.__debug:
+                    self.__debug_isLogin = False
+            else:
+                self.__debug = dict()
+                self.__debug_addr = dict()
+                self.__debug_isLogin = False
 
-    def shutdown(self, server="socket"):
+    def shutdown(self, addr=None, server="socket"):
         """
             关闭客户端连接
 
+            :param addr: 客户端地址
             :param server: 注册的服务类别
             :return:
         """
         if server == "socket":
-            try:
-                if self.__isLogin:
-                    self.__socket.shutdown(2)
-                    self.__socket.close()
-            except Exception as e:
-                logger.warning("Logout client, error report: %s" % str(e))
-            self.logout(server)
-
+            if addr is None:
+                try:
+                    if self.__isLogin:
+                        self.__socket.shutdown(2)
+                        self.__socket.close()
+                except Exception as e:
+                    logger.warning("客户端登出异常：%s" % repr(e))
+                self.logout(server)
+            else:
+                index = "%s:%s" % (str(addr[0]), str(addr[1]))
+                try:
+                    if index in self.__socket.keys():
+                        socket = self.__socket[index]
+                        socket.shutdown(2)
+                        socket.close()
+                except Exception as e:
+                    logger.warning("%s客户端登出异常：%s" % (index, repr(e)))
+                self.logout(addr, server)
         else:
-            try:
-                if self.__debug_isLogin:
-                    self.__debug.shutdown(2)
-                    self.__debug.close()
-            except Exception as e:
-                logger.warning("Logout client, error report: %s" % str(e))
-            self.logout(server)
+            if addr is None:
+                try:
+                    if self.__debug_isLogin:
+                        self.__debug.shutdown(2)
+                        self.__debug.close()
+                except Exception as e:
+                    logger.warning("客户端登出异常：%s" % repr(e))
+                self.logout(server)
+            else:
+                index = "%s:%s" % (str(addr[0]), str(addr[1]))
+                try:
+                    if index in self.__debug.keys():
+                        socket = self.__debug[index]
+                        socket.shutdown(2)
+                        socket.close()
+                except Exception as e:
+                    logger.warning("%s客户端登出异常：%s" % (index, repr(e)))
+                self.logout(addr, server)
 
-    def send(self, data, server="socket"):
+    def send(self, addr, data, server="socket"):
         """
             发送消息
 
+            :param addr: 客户端地址
             :param data: 消息字符串
             :param server: 注册的服务类别
             :return:
         """
+        index = "%s:%s" % (str(addr[0]), str(addr[1]))
+        if isinstance(data, str):
+            data = (data + TERMINATOR).encode('utf-8')
         while True:
             try:
                 if server == "socket":
-                    if self.__isLogin:
-                        if isinstance(data, str):
-                            data = (data + TERMINATOR).encode('utf-8')
-                        self.__socket.send(data)
+                    if index in self.__socket.keys():
+                        socket = self.__socket[index]
+                        socket.send(data)
                         break
                     else:
-                        raise Exception("Not login.")
+                        is_sent = False
+                        for key in self.__socket.keys():
+                            if str(addr[0]) in key:
+                                socket = self.__socket[key]
+                                socket.send(data)
+                                is_sent = True
+                        if not is_sent:
+                            raise Exception("Not login.")
+                        else:
+                            break
                 else:
-                    if self.__debug_isLogin:
-                        if isinstance(data, str):
-                            data = (data + TERMINATOR).encode('utf-8')
-                        self.__debug.send(data)
+                    if index in self.__debug.keys():
+                        socket = self.__debug[index]
+                        socket.send(data)
                         break
                     else:
-                        raise Exception("Not login.")
+                        is_sent = False
+                        for key in self.__debug.keys():
+                            if str(addr[0]) in key:
+                                socket = self.__debug[key]
+                                socket.send(data)
+                                is_sent = True
+                        if not is_sent:
+                            raise Exception("Not login.")
+                        else:
+                            break
             except Exception as e:
+                # logger.warning("发送数据失败：%s" % repr(e))
                 if "Not login" in str(e):
-                    time.sleep(0.1)
+                    time.sleep(1)
                     continue
 
-    def recv(self, server="socket"):
+    def recv(self, addr, server="socket"):
         """
             接收消息
 
+            :param addr: 客户端地址
             :param server: 注册的服务类别
             :return: 接收到的消息字符串
         """
+        index = "%s:%s" % (str(addr[0]), str(addr[1]))
         if server == "socket":
             data = ''
-            if self.__isLogin:
-                data = self.__socket.recv(self.__bufsize)
+            if index in self.__socket.keys():
+                socket = self.__socket[index]
+                data = socket.recv(self.__bufsize)
             return data
         else:
             data = ''
-            if self.__debug_isLogin:
-                data = self.__debug.recv(self.__debug_bufsize)
+            if index in self.__debug.keys():
+                socket = self.__debug[index]
+                data = socket.recv(self.__debug_bufsize)
             return data

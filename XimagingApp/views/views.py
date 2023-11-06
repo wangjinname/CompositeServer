@@ -79,6 +79,7 @@ class InitializationIsInitializedView(APIView):
             data["status"] = fao.is_initialized
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -132,6 +133,7 @@ class InitializationInitializeView(APIView):
             fao.initialize(homed, forced)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -174,6 +176,7 @@ class InitializationFinalizeView(APIView):
             fao.finalize()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -218,6 +221,7 @@ class ConfigurationConfigurationsView(APIView):
             data["configurations"] = fao.ConfigurationGetConfigurations(detail)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -262,6 +266,7 @@ class ConfigurationUpdateConfigurationsView(APIView):
             fao.ConfigurationSetConfigurations(configurations)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -302,6 +307,7 @@ class ConfigurationRobotConfigurationsView(APIView):
             data["configurations"] = fao.ConfigurationGetRobotConfigurations(detail)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -347,6 +353,7 @@ class ConfigurationUpdateRobotConfigurationsView(APIView):
             fao.ConfigurationSetRobotConfigurations(configurations)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -376,6 +383,7 @@ class ConfigurationBiosenConfigurationsView(APIView):
             data["configurations"] = biosen_server.biosen_config()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -427,6 +435,7 @@ class ConfigurationUpdateBiosenConfigurationsView(APIView):
             biosen_server.update_biosen_config(equipment_id, url)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -459,6 +468,7 @@ class ConfigurationActionDeviceConfigurationsView(APIView):
             data["configurations"] = fao.ConfigurationGetActionDeviceConfiguration()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -523,6 +533,7 @@ class AuthorityGenerateView(APIView):
             data["token"] = token
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -557,6 +568,7 @@ class AuthorityConsumeView(APIView):
             access_token.consume(token)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -602,6 +614,7 @@ class AuthoritySeizeView(APIView):
             data["result"] = int(result)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -642,6 +655,7 @@ class AuthorityLooseView(APIView):
             data["result"] = int(result)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -682,6 +696,7 @@ class AuthorityIsControllerView(APIView):
             data["result"] = int(result)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -722,6 +737,7 @@ class AuthorityIsViewerView(APIView):
             data["result"] = int(result)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -762,6 +778,7 @@ class AuthorityIsAccessibleView(APIView):
             data["result"] = int(result)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -827,6 +844,7 @@ class RobotControlSetJointsSteppingView(APIView):
             fao.RobotControlSetJointsStepping(steps, velocity, acceleration)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -887,6 +905,7 @@ class RobotControlSetPoseSteppingView(APIView):
             fao.RobotControlSetPoseStepping(steps, velocity, acceleration)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -946,6 +965,7 @@ class RobotControlSetJointsTuningView(APIView):
             data["success"] = fao.RobotControlSetJointsTuning(directions, velocity, acceleration)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -987,6 +1007,7 @@ class RobotControlKeepJointsTuningAliveView(APIView):
             data["success"] = fao.RobotControlKeepJointsTuningAlive()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1028,6 +1049,7 @@ class RobotControlStopJointsTuningView(APIView):
             data["success"] = fao.RobotControlStopJointsTuning()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1087,6 +1109,7 @@ class RobotControlSetPoseTuningView(APIView):
             data["success"] = fao.RobotControlSetPoseTuning(directions, velocity, acceleration)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1128,6 +1151,7 @@ class RobotControlShutdown(APIView):
             data["success"] = fao.RobotControlShutdown()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1191,6 +1215,7 @@ class RobotControlSeparateAdjustPoseLevel(APIView):
             data["success"] = fao.RobotControlAutoAdjustPoseLevel(source_rx, source_ry, target_rx, target_ry)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1241,6 +1266,7 @@ class RobotControlIntegratedAdjustPoseLevel(APIView):
             data["success"] = fao.RobotControlAutoAdjustPoseLevel(target_rx, target_ry)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1281,6 +1307,7 @@ class RobotControlGetNowRxRy(APIView):
             data["data"] = fao.RobotControlGetRxRy()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1321,6 +1348,7 @@ class RobotControlSetRelativeZero(APIView):
             data["success"] = fao.RobotControlSetRelativeZero()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1361,6 +1389,7 @@ class RobotControlSetAbsoluteZero(APIView):
             data["success"] = fao.RobotControlSetAbsoluteZero()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1401,6 +1430,7 @@ class RobotControlToRxRyZero(APIView):
             data["success"] = fao.RobotControlToRxRyZero()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1444,6 +1474,7 @@ class RobotControlKeepPoseTuningAliveView(APIView):
             data["success"] = fao.RobotControlKeepPoseTuningAlive()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1485,6 +1516,7 @@ class RobotControlStopPoseTuningView(APIView):
             data["success"] = fao.RobotControlStopPoseTuning()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1550,6 +1582,7 @@ class RobotControlSetMotionView(APIView):
             data["success"] = fao.RobotControlSetMotion(waypoint, motion, vel, acc)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1591,6 +1624,7 @@ class RobotControlKeepMotionAliveView(APIView):
             data["success"] = fao.RobotControlKeepMotionAlive()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1632,6 +1666,7 @@ class RobotControlStopMotionView(APIView):
             data['success'] = fao.RobotControlStopMotion()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1684,6 +1719,7 @@ class RobotControlForwardView(APIView):
             data['waypoint'] = waypoint_forward
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1736,6 +1772,7 @@ class RobotControlInverseView(APIView):
             data['waypoint'] = waypoint_inverse
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1802,6 +1839,7 @@ class DatabaseFindAreasView(APIView):
             data["areas"] = fao.DatabaseFindAreas(name, description, rotation)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1845,6 +1883,7 @@ class DatabaseGetEOATsView(APIView):
             data["EOATs"] = fao.DatabaseGetEOATs()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1909,6 +1948,7 @@ class DatabaseUpdateAreaView(APIView):
             data["success"] = fao.DatabaseUpdateArea(editAreaEOAT, areaForward, areaNameList, areaOffsetZ)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -1953,6 +1993,7 @@ class DatabaseDeleteAreaView(APIView):
             data["success"] = fao.DatabaseDeleteArea(deleName)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2028,7 +2069,7 @@ class DatabaseNewAreaView(APIView):
             offsetZ = post_data.get("offsetZ")
             uplandZ = post_data.get("uplandZ")
             teachPlateInsideZ = post_data.get("teachPlateInsideZ")
-            type = post_data.get("type")
+            area_type = post_data.get("type")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isAccessible(token):
@@ -2043,9 +2084,11 @@ class DatabaseNewAreaView(APIView):
             if teachPlateInsideZ is None:
                 teachPlateInsideZ = 0.0
 
-            data["success"] = fao.DatabaseNewArea(nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ, type)
+            data["success"] = fao.DatabaseNewArea(nameList, eoat, pose, rotation, offsetZ,
+                                                  uplandZ, teachPlateInsideZ, area_type)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2096,6 +2139,7 @@ class DatabaseGetAreasProcess(APIView):
             data["Process"] = fao.DatabaseGetAreasProcess(areaName, processType)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2140,6 +2184,7 @@ class DatabaseGetLinksProcess(APIView):
             data["Process"] = fao.DatabaseGetLinksProcess(link)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2178,6 +2223,7 @@ class DatabaseGetAllLinkPose(APIView):
             data["LinkPose"] = fao.DatabaseGetAllLinkPose()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2222,6 +2268,7 @@ class DatabaseGetAreaPose(APIView):
             data["pose"] = fao.DatabaseGetAreaPose(area_name)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2290,6 +2337,7 @@ class DatabaseSaveNewLink(APIView):
             data["success"] = fao.DatabaseSaveNewLink(linkName, areaFrom, areaTo, poseFrom, poseTo)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2334,6 +2382,7 @@ class DatabaseDeleteLink(APIView):
             data["success"] = fao.DatabaseDeleteLink(linkName)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2384,6 +2433,7 @@ class DatabaseUpdateLinkProcess(APIView):
             data["success"] = fao.DatabaseUpdateLinkProcess(link, processList)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2434,6 +2484,7 @@ class DatabaseGetWaypoints(APIView):
             data["waypoint"] = fao.DatabaseGetWaypoints(areaName, Pose)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2484,6 +2535,7 @@ class DatabaseGetCacheAreaPose(APIView):
             data["AreaPose"] = fao.DatabaseGetCacheAreaPose()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2522,6 +2574,7 @@ class DatabaseGetCurrentWaypoint(APIView):
             data["waypoint"] = fao.DatabaseGetCurrentWaypoint()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2560,6 +2613,7 @@ class DatabaseStackContinuation(APIView):
             data["success"] = fao.DatabaseStackContinuation()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2598,6 +2652,7 @@ class DatabaseGetRealNameList(APIView):
             data["zooms"] = fao.DatabaseGetRealNameList()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2654,6 +2709,7 @@ class DatabaseGetLogData(APIView):
             data["logs"] = fao.DatabaseGetLogData(startDate, endDate, level)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2710,6 +2766,7 @@ class DatabaseUpdateProcess(APIView):
             data["success"] = fao.DatabaseUpdateProcess(areaName, processType, processList)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2766,6 +2823,7 @@ class DatabaseSaveWaypoint(APIView):
             data["success"] = fao.DatabaseSaveWaypoint(areaName, Pose, waypoint)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2816,6 +2874,7 @@ class DatabaseFindLinksData(APIView):
             data["links"] = fao.DatabaseFindLinksData(areaName1, areaName2)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2860,6 +2919,7 @@ class DatabaseCheckProcess(APIView):
             data["check"] = fao.DatabaseCheckProcess(area)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2923,6 +2983,7 @@ class PeripheralControl(APIView):
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -2974,6 +3035,7 @@ class VehicleMoveView(APIView):
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3012,6 +3074,7 @@ class VehicleHomeView(APIView):
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3050,6 +3113,7 @@ class VehicleStopView(APIView):
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3088,6 +3152,7 @@ class VehicleResetView(APIView):
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3152,6 +3217,7 @@ class UncoverView(APIView):
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3214,6 +3280,7 @@ class CoverView(APIView):
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3266,6 +3333,7 @@ class GripControlView(APIView):
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3352,6 +3420,7 @@ class CommandTransfer(APIView):
                 fao.Transfer(source, target, vel, acc, consumable, wait, covered)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3429,6 +3498,7 @@ class CommandPick(APIView):
                 fao.Pick(target, vel, acc, consumable, wait, covered)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3506,6 +3576,7 @@ class CommandPlace(APIView):
                 fao.Place(target, vel, acc, consumable, wait, covered)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3577,6 +3648,7 @@ class CommandPerform(APIView):
                 fao.Perform(target, vel, acc, consumable, wait)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3620,6 +3692,7 @@ class CommandReturnToSafe(APIView):
             fao.ReturnToSafe(target)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3676,6 +3749,7 @@ class CommandTeachArray(APIView):
             fao.TeachArray(area, calc_type, poses)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3732,6 +3806,7 @@ class ScriptExecScriptView(APIView):
             data = fao.ExecScript(contents, arguments)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3782,6 +3857,7 @@ class ScriptExecScriptByNameView(APIView):
             data = fao.ExecScriptByName(name, arguments)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3820,6 +3896,7 @@ class ScriptStopScriptView(APIView):
             fao.StopScript()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3870,6 +3947,7 @@ class ScriptSaveScriptView(APIView):
             fao.SaveScript(name, contents)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3915,6 +3993,7 @@ class ScriptDeleteScriptView(APIView):
             fao.DeleteScript(name)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -3965,6 +4044,7 @@ class ScriptGetScriptView(APIView):
             data["contents"] = contents
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4009,6 +4089,7 @@ class ScriptGetScriptListView(APIView):
             data["list"] = script_list
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4053,6 +4134,7 @@ class ScriptGetScriptStatusView(APIView):
             data["status"] = status
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4118,6 +4200,7 @@ class ScriptGripActionView(APIView):
             fao.ScriptGripAction(action_type, value, grasp, access)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4181,6 +4264,7 @@ class ScriptPeripheralActionView(APIView):
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4225,6 +4309,7 @@ class ScriptGetCurLocationView(APIView):
             data["location"] = cur_location
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4269,6 +4354,7 @@ class ScriptGetCurLockView(APIView):
             data["lock"] = cur_lock
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4301,6 +4387,7 @@ class ScriptGetBatteryView(APIView):
             data["battery"] = battery
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4357,6 +4444,7 @@ class ScriptMoveToView(APIView):
             fao.ScriptMoveTo(location, vel, acc)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4401,6 +4489,7 @@ class ScriptCalibrateLocationView(APIView):
             fao.ScriptCalibrateLocation(area)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4451,6 +4540,7 @@ class ScriptGetLocationOffsetView(APIView):
             data["offset"] = offset
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4507,6 +4597,7 @@ class ScriptSetCurLocationOffsetView(APIView):
             fao.ScriptSetCurLocationOffset(location, name, location_offset)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4551,6 +4642,7 @@ class ScriptGetCurLocationOffsetView(APIView):
             data["offset"] = offset
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4591,6 +4683,7 @@ class ScriptClearCurLocationOffsetView(APIView):
             fao.ScriptClearCurLocationOffset()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4637,6 +4730,7 @@ class ScriptAlignLocationView(APIView):
             fao.ScriptAlignLocation(area)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4699,6 +4793,7 @@ class ScriptCalcPoseBaseLocationView(APIView):
             data["pos"] = pos
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4743,6 +4838,7 @@ class ScriptTeachView(APIView):
             fao.ScriptTeach(pose)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4799,6 +4895,7 @@ class ScriptGetPoseView(APIView):
             data["waypoint"] = waypoint
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4850,6 +4947,7 @@ class ScriptGetCurrentPoseView(APIView):
             data["waypoint"] = waypoint
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4913,6 +5011,7 @@ class ScriptMoveView(APIView):
             fao.ScriptMove(waypoint, motion, vel, acc)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -4963,6 +5062,7 @@ class ScriptForwardView(APIView):
             data["waypoint"] = waypoint_forward
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5013,6 +5113,7 @@ class ScriptInverseView(APIView):
             data["waypoint"] = waypoint_inverse
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5063,6 +5164,7 @@ class ScriptResetRobotView(APIView):
             fao.ScriptResetRobot(recover, clear)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5113,6 +5215,7 @@ class ScriptGetConsumableView(APIView):
             data["consumable_data"] = consumable_data
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5162,6 +5265,7 @@ class AppStartView(APIView):
             fao.AppStart(name)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5206,6 +5310,7 @@ class AppRestartView(APIView):
             fao.AppRestart(name)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5250,6 +5355,7 @@ class AppStopView(APIView):
             fao.AppStop(name)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5295,6 +5401,7 @@ class AppStateView(APIView):
             data['state'] = fao.AppState(name)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5340,6 +5447,7 @@ class AppErrorView(APIView):
             data['error'] = fao.AppError(name)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5365,6 +5473,7 @@ class AppAppsView(APIView):
             data['list'] = fao.AppGetList()
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5421,6 +5530,7 @@ class AppEmitSignalView(APIView):
             data['result'] = fao.AppEmitSignal(name, func, args)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5466,6 +5576,7 @@ class AccessGetEnumView(APIView):
             data["enum"] = enum_dict
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5516,6 +5627,7 @@ class AccessResetRobotView(APIView):
             fao.ResetRobot(recover, clear)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5552,6 +5664,7 @@ class NetworkIfconfigView(APIView):
             data["ifconfig"] = result
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5590,6 +5703,7 @@ class NetworkPingView(APIView):
             data["ping"] = result
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5624,6 +5738,7 @@ class NetworkNetcardsView(APIView):
             data["netcards"] = result
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5658,6 +5773,7 @@ class NetworkSetNetcardToDHCPView(APIView):
             Network.set_netcard_to_dhcp(netcard)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5710,6 +5826,7 @@ class NetworkSetNetcardView(APIView):
             Network.set_netcard(netcard, ip, mask, gateway)
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
@@ -5744,6 +5861,7 @@ class NetworkClientsView(APIView):
             data['clients'] = biosen_server.clients
             response.Success(data=data)
         except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))

@@ -676,10 +676,10 @@ class BaseNodeLD2CAN7010(RemoteNode):
         :param node_id: Node ID (set to None or 0 if specified by object dictionary)
         :param object_dictionary: Object dictionary as an ODLD2CAN7010.
     """
-    TIMEOUT_RESET_FAULT = 0.4  # seconds
-    TIMEOUT_SWITCH_OP_MODE = 0.5  # seconds
-    TIMEOUT_SWITCH_STATE_SINGLE = 0.4  # seconds
-    TIMEOUT_CHECK_TPDO = 0.2  # seconds
+    TIMEOUT_RESET_FAULT = 1.4  # seconds
+    TIMEOUT_SWITCH_OP_MODE = 1.5  # seconds
+    TIMEOUT_SWITCH_STATE_SINGLE = 1.4  # seconds
+    TIMEOUT_CHECK_TPDO = 1.2  # seconds
     TIMEOUT_HOMING_DEFAULT = 30  # seconds
 
     def __init__(self, node_id, object_dictionary):

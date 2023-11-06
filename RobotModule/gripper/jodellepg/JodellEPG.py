@@ -207,12 +207,12 @@ class JodellEPG(object):
             raise ExecuteError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)
 
         if block:
-            time.sleep(0.1)
+            time.sleep(0.05)
             while True:
                 status = self.get_gripper_status()
                 if status != STATUS_GRIPING:
                     break
-                time.sleep(0.1)
+                time.sleep(0.05)
 
     def set_gripper_velocity(self, velocity=VELOCITY_MAX):
         """

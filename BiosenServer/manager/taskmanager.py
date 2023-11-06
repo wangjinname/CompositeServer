@@ -42,9 +42,9 @@ class HeatBeat(object):
         """
         self.message_id = ""
         self.message_type = MT_HEART_BEAT
-        # 2023.07.10 sjhuang add
-        self.equipment_status = EQUIP_STATUS_READY
         self.equipment_id = ""
+        self.equipment_status = EQUIP_STATUS_READY
+        self.actual_device_status = ACTUAL_DEVICE_STATUS_CONNECT
         self.timestamp = ""
         self.connected = 0
 
@@ -54,9 +54,9 @@ class HeatBeat(object):
 
             :return: 消息字符串
         """
-        # 2023.07.10 sjhuang update
         return json.dumps({"message_id": self.message_id, "message_type": self.message_type,
                            "equipment_id": self.equipment_id, "equipment_status": self.equipment_status,
+                           "actual_device_status": self.actual_device_status,
                            "connected": self.connected, "timestamp": self.timestamp})
 
 
@@ -71,6 +71,7 @@ class Ack(object):
         self.equipment_id = ""
         self.workflow_id = ""
         self.experiment_id = "Unknown"
+        self.process_info = ""
         self.timestamp = ""
 
     def dumps(self):
@@ -82,7 +83,7 @@ class Ack(object):
         return json.dumps({"message_id": self.message_id, "message_type": self.message_type,
                            "method": self.method, "equipment_id": self.equipment_id,
                            "workflow_id": self.workflow_id, "experiment_id": self.experiment_id,
-                           "timestamp": self.timestamp})
+                           "process_info": self.process_info, "timestamp": self.timestamp})
 
 
 class Res(object):
@@ -146,11 +147,12 @@ class PostError(object):
 
 
 class ITask(object):
-    def __init__(self, server):
+    def __init__(self, addr, server):
         """
             错误消息推送类
         """
         # 句柄
+        self.__addr = addr
         self.__server = server
         self.__clientmanager = ClientManager()
         self.__configureloader = ConfigureLoader()
@@ -222,14 +224,14 @@ class ITask(object):
                 res.equipment_status = self.__fao.equip_status
                 res.timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                 res.connected = 1
-                self.__clientmanager.send(res.dumps(), self.__server)
+                self.__clientmanager.send(self.__addr, res.dumps(), self.__server)
             # 网关心跳包
             elif self.message_type == MT_GATEWAY_HEART_BEAT:
                 res = GatewayHeatBeat()
                 res.message_id = self.message_id
                 res.equipment_id = self.equipment_id
                 res.timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                self.__clientmanager.send(res.dumps(), self.__server)
+                self.__clientmanager.send(self.__addr, res.dumps(), self.__server)
             # 错误处理指令
             elif self.message_type == MT_TROUBLESHOOT:
                 if isinstance(dict_msg["method"], str):
@@ -253,6 +255,7 @@ class ITask(object):
                     self.description = dict_msg["description"]
                 else:
                     raise Exception("Wrong 'description'")
+                logger.info("%s receive error handle: %s" % (self.__server, msg))
             # 普通指令
             elif self.message_type == MT_TASK or self.message_type == MT_QUERY:
                 if isinstance(dict_msg["method"], str):
@@ -297,16 +300,17 @@ class ITask(object):
                 else:
                     raise Exception("Wrong 'description'")
 
-                logger.info("%s: %s" % (self.__server, msg))
+                logger.info("%s receive: %s" % (self.__server, msg))
                 # ACK
                 res = Ack()
                 res.message_id = self.message_id
                 res.method = self.method
                 res.equipment_id = self.equipment_id
                 res.workflow_id = self.workflow_id
+                res.process_info = self.process_info
                 res.experiment_id = self.experiment_id
                 res.timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                self.__clientmanager.send(res.dumps(), self.__server)
+                self.__clientmanager.send(self.__addr, res.dumps(), self.__server)
                 logger.info("ACK: %s." % res.dumps())
         else:
             self.empty = True
@@ -364,7 +368,7 @@ class ITask(object):
                             res.error["troubleshoot"] = error.troubleshoot
                             res.error["error_text"] = error.message_text
                             logger.info("%s: %s" % (self.__server, res.dumps()))
-                            self.__clientmanager.send(res.dumps(), self.__server)
+                            self.__clientmanager.send(self.__addr, res.dumps(), self.__server)
                             time.sleep(0.1)
                             self.__fao.equip_status = error.status
                             self.PostEquipStatus(self.__fao.equip_status)
@@ -380,7 +384,7 @@ class ITask(object):
                                 res.error["troubleshoot"] = TS_IGNORE_OR_RETRY_OR_ABORT
                                 res.error["error_text"] = str(error)
                                 logger.info("%s: %s" % (self.__server, res.dumps()))
-                                self.__clientmanager.send(res.dumps(), self.__server)
+                                self.__clientmanager.send(self.__addr, res.dumps(), self.__server)
                                 time.sleep(0.1)
                                 self.__fao.equip_status = EQUIP_STATUS_READY
                                 self.PostEquipStatus(self.__fao.equip_status)
@@ -394,7 +398,7 @@ class ITask(object):
                             res.error["troubleshoot"] = TS_IGNORE_OR_RETRY_OR_ABORT
                             res.error["error_text"] = str(error)
                             logger.info("%s: %s" % (self.__server, res.dumps()))
-                            self.__clientmanager.send(res.dumps(), self.__server)
+                            self.__clientmanager.send(self.__addr, res.dumps(), self.__server)
                             time.sleep(0.1)
                             self.__fao.equip_status = EQUIP_STATUS_READY
                             self.PostEquipStatus(self.__fao.equip_status)
@@ -409,7 +413,7 @@ class ITask(object):
                         res.error["troubleshoot"] = TS_IGNORE_OR_RETRY_OR_ABORT
                         res.error["error_text"] = "%s function is not exist" % self.method
                         logger.info("%s: %s" % (self.__server, res.dumps()))
-                        self.__clientmanager.send(res.dumps(), self.__server)
+                        self.__clientmanager.send(self.__addr, res.dumps(), self.__server)
                         time.sleep(0.1)
                         self.__fao.equip_status = EQUIP_STATUS_READY
                         self.PostEquipStatus(self.__fao.equip_status)
@@ -418,7 +422,7 @@ class ITask(object):
                         return
 
                 logger.info("%s: %s" % (self.__server, res.dumps()))
-                self.__clientmanager.send(res.dumps(), self.__server)
+                self.__clientmanager.send(self.__addr, res.dumps(), self.__server)
                 time.sleep(0.1)
                 self.__fao.equip_status = EQUIP_STATUS_READY
                 self.PostEquipStatus(self.__fao.equip_status)
@@ -585,14 +589,16 @@ class TaskManager(threading.Thread):
             time.sleep(0.001)
         logger.info("Taskmanager shutdown succeed.")
 
-    def add_task_message(self, msg):
+    def add_task_message(self, addr, msg):
         """
             添加任务消息
 
+            :param addr: 客户端地址
             :param msg: 任务消息
+
             :return:
         """
-        task = ITask(self.__server)
+        task = ITask(addr, self.__server)
         try:
             if task.loads(msg):
                 # 队列过滤
@@ -603,7 +609,7 @@ class TaskManager(threading.Thread):
                             self.__records.pop(0)
                     self.__tasks.put(task)
                 else:
-                    logger.warning("加载相同任务并过滤：%s" % msg)
+                    logger.warning("Load same task: %s" % msg)
         except Exception as err:
             logger.info("Load task error: " + str(err))
 
@@ -614,7 +620,7 @@ class TaskManager(threading.Thread):
             :return:
         """
         self.__tasks.queue.clear()
-        self.__tasks.put(ITask(self.__server))
+        self.__tasks.put(ITask(None, self.__server))
         self.join()
 
 
@@ -672,7 +678,7 @@ class Executor(threading.Thread):
 
             :return:
         """
-        _instance = ITask(self.__server)
+        _instance = ITask(None, self.__server)
         self.add(_instance)
         self.join()
 
@@ -731,6 +737,6 @@ class BlockExecutor(threading.Thread):
 
             :return:
         """
-        _instance = ITask(self.__server)
+        _instance = ITask(None, self.__server)
         self.add(_instance)
         self.join()

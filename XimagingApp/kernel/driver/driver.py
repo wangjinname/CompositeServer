@@ -2959,6 +2959,7 @@ class RobotDriver(object):
                         poses.append({"pose": pose["Pose"], "description": pose["Description"]})
                 areas.append({"name": data["AreaName"],
                               "zone": data["RealName"],
+                              "Alias": data["Alias"],
                               "EOAT": data["EOAT"],
                               "description": data["Description"],
                               "rotation": data["Rotation"],

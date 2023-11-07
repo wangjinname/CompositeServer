@@ -318,6 +318,57 @@ class Database(object):
         self.__driver.sql.commit_many(sqlTextList)
         return True
 
+    # 2023.11.1 nyz add
+    def GetConsumableData(self):
+        """
+            检索捷径数据
+
+            :return 耗材检索结果
+        """
+        sqlTxt = "SELECT C.id, C.consumable_type, C.name, C.wells, C.offset_inside_z, C.offset_uncover_z, C.offset_lid_bottom, " + \
+                 "C.offset_bottom,  C.offset_covered, C.cover_squeexe, C.squeeze, C.unsqueeze FROM t_consumable AS C "
+        return self.__driver.sql.fetch_all(sqlTxt)
+
+    def SaveConsumable(self, id, consumable_type, name, wells, offset_inside_z,
+                        offset_uncover_z, offset_lid_bottom, offset_bottom,
+                        offset_covered, cover_squeexe, squeeze, unsqueeze):
+        """
+            保存耗材
+        """
+        # check耗材ID
+        checkSqlTxt = "SELECT name FROM t_consumable WHERE id = " + str(id)
+        check = self.__driver.sql.fetch_all(checkSqlTxt)
+        if check != None:
+            raise ExecuteError(XIMAGING_ERROR_DB_NAME_EXIST, "consumable id already exists")
+        else:
+            # save
+            saveSqlTxt = "INSERT INTO t_consumable (id, consumable_type, name, wells, offset_inside_z, " \
+                         "offset_uncover_z, offset_lid_bottom, offset_bottom, offset_covered, cover_squeexe, squeeze, unsqueeze) " \
+                         "VALUES (%d, '%s', '%s', '%s', %f, %f, %f, %f, %f, '%s', '%s', '%s')" % (int(id), str(consumable_type), name, str(wells),
+                            float(offset_inside_z), float(offset_uncover_z), float(offset_lid_bottom), float(offset_bottom),
+                            float(offset_covered), cover_squeexe, squeeze, unsqueeze)
+            logger.info("SaveConsumable : {0}".format(saveSqlTxt))
+            self.__driver.sql.commit(saveSqlTxt)
+            return True
+
+    def UpdateConsumable(self, id, consumable_type, name, wells, offset_inside_z,
+                        offset_uncover_z, offset_lid_bottom, offset_bottom,
+                        offset_covered, cover_squeexe, squeeze, unsqueeze):
+        """
+            更新耗材
+        """
+        updateSqlTxt = "UPDATE t_consumable SET consumable_type = '{1}', name = '{2}', wells = '{3}', offset_inside_z = {4}, offset_uncover_z = {5}, " \
+                     "offset_lid_bottom = {6}, offset_bottom = {7}, offset_covered = {8}, cover_squeexe = '{9}', squeeze = '{10}', unsqueeze = '{11}' WHERE id = {0}".format(
+            id, consumable_type, name, wells, offset_inside_z, offset_uncover_z, offset_lid_bottom, offset_bottom, offset_covered, cover_squeexe, squeeze, unsqueeze)
+        logger.info("UpdateConsumable : {0}".format(updateSqlTxt))
+        self.__driver.sql.commit(updateSqlTxt)
+        return True
+
+    def DeleteConsumable(self, id):
+        deleteSqlTxt = "DELETE FROM t_consumable WHERE id = {0}".format(id)
+        self.__driver.sql.commit(deleteSqlTxt)
+        return True
+
     # 2023.04.07 nyz add
     def CheckProcess(self, area):
         """

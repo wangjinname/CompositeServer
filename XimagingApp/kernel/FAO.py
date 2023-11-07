@@ -782,6 +782,28 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseCheckProcess(self, area, response=None, equip_status=None):
         return self.__driver.database.CheckProcess(area)
 
+    # 2023.11.01 nyz add
+    def DatabaseGetConsumableData(self, response=None, equip_status=None):
+        return self.__driver.database.GetConsumableData()
+
+    def DatabaseSaveConsumableData(self, id, consumable_type, name, wells, offset_inside_z,
+                                   offset_uncover_z, offset_lid_bottom, offset_bottom,
+                                   offset_covered, cover_squeexe, squeeze, unsqueeze,
+                                   unsqueezeresponse=None, equip_status=None):
+        return self.__driver.database.SaveConsumable(id, consumable_type, name, wells, offset_inside_z,
+                                                offset_uncover_z, offset_lid_bottom, offset_bottom,
+                                                offset_covered, cover_squeexe, squeeze, unsqueeze)
+
+    def DatabaseUpdateConsumableData(self, id, consumable_type, name, wells, offset_inside_z,
+                                   offset_uncover_z, offset_lid_bottom, offset_bottom,
+                                   offset_covered, cover_squeexe, squeeze, unsqueeze,
+                                   unsqueezeresponse=None, equip_status=None):
+        return self.__driver.database.UpdateConsumable(id, consumable_type, name, wells, offset_inside_z,
+                                                offset_uncover_z, offset_lid_bottom, offset_bottom,
+                                                offset_covered, cover_squeexe, squeeze, unsqueeze)
+
+    def DatabaseDeleteConsumableData(self, id, unsqueezeresponse=None, equip_status=None):
+        return self.__driver.database.DeleteConsumable(id)
     # endregion
 
     ####################################################################################################################

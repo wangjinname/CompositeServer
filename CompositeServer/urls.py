@@ -128,6 +128,11 @@ urlpatterns = [
     path('database/updateLinkProcess/', DatabaseUpdateLinkProcess.as_view()),
     # 2023.04.07 nyz add
     path('database/checkProcess/', DatabaseCheckProcess.as_view()),
+    # 2023.11.1 nyz add
+    path('database/getConsumable/', DatabaseGetConsumableData.as_view()),
+    path('database/saveConsumable/', DatabaseSaveConsumableData.as_view()),
+    path('database/updateConsumable/', DatabaseUpdateConsumableData.as_view()),
+    path('database/deleteConsumable/', DatabaseDeleteConsumableData.as_view()),
 
     ######################################################################
     # 2023.03.13 nyz add

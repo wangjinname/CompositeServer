@@ -2926,6 +2926,308 @@ class DatabaseCheckProcess(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+class DatabaseGetConsumableData(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取耗材信息
+
+        input:
+          - name: token
+            desc: token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            data["data"] = fao.DatabaseGetConsumableData()
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+class DatabaseSaveConsumableData(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 保存耗材信息
+
+        input:
+          - name: id
+            desc: 耗材id
+            type: string
+            required: true
+            location: form
+          - name: consumable_type
+            desc: 耗材类型
+            type: string
+            required: true
+            location: form
+          - name: name
+            desc: 耗材名称
+            type: string
+            required: true
+            location: form
+          - name: wells
+            desc: 孔数
+            type: string
+            required: true
+            location: form
+          - name: offset_inside_z
+            desc: 内底高
+            type: string
+            required: true
+            location: form
+          - name: offset_uncover_z
+            desc: 开盖偏移
+            type: string
+            required: true
+            location: form
+          - name: offset_lid_bottom
+            desc: 开盖时抓取位到盖底部的高度
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: token
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: token
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: token
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: token
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: token
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            id = post_data.get("id")
+            consumable_type = post_data.get("consumable_type")
+            name = post_data.get("name")
+            wells = post_data.get("wells")
+            offset_inside_z = post_data.get("offset_inside_z")
+            offset_uncover_z = post_data.get("offset_uncover_z")
+            offset_lid_bottom = post_data.get("offset_lid_bottom")
+            offset_bottom = post_data.get("offset_bottom")
+            offset_covered = post_data.get("offset_covered")
+            cover_squeexe = post_data.get("cover_squeexe")
+            squeeze = post_data.get("squeeze")
+            unsqueeze = post_data.get("unsqueeze")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+            # fao = FAO()
+            data["result"] = fao.DatabaseSaveConsumableData(id, consumable_type, name, wells, offset_inside_z,
+                                                          offset_uncover_z, offset_lid_bottom, offset_bottom,
+                                                          offset_covered, cover_squeexe, squeeze, unsqueeze)
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+class DatabaseUpdateConsumableData(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 更新耗材信息
+
+        input:
+          - name: id
+            desc: 耗材id
+            type: string
+            required: true
+            location: form
+          - name: consumable_type
+            desc: 耗材类型
+            type: string
+            required: true
+            location: form
+          - name: name
+            desc: 耗材名称
+            type: string
+            required: true
+            location: form
+          - name: wells
+            desc: 孔数
+            type: string
+            required: true
+            location: form
+          - name: offset_inside_z
+            desc: 内底高
+            type: string
+            required: true
+            location: form
+          - name: offset_uncover_z
+            desc: 开盖偏移
+            type: string
+            required: true
+            location: form
+          - name: offset_lid_bottom
+            desc: 开盖时抓取位到盖底部的高度
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: token
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: token
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: token
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: token
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: token
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            id = post_data.get("id")
+            consumable_type = post_data.get("consumable_type")
+            name = post_data.get("name")
+            wells = post_data.get("wells")
+            offset_inside_z = post_data.get("offset_inside_z")
+            offset_uncover_z = post_data.get("offset_uncover_z")
+            offset_lid_bottom = post_data.get("offset_lid_bottom")
+            offset_bottom = post_data.get("offset_bottom")
+            offset_covered = post_data.get("offset_covered")
+            cover_squeexe = post_data.get("cover_squeexe")
+            squeeze = post_data.get("squeeze")
+            unsqueeze = post_data.get("unsqueeze")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            logger.info("SaveConsumable  id:{0} consumable_type:{1} name:{2} wells:{3} offset_inside_z:{4} offset_uncover_z:{5} offset_lid_bottom:{6} offset_bottom:{7} offset_covered:{8} cover_squeexe:{9} squeeze:{10} unsqueeze:{11}".format(
+                id, consumable_type, name, wells, offset_inside_z, offset_uncover_z, offset_lid_bottom, offset_bottom, offset_covered, cover_squeexe, squeeze, unsqueeze
+            ))
+            # fao = FAO()
+            data["result"] = fao.DatabaseUpdateConsumableData(id, consumable_type, name, wells, offset_inside_z,
+                                                          offset_uncover_z, offset_lid_bottom, offset_bottom,
+                                                          offset_covered, cover_squeexe, squeeze, unsqueeze)
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+class DatabaseDeleteConsumableData(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 更新耗材信息
+
+        input:
+          - name: id
+            desc: 耗材id
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            id = post_data.get("id")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            data["result"] = fao.DatabaseDeleteConsumableData(id)
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
 # endregion
 
 

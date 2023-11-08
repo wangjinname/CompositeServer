@@ -2229,7 +2229,7 @@ class RobotDriver(object):
                     print("match range")
                     break
                 print("pos_loc: %s" % offset)
-                if abs(offset[0]) >= 0 or abs(ooffset[1]) >= 0:
+                if abs(offset[0]) >= 0 or abs(offset[1]) >= 0:
                     current_pos = self.robot.get_current_waypoint()
                     current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
                     current_pos_matrix[0][3] = current_pos["pos"][0]

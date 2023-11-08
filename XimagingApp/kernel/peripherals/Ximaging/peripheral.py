@@ -233,6 +233,13 @@ class Peripheral(object):
                 self.__mode = mode
                 self.__is_comm = True
             # 2023.07.10 sjhuang add end
+
+            # 2023.11.8 nyz add
+            elif self.__model == 'IO':
+                self.__address = address
+                self.__mode = mode
+                self.__is_comm = True
+            # 2023.11.8 nyz add end
             else:
                 raise Exception("Unexception model.")
 

@@ -280,14 +280,14 @@ class Auboi5Robot:
             logger.info("robot_event_controller isMove type 1010")
             return
         # 2023.04.11 nyz add end
-        if event['type'] == AuboEventType.RobotEvent_softEmergency \
+        if event['type'] == RobotEventType.RobotEvent_softEmergency \
                 or (event['type'] == 2403 and event['content'] == "Robot teachpendant emergency stop") \
                 or (event['type'] == 2401 and event['content'] == "Robot extern emergency stop"):
             self.is_estop = True
-        if event['type'] == AuboEventType.RobotEvent_exitSoftEmergency:
+        if event['type'] == RobotEventType.RobotEvent_exitSoftEmergency:
             self.is_estop = False
 
-        if event['type'] not in AuboEventType.NoError:
+        if event['type'] not in RobotEventType.NoError:
             self.last_error = RobotError(event['type'], event['code'], event['content'])
         else:
             self.last_event = RobotEvent(event['type'], event['code'], event['content'])
@@ -309,7 +309,7 @@ class Auboi5Robot:
             return libpyauboi5.set_robot_event_callback(self.rshd, callback)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
-            return AuboErrorType.RobotError_LOGIN_FAILED
+            return RobotErrorType.RobotError_LOGIN_FAILED
 
     # ///////////////////////////////////////////////////////////
     # IO function declarations
@@ -334,6 +334,31 @@ class Auboi5Robot:
         else:
             logger.warn("RSHD uninitialized or not login!!!")
             return None
+
+    def set_io_status(self, io_name, io_value):
+        if io_value != 0 and io_value != 1:
+            raise Exception("The io_value is wrong.")
+
+        type, io, no = io_name.split("_")
+        index = int(no)
+        name = self.get_do_name(type, index)
+        if io != "O":
+            raise Exception("The io_name is wrong.")
+
+        if "EndTool" in type:
+            self.set_tool_io_status(name, io_value)
+            time.sleep(1)
+            value = self.get_tool_io_status(name)
+        elif "ControlBox" in type:
+            self.set_board_io_status(RobotIOType.User_DO, name, io_value)
+            time.sleep(1)
+            value = self.get_board_io_status(RobotIOType.User_DO, name)
+        elif "Extend" in type:
+            raise Exception("Extend IO type is not supported by aubo.")
+        else:
+            raise Exception("The IO type is wrong.")
+        if int(value) != io_value:
+            raise Exception("set_io_status is error.")
 
     def get_board_io_status(self, io_type, io_name):
         """

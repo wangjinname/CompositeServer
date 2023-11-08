@@ -3561,6 +3561,9 @@ class RobotDriver(object):
             value = value.strip()
             if peripheral == ActionDeviceType.Gripper.name:
                 return self.__gripper_action(action_type, value, grasp=grasp, access=access)
+            elif peripheral == ActionDeviceType.Other.name:
+                if action_type == OtherActionType.Wait.name:
+                    time.sleep(int(value))
             else:
                 if set_value is not None:
                     value = set_value
@@ -3771,6 +3774,11 @@ class RobotDriver(object):
             return self.__peripheral_slider_action(peripheral, action_type, value)
         elif peripheral_type == PeripheralType.DHMCEPipette:
             return self.__peripheral_dhmcepipette_action(peripheral, action_type, value)
+        elif peripheral_type == PeripheralType.Switch:
+            return self.set_io_status(action_type, value)
+
+    def set_io_status(self, io_name, io_value):
+        self.robot.set_io_status(io_name, int(io_value))
 
     def __peripheral_rotation(self, peripheral, action_type, value):
         """
@@ -4254,6 +4262,12 @@ class RobotDriver(object):
                 for action in PeripheralSliderActionType.names():
                     dhmcepipette_action_configuration[action] = dict()
                 action_configuration[peripheral] = dhmcepipette_action_configuration
+            # add by nyz 2023.11.7
+            elif peripheral_type == PeripheralType.Switch:
+                io_action_configuration = dict()
+                for action in PeripheralIOName.names():
+                    io_action_configuration[action] = dict()
+                action_configuration[peripheral] = io_action_configuration
         return action_configuration
 
     # endregion

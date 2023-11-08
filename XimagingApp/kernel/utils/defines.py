@@ -201,6 +201,7 @@ class RotationType(int, BaseEnum):
 class ActionDeviceType(int, BaseEnum):
     Gripper = 0         # 抓手
     Peripheral = 1      # 外围设备
+    Other = 2           # 其他
 
 
 # 外围设备类型枚举
@@ -211,6 +212,7 @@ class PeripheralType(int, BaseEnum):
     Slider = 3          # 导轨板位
     Sensing = 4         # 北微电子水平仪
     DHMCEPipette = 5    # 大寰MCE推杆+移液枪
+    Switch = 6          # IO开关控制
 
 
 # 外围设备通讯类
@@ -228,12 +230,38 @@ class GripperActionType(int, BaseEnum):
     Position = 3
     Force = 4
 
+# 外围设备-IO控制
+class PeripheralIOName(int, BaseEnum):
+    EndTool_O_0 = 0
+    EndTool_O_1 = 1
+    EndTool_O_2 = 2
+    EndTool_O_3 = 3
+    ControlBox_O_0 = 4
+    ControlBox_O_1 = 5
+    ControlBox_O_2 = 6
+    ControlBox_O_3 = 7
+    ControlBox_O_4 = 8
+    ControlBox_O_5 = 9
+    ControlBox_O_6 = 10
+    ControlBox_O_7 = 11
+    Extend_O_0 = 12
+    Extend_O_1 = 13
+    Extend_O_2 = 14
+    Extend_O_3 = 15
+
+# 外围设备-IO控制值枚举
+class PeripheralIOValueType(int, BaseEnum):
+    Off = 0
+    On = 1
 
 # 外围设备-转板位动作类型枚举
 class PeripheralRotaryActionType(int, BaseEnum):
     Home = 0
     Rotation = 1
 
+# 其他--动作参数枚举
+class OtherActionType(int, BaseEnum):
+    Wait = 1
 
 # 外围设备-转板位动作参数枚举
 class PeripheralRotaryValueType(int, BaseEnum):

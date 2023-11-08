@@ -39,16 +39,10 @@ XIMAGING_ERROR_STATELIGHT_LOAD                  = "EC-25-0202" # 末端工具加
 XIMAGING_ERROR_STATELIGHT_EXEC                  = "EC-25-0203" # 执行方法异常
 XIMAGING_ERROR_STATELIGHT_CONFIG                = "EC-25-0204" # 末端工具文件异常
 
-XIMAGING_ERROR_UNIT_ADD                         = "EC-25-0200" # 加数异常
-XIMAGING_ERROR_UNIT_RADD                        = "EC-25-0201" # 被加数异常
-XIMAGING_ERROR_UNIT_SUB                         = "EC-25-0202" # 减数异常
-XIMAGING_ERROR_UNIT_RSUB                        = "EC-25-0203" # 被减数异常
-XIMAGING_ERROR_UNIT_MUL                         = "EC-25-0204" # 乘法异常
-XIMAGING_ERROR_UNIT_RMUL                        = "EC-25-0205" # 被乘法异常
-XIMAGING_ERROR_UNIT_FMT                         = "EC-25-0206" # 格式异常
-XIMAGING_ERROR_UNIT_UM                          = "EC-25-0207" # 模式异常
-XIMAGING_ERROR_UNIT_DIV                         = "EC-25-0208" # 被除法异常
-XIMAGING_ERROR_UNIT_POW                         = "EC-25-0209" # 乘方异常
+XIMAGING_ERROR_TRAJECTORY_ASSERT                 = "EC-25-0250" # 断言错误
+XIMAGING_ERROR_TRAJECTORY_ILLPARAM               = "EC-25-0251" # 轨迹参数错误
+XIMAGING_ERROR_TRAJECTORY_LOAD                   = "EC-25-0252" # 轨迹模块加载错误
+XIMAGING_ERROR_TRAJECTORY_EXEC                   = "EC-25-0254" # 执行方法异常
 
 XIMAGING_ERROR_FROZEN                           = "EC-25-1000" # 无法执行异常
 XIMAGING_ERROR_EXECUTE                          = "EC-25-1001" # 执行异常
@@ -62,6 +56,17 @@ XIMAGING_ERROR_CONFIG                           = "EC-25-1008" # 配置文件异
 XIMAGING_ERROR_CALIB                            = "EC-25-1009" # 未校准
 XIMAGING_ERROR_LOAD                             = "EC-25-1010" # 未加载
 XIMAGING_ERROR_UNKNOWN                          = "EC-25-9999" # 未知错误
+
+XIMAGING_ERROR_UNIT_ADD                         = "EC-25-2000" # 加数异常
+XIMAGING_ERROR_UNIT_RADD                        = "EC-25-2001" # 被加数异常
+XIMAGING_ERROR_UNIT_SUB                         = "EC-25-2002" # 减数异常
+XIMAGING_ERROR_UNIT_RSUB                        = "EC-25-2003" # 被减数异常
+XIMAGING_ERROR_UNIT_MUL                         = "EC-25-2004" # 乘法异常
+XIMAGING_ERROR_UNIT_RMUL                        = "EC-25-2005" # 被乘法异常
+XIMAGING_ERROR_UNIT_FMT                         = "EC-25-2006" # 格式异常
+XIMAGING_ERROR_UNIT_UM                          = "EC-25-2007" # 模式异常
+XIMAGING_ERROR_UNIT_DIV                         = "EC-25-2008" # 被除法异常
+XIMAGING_ERROR_UNIT_POW                         = "EC-25-2009" # 乘方异常
 
 XIMAGING_ERROR_DH485_EXEC                       = "EC-25-5000" # 大寰485抓手执行错误
 XIMAGING_ERROR_DH485_ILLPARAM                   = "EC-25-5001" # 大寰485抓手参数错误

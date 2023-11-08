@@ -13,6 +13,7 @@ from OmniLibs.driver.context import MotionStatus
 from OmniLibs.driver.kinematics.kinematics import *
 from OmniLibs.driver.EOAT.EOAT import *
 from OmniLibs.driver.extensions.statelight.statelight import StateLight, RED, GREEN, BLUE
+from OmniLibs.driver.trajectory.trajectory import Trajectory
 
 # Utils
 from OmniLibs.utils.error import *
@@ -762,12 +763,12 @@ class Driver:
 
     @initialized
     @format_parameters
-    def move_joints(self, joint_ids, position, velocity=None, acceleration=None, block=False):
+    def move_joints(self, joint_ids, joints, velocity=None, acceleration=None, block=False):
         """
             Move joints moves the robot into a specified pose.
 
             :param joint_ids: Joint id that are to be included in the motion.
-            :param position: Position by which the joints will move measured in [degrees].
+            :param joints: Position by which the joints will move measured in [degrees].
             :param velocity: Velocity by which the joints will move measured in [degrees/seconds].
             :param acceleration: Acceleration by which the joints will move measured in [degrees/seconds^2].
             :param block: Flag on whether this is a blocking motion.
@@ -830,7 +831,7 @@ class Driver:
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
 
             recalculate = {'position': False, 'velocity': False, 'acceleration': False}
-            parameters = {'position': position, 'velocity': velocity, 'acceleration': acceleration}
+            parameters = {'position': joints, 'velocity': velocity, 'acceleration': acceleration}
             # Check validity and format parameters
             for current_parameter in parameters:
                 if CheckTypes.is_number(parameters[current_parameter]):
@@ -909,7 +910,7 @@ class Driver:
         if CheckTypes.is_list_of_numbers(point, length=3):
             point = Point3D.fromlist(point)
         # Check euler and tranfrom to Euler
-        if not CheckTypes.is_type_of(point, Euler) and not CheckTypes.is_list_of_numbers(euler, length=3):
+        if not CheckTypes.is_type_of(euler, Euler) and not CheckTypes.is_list_of_numbers(euler, length=3):
             error_message = "'euler' must be of type [roll, pitch, yaw] or Euler"
             err = ParamError(XIMAGING_ERROR_PARAMS, error_message)
             logger.error(err.message)
@@ -1016,6 +1017,170 @@ class Driver:
         except OmniError as e:
             logger.error(e.message_text)
             raise e
+
+    @initialized
+    @format_parameters
+    def movej(self, joint_ids, joints, velocity, acceleration, interval=0.02):
+        try:
+            # Check Parameters
+            if not CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
+                raise Exception("The joints is illegal")
+            if not CheckTypes.is_number(velocity):
+                velocity = float(velocity)
+            if not CheckTypes.is_number(acceleration):
+                acceleration = float(acceleration)
+            if not CheckTypes.is_number(interval):
+                interval = float(interval)
+        except Exception as err:
+            logger.error(str(err))
+            raise ParamError(XIMAGING_ERROR_PARAMS, str(err))
+
+        try:
+            jmove = Trajectory("joints")
+            jmove.load({"joint_ids": joint_ids})
+            current = self.get_joints(joint_ids)
+            points = [current, joints]
+            jmove.set(points, velocity, acceleration, interval, 1, False)
+            pvts = []
+            while True:
+                pvt, info = jmove.get()
+                if pvt is not None:
+                    p = list()
+                    v = list()
+                    t = list()
+                    for i in range(len(joint_ids)):
+                        p.append(pvt[i].position)
+                        v.append(pvt[i].velocity)
+                    pvts.append([p, v, interval])
+                if not info.success:
+                    break
+            self.move_process(pvts)
+        except OmniError as e:
+            logger.error(e.message_text)
+            raise e
+        except Exception as err:
+            error_message = "Can not generate PVT trajectory with error: %s" % str(err)
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+
+    @initialized
+    def movel(self, point, euler, velocity, acceleration, interval=0.02):
+        # Check kinematics module
+        if not self.__kinematics:
+            error_message = "There is no kinematic module for this Device(%s), " \
+                            "move endpos keeps disabled" % self.__name
+            err = ParamError(XIMAGING_ERROR_PARAMS, error_message)
+            logger.error(err.message)
+            raise err
+
+        try:
+            # Check point and tranfrom to Point3D
+            if not CheckTypes.is_type_of(point, Point3D) and not CheckTypes.is_list_of_numbers(point, length=3):
+                error_message = "'point' must be of type [x, y, z] or Point3D"
+                err = ParamError(XIMAGING_ERROR_PARAMS, error_message)
+                raise err
+            if CheckTypes.is_list_of_numbers(point, length=3):
+                point = Point3D.fromlist(point)
+            # Check euler and tranfrom to Euler
+            if not CheckTypes.is_type_of(euler, Euler) and not CheckTypes.is_list_of_numbers(euler, length=3):
+                error_message = "'euler' must be of type [roll, pitch, yaw] or Euler"
+                err = ParamError(XIMAGING_ERROR_PARAMS, error_message)
+                raise err
+            if CheckTypes.is_list_of_numbers(euler, length=3):
+                euler = Euler.fromlist(euler)
+            if not CheckTypes.is_number(velocity):
+                velocity = float(velocity)
+            if not CheckTypes.is_number(acceleration):
+                acceleration = float(acceleration)
+            if not CheckTypes.is_number(interval):
+                interval = float(interval)
+        except OmniError as e:
+            logger.error(e.message_text)
+            raise e
+        except Exception as err:
+            logger.error(str(err))
+            raise ParamError(XIMAGING_ERROR_PARAMS, str(err))
+
+        # import matplotlib
+        # import matplotlib.pyplot as plt
+        # from mpl_toolkits.mplot3d import Axes3D
+        # matplotlib.use('TkAgg')
+        # matplotlib.rcParams['legend.fontsize'] = 10
+        # fig = plt.figure()
+        # ax = fig.add_subplot(projection='3d')
+        # ax = fig.add_subplot()
+
+        try:
+            lmove = Trajectory("polygon")
+            lmove.load()
+            joint_ids = self.get_joint_ids()
+            current_joints = self.get_joints(joint_ids)
+            target_joints = self.__kinematics.inverse(point, euler, current_joints)
+            joints = [current_joints, target_joints]
+            cur_point, cur_euler = self.__kinematics.forward(current_joints)
+            points = [[cur_point, cur_euler], [point, euler]]
+            lmove.set(points, velocity, acceleration, interval, 1, False)
+
+            pvts = list()
+            lastproc = 0
+            previews = joints[0]
+            second_last_point = None
+            last_point = None
+            initial_position = None
+            while True:
+                line, info = lmove.get()
+                if line is not None:
+                    # ax.plot(line[0].x, line[0].y, line[0].z, c='b', marker='o')
+                    if info.rate_section < lastproc:
+                        lastproc = 0
+                    predict = [previews[index]
+                               + (joints[info.aimed_point][index] - previews[index])
+                               * ((info.rate_section - lastproc) / (1 - lastproc))
+                               for index in range(len(joint_ids))]
+                    lastproc = info.rate_section
+                    pt, eu = self.__kinematics.forward(predict)
+                    inv = self.__kinematics.inverse(line[0], eu, previews)
+                    previews = inv
+                    if not initial_position:
+                        initial_position = inv
+                    pvts.append([inv, None, interval])
+                    this_velocity = []
+                    if len(pvts) > 2:
+                        for i in range(len(joint_ids)):
+                            current_velocity = (pvts[-1][0][i] - second_last_point[0][i]) / (last_point[2] + pvts[-1][2])
+                            this_velocity.append(current_velocity)
+                        pvts[-2][1] = this_velocity
+                        pvts[-1][1] = [0] * len(joint_ids)
+                    elif len(pvts) == 2:
+                        for i in range(len(joint_ids)):
+                            current_velocity = (pvts[1][0][i] - initial_position[i]) / (pvts[0][2] + pvts[1][2])
+                            this_velocity.append(current_velocity)
+                        pvts[-2][1] = this_velocity
+                        pvts[-1][1] = [0] * len(joint_ids)
+                    if len(pvts) > 1:
+                        second_last_point = pvts[-2].copy()
+                    last_point = pvts[-1].copy()
+                if not info.success:
+                    break
+            # print(pvts)
+            # ts = 0.0
+            # for pvt in pvts:
+            #     p = pvt[0]
+            #     v = pvt[1]
+            #     t = pvt[2]
+            #     for index in range(len(p)):
+            #         if index == 1:
+            #             plt.plot(ts, v[index], c='r', ls=':', marker='o')
+            #             ts += t
+            # fig.show()
+            self.move_process(pvts)
+        except OmniError as e:
+            logger.error(e.message_text)
+            raise e
+        except Exception as err:
+            error_message = "Can not generate PVT trajectory with error: %s" % str(err)
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
 
     @initialized
     def move_process(self, points):

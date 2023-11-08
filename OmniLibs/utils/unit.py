@@ -163,6 +163,17 @@ class Point3D:
     def tolist(self):
         return [self.x, self.y, self.z]
 
+    def module(self):
+        return math.sqrt(math.pow(self.x, 2) + math.pow(self.y, 2) + math.pow(self.z, 2))
+
+    def equalize(self):
+        mod = self.module()
+        if math.fabs(mod) < 1e-6:
+            mod = 0
+        else:
+            mod = 1 / mod
+        return Point3D(self.x * mod, self.y * mod, self.z * mod)
+
     @staticmethod
     def fromlist(plist):
         if CheckTypes.is_list(plist):
@@ -170,6 +181,11 @@ class Point3D:
                 return Point3D(plist[0], plist[1], plist[2])
 
         raise UnitError(XIMAGING_ERROR_UNIT_FMT, "The point is supposed to be like [x, y, z]")
+
+    @staticmethod
+    def distance(p1, p2):
+        dp = p1 - p2
+        return math.sqrt(math.pow(dp.x, 2) + math.pow(dp.y, 2) + math.pow(dp.z, 2))
 
 
 # /********************************************************************************************************************/

@@ -595,7 +595,7 @@ class Auboi5Robot:
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            result = libpyauboi5.move_joint(self.rshd, tuple(joints), block=False)
+            result = libpyauboi5.move_joint(self.rshd, tuple(joints), block)
             if result != RobotErrorType.RobotError_SUCC:
                 self.raise_error(RobotErrorType.RobotError_Move, result, "move error")
             else:

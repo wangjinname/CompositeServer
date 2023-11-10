@@ -3669,7 +3669,7 @@ class RobotDriver(object):
                     or cur_rotation == RotationType.HAdapting:
                 if self.grip_enable:
                     try:
-                        self.grip.set_position(int(self.grip_position["HClose"]), block=not access)
+                        self.grip.set_gripper_position(int(self.grip_position["HClose"]), block=not access)
                         if self.grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
                             error_message = ""
                             status = self.grip.get_gripper_status()
@@ -3711,7 +3711,7 @@ class RobotDriver(object):
                     return
                 try:
                     # update by nyz 2023.07.12
-                    # self.grip.set_position(int(value), block=not access, timeout=self.grip_timeout)
+                    # self.grip.set_gripper_position(int(value), block=not access, timeout=self.grip_timeout)
                     self.grip.set_gripper_position(int(value), block=not access)
                     if self.grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
                         error_message = ""

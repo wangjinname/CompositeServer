@@ -50,7 +50,7 @@ class RS5Collision(ICollision):
             :return:
         """
         joint_ids = context.joint_ids
-        if len(joint_ids) != 5:
+        if len(joint_ids) == 5:
             velocity = context.parameters["velocity"]
             torque = context.parameters["torque"]
             timestamp = time.monotonic()
@@ -72,11 +72,11 @@ class RS5Collision(ICollision):
                             print(timestamp, velocity, torque)
                             return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
                     if str(aid) == "4":
-                        if abs(torque[aid]) > 4000:
+                        if abs(torque[aid]) > 5200:
                             print(timestamp, velocity, torque)
                             return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
                     if str(aid) == "5":
-                        if abs(torque[aid]) > 4000:
+                        if abs(torque[aid]) > 5500:
                             print(timestamp, velocity, torque)
                             return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
             # self.txt_file.write("%s %s %s\n" % (timestamp, current, torque))

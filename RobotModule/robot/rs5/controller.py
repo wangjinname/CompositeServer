@@ -95,6 +95,7 @@ class RS5(object):
                 robot_parameters = self.config["parameters"]
             if self.robot.isInitialized != omni.INITIALIZED:
                 self.robot.load("RS5", mode=robot_mode, parameters=robot_parameters)
+                self.robot.enable_collision("rs5")
             self.connected = True
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
@@ -132,6 +133,7 @@ class RS5(object):
             失败返回: 其他
         """
         try:
+            self.robot.disable_collision()
             self.robot.finalize()
         except omni.OmniError as err:
             logger.warning("Disconnect robot with error: %s" % err.message)
@@ -322,7 +324,7 @@ class RS5(object):
         """
         try:
             joint_ids = self.robot.get_joint_ids()
-            if omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
+            if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
                 self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0, "Illegal joints size")
             joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2]),
                       math.degrees(joints[3]), math.degrees(joints[4])]
@@ -366,7 +368,7 @@ class RS5(object):
         """
         try:
             joint_ids = self.robot.get_joint_ids()
-            if omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
+            if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
                 self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0, "Illegal joints size")
             joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2]),
                       math.degrees(joints[3]), math.degrees(joints[4])]
@@ -393,7 +395,7 @@ class RS5(object):
         """
         try:
             joint_ids = self.robot.get_joint_ids()
-            if omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
+            if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
                 self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0, "Illegal joints size")
             joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2]),
                       math.degrees(joints[3]), math.degrees(joints[4])]

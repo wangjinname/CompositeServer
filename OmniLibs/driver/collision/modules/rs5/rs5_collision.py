@@ -50,50 +50,51 @@ class RS5Collision(ICollision):
             :return:
         """
         joint_ids = context.joint_ids
-        velocity = context.parameters["velocity"]
-        torque = context.parameters["torque"]
-        timestamp = time.monotonic()
-        for aid in joint_ids:
-            if str(aid) != "1":
-                if str(aid) == "2":
-                    if velocity[aid] < -5.0:
-                        offset = (velocity[aid] + 140) * 0.1 if velocity[aid] < -140 else 0.0
-                        if torque[aid] < -80 + offset:
+        if len(joint_ids) != 5:
+            velocity = context.parameters["velocity"]
+            torque = context.parameters["torque"]
+            timestamp = time.monotonic()
+            for aid in joint_ids:
+                if str(aid) != "1":
+                    if str(aid) == "2":
+                        if velocity[aid] < -5.0:
+                            offset = (velocity[aid] + 140) * 0.1 if velocity[aid] < -140 else 0.0
+                            if torque[aid] < -80 + offset:
+                                print(timestamp, velocity, torque)
+                                return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
+                        if velocity[aid] > 5.0:
+                            offset = (velocity[aid] - 40) * 2.0 if velocity[aid] > 40 else 0.0
+                            if torque[aid] > 1150 + offset:
+                                print(timestamp, velocity, torque)
+                                return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
+                    if str(aid) == "3":
+                        if abs(torque[aid]) > 10000:
                             print(timestamp, velocity, torque)
                             return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
-                    if velocity[aid] > 5.0:
-                        offset = (velocity[aid] - 40) * 2.0 if velocity[aid] > 40 else 0.0
-                        if torque[aid] > 1150 + offset:
+                    if str(aid) == "4":
+                        if abs(torque[aid]) > 4000:
                             print(timestamp, velocity, torque)
                             return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
-                if str(aid) == "3":
-                    if abs(torque[aid]) > 10000:
-                        print(timestamp, velocity, torque)
-                        return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
-                if str(aid) == "4":
-                    if abs(torque[aid]) > 4000:
-                        print(timestamp, velocity, torque)
-                        return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
-                if str(aid) == "5":
-                    if abs(torque[aid]) > 4000:
-                        print(timestamp, velocity, torque)
-                        return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
-        # self.txt_file.write("%s %s %s\n" % (timestamp, current, torque))
-        # self.__torque.append(torque)
-        # self.__torque_timestamp.append(timestamp)
-        # if len(self.__torque_timestamp) > self.MAX_SIZE:
-        #     self.__torque.pop(0)
-        #     self.__torque_timestamp.pop(0)
-        #
-        # for index in range(len(self.__torque_timestamp) - 1, -1, -1):
-        #     if timestamp - self.__torque_timestamp[index] > 1.0:
-        #         # print(timestamp, self.__torque_timestamp[index], self.__torque[index], torque)
-        #         # for aid in joint_ids:
-        #         #     torque_increase = abs(self.__torque[index][aid] - torque[aid])
-        #         #     if torque_increase > 2000:
-        #         #         print(aid)
-        #         #         return True
-        #         break
+                    if str(aid) == "5":
+                        if abs(torque[aid]) > 4000:
+                            print(timestamp, velocity, torque)
+                            return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
+            # self.txt_file.write("%s %s %s\n" % (timestamp, current, torque))
+            # self.__torque.append(torque)
+            # self.__torque_timestamp.append(timestamp)
+            # if len(self.__torque_timestamp) > self.MAX_SIZE:
+            #     self.__torque.pop(0)
+            #     self.__torque_timestamp.pop(0)
+            #
+            # for index in range(len(self.__torque_timestamp) - 1, -1, -1):
+            #     if timestamp - self.__torque_timestamp[index] > 1.0:
+            #         # print(timestamp, self.__torque_timestamp[index], self.__torque[index], torque)
+            #         # for aid in joint_ids:
+            #         #     torque_increase = abs(self.__torque[index][aid] - torque[aid])
+            #         #     if torque_increase > 2000:
+            #         #         print(aid)
+            #         #         return True
+            #         break
         return JUDGE_ACTION_NONE, ""
 
     def set_level(self, level):

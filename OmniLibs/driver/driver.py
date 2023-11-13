@@ -8,6 +8,7 @@ import ast
 
 # Location
 from OmniLibs import OMNILIBS_COMPO_PATH, OMNILIBS_ROBOT_CONFIG_PATH, OMNILIBS_EOAT_CONFIG_PATH
+from OmniLibs.driver.event import *
 from OmniLibs.driver.commander import *
 from OmniLibs.driver.context import MotionStatus
 from OmniLibs.driver.kinematics.kinematics import *

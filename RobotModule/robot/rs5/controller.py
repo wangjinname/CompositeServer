@@ -153,7 +153,13 @@ class RS5(object):
         """
         # 清除机械臂错误
         if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
-            self.last_error = RobotError()
+            try:
+                self.robot.recover()
+            except omni.OmniError as err:
+                pass
+                # self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            finally:
+                self.last_error = RobotError()
 
     # ///////////////////////////////////////////////////////////
     # Callback function declarations
@@ -166,20 +172,28 @@ class RS5(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        pass
+        try:
+            self.robot.set_event_callback(self.robot_event_callback)
+        except omni.OmniError as err:
+            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
 
     def robot_event_callback(self, event):
         """
             回调事件，调用注册的回调函数
         """
+        callback_event = {
+            'type': event["event_type"],
+            'code': event["error_code"],
+            'content': event["content"]
+        }
+        if callback_event['type'] == omni.EVENT_COLLISION:
+            callback_event['type'] = RobotEventType.RobotEvent_collision
+        if callback_event['type'] not in RobotEventType.NoError:
+            self.last_error = RobotError(callback_event['type'], callback_event['code'], callback_event['content'])
+        else:
+            self.last_event = RobotEvent(callback_event['type'], callback_event['code'], callback_event['content'])
         # 外部回调
         if callable(self.callback):
-            content = self.get_event_content(event)
-            callback_event = {
-                'type': "error",
-                'code': event,
-                'content': str(content)
-            }
             self.callback(callback_event)
 
     def get_event_content(self, event):
@@ -307,8 +321,12 @@ class RS5(object):
             失败返回: 其他
         """
         try:
-            self.robot.move_joints(self.robot.get_joint_ids(), [math.degrees(joint) for joint in joints],
-                                   self.joint_velocity, self.joint_acceleration, block)
+            joint_ids = self.robot.get_joint_ids()
+            if omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
+                self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0, "Illegal joints size")
+            joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2]),
+                      math.degrees(joints[3]), math.degrees(joints[4])]
+            self.robot.move_joints(joint_ids, joints, self.joint_velocity, self.joint_acceleration, block)
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
             self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
@@ -329,7 +347,8 @@ class RS5(object):
         try:
             matrix = OrientationMethod.quaternion_matrix(ori)
             euler = OrientationMethod.euler_from_matrix(matrix)
-            self.robot.move_endpos([axis*1000 for axis in pos], euler, self.linear_velocity, self.linear_acceleration, block)
+            self.robot.move_endpos([axis*1000 for axis in pos],
+                                   euler, self.linear_velocity, self.linear_acceleration, block)
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
             self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
@@ -346,7 +365,12 @@ class RS5(object):
                 姿态 'ori': []}
         """
         try:
-            point, euler = self.robot.kinematics.forward([math.degrees(joint) for joint in joints])
+            joint_ids = self.robot.get_joint_ids()
+            if omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
+                self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0, "Illegal joints size")
+            joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2]),
+                      math.degrees(joints[3]), math.degrees(joints[4])]
+            point, euler = self.robot.kinematics.forward(joints)
             matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
             quaternion = OrientationMethod.quaternion_from_matrix(matrix)
             result = {'joint': joints, 'pos': [axis/1000 for axis in point.tolist()], 'ori': quaternion}
@@ -368,11 +392,17 @@ class RS5(object):
                 姿态 'ori': []}
         """
         try:
+            joint_ids = self.robot.get_joint_ids()
+            if omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
+                self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0, "Illegal joints size")
+            joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2]),
+                      math.degrees(joints[3]), math.degrees(joints[4])]
             matrix = OrientationMethod.quaternion_matrix(ori)
             euler = OrientationMethod.euler_from_matrix(matrix)
-            joints = self.robot.kinematics.inverse([axis*1000 for axis in pos], euler,
-                                                   previews=[math.degrees(joint) for joint in joints])
-            result = {'joint': [math.radians(joint) for joint in joints], 'pos': pos, 'ori': ori}
+            joints = self.robot.kinematics.inverse([axis*1000 for axis in pos], euler, previews=joints)
+            joints = [math.radians(joints[0]), joints[1] / 1000, math.radians(joints[2]),
+                      math.radians(joints[3]), math.radians(joints[4])]
+            result = {'joint': joints, 'pos': pos, 'ori': ori}
             return result
         except omni.OmniError as err:
             self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
@@ -475,8 +505,9 @@ class RS5(object):
         point, euler = self.robot.get_endpos()
         matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
         quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-        return {'joint': [math.radians(joint) for joint in joints],
-                'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
+        joints = [math.radians(joints[0]), joints[1] / 1000, math.radians(joints[2]),
+                  math.radians(joints[3]), math.radians(joints[4])]
+        return {'joint': joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
 
     def get_robot_state(self):
         """

@@ -14,6 +14,7 @@ from OmniLibs.driver.kinematics.kinematics import *
 from OmniLibs.driver.EOAT.EOAT import *
 from OmniLibs.driver.extensions.statelight.statelight import StateLight, RED, GREEN, BLUE
 from OmniLibs.driver.trajectory.trajectory import Trajectory
+from OmniLibs.driver.collision.collision import Collision
 
 # Utils
 from OmniLibs.utils.error import *
@@ -76,6 +77,8 @@ class RobotConfig:
         self.__links = dict()
         # EOAT related cache
         self.__eoat = None
+        # Collision related cache
+        self.__collision = None
         # Extensions related cache
         self.__statelight = None
 
@@ -292,6 +295,14 @@ class RobotConfig:
         """
         return self.__eoat
 
+    def get_collision(self):
+        """
+            Get collision module name.
+
+            :return: Collision module name
+        """
+        return self.__collision
+
     def get_state_light(self):
         """
             Get state light params.
@@ -427,6 +438,9 @@ class Driver:
         self.__dh_table = dict()
         # Robot EOAT handle
         self.__EOAT = None
+        # Robot collision module handle
+        self.__collision_name = None
+        self.__collision = None
         # Extensions handle
         self.__statelight = None
         # Robot initialization filag
@@ -442,30 +456,43 @@ class Driver:
     @property
     def isInitialized(self):
         """
-           Initialization state
+            Initialization state
         """
         return self.__is_initialized
 
     @property
     def kinematics(self):
         """
-           Kinematics handle
+            Kinematics handle
         """
         return self.__kinematics
 
     @property
     def kinematics_name(self):
         """
-           Kinematics model name
+            Kinematics model name
         """
         return self.__kinematics_name
 
     @property
     def motion_status(self):
         """
-           Motion Status
+            Motion Status
         """
         return self.__motion_status
+
+    # ///////////////////////////////////////////////////////////
+    # Event function declarations
+    # ///////////////////////////////////////////////////////////
+    def set_event_callback(self, callback):
+        """
+            Set event callback function to context
+
+            :param callback: Callback function
+
+            :return:
+        """
+        self.__commander.context.set_event_callback(callback)
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
@@ -730,11 +757,30 @@ class Driver:
 
     @initialized
     def halt(self):
-        pass
+        """
+            Halt the robot.
+
+            :return:
+        """
+        try:
+            self.__commander.halt()
+        except OmniError as err:
+            self.__motion_status.Rollback()
+            logger.error(err.message)
+            raise err
 
     @initialized
     def recover(self):
-        pass
+        """
+            Recover from error state
+
+            :return:
+        """
+        try:
+            self.__commander.recover()
+        except OmniError as err:
+            logger.error(err.message)
+            raise err
 
     @initialized
     def pause(self):
@@ -757,7 +803,6 @@ class Driver:
         try:
             self.__commander.calibrate(joint_ids)
         except OmniError as err:
-            self.__motion_status.Error(e.message_code)
             logger.error(err.message)
             raise err
 
@@ -785,18 +830,18 @@ class Driver:
             for aid in joint_ids:
                 position_delta[aid] = current_position[aid] - position[aid]
             position_max = max(abs(angle_i) for angle_i in position_delta.values())
-            if position_max > 0:
-                for aid in joint_ids:
-                    delta_flag[aid] = False
-                    # Position is too closed
-                    if abs(position_delta[aid]) < 0.1:
-                        position_delta[aid] = 0.1
-                        delta_flag[aid] = True
-                        continue
+            for aid in joint_ids:
+                delta_flag[aid] = False
+                # Position is too closed
+                if abs(position_delta[aid]) < 0.1:
+                    position_delta[aid] = 0.1
+                    delta_flag[aid] = True
+                    continue
+                if position_max > 0:
                     parameters[aid] = abs(position_delta[aid] / position_max * parameters[aid])
-                if list(delta_flag.values()).count(False) != 1:
-                    for aid in joint_ids:
-                        delta_flag[aid] = True
+            if list(delta_flag.values()).count(False) != 1:
+                for aid in joint_ids:
+                    delta_flag[aid] = True
             limit_delta = {}
             for aid in joint_ids:
                 limit_delta[aid] = (limits[aid] - parameters[aid]) / limits[aid]
@@ -811,6 +856,10 @@ class Driver:
                 for aid in joint_ids:
                     if delta_flag[aid]:
                         parameters[aid] *= 0.999 * ratio
+                    else:
+                        parameters[aid] = 0.999 * parameters[aid]
+                        if parameters[aid] > limits[aid]:
+                            parameters[aid] = limits[aid]
             return parameters
 
         try:
@@ -1101,15 +1150,6 @@ class Driver:
             logger.error(str(err))
             raise ParamError(XIMAGING_ERROR_PARAMS, str(err))
 
-        # import matplotlib
-        # import matplotlib.pyplot as plt
-        # from mpl_toolkits.mplot3d import Axes3D
-        # matplotlib.use('TkAgg')
-        # matplotlib.rcParams['legend.fontsize'] = 10
-        # fig = plt.figure()
-        # ax = fig.add_subplot(projection='3d')
-        # ax = fig.add_subplot()
-
         try:
             lmove = Trajectory("polygon")
             lmove.load()
@@ -1130,7 +1170,6 @@ class Driver:
             while True:
                 line, info = lmove.get()
                 if line is not None:
-                    # ax.plot(line[0].x, line[0].y, line[0].z, c='b', marker='o')
                     if info.rate_section < lastproc:
                         lastproc = 0
                     predict = [previews[index]
@@ -1162,17 +1201,6 @@ class Driver:
                     last_point = pvts[-1].copy()
                 if not info.success:
                     break
-            # print(pvts)
-            # ts = 0.0
-            # for pvt in pvts:
-            #     p = pvt[0]
-            #     v = pvt[1]
-            #     t = pvt[2]
-            #     for index in range(len(p)):
-            #         if index == 1:
-            #             plt.plot(ts, v[index], c='r', ls=':', marker='o')
-            #             ts += t
-            # fig.show()
             self.move_process(pvts)
         except OmniError as e:
             logger.error(e.message_text)
@@ -1707,6 +1735,50 @@ class Driver:
         except OmniError as err:
             logger.error(err.message)
             raise err
+
+    @initialized
+    def enable_collision(self, module=None):
+        """
+            Enable Robot collision function
+
+            :param module: Module name. if None, load default collision module
+
+            :return:
+        """
+        # Load collision
+        if module is None:
+            self.__collision_name = self.__config.get_collision()
+        else:
+            self.__collision_name = module
+        if self.__collision_name is not None:
+            try:
+                # Create collision module handle
+                logger.info("Loading %s Collision module" % self.__collision_name)
+                self.__collision = Collision(self.__collision_name)
+                # Load collision module
+                self.__collision.load()
+                self.__commander.context.add_module_to_judgement(self.__collision_name, self.__collision)
+                self.__commander.context.add_parameters_to_discover(["torque", "velocity"])
+            except Exception as err:
+                self.__collision = None
+                warning_message = "Device(%s) failed to load its Collision module with error %s" \
+                                  % (self.__name, repr(err))
+                logger.warning(warning_message)
+        else:
+            logger.warning("Device(%s) do not have Collision module" % self.__name)
+
+    @initialized
+    def disable_collision(self):
+        """
+            Disable Robot collision function
+
+            :return:
+        """
+        if self.__collision_name is not None and self.__collision is not None:
+            self.__commander.context.remove_parameters_to_discover(["torque", "velocity"])
+            self.__commander.context.add_module_to_judgement(self.__collision_name, self.__collision)
+            self.__collision_name = None
+            self.__collision = None
 
     # ///////////////////////////////////////////////////////////
     # Tool function declarations

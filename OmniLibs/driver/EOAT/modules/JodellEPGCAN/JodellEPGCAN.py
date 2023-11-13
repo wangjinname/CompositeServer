@@ -143,11 +143,11 @@ class CANBusCustom(threading.Thread):
                         if time.monotonic() > timeout:
                             raise Exception("timed out")
                         if self.__recv_cob_id in self.__listener.dpool:
-                            # if self.__listener.dpool[self.__recv_cob_id].timestamp >= msg.message.timestamp:
-                            self.__recv_pool[msg.uuid] = self.__listener.dpool[self.__recv_cob_id]
-                            # print(self.__listener.dpool[self.__recv_cob_id])
-                            self.__listener.dpool.pop(self.__recv_cob_id)
-                            break
+                            if self.__listener.dpool[self.__recv_cob_id].timestamp >= msg.message.timestamp:
+                                self.__recv_pool[msg.uuid] = self.__listener.dpool[self.__recv_cob_id]
+                                self.__listener.dpool.pop(self.__recv_cob_id)
+                                break
+                        time.sleep(0.005)
                 except Exception as err:
                     self.__recv_pool[msg.uuid] = err
 
@@ -227,7 +227,7 @@ class CANBusCustom(threading.Thread):
                     raise recv
                 else:
                     raise Exception("Unexpected return")
-            time.sleep(0.01)
+            time.sleep(0.005)
 
 
 class JodellEPGCAN(object):
@@ -380,7 +380,7 @@ class JodellEPGCAN(object):
             data = self.__framer.buildPacket(request).hex().upper()
             response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
             response = HEXS2INT(response[6:10])
-            return response & CONTROL_REGISTER_ACT_ENABLE
+            return response
         except Exception as err:
             error_message = "Failed to get gripper initialize status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_JODELLEPGCAN_EXEC, error_message)
@@ -414,7 +414,7 @@ class JodellEPGCAN(object):
             data = self.__framer.buildPacket(request).hex().upper()
             response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
             response = HEXS2INT(response[6:10])
-            return response & 0xC0
+            return response & STATUS_REGISTER_OBJ_UNCATCHED
         except Exception as err:
             error_message = "Failed to get gripper status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)

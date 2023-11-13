@@ -51,10 +51,11 @@ class StateLight(threading.Thread):
         # Release   关节解锁      #505000（叶绿色）
         #  Halt     不可运动      #501000（土黄色）
         #  Error    运动错误      #500000（红色）
-        #  Move     关节运动      #005050（蓝色）
+        #  Move     关节运动      #005050（蓝色） # 暂时屏蔽 颜色表示等同于Cease
         self.__color_maps = {"cease": "#005000", "pause": "#505050",
                              "release": "#505000", "halt": "#501000",
-                             "error": "#500000", "move": "#005050"}
+                             "error": "#500000", "move": "#005000"}
+        self.__color = [0x00, 0x00, 0x00]
         # Queue
         self.__queue = queue.Queue()
         # Flag
@@ -123,12 +124,14 @@ class StateLight(threading.Thread):
             return
         try:
             # 设置RGB
-            response = self.__comm.write_registers(address=ADDRESS_SET_COLOR,
-                                                   values=[r, g, b, w],
-                                                   unit=self.__connection['id'])
+            if self.__color != [r, g, b]:
+                response = self.__comm.write_registers(address=ADDRESS_SET_COLOR,
+                                                       values=[r, g, b, w],
+                                                       unit=self.__connection['id'])
 
-            if response.isError():
-                raise Exception(response.message)
+                if response.isError():
+                    raise Exception(response.message)
+                self.__color = [r, g, b]
         except Exception as err:
             error_message = "Failed to set RGB value with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_STATELIGHT_EXEC, error_message)

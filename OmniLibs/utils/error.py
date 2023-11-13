@@ -18,6 +18,7 @@ XIMAGING_ERROR_DRIVER_MOTION_FAULT              = "EC-25-0058" # 电机运动时
 XIMAGING_ERROR_DRIVER_MOTION_TIMEOUT            = "EC-25-0059" # 电机运动时超时
 XIMAGING_ERROR_DRIVER_MOTION_LOST_TIMING        = "EC-25-0060" # 电机运动丢步
 XIMAGING_ERROR_DRIVER_CONFLICT                  = "EC-25-0061" # 运动状态冲突
+XIMAGING_ERROR_DRIVER_COLLISION                 = "EC-25-0062" # 机器人出现碰撞
 
 XIMAGING_ERROR_KINEMATIC_ASSERT                 = "EC-25-0100" # 断言错误
 XIMAGING_ERROR_KINEMATIC_ILLPARAM               = "EC-25-0101" # 解算参数错误
@@ -39,10 +40,15 @@ XIMAGING_ERROR_STATELIGHT_LOAD                  = "EC-25-0202" # 末端工具加
 XIMAGING_ERROR_STATELIGHT_EXEC                  = "EC-25-0203" # 执行方法异常
 XIMAGING_ERROR_STATELIGHT_CONFIG                = "EC-25-0204" # 末端工具文件异常
 
-XIMAGING_ERROR_TRAJECTORY_ASSERT                 = "EC-25-0250" # 断言错误
-XIMAGING_ERROR_TRAJECTORY_ILLPARAM               = "EC-25-0251" # 轨迹参数错误
-XIMAGING_ERROR_TRAJECTORY_LOAD                   = "EC-25-0252" # 轨迹模块加载错误
-XIMAGING_ERROR_TRAJECTORY_EXEC                   = "EC-25-0254" # 执行方法异常
+XIMAGING_ERROR_TRAJECTORY_ASSERT                = "EC-25-0250" # 断言错误
+XIMAGING_ERROR_TRAJECTORY_ILLPARAM              = "EC-25-0251" # 轨迹参数错误
+XIMAGING_ERROR_TRAJECTORY_LOAD                  = "EC-25-0252" # 轨迹模块加载错误
+XIMAGING_ERROR_TRAJECTORY_EXEC                  = "EC-25-0254" # 执行方法异常
+
+XIMAGING_ERROR_COLLISION_ASSERT                 = "EC-25-0300" # 断言错误
+XIMAGING_ERROR_COLLISION_ILLPARAM               = "EC-25-0301" # 碰撞参数错误
+XIMAGING_ERROR_COLLISION_LOAD                   = "EC-25-0302" # 碰撞模块加载错误
+XIMAGING_ERROR_COLLISION_EXEC                   = "EC-25-0304" # 执行方法异常
 
 XIMAGING_ERROR_FROZEN                           = "EC-25-1000" # 无法执行异常
 XIMAGING_ERROR_EXECUTE                          = "EC-25-1001" # 执行异常

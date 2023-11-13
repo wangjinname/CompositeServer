@@ -26,6 +26,23 @@ from OmniLibs import logger
 DISCONNECT_TIME = 3
 
 
+def check_context(func):
+    """
+        Prior decorator, checking context event.
+    """
+    def _wrapped_func(*args, **kwargs):
+        if len(args) < 1 or not isinstance(args[0], Commander):
+            error_message = 'Functions that use the handle parameter wrapper need "self" as the first statement.'
+            raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+
+        _self = args[0]
+        if _self.context.event is not None:
+            raise AssertError(XIMAGING_ERROR_DRIVER_EXECUTE, _self.context.event.content)
+        ans = func(*args, **kwargs)
+        return ans
+    return _wrapped_func
+
+
 def format_parameters(func):
     """
          Prior decorator, convert joint_ids parameter into set
@@ -104,7 +121,6 @@ class Commander:
         self.__connections = {}
         # Base context (Joint state monitor)
         self.__context = Context(self)
-        self.__context_cnt = 0
         # Flag
         self.__enabled = False
         logger.info("Loading in mode %s with parameters: %s"
@@ -130,6 +146,13 @@ class Commander:
             Communication bus or parameters
         """
         return self.__connections
+
+    @property
+    def motion_status(self):
+        """
+            Motion Status
+        """
+        return self.__motion_status
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
@@ -331,6 +354,7 @@ class Commander:
     # ///////////////////////////////////////////////////////////
     # Torque control function declarations
     # ///////////////////////////////////////////////////////////
+    @check_context
     @format_parameters
     def release(self, joint_ids):
         """
@@ -351,6 +375,7 @@ class Commander:
 
         self.__append_command(joint_ids, 'release', sync=False)
 
+    @check_context
     @format_parameters
     def hold(self, joint_ids):
         """
@@ -405,9 +430,68 @@ class Commander:
             raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
 
         if joint_ids is None:
-            joint_ids = self.__joint_ids
+            joint_ids = set(self.__joint_ids)
         self.__append_command(joint_ids, 'stop', sync=False)
 
+    @format_parameters
+    def collision(self, joint_ids=None):
+        """
+            Stop the motion by collision mode
+
+            :param joint_ids: Joint ids
+
+            :return:
+        """
+        try:
+            if joint_ids is None:
+                joint_ids = set(self.__joint_ids)
+            self.__motion_status.Error(XIMAGING_ERROR_DRIVER_COLLISION)
+            self.__append_command(joint_ids, 'collision', sync=False)
+        except OmniError as err:
+            error_message = "Set to collosion state with error: %s" % repr(err)
+            logger.warning(error_message)
+
+    def halt(self):
+        """
+            Stop the motion
+
+            :return:
+        """
+        if not self.__motion_status.isReady():
+            error_message = "It can't halt robot when it's released"
+            raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
+
+        try:
+            self.__append_command(set(self.__joint_ids), 'stop', sync=False)
+        except OmniError as err:
+            error_message = "Set to halt state with error: %s" % repr(err)
+            logger.warning(error_message)
+        finally:
+            self.__motion_status.Halt()
+
+    def recover(self):
+        """
+            Recover from error state
+
+            :return:
+        """
+        if not self.__motion_status.isReady():
+            error_message = "It can't recover robot when it's released"
+            raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
+
+        if not self.__motion_status.Recover():
+            error_message = "It can't recover when it's not in halt"
+            logger.warning(error_message)
+
+        try:
+            self.__append_command(set(self.__joint_ids), 'recover', sync=False)
+        except OmniError as err:
+            error_message = "Recover with error: %s" % repr(err)
+            logger.warning(error_message)
+        finally:
+            self.context.event = None
+
+    @check_context
     @format_parameters
     def calibrate(self, joint_ids):
         """
@@ -500,6 +584,7 @@ class Commander:
                     self.wait_for_motors([str(aid)])
                 logger.info("Joint %s calibration completed" % aid)
 
+    @check_context
     @format_parameters
     def run_position(self, joint_ids, position, velocity, acceleration):
         """
@@ -536,6 +621,7 @@ class Commander:
         self.__append_command(joint_ids, 'run_position_trigger', sync=False)
         self.__context.add_parameters_to_discover("event_status")
 
+    @check_context
     @format_parameters
     def run_velocity(self, joint_ids, velocity, acceleration):
         """
@@ -586,6 +672,7 @@ class Commander:
         self.__append_command(joint_ids, 'run_velocity_trapezoidal', function_arguments, sync=False)
         time.sleep(0.1)
 
+    @check_context
     @format_parameters
     def wait_for_motors(self, joint_ids, io_bit=None, io_status=None):
         """
@@ -617,6 +704,9 @@ class Commander:
         # Wait for motor stopping
         wait_for_joint_ids = copy.deepcopy(joint_ids)
         while True:
+            if self.context.event is not None:
+                raise AssertError(XIMAGING_ERROR_DRIVER_EXECUTE, self.context.event.content)
+
             function_arguments = dict()
             for aid in wait_for_joint_ids:
                 function_arguments[aid] = (io_bit[aid], io_status[aid])
@@ -630,7 +720,6 @@ class Commander:
         if not self.__motion_status.value & ST_BIT8:
             self.__context.remove_parameters_to_discover("event_status")
             self.__motion_status.Cease()
-        print("motion stop: ", time.monotonic())
 
     @format_parameters
     def reset_fault_status(self, joint_ids):
@@ -641,6 +730,7 @@ class Commander:
         """
         self.__append_command(joint_ids, 'reset_fault_status', sync=False)
 
+    @check_context
     @format_parameters
     def set_up_pvt_motion(self, joint_ids, initial_position, position, velocity, duration):
         """
@@ -686,6 +776,7 @@ class Commander:
             function_arguments[aid] = (initial_position[aid], position[aid], velocity[aid], _duration[aid])
         self.__append_command(joint_ids, 'set_up_pvt_motion', function_arguments, sync=False)
 
+    @check_context
     @format_parameters
     def send_pvt_point(self, joint_ids, position, velocity, duration, last=False):
         """
@@ -728,6 +819,7 @@ class Commander:
             function_arguments[aid] = (position[aid], velocity[aid], _duration[aid])
         self.__append_command(joint_ids, 'send_pvt_point', function_arguments, sync=False)
 
+    @check_context
     @format_parameters
     def update_motion(self, joint_ids):
         """
@@ -748,6 +840,7 @@ class Commander:
     # ///////////////////////////////////////////////////////////
     # Setting function declarations
     # ///////////////////////////////////////////////////////////
+    @check_context
     @format_parameters
     def set_current(self, joint_ids, currents):
         """
@@ -772,6 +865,7 @@ class Commander:
             function_arguments[aid] = (currents[aid],)
         self.__append_command(joint_ids, 'set_current', function_arguments, sync=False)
 
+    @check_context
     @format_parameters
     def set_position(self, joint_ids, positions):
         """
@@ -796,6 +890,7 @@ class Commander:
             function_arguments[aid] = (positions[aid],)
         self.__append_command(joint_ids, 'set_position', function_arguments, sync=False)
 
+    @check_context
     @format_parameters
     def set_output(self, joint_ids, signals):
         """
@@ -1074,6 +1169,22 @@ class Commander:
             self.__context.parameters['current'][aid] = current[aid]
 
     @format_parameters
+    def update_torque(self, joint_ids):
+        """
+            Update torque and load into context.
+
+            :param joint_ids: Execute for the following joint ids.
+
+            :return:
+        """
+        torque = self.__append_command(joint_ids, 'read_torque', sync=False)
+        if torque == {}:
+            return
+        for aid in joint_ids:
+            if torque[aid] is not None:
+                self.__context.parameters['torque'][aid] = torque[aid]
+
+    @format_parameters
     def update_fault_status(self, joint_ids):
         """
             Update fault status and load into context.
@@ -1125,7 +1236,6 @@ class Commander:
             if not self.__motion_status.value & ST_BIT8:
                 self.__context.remove_parameters_to_discover("event_status")
                 self.__motion_status.Cease()
-                self.__context_cnt = 0
             else:
                 self.__context.remove_parameters_to_discover("event_status")
 

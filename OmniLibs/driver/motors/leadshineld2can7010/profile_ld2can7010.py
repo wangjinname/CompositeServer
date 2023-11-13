@@ -269,6 +269,7 @@ class ODLD2CAN7010(object):
     OD_Z_SIGNAL_HOLDING_TIME = (0x2661, 0x00)  # Z信号维持时间（Z signal holding time）
     OD_OVERLOAD_THRESHOLD = (0x2662, 0x00)  # 过载警告阈值（Overload threshold）
     OD_ABSOLUTE_MULTITURN_DATA_UPPER_LIMIT = (0x2663, 0x00)  # 绝对式多圈位置上限值（Absolute multiturn data upper limit）
+
     OD_RPDO_USAGE_LENGTH = (0x5004, 0x01)  # RPDO使用长度（RPDO usage length）
     OD_TPDO_USAGE_LENGTH = (0x5004, 0x02)  # TPDO使用长度（TPDO usage length）
     OD_RPDO_COUNT = (0x5004, 0x03)  # RPDO个数（RPDO count）
@@ -301,7 +302,7 @@ class ODLD2CAN7010(object):
     OD_MOTOR_VELOCITY = (0x5501, 0x01)  # 电机速度（Motor velocity）
     OD_POSITION_COMMAND_VELOCITY = (0x5501, 0x02)  # 位置指令速度（Position command velocity）
     OD_VELOCITY_COMMAND = (0x5501, 0x03)  # 速度指令（Velocity command）
-    OD_ACTUAL_TORQUE = (0x5501, 0x04)  # 速度指令（Actual torque）
+    OD_ACTUAL_TORQUE = (0x5501, 0x04)  # 实际转矩（Actual torque）
     OD_TORQUE_COMMAND = (0x5501, 0x05)  # 转矩指令（Torque command）
     OD_RELATIVE_POSITION_ERROR = (0x5501, 0x06)  # 位置相对误差（Relative position error）
     OD_INTERNAL_POSITION_COMMAND = (0x5501, 0x07)  # 内部位置指令（Internal position command）
@@ -620,7 +621,7 @@ class OperationMode(object):
     # VELOCITY = 2  # Not supported
     PROFILED_VELOCITY = 3  # 轮廓速度模式
     PROFILED_TORQUE = 4  # 轮廓扭矩模式
-    # HOMING = 6  # Not supported
+    HOMING = 6  # 回零模式
     # INTERPOLATED_POSITION = 7  # Not supported
     CYCLIC_SYNCHRONOUS_POSITION = 8  # 周期同步位置模式
     CYCLIC_SYNCHRONOUS_VELOCITY = 9  # 周期同步速度模式
@@ -635,7 +636,7 @@ class OperationMode(object):
         # VELOCITY: 'VELOCITY',
         PROFILED_VELOCITY: 'PROFILED VELOCITY',
         PROFILED_TORQUE: 'PROFILED TORQUE',
-        # HOMING: 'HOMING',
+        HOMING: 'HOMING',
         # INTERPOLATED_POSITION: 'INTERPOLATED POSITION',
         CYCLIC_SYNCHRONOUS_POSITION: 'CYCLIC SYNCHRONOUS POSITION',
         CYCLIC_SYNCHRONOUS_VELOCITY: 'CYCLIC SYNCHRONOUS VELOCITY',
@@ -648,7 +649,7 @@ class OperationMode(object):
         # 'VELOCITY':                     VELOCITY,
         'PROFILED VELOCITY': PROFILED_VELOCITY,
         'PROFILED TORQUE': PROFILED_TORQUE,
-        # 'HOMING':                       HOMING,
+        'HOMING': HOMING,
         # 'INTERPOLATED POSITION':        INTERPOLATED_POSITION,
         'CYCLIC SYNCHRONOUS POSITION': CYCLIC_SYNCHRONOUS_POSITION,
         'CYCLIC SYNCHRONOUS VELOCITY': CYCLIC_SYNCHRONOUS_VELOCITY,
@@ -661,7 +662,7 @@ class OperationMode(object):
         # 'VELOCITY':                     0x0002,
         'PROFILED VELOCITY': 0x0004,
         'PROFILED TORQUE': 0x0008,
-        # 'HOMING':                       0x0020,
+        'HOMING': 0x0020,
         # 'INTERPOLATED POSITION':        0x0040,
         'CYCLIC SYNCHRONOUS POSITION': 0x0080,
         'CYCLIC SYNCHRONOUS VELOCITY': 0x0100,
@@ -1038,7 +1039,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
             if tpdo.enabled:
                 tpdo.add_callback(self.__on_TPDOs_update_callback)
                 for obj in tpdo:
-                    logger.debug('Configured TPDO: {0}'.format(obj.index))
+                    # logger.debug('Configured TPDO: {0}'.format(obj.index))
                     if obj.index not in self.__tpdo_values:
                         self.__tpdo_values[obj.index] = 0
                         self.__tpdo_pointers[obj.index] = obj
@@ -1048,7 +1049,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
         for rpdo in self.rpdo.values():
             if rpdo.enabled:
                 for obj in rpdo:
-                    logger.debug('Configured RPDO: {0}'.format(obj.index))
+                    # logger.debug('Configured RPDO: {0}'.format(obj.index))
                     if obj.index not in self.__rpdo_pointers:
                         self.__rpdo_pointers[obj.index] = obj
 

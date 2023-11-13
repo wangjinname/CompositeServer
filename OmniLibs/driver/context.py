@@ -4,6 +4,7 @@ import time
 import copy
 
 # Location
+from OmniLibs.driver.event import *
 from OmniLibs.driver.motors.defines import *
 
 # Utils
@@ -13,11 +14,18 @@ from OmniLibs import logger
 L = threading.Lock()
 
 
+JUDGE_ACTION_NONE = -1
+JUDGE_ACTION_COLLISION = 0
+JUDGE_ACTION_STOP = 1
+JUDGE_ACTION_HALT = 2
+JUDGE_ACTION_RECOVER = 3
+
+
 # /********************************************************************************************************************/
 # /************************************************      Context      *************************************************/
 # /********************************************************************************************************************/
 class Context:
-    _ELEMENTS = {"position": 0.0, "velocity": 0.0, "current": 0.0,
+    _ELEMENTS = {"position": 0.0, "velocity": 0.0, "current": 0.0, "torque": 0.0,
                  "fault_status": 0, "buffer_status": 0, "event_status": False,
                  "io_input": 0}
 
@@ -33,7 +41,7 @@ class Context:
 
         def run(self):
             global L
-            logger.info("Creating context")
+            logger.info("Creating discovery context")
             while self.context.active:
                 joint_ids = set(self.context.joint_ids)
                 if len(joint_ids) > 0:
@@ -48,8 +56,12 @@ class Context:
                                 time.sleep(0.01)
                                 if parameter == "position":
                                     self.context.interface.update_position(joint_ids)
+                                elif parameter == "velocity":
+                                    self.context.interface.update_velocity(joint_ids)
                                 elif parameter == "current":
                                     self.context.interface.update_current(joint_ids)
+                                elif parameter == "torque":
+                                    self.context.interface.update_torque(joint_ids)
                                 elif parameter == "fault_status":
                                     self.context.interface.update_fault_status(joint_ids)
                                 elif parameter == "buffer_status":
@@ -69,29 +81,86 @@ class Context:
                                 logger.warning('Can\'t read parameter "%s": %s' % (parameter, str(e)))
                         self.report = True
                         L.release()
-                time.sleep(0.01)
-            logger.info("Stop context")
+                time.sleep(0.05)
+            logger.info("Stop discovery context")
+
+    # 实时判定各项模型
+    class ContextJudgementModule(threading.Thread):
+        def __init__(self, context):
+            self.context = context
+            self.thread_name = "ContextJudgement"
+            threading.Thread.__init__(self, name=self.thread_name)
+            self.setDaemon(True)
+
+        def run(self):
+            logger.info("Creating judgement context")
+            while self.context.active:
+                modules = copy.deepcopy(list(self.context.module_to_judgement.keys()))
+                for name in modules:
+                    try:
+                        if not self.context.active:
+                            break
+                        event, msg = self.context.module_to_judgement[name].judge(self.context)
+                        if event == JUDGE_ACTION_COLLISION:
+                            if not self.context.interface.motion_status.value & ST_BIT0:
+                                self.context.event = Event(EVENT_COLLISION, XIMAGING_ERROR_DRIVER_COLLISION, msg)
+                                self.context.interface.collision()
+                    except OmniError as e:
+                        logger.warning('%s: %s %s' % (name, e.message_title, e.message_text))
+                    except Exception as e:
+                        logger.warning('%s: %s' % (name, str(e)))
+                time.sleep(0.1)
+            logger.info("Stop judgementcontext")
 
     def __init__(self, interface):
+        # Callback handle
+        self.callback = None
         # Parent handle
         self.interface = interface
+        # Event
+        self.cur_event = None
         # Active flag
         self.active = True
         # Initialize param
+        self.joint_ids = []
+        # Register param to discover
         self.discovery_thread = Context.ContextDiscoveryModule(self)
         self.parameters = {}
-        self.joint_ids = []
-        self.last_position = {}
-        self.velocity_estimation_timings = {}
-        # Register param to discover
         for (element, default) in self._ELEMENTS.items():
             self.parameters[element] = {}
         self.parameters_to_discover = ["position", "fault_status"]
+        # Register param to judgement
+        self.judgement_thread = Context.ContextJudgementModule(self)
+        self.module_to_judgement = {}
+        # Start thread
         self.discovery_thread.start()
+        self.judgement_thread.start()
+
+    @property
+    def event(self):
+        return self.cur_event
+
+    @event.setter
+    def event(self, event):
+        if event is not None:
+            if self.cur_event != event:
+                self.cur_event = event
+                logger.error("Raise event: %s" % event.__dict__)
+                if callable(self.callback):
+                    try:
+                        self.callback(event.__dict__)
+                    except Exception as err:
+                        error_message = "Callback event with error: %s" % repr(err)
+                        logger.warning(error_message)
+        else:
+            self.cur_event = event
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
+    def set_event_callback(self, callback):
+        self.callback = callback
+
     def add_ids(self, joint_ids):
         """
             Add joint ids in Context
@@ -104,8 +173,6 @@ class Context:
             self.joint_ids.append(id)
             for (element, default) in self._ELEMENTS.items():
                 self.parameters[element][id] = default
-            self.last_position[id] = 0.0
-            self.velocity_estimation_timings[id] = [0, 0]
 
         start = time.monotonic()
         while not self.discovery_thread.report:
@@ -125,8 +192,6 @@ class Context:
         for aid in joint_ids:
             for (element, default) in self._ELEMENTS.items():
                 self.parameters[element].pop(aid)
-            self.last_position.pop(aid)
-            self.velocity_estimation_timings.pop(aid)
 
     def add_parameters_to_discover(self, parameters):
         """
@@ -156,6 +221,29 @@ class Context:
             for parameter in parameters:
                 self.remove_parameters_to_discover(parameter)
 
+    def add_module_to_judgement(self, name, module):
+        """
+            Add module into judgement
+
+            :param name: module name
+            :param module: module instance
+
+            :return:
+        """
+        if type(name) is str and name not in self.module_to_judgement.keys():
+            self.module_to_judgement[name] = module
+
+    def remove_module_to_judgement(self, name):
+        """
+            Remove module from judgement
+
+            :param name: module name
+
+            :return:
+        """
+        if type(name) is str and name in self.module_to_judgement.keys():
+            self.module_to_judgement.pop(name)
+
     def finalize(self):
         """
             Finalize Context
@@ -164,6 +252,7 @@ class Context:
         """
         self.active = False
         self.discovery_thread.join()
+        self.judgement_thread.join()
 
 
 # /********************************************************************************************************************/
@@ -363,7 +452,7 @@ class MotionStatus:
     def Error(self, error):
         self.status.run = ST_NONE
         self.status.error = error
-        self.status.quiescence = ST_STOP
+        self.status.quiescence = ST_HALT
         self.status.emergency = True
         try:
             if self.state_light is not None:

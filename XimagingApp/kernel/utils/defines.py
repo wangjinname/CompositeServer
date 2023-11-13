@@ -230,6 +230,7 @@ class GripperActionType(int, BaseEnum):
     Position = 3
     Force = 4
 
+
 # 外围设备-IO控制
 class PeripheralIOName(int, BaseEnum):
     EndTool_O_0 = 0
@@ -249,19 +250,18 @@ class PeripheralIOName(int, BaseEnum):
     Extend_O_2 = 14
     Extend_O_3 = 15
 
+
 # 外围设备-IO控制值枚举
 class PeripheralIOValueType(int, BaseEnum):
     Off = 0
     On = 1
+
 
 # 外围设备-转板位动作类型枚举
 class PeripheralRotaryActionType(int, BaseEnum):
     Home = 0
     Rotation = 1
 
-# 其他--动作参数枚举
-class OtherActionType(int, BaseEnum):
-    Wait = 1
 
 # 外围设备-转板位动作参数枚举
 class PeripheralRotaryValueType(int, BaseEnum):
@@ -309,6 +309,11 @@ class PeripheralDHMCEPipetteType(int, BaseEnum):
     Drain = 3
     Pipette = 4
     Position = 5
+
+
+# 其他--动作参数枚举
+class OtherActionType(int, BaseEnum):
+    Wait = 1
 
 
 # 暂存位板架点位计算类型枚举

@@ -178,7 +178,6 @@ class Motor(MotorBase):
     # ///////////////////////////////////////////////////////////
     # Torque control function declarations
     # ///////////////////////////////////////////////////////////
-    # Virtual Function
     def release(self):
         """
             Setup torque motion.
@@ -190,7 +189,6 @@ class Motor(MotorBase):
             self.power_off()
             self.is_released = True
 
-    # Virtual Function
     def hold(self):
         """
             Stop the motion.

@@ -53,7 +53,10 @@ class Motor(MotorBase):
             # Reset NMT communication node
             self.node.nmt.state = 'RESET COMMUNICATION'
             # Wait for MNT bootup, NMT Heartbeat actived.
-            self.node.nmt.wait_for_bootup(15)
+            try:
+                self.node.nmt.wait_for_bootup(15)
+            except Exception as err:
+                logger.warning(self.message_filter(str(err)))
             # Set NMT to operational, All data exchanges including SDOs and PDOs are allowed
             self.node.nmt.state = 'OPERATIONAL'
             logger.debug("Set Motor %s NMT to operational, Current NMT state: %s, "
@@ -90,28 +93,42 @@ class Motor(MotorBase):
             self.node.tpdo.read()
             # Re-map TxPDO1
             self.node.tpdo[1].clear()
+            self.node.tpdo[1].cob_id = 0x180 + self.axis_id
             (index, subindex) = ODLD2CAN7010.OD_STATUS_WORD
             self.node.tpdo[1].add_variable(index)
             (index, subindex) = ODLD2CAN7010.OD_MODES_OF_OPERATION_DISPLAY
+            self.node.tpdo[1].add_variable(index)
+            (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
             self.node.tpdo[1].add_variable(index)
             self.node.tpdo[1].trans_type = 1
             self.node.tpdo[1].event_timer = 0
             self.node.tpdo[1].enabled = True
             if self.config.get('host_callback_mode'):
+                # Set TPDO2
                 self.node.tpdo[2].clear()
+                self.node.tpdo[2].cob_id = 0x280 + self.axis_id
                 (index, subindex) = ODLD2CAN7010.OD_ACTUAL_POSITION_VALUE
                 self.node.tpdo[2].add_variable(index)
-                (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
+                (index, subindex) = ODLD2CAN7010.OD_TORQUE_ACTUAL_VALUE
                 self.node.tpdo[2].add_variable(index)
                 self.node.tpdo[2].trans_type = 1
                 self.node.tpdo[2].event_timer = 0
                 self.node.tpdo[2].enabled = True
+                # Set TPDO3
+                self.node.tpdo[3].clear()
+                (index, subindex) = ODLD2CAN7010.OD_ACTUAL_VELOCITY
+                self.node.tpdo[3].add_variable(index)
+                self.node.tpdo[3].trans_type = 1
+                self.node.tpdo[3].event_timer = 0
+                self.node.tpdo[3].enabled = True
             # Save new Read PDO configuration to node
             self.node.tpdo.save()
 
             # # Write PDO configuration from node
             self.node.rpdo.read()
             # Re-map RxPDO1
+            self.node.rpdo[1].clear()
+            self.node.rpdo[1].cob_id = 0x200 + self.axis_id
             (index, subindex) = ODLD2CAN7010.OD_CONTROL_WORD
             self.node.rpdo[1].add_variable(index)
             (index, subindex) = ODLD2CAN7010.OD_MODES_OF_OPERATION
@@ -175,8 +192,11 @@ class Motor(MotorBase):
                 return
 
             if self.node.state == "FAULT":
+                (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
+                error_code = self.node.sdo[index].raw
+                logger.warning(self.message_filter("Errorcode Register(0x603F) is %s" % error_code))
                 self.node.reset_from_fault()
-                logger.warning(self.message_filter("reset from fault state"))
+                logger.info(self.message_filter("reset from fault state"))
             # Avoid fake Operation Enable state
             # self.node.state = 'SWITCH ON DISABLED'
             # Make sure switch to SWITCH ON DISABLED state
@@ -329,7 +349,7 @@ class Motor(MotorBase):
             if not bool(self.node.check_statusword() & mask == bits):
                 # Quick stop
                 (quick_stop_index, quick_stop_subindex) = ODLD2CAN7010.OD_QUICK_STOP_OPTION_CODE
-                self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_SLOW_AND_ENERGIZED
+                self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_ENERGIZED
                 self.node.state = 'QUICK STOP ACTIVE'
                 # Make sure quick stop is done
                 # TODO 需要判断急停是否结束
@@ -340,6 +360,39 @@ class Motor(MotorBase):
                     time.sleep(0.1)
                 # re power on
                 self.power_on(set_mode)
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("finalized failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def collision(self):
+        """
+            Stop the motion by collision mode
+
+            :return:
+        """
+        try:
+            if self.mode == OFFLINE:
+                self.simulator.stop()
+                return
+
+            (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
+            if not bool(self.node.check_statusword() & mask == bits):
+                # Quick stop
+                (quick_stop_index, quick_stop_subindex) = ODLD2CAN7010.OD_QUICK_STOP_OPTION_CODE
+                self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_TURN_DISABLE
+                self.node.state = 'QUICK STOP ACTIVE'
+                # Make sure quick stop is done
+                # TODO 需要判断急停是否结束
+                while True:
+                    (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
+                    if bool(self.node.check_statusword() & mask == bits):
+                        break
+                    time.sleep(0.1)
+                # re power on
+                # self.power_on(set_mode)
         except OmniError as err:
             raise err
         except Exception as err:
@@ -360,7 +413,6 @@ class Motor(MotorBase):
             :return:
         """
         try:
-            start = time.monotonic()
             # velocity_limit_in_deg = self.config.get('velocity_limit')
             # acceleration_limit_in_deg = self.config.get('acceleration_limit')
             # if velocity is None:
@@ -752,6 +804,29 @@ class Motor(MotorBase):
             logger.error(error_message)
             raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
+    def read_torque(self):
+        """
+            Get torque value from torque sensor. Unit mN*m
+
+            :return: Torque
+        """
+        try:
+            torque = 0.0
+            if self.mode == OFFLINE:
+                return torque
+            else:
+                (index, subindex) = ODLD2CAN7010.OD_TORQUE_ACTUAL_VALUE
+                if not self.config.get('host_callback_mode'):
+                    torque = self.node.sdo[index].raw
+                    return self.ciu_to_amp(torque)
+                else:
+                    torque = self.node.tpdo_value[index]
+                    return self.ciu_to_amp(torque)
+        except Exception as err:
+            error_message = self.message_filter("read torque failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
     def read_fault_status(self):
         """
             Get fault status
@@ -764,14 +839,9 @@ class Motor(MotorBase):
             return status
         else:
             (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
-            if not self.config.get('host_callback_mode'):
-                error_status = self.node.sdo[index].raw
-                status["fault"] = error_status
-                return status
-            else:
-                error_status = self.node.tpdo_value[index]
-                status["fault"] = error_status
-                return status
+            error_status = self.node.tpdo_value[index]
+            status["fault"] = error_status
+            return status
 
     def read_event_status(self):
         """

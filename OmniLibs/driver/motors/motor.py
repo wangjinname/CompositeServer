@@ -562,6 +562,7 @@ class MotorBase(threading.Thread):
         # 运动控制模式
         self.motion_mode = MOTION_PP
         # 运动控制相关参数
+        self.motion_range = 0.0
         self.motion_time = time.monotonic()
         self.motion_start_time = time.monotonic()
         self.motion_position = 0.0
@@ -762,6 +763,24 @@ class MotorBase(threading.Thread):
             :return:
         """
         pass
+
+    # Virtual Function
+    def collision(self):
+        """
+            Stop the motion by collision mode
+
+            :return:
+        """
+        self.stop()
+
+    # Virtual Function
+    def recover(self):
+        """
+            Recover from error state
+
+            :return:
+        """
+        self.power_on()
 
     # Virtual Function
     def calibrate(self):
@@ -975,6 +994,14 @@ class MotorBase(threading.Thread):
             Get current.
 
             :return: Current
+        """
+        pass
+
+    def read_torque(self):
+        """
+            Get torque value from torque sensor. Unit mN*m
+
+            :return: Torque
         """
         pass
 

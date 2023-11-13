@@ -279,6 +279,42 @@ class Motor(MotorBase):
             logger.error(error_message)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
+    def collision(self):
+        """
+            Stop the motion by collision mode
+
+            :return:
+        """
+        try:
+            if self.mode == OFFLINE:
+                self.simulator.stop()
+                return
+
+            state = self.bus.transmit(OD.OD_TARGET_REACH_STATE)
+            if state == TargetReachState.RUNNING:
+                # Quick stop
+                default_dec = 524288  # 180 degree/s
+                self.bus.transmit(OD.OD_PROFILE_DECELERATION, default_dec)
+                self.bus.transmit(OD.OD_MOTION_STOP)
+                # Make sure quick stop is done
+                # TODO 需要判断急停是否结束
+                timeout = time.monotonic() + self.TIMEOUT
+                while True:
+                    if time.monotonic() > timeout:
+                        break
+                    state = self.bus.transmit(OD.OD_TARGET_REACH_STATE)
+                    if state != TargetReachState.RUNNING:
+                        break
+                    time.sleep(0.01)
+                # Power off
+                self.power_off()
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("finalized failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
     def run_position_trapezoidal(self, position, velocity, acceleration):
         """
             Profile Position Mode.
@@ -292,7 +328,6 @@ class Motor(MotorBase):
             :return:
         """
         try:
-            start = time.monotonic()
             # velocity_limit_in_deg = self.config.get('velocity_limit')
             # acceleration_limit_in_deg = self.config.get('acceleration_limit')
             # if velocity is None:

@@ -11,6 +11,9 @@ from OmniLibs.driver.motors.defines import *
 from OmniLibs.utils.error import *
 from OmniLibs import logger
 
+# Local Thirdparty
+from SitePackages.canopen import Network
+
 
 # /********************************************************************************************************************/
 # /*********************************************      Motor ZeroErr      **********************************************/
@@ -20,6 +23,8 @@ class Motor(MotorBase):
         MotorBase.__init__(self, aid, model, connection, mode, resources)
         # 轴ID (Node-ID)
         self.axis_id = self.config.get('id')
+        # 创建CAN-Open网络
+        self.canopen = Network(self.connection['bus'], self.connection['notifier'])
         # CAN网络节点句柄
         self.__eds_file = os.path.join(self.config.motor_config_path,
                                        self.config.get('motor'), "ZeroErr Driver_V1.5.eds")
@@ -41,12 +46,17 @@ class Motor(MotorBase):
                 return
 
             # region Initialize CAN-Open node
-            self.connection.add_node(self.node)
+            self.canopen.connect()
+            self.canopen.check()
+            self.canopen.add_node(self.node)
 
             # Reset NMT communication node
             self.node.nmt.state = 'RESET COMMUNICATION'
             # Wait for MNT bootup, NMT Heartbeat actived.
-            self.node.nmt.wait_for_bootup(15)
+            try:
+                self.node.nmt.wait_for_bootup(15)
+            except Exception as err:
+                logger.warning(self.message_filter(str(err)))
             # Set NMT to operational, All data exchanges including SDOs and PDOs are allowed
             self.node.nmt.state = 'OPERATIONAL'
             logger.debug("Set Motor %s NMT to operational, Current NMT state: %s, "
@@ -83,41 +93,58 @@ class Motor(MotorBase):
             self.node.tpdo.read()
             # Re-map TxPDO1
             self.node.tpdo[1].clear()
+            self.node.tpdo[1].cob_id = 0x180 + self.axis_id
             (index, subindex) = ODZeroErr.OD_STATUS_WORD
             self.node.tpdo[1].add_variable(index)
             (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION_DISPLAY
+            self.node.tpdo[1].add_variable(index)
+            (index, subindex) = ODZeroErr.OD_ERROR_CODE
             self.node.tpdo[1].add_variable(index)
             self.node.tpdo[1].trans_type = 1
             self.node.tpdo[1].event_timer = 0
             self.node.tpdo[1].enabled = True
             if self.config.get('host_callback_mode'):
+                # Set TPDO2
                 self.node.tpdo[2].clear()
+                self.node.tpdo[2].cob_id = 0x280 + self.axis_id
                 (index, subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
                 self.node.tpdo[2].add_variable(index)
-                (index, subindex) = ODZeroErr.OD_ERROR_CODE
+                (index, subindex) = ODZeroErr.OD_TORQUE_SENSOR
                 self.node.tpdo[2].add_variable(index)
                 self.node.tpdo[2].trans_type = 1
                 self.node.tpdo[2].event_timer = 0
                 self.node.tpdo[2].enabled = True
+                # Set TPDO3
+                self.node.tpdo[3].clear()
+                self.node.tpdo[3].cob_id = 0x380 + self.axis_id
+                (index, subindex) = ODZeroErr.OD_ACTUAL_VELOCITY
+                self.node.tpdo[3].add_variable(index)
+                (index, subindex) = ODZeroErr.OD_MOTOR_ACTUAL_CUEENT
+                self.node.tpdo[3].add_variable(index)
+                self.node.tpdo[3].trans_type = 1
+                self.node.tpdo[3].event_timer = 0
+                self.node.tpdo[3].enabled = True
             # Save new Read PDO configuration to node
             self.node.tpdo.save()
 
             # Write PDO configuration from node
             self.node.rpdo.read()
             # Re-map RxPDO1
+            self.node.rpdo[1].clear()
+            self.node.rpdo[1].cob_id = 0x200 + self.axis_id
             (index, subindex) = ODZeroErr.OD_CONTROL_WORD
             self.node.rpdo[1].add_variable(index)
             (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
             self.node.rpdo[1].add_variable(index)
             self.node.rpdo[1].trans_type = 0xFF
-            self.node.rpdo[1].event_timer = 0
+            # self.node.rpdo[1].event_timer = 0
             self.node.rpdo[1].enabled = True
             # Save new Write PDO configuration to node
             self.node.rpdo.save()
 
             # Transmit SYNC every 100 ms
             try:
-                self.connection.sync.start(0.1)
+                self.canopen.sync.start(0.1)
             except Exception as err:
                 logger.warning(self.message_filter(str(err)))
             # Setup ZeroErr Driver state machine
@@ -168,8 +195,11 @@ class Motor(MotorBase):
                 return
 
             if self.node.state == "FAULT":
+                (index, subindex) = ODZeroErr.OD_ERROR_CODE
+                error_code = self.node.sdo[index].raw
+                logger.warning(self.message_filter("Errorcode Register(0x603F) is %s" % error_code))
                 self.node.reset_from_fault()
-                logger.warning(self.message_filter("reset from fault state"))
+                logger.info(self.message_filter("reset from fault state"))
             # Avoid fake Operation Enable state
             self.node.state = 'SWITCH ON DISABLED'
             # Make sure switch to SWITCH ON DISABLED state
@@ -318,22 +348,74 @@ class Motor(MotorBase):
                 self.simulator.stop()
                 return
 
-            # Quick stop
-            self.node.state = 'QUICK STOP ACTIVE'
-            # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
-            time.sleep(1)
-            # Clear target position
-            (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
-            (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
-            self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
-            # Clear target velocity
-            (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
-            self.node.sdo[index].raw = 0
-            # Clear target torque
-            (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
-            self.node.sdo[index].raw = 0
-            # re power on
-            self.power_on(set_mode)
+            (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
+            if not bool(self.node.check_statusword() & mask == bits):
+                # Quick stop
+                self.node.state = 'QUICK STOP ACTIVE'
+                # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
+                time.sleep(1)
+                # # Make sure quick stop is done
+                # # TODO 需要判断急停是否结束
+                # while True:
+                #     (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
+                #     if bool(self.node.check_statusword() & mask == bits):
+                #         break
+                #     time.sleep(0.1)
+                # Clear target position
+                (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
+                (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
+                self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
+                # Clear target velocity
+                (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
+                self.node.sdo[index].raw = 0
+                # Clear target torque
+                (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
+                self.node.sdo[index].raw = 0
+                # re power on
+                self.power_on(set_mode)
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("finalized failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def collision(self):
+        """
+            Stop the motion by collision mode
+
+            :return:
+        """
+        try:
+            if self.mode == OFFLINE:
+                self.simulator.stop()
+                return
+
+            (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
+            if not bool(self.node.check_statusword() & mask == bits):
+                # Quick stop
+                self.node.state = 'QUICK STOP ACTIVE'
+                # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
+                time.sleep(1)
+                # # Make sure quick stop is done
+                # # TODO 需要判断急停是否结束
+                # while True:
+                #     (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
+                #     if bool(self.node.check_statusword() & mask == bits):
+                #         break
+                #     time.sleep(0.1)
+                # Clear target position
+                (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
+                (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
+                self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
+                # Clear target velocity
+                (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
+                self.node.sdo[index].raw = 0
+                # Clear target torque
+                (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
+                self.node.sdo[index].raw = 0
+                # re power on
+                # self.power_on(set_mode)
         except OmniError as err:
             raise err
         except Exception as err:
@@ -354,26 +436,26 @@ class Motor(MotorBase):
             :return:
         """
         try:
-            velocity_limit_in_deg = self.config.get('velocity_limit')
-            acceleration_limit_in_deg = self.config.get('acceleration_limit')
-            if velocity is None:
-                velocity = self.config.get('velocity_in_deg')
-            else:
-                if velocity > velocity_limit_in_deg:
-                    error_message = self.message_filter("velocity out of range")
-                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-            if acceleration is None:
-                acceleration = self.config.get('acceleration_in_deg')
-            else:
-                if acceleration > acceleration_limit_in_deg:
-                    error_message = self.message_filter("acceleration out of range")
-                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            # velocity_limit_in_deg = self.config.get('velocity_limit')
+            # acceleration_limit_in_deg = self.config.get('acceleration_limit')
+            # if velocity is None:
+            #     velocity = self.config.get('velocity_in_deg')
+            # else:
+            #     if velocity > velocity_limit_in_deg:
+            #         error_message = self.message_filter("velocity out of range")
+            #         raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            # if acceleration is None:
+            #     acceleration = self.config.get('acceleration_in_deg')
+            # else:
+            #     if acceleration > acceleration_limit_in_deg:
+            #         error_message = self.message_filter("acceleration out of range")
+            #         raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
 
             control_error_time = self.config.get('control_error_time')
             motion_complete_ratio = self.config.get('motion_complete_ratio')
             current_position = self.read("read_position")
-            position_range = abs(current_position - position)
-            motion_time = ((position_range * 2 / abs(velocity))
+            self.motion_range = abs(current_position - position)
+            motion_time = ((self.motion_range * 2 / abs(velocity))
                            + control_error_time) * motion_complete_ratio
 
             if self.mode == OFFLINE:
@@ -402,21 +484,16 @@ class Motor(MotorBase):
                     self.node.op_mode = 'PROFILED POSITION'
                     self.motion_mode = MOTION_PP
                 # Clear Command Trigger
-                time.sleep(0.1)
                 self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED
                 # Set motion parameters
                 (index, subindex) = ODZeroErr.OD_TARGET_POSITION
                 self.node.sdo[index].raw = unit_position
-                time.sleep(0.1)
                 (index, subindex) = ODZeroErr.OD_PROFILE_VELOCITY
                 self.node.sdo[index].raw = unit_velocity
-                time.sleep(0.1)
                 (index, subindex) = ODZeroErr.OD_PROFILE_ACCELERATION
                 self.node.sdo[index].raw = unit_acceleration
-                time.sleep(0.1)
                 (index, subindex) = ODZeroErr.OD_PROFILE_DECELERATION
                 self.node.sdo[index].raw = unit_acceleration
-                time.sleep(0.1)
             self.motion_time = motion_time
             self.motion_position = position
         except OmniError as err:
@@ -427,32 +504,14 @@ class Motor(MotorBase):
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
     def run_position_trigger(self):
-        if self.mode == ONLINE:
-            # Motion start (Set new point and Immediate update)
-            self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED \
-                                    | StateZeroErr.CW_PP_NEW_SET_POINT
-            # Wait for Target value acknowledge
-            timeout = time.monotonic() + 0.3
-            while True:
-                statusword = self.node.check_statusword()
-                (mask, bits) = StateZeroErr.SW_MASK['INTERNAL LIMIT ACTIVE']
-                if statusword & mask == bits:
-                    error_message = self.message_filter("exseeds internal limit")
-                    logger.error(error_message)
-                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                (mask, bits) = StateZeroErr.SW_MASK['TARGET VALUE ACKNOWLEDGE']
-                if statusword & mask == bits:
-                    break
-                if time.monotonic() > timeout:
-                    logger.warning(self.message_filter("wait for TARGET VALUE ACKNOWLEDGE timed out"))
-                    break
-                time.sleep(0.1)
-            # # Clear Command Trigger
-            # time.sleep(0.1)
-            # self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED
-            time.sleep(0.2)
-            if position_range > 3:
-                # Wait for MOTION COMPLETE reset
+        try:
+            if self.mode == ONLINE:
+                # Motion start (Set new point and Immediate update)
+                time.sleep(0.05)
+                self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED \
+                    | StateZeroErr.CW_PP_NEW_SET_POINT
+                # Wait for Target value acknowledge
+                timeout = time.monotonic() + 2.0
                 while True:
                     statusword = self.node.check_statusword()
                     (mask, bits) = StateZeroErr.SW_MASK['INTERNAL LIMIT ACTIVE']
@@ -460,11 +519,36 @@ class Motor(MotorBase):
                         error_message = self.message_filter("exseeds internal limit")
                         logger.error(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                    (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
-                    if statusword & mask == 0x00:
+                    (mask, bits) = StateZeroErr.SW_MASK['TARGET VALUE ACKNOWLEDGE']
+                    if statusword & mask == bits:
                         break
-                    time.sleep(0.1)
-        self.motion_start_time = time.monotonic()
+                    if time.monotonic() > timeout:
+                        logger.warning(self.message_filter("wait for TARGET VALUE ACKNOWLEDGE timed out"))
+                        break
+                    time.sleep(0.01)
+                # Clear Command Trigger
+                time.sleep(0.1)
+                self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED
+                # Wait for MOTION COMPLETE reset
+                if self.motion_range > 0.1:
+                    timeout = time.monotonic() + 0.1
+                    while True:
+                        statusword = self.node.check_statusword()
+                        (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
+                        if statusword & mask == 0x00:
+                            break
+                        if time.monotonic() > timeout:
+                            logger.warning(self.message_filter("motion reset timed out"))
+                            break
+                        time.sleep(0.01)
+            # Records motion variables
+            self.motion_start_time = time.monotonic()
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
     def run_velocity_trapezoidal(self, velocity, acceleration):
         """
@@ -752,7 +836,7 @@ class Motor(MotorBase):
             if self.mode == OFFLINE:
                 return current
             else:
-                (index, subindex) = ODZeroErr.OD_TORQUE_ACTUAL_VALUE
+                (index, subindex) = ODZeroErr.OD_MOTOR_ACTUAL_CUEENT
                 if not self.config.get('host_callback_mode'):
                     current = self.node.sdo[index].raw
                     return self.ciu_to_amp(current)
@@ -760,7 +844,30 @@ class Motor(MotorBase):
                     current = self.node.tpdo_value[index]
                     return self.ciu_to_amp(current)
         except Exception as err:
-            error_message = self.message_filter("read velocity failed with error: %s" % repr(err))
+            error_message = self.message_filter("read current failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def read_torque(self):
+        """
+            Get torque value from torque sensor. Unit mN*m
+
+            :return: Torque
+        """
+        try:
+            torque = 0.0
+            if self.mode == OFFLINE:
+                return torque
+            else:
+                (index, subindex) = ODZeroErr.OD_TORQUE_SENSOR
+                if not self.config.get('host_callback_mode'):
+                    torque = self.node.sdo[index].raw
+                    return torque
+                else:
+                    torque = self.node.tpdo_value[index]
+                    return torque
+        except Exception as err:
+            error_message = self.message_filter("read torque failed with error: %s" % repr(err))
             logger.error(error_message)
             raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
@@ -776,14 +883,9 @@ class Motor(MotorBase):
             return status
         else:
             (index, subindex) = ODZeroErr.OD_ERROR_CODE
-            if not self.config.get('host_callback_mode'):
-                error_status = self.node.sdo[index].raw
-                status["fault"] = error_status
-                return status
-            else:
-                error_status = self.node.tpdo_value[index]
-                status["fault"] = error_status
-                return status
+            error_status = self.node.tpdo_value[index]
+            status["fault"] = error_status
+            return status
 
     def read_event_status(self):
         """

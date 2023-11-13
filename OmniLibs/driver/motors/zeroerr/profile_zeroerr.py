@@ -21,6 +21,29 @@ from SitePackages.canopen.sdo import SdoCommunicationError
 from OmniLibs import logger
 
 
+# Report by Quick stop(0x605A)
+class OptionQuickStop(object):
+    # Switch off driver without deceleration ramp;
+    # drive function blocked – motor can turn freely
+    SWITCH_OFF_AND_TURN_FREE = 0x00
+    # Braking with slow down ramp (deceleration ramp depending on operating mode)
+    # and subsequent state change to Switch on disabled
+    BRAKING_SLOW_AND_TURN_DISABLE = 0x01
+    # Braking with quick stop ramp (6085h)
+    # and subsequent state change to Switch on disabled
+    BRAKING_FAST_AND_TURN_DISABLE = 0x02
+    # Braking with slow down ramp (deceleration ramp depending on operating mode)
+    # and subsequent state change to Quick stop active;
+    # control does not switch off and the motor remains energized.
+    # You can switch back to the Operation enabled state.
+    BRAKING_SLOW_AND_ENERGIZED = 0x05
+    # Braking with quick stop ramp (6085h)
+    # and subsequent state change to Quick Stop Active;
+    # control does not switch off and the motor remains energized.
+    # You can switch back to the Operation enabled state
+    BRAKING_FAST_AND_ENERGIZED = 0x05
+
+
 # Report by Error Register(0x1001)
 class ErrorRegister(object):
     ER_GENERIC_ERROR = 0x01  # 一般性错误（Generic error）
@@ -63,6 +86,7 @@ class AbortCodes(object):
     AC_WRONG_NMT_STATE_ERROR = 0x0F00FFC0  # 设备处于错误的 NMT 状态（Device is in wrong NMT state）
 
 
+# Report by Errorcode Register(0x603F)
 class DeviceError(object):
     DE_READY_TO_SWITCH_ON = 0x0000  # 伺服准备好（Ready to switch on）
     DE_OVER_CURRENT = 0x2214  # 电机电流过流(Motor current is over current)
@@ -501,10 +525,10 @@ class BaseNodeZeroErr(RemoteNode):
         :param node_id: Node ID (set to None or 0 if specified by object dictionary)
         :param object_dictionary: Object dictionary as an ODZeroErr.
     """
-    TIMEOUT_RESET_FAULT = 0.4  # seconds
-    TIMEOUT_SWITCH_OP_MODE = 0.5  # seconds
-    TIMEOUT_SWITCH_STATE_SINGLE = 0.4  # seconds
-    TIMEOUT_CHECK_TPDO = 0.2  # seconds
+    TIMEOUT_RESET_FAULT = 1.4  # seconds
+    TIMEOUT_SWITCH_OP_MODE = 1.5  # seconds
+    TIMEOUT_SWITCH_STATE_SINGLE = 1.4  # seconds
+    TIMEOUT_CHECK_TPDO = 1.2  # seconds
     TIMEOUT_HOMING_DEFAULT = 30  # seconds
 
     def __init__(self, node_id, object_dictionary):
@@ -863,7 +887,7 @@ class BaseNodeZeroErr(RemoteNode):
             if tpdo.enabled:
                 tpdo.add_callback(self.__on_TPDOs_update_callback)
                 for obj in tpdo:
-                    logger.debug('Configured TPDO: {0}'.format(obj.index))
+                    # logger.debug('Configured TPDO: {0}'.format(obj.index))
                     if obj.index not in self.__tpdo_values:
                         self.__tpdo_values[obj.index] = 0
                         self.__tpdo_pointers[obj.index] = obj
@@ -873,7 +897,7 @@ class BaseNodeZeroErr(RemoteNode):
         for rpdo in self.rpdo.values():
             if rpdo.enabled:
                 for obj in rpdo:
-                    logger.debug('Configured RPDO: {0}'.format(obj.index))
+                    # logger.debug('Configured RPDO: {0}'.format(obj.index))
                     if obj.index not in self.__rpdo_pointers:
                         self.__rpdo_pointers[obj.index] = obj
 

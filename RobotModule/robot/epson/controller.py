@@ -1,5 +1,7 @@
 # Thirdparty
 import math
+from enum import Enum
+
 import numpy as np
 
 # Location
@@ -10,6 +12,14 @@ from Utils.logger import LoggerManager
 from Utils.unit import OrientationMethod
 logger = LoggerManager().getLogger('epson')
 
+# 2023.11.14 nyz add
+class RobotInfo:
+    c4a6 = dict()
+    c4a6["axis_number"] = '6'
+    c4a6["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    c4a6["lower"] = '[-169.9, -159.9, -50.9, -199.9, -134.9, -359.9]'
+    c4a6["upper"] = '[169.9, 64.9, 224.9, 199.9, 134.9, 359.9]'
+    c4a6["work_radius"] = '0.665'
 
 class EpsonRobot(object):
     def __init__(self, config):
@@ -80,6 +90,10 @@ class EpsonRobot(object):
         self.resvThreading.join(0)
         self.connected = False
         return RobotErrorType.RobotError_SUCC
+
+    # 2023.11.14 nyz add
+    def get_robot_info(self, model):
+        return RobotInfo.__dict__[model]
 
     def connect(self):
         """

@@ -179,7 +179,7 @@ class Database(object):
             joints = ast.literal_eval(waypoint['Joints'])
             pos = ast.literal_eval(waypoint['Pos'])
             ori = ast.literal_eval(waypoint['Ori'])
-            value = robot2normal({"joint": joints, "pos": pos, "ori": ori})
+            value = robot2normal({"joint": joints, "pos": pos, "ori": ori}, self.__driver.robot_config["axis_type"])
             value["location"] = waypoint['Location']
             return value
         else:
@@ -205,7 +205,7 @@ class Database(object):
             :return 当前路点信息
         """
         position = self.__driver.get_current_position()
-        value = robot2normal(position)
+        value = robot2normal(position, self.__driver.robot_config["axis_type"])
         value["location"] = position['location']
         return value
 
@@ -652,7 +652,7 @@ class Database(object):
         value = {'joint': "", 'pos': "", 'ori': "", 'location': None}
         location = waypoint['location']
         waypoint.pop("location")
-        waypoint = normal2robot(waypoint)
+        waypoint = normal2robot(waypoint, self.__driver.robot_config["axis_type"])
         value = copy.deepcopy(waypoint)
         value["location"] = location
 

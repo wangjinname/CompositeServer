@@ -1,4 +1,6 @@
 # Thirdparty
+from enum import Enum
+
 from .linux.libs import jkrc
 
 # Location
@@ -13,6 +15,26 @@ logger = LoggerManager().getLogger('jaka')
 IO_CABINET = 0  # 控制柜面板IO
 IO_TOOL = 1  # 工具IO
 IO_EXTEND = 2  # 扩展IO
+
+class RobotInfo:
+    mini = dict()
+    mini["axis_number"] = '6'
+    mini["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    mini["lower"] = '[-359.9, -124.9, -129.9, -359.9, -119.9, -359.9]'
+    mini["upper"] = '[359.9, 124.9, 129.9, 359.9, 119.9, 359.9]'
+    mini["work_radius"] = '0.58'
+    zu3 = dict()
+    zu3["axis_number"] = '6'
+    zu3["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    zu3["lower"] = '[-359.9, -84.9, -174.9, -84.9, -359.9, -359.9]'
+    zu3["upper"] = '[359.9, 264.9, 174.9, 264.9, 359.9, 359.9]'
+    zu3["work_radius"] = '0.626'
+    zu5 = dict()
+    zu5["axis_number"] = '6'
+    zu5["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    zu5["lower"] = '[-359.9, -84.9, -174.9, -84.9, -359.9, -359.9]'
+    zu5["upper"] = '[359.9, 264.9, 174.9, 264.9, 359.9, 359.9]'
+    zu5["work_radius"] = '0.954'
 
 
 class JakaRobot(object):
@@ -80,6 +102,10 @@ class JakaRobot(object):
         JakaRobot.logout()
         self.connected = False
         return RobotErrorType.RobotError_SUCC
+
+    # 2023.11.14 nyz add
+    def get_robot_info(self, model):
+        return RobotInfo.__dict__[model]
 
     def connect(self):
         """

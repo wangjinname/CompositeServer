@@ -6,6 +6,7 @@ import signal
 import threading
 import time
 import platform
+from enum import Enum
 from math import pi, radians
 import multiprocessing
 from multiprocessing import Queue
@@ -16,6 +17,7 @@ from ..defines import *
 # Utils
 from Utils.unit import OrientationMethod
 from Utils.logger import LoggerManager
+
 logger = LoggerManager().getLogger('aubo')
 
 
@@ -24,6 +26,64 @@ if sysstr == "Windows":
     from .windows.libs import libpyauboi5
 else:
     from .linux.libs import libpyauboi5
+
+
+# 2023.11.14 nyz add
+class RobotInfo:
+    i3 = dict()
+    i3["axis_number"] = '6'
+    i3["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    i3["lower"] = '[-359.9, -174.9, -174.9, -174.9, -174.9, -359.9]'
+    i3["upper"] = '[359.9, 174.9, 174.9, 174.9, 174.9, 359.9]'
+    i3["work_radius"] = '0.625'
+    c3 = dict()
+    c3["axis_number"] = '6'
+    c3["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    c3["lower"] = '[-359.9, -174.9, -174.9, -174.9, -174.9, -359.9]'
+    c3["upper"] = '[359.9, 174.9, 174.9, 174.9, 174.9, 359.9]'
+    c3["work_radius"] = '0.625'
+    i5 = dict()
+    i5["axis_number"] = '6'
+    i5["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    i5["lower"] = '[-359.9, -174.9, -174.9, -174.9, -174.9, -359.9]'
+    i5["upper"] = '[359.9, 174.9, 174.9, 174.9, 174.9, 359.9]'
+    i5["work_radius"] = '0.8865'
+    c5 = dict()
+    c5["axis_number"] = '6'
+    c5["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    c5["lower"] = '[-359.9, -174.9, -174.9, -174.9, -174.9, -359.9]'
+    c5["upper"] = '[359.9, 174.9, 174.9, 174.9, 174.9, 359.9]'
+    c5["work_radius"] = '0.8865'
+    i7 = dict()
+    i7["axis_number"] = '6'
+    i7["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    i7["lower"] = '[-359.9, -174.9, -174.9, -174.9, -174.9, -359.9]'
+    i7["upper"] = '[359.9, 174.9, 174.9, 174.9, 174.9, 359.9]'
+    i7["work_radius"] = '0.7865'
+    i10 = dict()
+    i10["axis_number"] = '6'
+    i10["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    i10["lower"] = '[-359.9, -174.9, -174.9, -174.9, -174.9, -359.9]'
+    i10["upper"] = '[359.9, 174.9, 174.9, 174.9, 174.9, 359.9]'
+    i10["work_radius"] = '1.35'
+    i12 = dict()
+    i12["axis_number"] = '6'
+    i12["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    i12["lower"] = '[-359.9, -174.9, -174.9, -174.9, -174.9, -359.9]'
+    i12["upper"] = '[359.9, 174.9, 174.9, 174.9, 174.9, 359.9]'
+    i12["work_radius"] = '1.25'
+    i16 = dict()
+    i16["axis_number"] = '6'
+    i16["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    i16["lower"] = '[-359.9, -174.9, -174.9, -174.9, -174.9, -359.9]'
+    i16["upper"] = '[359.9, 174.9, 174.9, 174.9, 174.9, 359.9]'
+    i16["work_radius"] = '0.9675'
+    i20 = dict()
+    i20["axis_number"] = '6'
+    i20["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    i20["lower"] = '[-359.9, -174.9, -174.9, -174.9, -174.9, -359.9]'
+    i20["upper"] = '[359.9, 174.9, 174.9, 174.9, 174.9, 359.9]'
+    i20["work_radius"] = '1.65'
 
 
 # /********************************************************************************************************************/
@@ -100,6 +160,10 @@ class Auboi5Robot:
         """
         libpyauboi5.uninitialize()
         return RobotErrorType.RobotError_SUCC
+
+    # 2023.11.14 nyz add
+    def get_robot_info(self, model):
+        return RobotInfo.__dict__[model]
 
     def create_context(self):
         """

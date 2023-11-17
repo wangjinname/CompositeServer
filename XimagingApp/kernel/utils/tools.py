@@ -1,6 +1,6 @@
 import math
 
-from .defines import PoseModelType
+from .defines import PoseModelType, AxisType
 
 from Utils.unit import OrientationMethod
 from Utils.error import AssertError, XIMAGING_ERROR_ASSERT
@@ -8,7 +8,31 @@ from Utils.logger import LoggerManager
 logger = LoggerManager().getLogger('tools')
 
 
-def robot2normal(waypoint, model=PoseModelType.EULER):
+def to_normal_joint(joint, axis_type):
+    joint_data = []
+    for i in range(len(axis_type)):
+        if axis_type[i] == AxisType.REVOLUTE:
+            joint_data.append(math.degrees(joint[i]))
+        elif axis_type[i] == AxisType.PRISMATIC:
+            joint_data.append(joint[i])
+        else:
+            joint_data.append(joint[i])
+    return joint_data
+
+
+def to_robot_joint(joint, axis_type):
+    joint_data = []
+    for i in range(len(axis_type)):
+        if axis_type[i] == AxisType.REVOLUTE:
+            joint_data.append(math.radians(joint[i]))
+        elif axis_type[i] == AxisType.PRISMATIC:
+            joint_data.append(joint[i])
+        else:
+            joint_data.append(joint[i])
+    return joint_data
+
+
+def robot2normal(waypoint, axis_type, model=PoseModelType.EULER):
     """
         机械臂位姿转换为示教器标准位姿（Quatornoin to Euler）
         Euler角表征为：[roll, pitch, yaw]
@@ -20,19 +44,28 @@ def robot2normal(waypoint, model=PoseModelType.EULER):
     """
     value = {'joint': None, 'pose': None}
     if model == PoseModelType.ROTATION_MATRIX:
-        value["joint"] = [math.degrees(joint) for joint in waypoint['joint']]
+        # 2023.11.14 nyz update
+        # value["joint"] = [math.degrees(joint) for joint in waypoint['joint']]
+        value["joint"] = to_normal_joint(waypoint['joint'], axis_type)
+        # 2023.11.14 nyz update end
         rotation_matrix = OrientationMethod.quaternion_matrix(waypoint['ori'])
         rotation_matrix[0][3] = waypoint["pos"][0]
         rotation_matrix[1][3] = waypoint["pos"][1]
         rotation_matrix[2][3] = waypoint["pos"][2]
         value["pose"] = rotation_matrix
     elif model == PoseModelType.QUATERNION:
-        value["joint"] = [math.degrees(joint) for joint in waypoint['joint']]
+        # 2023.11.14 nyz update
+        # value["joint"] = [math.degrees(joint) for joint in waypoint['joint']]
+        value["joint"] = to_normal_joint(waypoint['joint'], axis_type)
+        # 2023.11.14 nyz update end
         quaternion = waypoint['ori']
         pose = [waypoint['pos'][0], waypoint['pos'][1], waypoint['pos'][2], quaternion]
         value["pose"] = pose
     elif model == PoseModelType.EULER:
-        value["joint"] = [math.degrees(joint) for joint in waypoint['joint']]
+        # 2023.11.14 nyz update
+        # value["joint"] = [math.degrees(joint) for joint in waypoint['joint']]
+        value["joint"] = to_normal_joint(waypoint['joint'], axis_type)
+        # 2023.11.14 nyz update end
         rotation_matrix = OrientationMethod.quaternion_matrix(waypoint['ori'])
         euler = OrientationMethod.euler_from_matrix(rotation_matrix)
         pose = [waypoint['pos'][0], waypoint['pos'][1], waypoint['pos'][2], euler]
@@ -44,7 +77,7 @@ def robot2normal(waypoint, model=PoseModelType.EULER):
     return value
 
 
-def normal2robot(waypoint, model=PoseModelType.EULER):
+def normal2robot(waypoint, axis_type, model=PoseModelType.EULER):
     """
         示教器标准位姿转换为机械臂位姿（Euler to Quatornion）
         Euler角表征为：[roll, pitch, yaw]
@@ -54,8 +87,13 @@ def normal2robot(waypoint, model=PoseModelType.EULER):
         :param model: 姿态描述类型
         :return:
     """
-    value = {'joint': [math.radians(joint) for joint in waypoint['joint']],
+    # 2023.11.14 nyz update
+    jointdata = to_robot_joint(waypoint['joint'], axis_type)
+    # value = {'joint': [math.radians(joint) for joint in waypoint['joint']],
+    #          'pos': [0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0]}
+    value = {'joint': jointdata,
              'pos': [0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0]}
+    # 2023.11.14 nyz update end
     if model == PoseModelType.ROTATION_MATRIX:
         value['pos'] = [waypoint['pose'][0][3], waypoint['pose'][1][3], waypoint['pose'][2][3]]
         matrix = [waypoint['pose'][0][:3], waypoint['pose'][1][:3], waypoint['pose'][2][:3]]

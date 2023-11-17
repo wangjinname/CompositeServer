@@ -336,6 +336,12 @@ class LinkDirectionType(int, BaseEnum):
     REVERSE = 2
 
 
+# 2023.11.14 nyz add
+class AxisType(str, BaseEnum):
+    REVOLUTE = 'revolute'
+    PRISMATIC = 'prismatic'
+
+
 def GetEnumDict(e=None):
     enum_dict = dict()
     if e == "SpecialArea" or e is None:

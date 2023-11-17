@@ -156,14 +156,14 @@ class RobotDriver(object):
         # Modify by sjhuang 20230919 TODO 临时用于机器人数据加载
         self.robot_address = ast.literal_eval(self.config_loader.get_config("ROBOT", "address"))
         self.robot_config = self.robot_address
-        self.robot_model = self.config_loader.get_config("ROBOT", "model")
-        self.robot_config["model"] = self.robot_model
-        self.robot_axis_number = int(self.config_loader.get_config("ROBOT", "axis_number"))
-        self.robot_config["axis_number"] = self.robot_axis_number
-        self.robot_lower = ast.literal_eval(self.config_loader.get_config("ROBOT", "lower"))
-        self.robot_config["lower"] = self.robot_lower
-        self.robot_upper = ast.literal_eval(self.config_loader.get_config("ROBOT", "upper"))
-        self.robot_config["upper"] = self.robot_upper
+        modelList = self.config_loader.get_config("ROBOT", "model").split('_')
+        self.robot_model = ""
+        self.robot_detail = ""
+        if len(modelList) == 2:
+            self.robot_model = modelList[0]
+            self.robot_detail = modelList[1]
+        else:
+            self.robot_model = modelList[0]
         self.robot_collision = int(self.config_loader.get_config("ROBOT", "collision"))
         self.robot_config["collision"] = self.robot_collision
         self.robot_payload = float(self.config_loader.get_config("ROBOT", "payload"))
@@ -178,10 +178,6 @@ class RobotDriver(object):
         self.robot_config["lvel"] = self.lvel
         self.lacc = float(self.config_loader.get_config("ROBOT", "lacc"))
         self.robot_config["lacc"] = self.lacc
-        # 2023.04.11 nyz add
-        self.work_radius = float(self.config_loader.get_config("ROBOT", "work_radius"))
-        # 2023.04.11 nyz add end
-        self.robot_config["work_radius"] = self.work_radius
         # Modify by sjhuang 20230919 end
 
         # 机械臂
@@ -189,7 +185,7 @@ class RobotDriver(object):
         # 动态模型加载
         model = None
         for module in robot_defines.SupportedModule.Modules:
-            if module in self.robot_model.lower():
+            if module == self.robot_model.lower():
                 model = module
         # 检查动态模型加载情况
         if model is None:
@@ -208,6 +204,19 @@ class RobotDriver(object):
                             % (model, repr(err))
             raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
         # Modify by sjhuang 20230919 end
+
+        # 2023.11.14 nyz add
+        robot_info = self.robot.get_robot_info(self.robot_detail)
+        logger.info("robot_info:{0}".format(robot_info))
+        self.robot_axis_number = int(robot_info["axis_number"])
+        self.robot_config["axis_number"] = self.robot_axis_number
+        self.robot_lower = ast.literal_eval(robot_info["lower"])
+        self.robot_config["lower"] = self.robot_lower
+        self.robot_upper = ast.literal_eval(robot_info["upper"])
+        self.robot_config["upper"] = self.robot_upper
+        self.work_radius = robot_info["work_radius"]
+        self.robot_config["work_radius"] = robot_info["work_radius"]
+        self.robot_config["axis_type"] = ast.literal_eval(robot_info["axis_type"])
 
         # 末端工具配置
         self.grip_enable = int(self.config_loader.get_config("GRIPPER", "enable"))
@@ -2221,7 +2230,7 @@ class RobotDriver(object):
                                                        new_current_pos["pos"],
                                                        new_current_pos["ori"])
                     print("姿态偏移-逆解后姿态: %s" % waypoints)
-                    waypoints = robot2normal(waypoints)
+                    waypoints = robot2normal(waypoints, self.robot_config["axis_type"])
                     time.sleep(0.2)
 
                 offset = self.get_location_offset(area)
@@ -2261,7 +2270,7 @@ class RobotDriver(object):
                                                        new_target["pos"],
                                                        new_target["ori"])
                     print("位置偏移-逆解后姿态: %s" % waypoints)
-                    waypoints = robot2normal(waypoints)
+                    waypoints = robot2normal(waypoints, self.robot_config["axis_type"])
                     time.sleep(0.2)
         except BaseError as err:
             raise err
@@ -2271,9 +2280,9 @@ class RobotDriver(object):
     @_initialized
     def calc_pose_base_location(self, current_pos, base_pos, target_pos):
         try:
-            current_pos = normal2robot(current_pos)
-            base_pos = normal2robot(base_pos)
-            target_pos = normal2robot(target_pos)
+            current_pos = normal2robot(current_pos, self.robot_config["axis_type"])
+            base_pos = normal2robot(base_pos, self.robot_config["axis_type"])
+            target_pos = normal2robot(target_pos, self.robot_config["axis_type"])
             # 当前位姿旋转矩阵
             current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
             current_pos_matrix[0][3] = current_pos["pos"][0]
@@ -2307,7 +2316,7 @@ class RobotDriver(object):
             calc_target_pos = self.robot.inverse_kin(calc_target_pos["joint"],
                                                      calc_target_pos["pos"],
                                                      calc_target_pos["ori"])
-            return robot2normal(calc_target_pos)
+            return robot2normal(calc_target_pos, self.robot_config["axis_type"])
         except BaseError as err:
             raise err
         except Exception as err:
@@ -2542,15 +2551,17 @@ class RobotDriver(object):
                 if item != 0:
                     wp = self.robot.get_current_waypoint()
                     dir = 0.0
-                    # if index >= 1 and index <= 4:
-                    #     dir = 3.0543
-                    # else:
-                    #     dir = (math.pi - 0.001) * 2
-
-                    if item > 0:
-                        dir = math.radians(self.robot_upper[index] - 2.0)
-                    else:
-                        dir = math.radians(self.robot_lower[index] + 2.0)
+                    # 2023.11.14 nyz add
+                    if self.robot_config["axis_type"][index] == AxisType.REVOLUTE:
+                        if item > 0:
+                            dir = math.radians(self.robot_upper[index] - 2.0)
+                        else:
+                            dir = math.radians(self.robot_lower[index] + 2.0)
+                    elif self.robot_config["axis_type"][index] == AxisType.PRISMATIC:
+                        if item > 0:
+                            dir = self.robot_upper[index] - 0.0005
+                        else:
+                            dir = self.robot_lower[index] + 0.0005
                     wp['joint'][index] = dir
                     motion_vel_percent = vel / 100
                     motion_acc_percent = acc / 100
@@ -2585,7 +2596,7 @@ class RobotDriver(object):
             waypoint = ast.literal_eval(waypoint)
 
         try:
-            waypoint = normal2robot(waypoint)
+            waypoint = normal2robot(waypoint, self.robot_config["axis_type"])
             motion_mode = MotionType.check(motion)
             motion_vel_percent = vel / 100
             motion_acc_percent = acc / 100
@@ -2784,7 +2795,7 @@ class RobotDriver(object):
             waypoint = ast.literal_eval(waypoint)
 
         try:
-            waypoint = normal2robot(waypoint)
+            waypoint = normal2robot(waypoint, self.robot_config["axis_type"])
             motion_mode = MotionType.check(motion)
             motion_vel_percent = vel / 100
             motion_acc_percent = acc / 100
@@ -2838,9 +2849,9 @@ class RobotDriver(object):
             error_message = "key 'joint' not in waypoint"
             logger.error(error_message)
             raise ParamError(XIMAGING_ERROR_PARAMS, error_message)
-        waypoint = normal2robot(waypoint)
+        waypoint = normal2robot(waypoint, self.robot_config["axis_type"])
         waypoint_forward = self.robot.forward_kin(waypoint['joint'])
-        return robot2normal(waypoint_forward)
+        return robot2normal(waypoint_forward, self.robot_config["axis_type"])
 
     @_initialized
     def inverse(self, waypoint):
@@ -2857,11 +2868,11 @@ class RobotDriver(object):
             error_message = "key 'pose' not in waypoint"
             logger.error(error_message)
             raise ParamError(XIMAGING_ERROR_PARAMS, error_message)
-        waypoint = normal2robot(waypoint)
+        waypoint = normal2robot(waypoint, self.robot_config["axis_type"])
         waypoint_inverse = self.robot.inverse_kin(waypoint["joint"],
                                                   waypoint["pos"],
                                                   waypoint["ori"])
-        return robot2normal(waypoint_inverse)
+        return robot2normal(waypoint_inverse, self.robot_config["axis_type"])
 
     # endregion
 
@@ -4137,7 +4148,7 @@ class RobotDriver(object):
             pass
         else:
             base_configuration = {"name": self.base_name, "model": self.base_model, "serial": self.base_serial}
-            robot_configuration = {"model": self.robot_model}
+            robot_configuration = {"model": self.robot_model.lower()}
             if self.vehicle_enable:
                 vehicle_configuration = {"model": self.vehicle_model}
             if self.camera_enable:
@@ -4191,6 +4202,8 @@ class RobotDriver(object):
             pass
         else:
             configuration["axis_number"] = self.robot_axis_number
+            configuration["axis_type"] = self.robot_config["axis_type"]
+            configuration["work_radius"] = self.robot_config["work_radius"]
             configuration["lower"] = self.robot_lower
             configuration["upper"] = self.robot_upper
             configuration["payload"] = self.robot_payload
@@ -4430,7 +4443,7 @@ class RobotDriver(object):
         if self.base_mode != OFFLINE:
             moveL_flg = False
             robot_waypoint = self.robot.get_current_waypoint()
-            normal_waypoint = robot2normal(robot_waypoint)
+            normal_waypoint = robot2normal(robot_waypoint, self.robot_config["axis_type"])
             if len(steps) != len(normal_waypoint) and len(steps) > 4:
                 error_message = "'steps' is not match normal waypoint"
                 logger.error(error_message)
@@ -4452,7 +4465,7 @@ class RobotDriver(object):
             waypoint = dict()
             waypoint['joint'] = normal_waypoint['joint']
             waypoint['pose'] = pose
-            waypoint = normal2robot(waypoint)
+            waypoint = normal2robot(waypoint, self.robot_config["axis_type"])
             calc_waypoint = self.robot.inverse_kin(waypoint['joint'], waypoint['pos'], waypoint['ori'])
             for i in range(0, len(calc_waypoint['joint'])):
                 if math.radians(self.robot_lower[i]) > calc_waypoint['joint'][i] \
@@ -4547,7 +4560,7 @@ class RobotDriver(object):
         waypoint["joint"] = ast.literal_eval(waypoint_data["Joints"])
         waypoint["pos"] = ast.literal_eval(waypoint_data["Pos"])
         waypoint["ori"] = ast.literal_eval(waypoint_data["Ori"])
-        return robot2normal(waypoint)
+        return robot2normal(waypoint, self.robot_config["axis_type"])
 
     @_initialized
     def get_current_pose(self, model=PoseModelType.EULER):
@@ -4564,6 +4577,6 @@ class RobotDriver(object):
         else:
             waypoint = {'joint': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0],
                         'pos': [0.0, 0.0, 0.0]}
-        return robot2normal(waypoint, model)
+        return robot2normal(waypoint, self.robot_config["axis_type"], model=model)
     # endregion
     # Modify by sjhuang 20230920 end

@@ -1,5 +1,7 @@
 # Thirdparty
 import math
+from enum import Enum
+
 import numpy
 
 # Location
@@ -9,7 +11,18 @@ from ..defines import *
 # Utils
 from Utils.logger import LoggerManager
 from Utils.unit import OrientationMethod
+
 logger = LoggerManager().getLogger('rs5')
+
+
+# 2023.11.14 nyz add
+class RobotInfo:
+    rs5 = dict()
+    rs5["axis_number"] = '5'
+    rs5["axis_type"] = "['revolute', 'prismatic', 'revolute', 'revolute', 'revolute']"
+    rs5["lower"] = '[-179.9, -0.0005, -179.9, -179.9, -179.9]'
+    rs5["upper"] = '[179.9, 0.480, 179.9, 179.9, 179.9]'
+    rs5["work_radius"] = '0.6'
 
 
 # /********************************************************************************************************************/
@@ -139,6 +152,10 @@ class RS5(object):
             logger.warning("Disconnect robot with error: %s" % err.message)
         finally:
             return RobotErrorType.RobotError_SUCC
+
+    # 2023.11.14 nyz add
+    def get_robot_info(self, model):
+        return RobotInfo.__dict__["rs5"]
 
     def check_event(self):
         """
@@ -349,7 +366,7 @@ class RS5(object):
         try:
             matrix = OrientationMethod.quaternion_matrix(ori)
             euler = OrientationMethod.euler_from_matrix(matrix)
-            self.robot.move_endpos([axis*1000 for axis in pos],
+            self.robot.move_endpos([axis * 1000 for axis in pos],
                                    euler, self.linear_velocity, self.linear_acceleration, block)
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
@@ -375,7 +392,11 @@ class RS5(object):
             point, euler = self.robot.kinematics.forward(joints)
             matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
             quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-            result = {'joint': joints, 'pos': [axis/1000 for axis in point.tolist()], 'ori': quaternion}
+            # 2023.11.17 add by nyz
+            joints = [math.radians(joints[0]), joints[1] / 1000, math.radians(joints[2]),
+                      math.radians(joints[3]), math.radians(joints[4])]
+            # 2023.11.17 add end
+            result = {'joint': joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
             return result
         except omni.OmniError as err:
             self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
@@ -401,7 +422,7 @@ class RS5(object):
                       math.degrees(joints[3]), math.degrees(joints[4])]
             matrix = OrientationMethod.quaternion_matrix(ori)
             euler = OrientationMethod.euler_from_matrix(matrix)
-            joints = self.robot.kinematics.inverse([axis*1000 for axis in pos], euler, previews=joints)
+            joints = self.robot.kinematics.inverse([axis * 1000 for axis in pos], euler, previews=joints)
             joints = [math.radians(joints[0]), joints[1] / 1000, math.radians(joints[2]),
                       math.radians(joints[3]), math.radians(joints[4])]
             result = {'joint': joints, 'pos': pos, 'ori': ori}

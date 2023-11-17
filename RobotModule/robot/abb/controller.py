@@ -1,5 +1,7 @@
 # Thirdparty
 import math
+from enum import Enum
+
 import numpy
 import requests.exceptions
 from threading import Thread
@@ -15,6 +17,27 @@ from Utils.unit import OrientationMethod
 from Utils.logger import LoggerManager
 logger = LoggerManager().getLogger('abb')
 
+
+# 2023.11.14 nyz add
+class RobotInfo:
+    gofa5 = dict()
+    gofa5["axis_number"] = '6'
+    gofa5["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    gofa5["lower"] = '[-179.9, -179.9, -254.9, -179.9, -179.9, -269.9]'
+    gofa5["upper"] = '[179.9, 179.9, 84.9, 179.9, 179.9, 269.9]'
+    gofa5["work_radius"] = '1.05'
+    gofa10 = dict()
+    gofa10["axis_number"] = '6'
+    gofa10["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    gofa10["lower"] = '[-179.9, -179.9, -254.9, -179.9, -179.9, -269.9]'
+    gofa10["upper"] = '[179.9, 179.9, 84.9, 179.9, 179.9, 269.9]'
+    gofa10["work_radius"] = '1.62'
+    gofa12 = dict()
+    gofa12["axis_number"] = '6'
+    gofa12["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    gofa12["lower"] = '[-179.9, -179.9, -254.9, -179.9, -179.9, -269.9]'
+    gofa12["upper"] = '[179.9, 179.9, 84.9, 179.9, 179.9, 269.9]'
+    gofa12["work_radius"] = '1.37'
 
 # /********************************************************************************************************************/
 # /************************************************      ABBRobot      ************************************************/
@@ -101,6 +124,11 @@ class ABBRobot:
         self.disconnect()
         self.is_initialized = False
         return RobotErrorType.RobotError_SUCC
+
+
+    # 2023.11.14 nyz add
+    def get_robot_info(self, model):
+        return RobotInfo.__dict__[model]
 
     def connect(self):
         """

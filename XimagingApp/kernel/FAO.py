@@ -468,15 +468,15 @@ class FAO(metaclass=FAOSingleton):
         return {"result": result}
 
     @_checking_equip_status
-    def BarcodeScan(self, target, barcode, error_target, vel=None, acc=None, consumable=None, response=None,
+    def BarcodeScan(self, target, barcode, error_target, vel=None, acc=None, consumable=None, covered=0, response=None,
                     equip_status=None):
-        result = self.__driver.barcode_scan(target, barcode, error_target, vel, acc, consumable)
+        result = self.__driver.barcode_scan(target, barcode, error_target, vel=vel, acc=acc, consumable=consumable, covered=covered)
         return {"result": result}
 
     @_checking_equip_status
-    def BarcodeScanEx(self, source, target, scanner, barcode, error_target, vel=None, acc=None, consumable=None,
+    def BarcodeScanEx(self, source, target, scanner, barcode, error_target, vel=None, acc=None, consumable=None, covered=0,
                       response=None, equip_status=None):
-        result = self.__driver.barcode_scan_ex(source, target, scanner, barcode, error_target, vel, acc, consumable)
+        result = self.__driver.barcode_scan_ex(source, target, scanner, barcode, error_target, vel=vel, acc=acc, consumable=consumable, covered=covered)
         return {"result": result}
 
     @_checking_equip_status

@@ -1774,7 +1774,7 @@ class RobotDriver(object):
                     break
 
     @_initialized
-    def barcode_scan(self, target, barcode, error_target, vel=None, acc=None, consumable=None):
+    def barcode_scan(self, target, barcode, error_target, vel=None, acc=None, consumable=None, covered=0):
         """
             去指定位置扫码
 
@@ -1786,7 +1786,7 @@ class RobotDriver(object):
             :param consumable: 耗材类型
             :return:
         """
-        result = self.execute(target, ProcessType.Work, vel, acc, consumable)
+        result = self.execute(target, ProcessType.Work, vel, acc, consumable, covered=covered)
         if result is None:
             error_message = "Illegal barcode scan return"
             logger.error(error_message)
@@ -1798,7 +1798,7 @@ class RobotDriver(object):
         return result
 
     @_initialized
-    def barcode_scan_ex(self, source, target, scanner, barcode, error_target, vel=None, acc=None, consumable=None):
+    def barcode_scan_ex(self, source, target, scanner, barcode, error_target, vel=None, acc=None, consumable=None, covered=0):
         """
             抓取板，去指定位置扫码，后放置到目标位置
 
@@ -1812,21 +1812,21 @@ class RobotDriver(object):
             :param consumable: 耗材类型
             :return:
         """
-        self.execute(source, ProcessType.Pick, vel, acc, consumable)
-        result = self.execute(scanner, ProcessType.Work, vel, acc, consumable)
+        self.execute(source, ProcessType.Pick, vel, acc, consumable, covered=covered)
+        result = self.execute(scanner, ProcessType.Work, vel, acc, consumable, covered=covered)
         if result is None:
             error_message = "Illegal barcode scan return"
             logger.error(error_message)
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
         if result["barcode"] != barcode or result["barcode"] == "":
             result["matching"] = 0
-            self.execute(error_target, ProcessType.Place, vel, acc, consumable)
+            self.execute(error_target, ProcessType.Place, vel, acc, consumable, covered=covered)
             error_message = "Barcode mismatch"
             logger.error(error_message)
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
         else:
             result["matching"] = 1
-            self.execute(target, ProcessType.Place, vel, acc, consumable)
+            self.execute(target, ProcessType.Place, vel, acc, consumable, covered=covered)
         return result
 
     @_initialized

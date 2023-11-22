@@ -2,14 +2,14 @@
 name                    = PALRobot-M3
 id                      = 3
 motor                   = LSCL2C57-ST3CSL10
-type                    = SLIDE
+type                    = PRISMATIC
 
 lower_angle_limit       = -0.5
 upper_angle_limit       = 220.0
 velocity_limit          = 300
 acceleration_limit      = 360
 
-kinematics_flip         = 1
+kinematics_flip         = 0
 kinematics_offset       = 0.0
 
 motion_complete_limit   = 0.1

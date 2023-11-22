@@ -2,7 +2,7 @@
 name                    = STACK-M4
 id                      = 74
 motor                   = 3MST60UV14-LS57CME13-03E8-FOL-256MS
-type                    = WRIST
+type                    = REVOLUTE
 
 lower_angle_limit       = -360.0
 upper_angle_limit       = 360.0

@@ -2,7 +2,7 @@
 name                    = STACK-M2
 id                      = 72
 motor                   = 3MST24UV05-LS42CME06-03E8-FOL
-type                    = WRIST
+type                    = REVOLUTE
 
 lower_angle_limit       = -360.0
 upper_angle_limit       = 360.0

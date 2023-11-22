@@ -2,7 +2,7 @@
 name                    = PALRobot-M1
 id                      = 1
 motor                   = LSCL2C57-ST78SL33
-type                    = SLIDE
+type                    = PRISMATIC
 
 lower_angle_limit       = -0.5
 upper_angle_limit       = 700.0

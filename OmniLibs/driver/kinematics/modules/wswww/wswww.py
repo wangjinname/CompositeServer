@@ -21,57 +21,6 @@ class WSWWW(IKinematics):
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
-    def forward(self, joints):
-        """
-            Transfrom joints of robot to position and orientation of robot end
-
-            :param joints: joint angles.
-
-            :return: point and euler
-        """
-        # Check limit
-        for i in range(self.joint_size):
-            if self.dh_table["joint%s" % (i + 1)]["lower"] > joints[i] \
-                    or joints[i] > self.dh_table["joint%s" % (i + 1)]["upper"]:
-                raise AssertError(XIMAGING_ERROR_KINEMATIC_ASSERT, "Joint %s out of range" % (i + 1))
-
-        # Calc base rotation matrix
-        rotation = numpy.identity(4)
-        joint_cnt = -1
-        for key in self.dh_table.keys():
-            if "link" in key:
-                if joint_cnt >= 0:
-                    offset = self.dh_table["joint%s" % (joint_cnt + 1)]["offset"]
-                    flip = self.dh_table["joint%s" % (joint_cnt + 1)]["flip"]
-                    type = self.dh_table["joint%s" % (joint_cnt + 1)]["type"]
-                    delta = (joints[joint_cnt] + offset) * -1 if flip else joints[joint_cnt] + offset
-                else:
-                    offset = 0.0
-                    flip = 0
-                    type = 'WRIST'
-                    delta = 0.0
-                if type == 'SLIDE':
-                    theta = math.radians(self.dh_table[key]["theta"])
-                    alpha = math.radians(self.dh_table[key]["alpha"])
-                    d = self.dh_table[key]["d"] + delta
-                    a = self.dh_table[key]["a"]
-                else:
-                    theta = math.radians(self.dh_table[key]["theta"] + delta)
-                    alpha = math.radians(self.dh_table[key]["alpha"])
-                    d = self.dh_table[key]["d"]
-                    a = self.dh_table[key]["a"]
-                matrix = self.dh_trans(alpha, a, d, theta)
-                rotation = numpy.dot(rotation, matrix)
-                joint_cnt += 1
-
-        # Calc offset rotation matrix
-        rotation = numpy.dot(self.base_offset, rotation)
-        rotation = numpy.dot(rotation, self.end_offset)
-        # Transfrom to pose
-        point = Point3D(rotation[0, 3], rotation[1, 3], rotation[2, 3])
-        euler = OrientationMethod.euler_from_matrix(rotation)
-        return point, euler
-
     def inverse(self, point, euler, previews):
         # Solutions
         solutions = list()
@@ -102,7 +51,6 @@ class WSWWW(IKinematics):
         a4 = self.dh_table["link4"]["a"]
         a5 = self.dh_table["link5"]["a"]
 
-        d0 = self.dh_table["link0"]["d"]
         d1 = self.dh_table["link1"]["d"]
         d2 = self.dh_table["link2"]["d"]
         d3 = self.dh_table["link3"]["d"]
@@ -144,7 +92,7 @@ class WSWWW(IKinematics):
             n = math.atan2(a5 * s2, a4 + a5 * c2)
             joint3 = m - n
             joint4 = math.atan2(s2, c2) - th4
-            joint2 = pz - d0 - d1 - d2 - d3 - d4 - d5
+            joint2 = pz - d1 - d2 - d3 - d4 - d5
             joint5 = math.atan2(ny, nx) - joint3 - math.atan2(s2, c2) - th5
             if joint5 < -math.pi:
                 joint5 += math.pi * 2

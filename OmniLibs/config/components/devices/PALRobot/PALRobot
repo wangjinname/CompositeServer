@@ -11,16 +11,14 @@ motor3  = PALRobot-M3
 end_effector = DH485
 
 [KINEMATICS]
-model   = xyz
+model   = yxz
 type    = FREE
 
 [BASEOFFSET]
 offset  = {"x": 0.0, "y": 0.0, "z": 0.0, "roll": 0.0, "pitch": 0.0, "yaw": 0.0}
 
 [LINK]
-count = 4
 # modified DH model (MDH)
-link0 = {"alpha": 0.0,  "a": 0.0, "d": 0.0, "theta": 90.0}
 link1 = {"alpha": 90.0, "a": 0.0, "d": 0.0, "theta": 90.0}
 link2 = {"alpha": 90.0, "a": 0.0, "d": 0.0, "theta": 90.0}
 link3 = {"alpha": 90.0, "a": 0.0, "d": 0.0, "theta": 0.0}

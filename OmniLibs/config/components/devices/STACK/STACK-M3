@@ -2,7 +2,7 @@
 name                    = STACK-M3
 id                      = 73
 motor                   = 3MST18SL06-GTW11HY3411-07D0-CLV
-type                    = SLIDE
+type                    = PRISMATIC
 
 lower_angle_limit       = -170.0
 upper_angle_limit       = 170.0

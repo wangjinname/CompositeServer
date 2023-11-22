@@ -2,7 +2,7 @@
 name                    = STACK-M1
 id                      = 71
 motor                   = 3MST60SL60B-LS57CME21XBZ-03E8-FOL-256MS
-type                    = SLIDE
+type                    = PRISMATIC
 
 lower_angle_limit       = -600.0
 upper_angle_limit       = 600.0

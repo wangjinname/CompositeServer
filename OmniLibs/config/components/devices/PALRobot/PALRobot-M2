@@ -2,14 +2,14 @@
 name                    = PALRobot-M2
 id                      = 2
 motor                   = LSCL2C57-ST60SL72
-type                    = SLIDE
+type                    = PRISMATIC
 
 lower_angle_limit       = -300.0
 upper_angle_limit       = 0.5
 velocity_limit          = 300
 acceleration_limit      = 360
 
-kinematics_flip         = 1
+kinematics_flip         = 0
 kinematics_offset       = 0.0
 
 motion_complete_limit   = 0.1

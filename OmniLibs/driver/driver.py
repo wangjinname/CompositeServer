@@ -199,10 +199,10 @@ class RobotConfig:
             return
 
         self.__links = {}
-        self.__link_count = int(self.read_parameter(self.__LINK_SECTION, 'count', file))
+        self.__link_count = self.__motor_count
         for i in range(self.__link_count):
-            link_parameters = self.read_parameter(self.__LINK_SECTION, 'link'+str(i), file)
-            self.__links['link'+str(i)] = ast.literal_eval(link_parameters)
+            link_parameters = self.read_parameter(self.__LINK_SECTION, 'link'+str(i+1), file)
+            self.__links['link'+str(i+1)] = ast.literal_eval(link_parameters)
 
     def __read_eoat(self, file):
         """

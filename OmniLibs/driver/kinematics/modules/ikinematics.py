@@ -5,6 +5,10 @@ import numpy
 # Location
 from .defines import *
 
+# Utils
+from OmniLibs.utils.error import *
+from OmniLibs.utils.unit import *
+
 
 # /********************************************************************************************************************/
 # /**********************************************      IKinematics      ***********************************************/
@@ -74,7 +78,49 @@ class IKinematics(object):
 
             :return: point and euler
         """
-        pass
+        """
+            Transfrom joints of robot to position and orientation of robot end
+
+            :param joints: joint angles.
+
+            :return: point and euler
+        """
+        # Check limit
+        for i in range(self.joint_size):
+            if self.dh_table["joint%s" % (i + 1)]["lower"] > joints[i] \
+                    or joints[i] > self.dh_table["joint%s" % (i + 1)]["upper"]:
+                raise AssertError(XIMAGING_ERROR_KINEMATIC_ASSERT, "Joint %s out of range" % (i + 1))
+
+        # Calc base rotation matrix
+        rotation = numpy.identity(4)
+        for i in range(self.joint_size):
+            joint_cnt = i + 1
+            offset = self.dh_table["joint%s" % joint_cnt]["offset"]
+            flip = self.dh_table["joint%s" % joint_cnt]["flip"]
+            jtype = str(self.dh_table["joint%s" % joint_cnt]["type"]).upper()
+            delta = (joints[i] + offset) * -1 if flip else joints[i] + offset
+            if jtype == PRISMATIC:
+                theta = math.radians(self.dh_table["link%s" % joint_cnt]["theta"])
+                alpha = math.radians(self.dh_table["link%s" % joint_cnt]["alpha"])
+                d = self.dh_table["link%s" % joint_cnt]["d"] + delta
+                a = self.dh_table["link%s" % joint_cnt]["a"]
+            elif jtype == REVOLUTE or jtype == CONTINUOUS:
+                theta = math.radians(self.dh_table["link%s" % joint_cnt]["theta"] + delta)
+                alpha = math.radians(self.dh_table["link%s" % joint_cnt]["alpha"])
+                d = self.dh_table["link%s" % joint_cnt]["d"]
+                a = self.dh_table["link%s" % joint_cnt]["a"]
+            else:
+                raise AssertError(XIMAGING_ERROR_KINEMATIC_ASSERT, "Illegal joint type %s" % jtype)
+            matrix = self.dh_trans(alpha, a, d, theta)
+            rotation = numpy.dot(rotation, matrix)
+
+        # Calc offset rotation matrix
+        rotation = numpy.dot(self.base_offset, rotation)
+        rotation = numpy.dot(rotation, self.end_offset)
+        # Transfrom to pose
+        point = Point3D(rotation[0, 3], rotation[1, 3], rotation[2, 3])
+        euler = OrientationMethod.euler_from_matrix(rotation)
+        return point, euler
 
     # Virtual function
     def inverse(self, point, euler, previews):

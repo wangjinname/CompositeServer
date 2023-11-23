@@ -95,7 +95,7 @@ class Kinematics:
                 raise ParamError(XIMAGING_ERROR_KINEMATIC_ILLPARAM, error_message)
             if "joint" in key:
                 self.__joint_size += 1
-                key_words = ['lower', 'upper', 'flip', 'offset']
+                key_words = ['lower', 'upper', 'flip', 'offset', 'type']
             else:
                 key_words = ['alpha', 'a', 'd', 'theta']
             for dh_key in key_words:
@@ -122,11 +122,11 @@ class Kinematics:
             self.__kinematics = module.load(self.__joint_size, dh_table, kinematic_handtype)
         except ModuleNotFoundError as err:
             error_message = "Could not find %s kinematic package" % self.__kinematics_name
-            raise ParamError(XIMAGING_ERROR_KINEMATIC_LOAD, error_message)
+            raise ExecuteError(XIMAGING_ERROR_KINEMATIC_LOAD, error_message)
         except Exception as err:
             error_message = "Load %s kinematic package failed with error: %s" \
                             % (self.__kinematics_name, repr(err))
-            raise ParamError(XIMAGING_ERROR_KINEMATIC_LOAD, error_message)
+            raise ExecuteError(XIMAGING_ERROR_KINEMATIC_LOAD, error_message)
 
     def forward(self, joints):
         """

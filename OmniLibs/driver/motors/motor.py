@@ -3,13 +3,15 @@ import configparser
 import os
 import time
 import threading
+import ast
 from queue import Queue
 
 # Location
 from OmniLibs.driver.motors.defines import *
 
+# Unit
+from OmniLibs.utils.check import *
 from OmniLibs.utils.error import *
-
 from OmniLibs import logger
 
 
@@ -364,6 +366,44 @@ class MotorConfig:
         if 'kinematics_offset' in file[self.DETAIL]:
             kinematics_offset = float(self.read_parameter(self.DETAIL, 'kinematics_offset', file))
         self.__parameters['kinematics_offset'] = kinematics_offset
+        # Get dynamic params
+        dynamics_m = 0
+        if 'dynamics_m' in file[self.DETAIL]:
+            dynamics_m = float(self.read_parameter(self.DETAIL, 'dynamics_m', file))
+        self.__parameters['dynamics_m'] = dynamics_m
+        dynamics_com = [0.0, 0.0, 0.0]
+        if 'dynamics_com' in file[self.DETAIL]:
+            dynamics_com = ast.literal_eval(self.read_parameter(self.DETAIL, 'dynamics_com', file))
+            if not CheckTypes.is_list_of_numbers(dynamics_com, 3):
+                error_message = "'dynamics_com' of component '%s' must be size of [0.0, 0.0, 0.0]" % self.DETAIL
+                raise Exception(error_message)
+        self.__parameters['dynamics_com'] = dynamics_com
+        dynamics_i = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+        if 'dynamics_i' in file[self.DETAIL]:
+            dynamics_i = ast.literal_eval(self.read_parameter(self.DETAIL, 'dynamics_i', file))
+            if not CheckTypes.is_list(dynamics_i) and len(dynamics_i) == 3:
+                error_message = "'dynamics_i' of component '%s' must be size of inertial matrix" % self.DETAIL
+                raise Exception(error_message)
+            for i in range(len(dynamics_i)):
+                if not CheckTypes.is_list_of_numbers(dynamics_i[i], 3):
+                    error_message = "'dynamics_i' of component '%s' must be size of inertial matrix" % self.DETAIL
+                    raise Exception(error_message)
+        self.__parameters['dynamics_i'] = dynamics_i
+        dynamics_jm = 0.0
+        if 'dynamics_jm' in file[self.DETAIL]:
+            dynamics_jm = float(self.read_parameter(self.DETAIL, 'dynamics_jm', file))
+        self.__parameters['dynamics_jm'] = dynamics_jm
+        dynamics_b = 0.0
+        if 'dynamics_b' in file[self.DETAIL]:
+            dynamics_b = float(self.read_parameter(self.DETAIL, 'dynamics_b', file))
+        self.__parameters['dynamics_b'] = dynamics_b
+        dynamics_tc = 0.0
+        if 'dynamics_tc' in file[self.DETAIL]:
+            dynamics_tc = ast.literal_eval(self.read_parameter(self.DETAIL, 'dynamics_tc', file))
+            if not CheckTypes.is_list_of_numbers(dynamics_tc, 2):
+                error_message = "'dynamics_tc' of component '%s' must be size of [0.0, 0.0]" % self.DETAIL
+                raise Exception(error_message)
+        self.__parameters['dynamics_tc'] = dynamics_tc
         # Get motion params
         self.__parameters['motion_complete_limit'] = float(
             self.read_parameter(self.DETAIL, 'motion_complete_limit', file))

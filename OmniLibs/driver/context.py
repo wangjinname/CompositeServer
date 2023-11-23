@@ -81,7 +81,7 @@ class Context:
                                 logger.warning('Can\'t read parameter "%s": %s' % (parameter, str(e)))
                         self.report = True
                         L.release()
-                time.sleep(0.05)
+                time.sleep(0.01)
             logger.info("Stop discovery context")
 
     # 实时判定各项模型
@@ -107,9 +107,11 @@ class Context:
                                 self.context.interface.collision()
                     except OmniError as e:
                         logger.warning('%s: %s %s' % (name, e.message_title, e.message_text))
+                        self.context.module_to_judgement.pop(name)
                     except Exception as e:
                         logger.warning('%s: %s' % (name, str(e)))
-                time.sleep(0.1)
+                        self.context.module_to_judgement.pop(name)
+                time.sleep(0.05)
             logger.info("Stop judgementcontext")
 
     def __init__(self, interface):

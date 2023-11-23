@@ -12,6 +12,7 @@ from OmniLibs.driver.event import *
 from OmniLibs.driver.commander import *
 from OmniLibs.driver.context import MotionStatus
 from OmniLibs.driver.kinematics.kinematics import *
+from OmniLibs.driver.dynamics.dynamics import *
 from OmniLibs.driver.EOAT.EOAT import *
 from OmniLibs.driver.extensions.statelight.statelight import StateLight, RED, GREEN, BLUE
 from OmniLibs.driver.trajectory.trajectory import Trajectory
@@ -38,9 +39,11 @@ INITIALIZED = 2  # 已初始化
 class RobotConfig:
     __MOTOR_SECTION = 'MOTORS'
     __KINEMATICS_SECTION = 'KINEMATICS'
+    __DYNAMICS_SECTION = 'DYNAMICS'
     __BASEOFFSET_SECTION = 'BASEOFFSET'
     __LINK_SECTION = 'LINK'
     __EOAT_SECTION = 'EOAT'
+    __COLLISION_SECTION = 'COLLISION'
     __EXTENSIONS_SECTION = 'EXTENSIONS'
 
     @staticmethod
@@ -76,6 +79,8 @@ class RobotConfig:
         self.__kinematics = None
         self.__handtype = None
         self.__links = dict()
+        # Dynamics related cache
+        self.__dynamics = None
         # EOAT related cache
         self.__eoat = None
         # Collision related cache
@@ -114,9 +119,11 @@ class RobotConfig:
             model_config_file = configparser.ConfigParser(strict=True)
             model_config_file.read(model_path)
             self.__read_motor_parameters(model_config_file)
-            self.__read_links(model_config_file)
+            self.__read_kinematics(model_config_file)
+            self.__read_dynamics(model_config_file)
             self.__read_base_offset(model_config_file)
             self.__read_eoat(model_config_file)
+            self.__read_collision(model_config_file)
             self.__read_extensions(model_config_file)
         except Exception as err:
             raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, "Read base parameters with error: %s" % repr(err))
@@ -180,7 +187,7 @@ class RobotConfig:
         else:
             self.__base_offset = {'x': 0.0, 'y': 0.0, 'z': 0.0, 'roll': 0.0, 'pitch': 0.0, 'yaw': 0.0}
 
-    def __read_links(self, file):
+    def __read_kinematics(self, file):
         """
             Read DH model parameters from config file.
 
@@ -204,6 +211,20 @@ class RobotConfig:
             link_parameters = self.read_parameter(self.__LINK_SECTION, 'link'+str(i+1), file)
             self.__links['link'+str(i+1)] = ast.literal_eval(link_parameters)
 
+    def __read_dynamics(self, file):
+        """
+            Read dynamics model parameters from config file.
+
+            :return:
+        """
+        if self.__DYNAMICS_SECTION in file.sections():
+            self.__dynamics = self.read_parameter(self.__DYNAMICS_SECTION, 'model', file)
+        else:
+            self.__dynamics = None
+
+        if not self.__dynamics:
+            return
+
     def __read_eoat(self, file):
         """
             Read EOAT parameters from config file.
@@ -214,6 +235,17 @@ class RobotConfig:
             self.__eoat = self.read_parameter(self.__EOAT_SECTION, 'end_effector', file)
         else:
             self.__eoat = None
+
+    def __read_collision(self, file):
+        """
+            Read collision model from config file.
+
+            :return:
+        """
+        if self.__COLLISION_SECTION in file.sections():
+            self.__collision = self.read_parameter(self.__COLLISION_SECTION, 'model', file)
+        else:
+            self.__collision = None
 
     def __read_extensions(self, file):
         """
@@ -279,6 +311,14 @@ class RobotConfig:
             :return: DH model name
         """
         return self.__kinematics
+
+    def get_dynamics(self):
+        """
+            Get dynamics model name.
+
+            :return: Dynamics model name
+        """
+        return self.__dynamics
 
     def get_handtype(self):
         """
@@ -437,6 +477,10 @@ class Driver:
         self.__kinematics_name = None
         self.__kinematics = None
         self.__dh_table = dict()
+        # Robot dynamics
+        self.__dynamics_name = None
+        self.__dynamics = None
+        self.__dyn_table = dict()
         # Robot EOAT handle
         self.__EOAT = None
         # Robot collision module handle
@@ -474,6 +518,20 @@ class Driver:
             Kinematics model name
         """
         return self.__kinematics_name
+
+    @property
+    def dynamics(self):
+        """
+            Dynamics handle
+        """
+        return self.__dynamics
+
+    @property
+    def dynamics_name(self):
+        """
+            Dynamics model name
+        """
+        return self.__dynamics_name
 
     @property
     def motion_status(self):
@@ -582,6 +640,45 @@ class Driver:
         else:
             logger.warning("Device(%s) do not have Kinematics model" % name)
 
+        # Load dynamics
+        if self.__kinematics_name:
+            self.__dynamics_name = self.__config.get_dynamics()
+            if self.__dynamics_name:
+                try:
+                    # Create dynamics handle
+                    logger.info("Loading %s dynamics model" % self.__dynamics_name)
+                    self.__dynamics = Dynamics(self.__dynamics_name)
+                    # Generate dynamics table
+                    links = self.__config.get_links()
+                    self.__dyn_table = copy.deepcopy(links)
+                    for joint in self.get_joint_ids():
+                        lower = self.__commander.get_joint_parameters(joint, "lower_angle_limit")
+                        upper = self.__commander.get_joint_parameters(joint, "upper_angle_limit")
+                        flip = self.__commander.get_joint_parameters(joint, "kinematics_flip")
+                        offset = self.__commander.get_joint_parameters(joint, "kinematics_offset")
+                        joint_type = self.__commander.get_joint_parameters(joint, "type")
+                        m = self.__commander.get_joint_parameters(joint, "dynamics_m")
+                        com = self.__commander.get_joint_parameters(joint, "dynamics_com")
+                        i = self.__commander.get_joint_parameters(joint, "dynamics_i")
+                        jm = self.__commander.get_joint_parameters(joint, "dynamics_jm")
+                        b = self.__commander.get_joint_parameters(joint, "dynamics_b")
+                        tc = self.__commander.get_joint_parameters(joint, "dynamics_tc")
+                        g = self.__commander.get_joint_parameters(joint, "transmission_ratio")
+                        self.__dyn_table["joint" + str(joint)] = {"lower": lower[joint], "upper": upper[joint],
+                                                                  "flip": flip[joint], "offset": offset[joint],
+                                                                  "type": joint_type[joint],
+                                                                  "m": m[joint], "com": com[joint], "i": i[joint],
+                                                                  "jm": jm[joint], "b": b[joint], "tc": tc[joint],
+                                                                  "g": g[joint]}
+                    # Load dynamics model
+                    self.__dynamics.load(self.__dyn_table)
+                except Exception as err:
+                    self.__dynamics = None
+                    warning_message = "Device(%s) failed to load its dynamics model with error %s" % (name, repr(err))
+                    logger.warning(warning_message)
+            else:
+                logger.warning("Device(%s) do not have dynamics model" % name)
+
         # EOAT_name = self.__config.get_EOAT()
         # if EOAT_name is not None:
         #     try:
@@ -638,6 +735,10 @@ class Driver:
             self.__kinematics_name = None
             self.__kinematics = None
             self.__dh_table = dict()
+            # Clear Robot dynamics
+            self.__dynamics_name = None
+            self.__dynamics = None
+            self.__dyn_table = dict()
             # Clear Robot commander handle
             self.__commander.finalize()
             self.__commander = None
@@ -1187,7 +1288,8 @@ class Driver:
                     this_velocity = []
                     if len(pvts) > 2:
                         for i in range(len(joint_ids)):
-                            current_velocity = (pvts[-1][0][i] - second_last_point[0][i]) / (last_point[2] + pvts[-1][2])
+                            current_velocity = (pvts[-1][0][i] - second_last_point[0][i]) \
+                                               / (last_point[2] + pvts[-1][2])
                             this_velocity.append(current_velocity)
                         pvts[-2][1] = this_velocity
                         pvts[-1][1] = [0] * len(joint_ids)
@@ -1757,7 +1859,7 @@ class Driver:
                 logger.info("Loading %s Collision module" % self.__collision_name)
                 self.__collision = Collision(self.__collision_name)
                 # Load collision module
-                self.__collision.load()
+                self.__collision.load({'kinematics': self.__kinematics, 'dynamics': self.__dynamics})
                 self.__commander.context.add_module_to_judgement(self.__collision_name, self.__collision)
                 self.__commander.context.add_parameters_to_discover(["torque", "velocity"])
             except Exception as err:
@@ -1777,7 +1879,7 @@ class Driver:
         """
         if self.__collision_name is not None and self.__collision is not None:
             self.__commander.context.remove_parameters_to_discover(["torque", "velocity"])
-            self.__commander.context.add_module_to_judgement(self.__collision_name, self.__collision)
+            self.__commander.context.remove_module_to_judgement(self.__collision_name)
             self.__collision_name = None
             self.__collision = None
 

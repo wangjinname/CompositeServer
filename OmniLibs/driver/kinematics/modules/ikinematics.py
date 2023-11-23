@@ -18,7 +18,6 @@ class IKinematics(object):
         # Load kinematics param
         self.joint_size = joint_size
         self.dh_table = dh_table
-        print(self.dh_table)
         # Set hand-type
         self.handtype = KINEMATIC_HANDTYPE_FREE
         if handtype is not None:
@@ -71,13 +70,6 @@ class IKinematics(object):
 
     # Virtual function
     def forward(self, joints):
-        """
-            Transfrom joints of robot to position and orientation of robot end
-
-            :param joints: joint angles.
-
-            :return: point and euler
-        """
         """
             Transfrom joints of robot to position and orientation of robot end
 

@@ -28,6 +28,11 @@ XIMAGING_ERROR_KINEMATIC_INVERSE                = "EC-25-0104" # 逆解异常
 XIMAGING_ERROR_KINEMATIC_NO_SOLUTION            = "EC-25-0105" # 无逆解结果
 XIMAGING_ERROR_KINEMATIC_EXEC                   = "EC-25-0106" # 执行方法异常
 
+XIMAGING_ERROR_DYNAMICS_ASSERT                  = "EC-25-0120" # 断言错误
+XIMAGING_ERROR_DYNAMICS_ILLPARAM                = "EC-25-0121" # 动力学参数错误
+XIMAGING_ERROR_DYNAMICS_LOAD                    = "EC-25-0122" # 动力学模块加载错误
+XIMAGING_ERROR_DYNAMICS_EXEC                    = "EC-25-0123" # 执行方法异常
+
 XIMAGING_ERROR_EOAT_ASSERT                      = "EC-25-0150" # 断言错误
 XIMAGING_ERROR_EOAT_ILLPARAM                    = "EC-25-0151" # 末端工具参数错误
 XIMAGING_ERROR_EOAT_LOAD                        = "EC-25-0152" # 末端工具加载错误

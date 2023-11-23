@@ -141,7 +141,7 @@ class Motor(MotorBase):
 
             # Transmit SYNC every 100 ms
             try:
-                self.canopen.sync.start(0.1)
+                self.canopen.sync.start(0.05)
             except Exception as err:
                 logger.warning(self.message_filter(str(err)))
             # Setup LeadShine LD2-CAN 7010 Driver state machine

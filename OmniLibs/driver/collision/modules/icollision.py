@@ -12,6 +12,7 @@ from .defines import *
 class ICollision(object):
     def __init__(self, arguments):
         self.arguments = arguments
+        self.level = 6
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
@@ -35,4 +36,8 @@ class ICollision(object):
 
             :return:
         """
-        pass
+        if level not in range(1, 11):
+            error_message = "'level' is out of range, must be in the range of 1-10"
+            raise ParamError(XIMAGING_ERROR_COLLISION_ILLPARAM, error_message)
+
+        self.__level = level

@@ -2492,7 +2492,7 @@ class RobotDriver(object):
         """
         try:
             if directions in ("z+", "z-", "x+", "x-", "y+", "y-"):
-                wpMax = self.robot.get_max_value(directions, self.work_radius, vel)
+                wpMax = self.robot.get_max_value(directions, float(self.work_radius), vel)
                 motion_vel_percent = vel / 100
                 motion_acc_percent = acc / 100
                 lvel = self.lvel * motion_vel_percent

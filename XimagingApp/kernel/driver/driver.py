@@ -206,7 +206,7 @@ class RobotDriver(object):
         # Modify by sjhuang 20230919 end
 
         # 2023.11.14 nyz add
-        robot_info = self.robot.get_robot_info(self.robot_detail)
+        robot_info = self.robot.get_robot_info(self.robot_detail.lower())
         logger.info("robot_info:{0}".format(robot_info))
         self.robot_axis_number = int(robot_info["axis_number"])
         self.robot_config["axis_number"] = self.robot_axis_number

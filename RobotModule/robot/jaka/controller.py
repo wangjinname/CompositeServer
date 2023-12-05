@@ -16,6 +16,7 @@ IO_CABINET = 0  # 控制柜面板IO
 IO_TOOL = 1  # 工具IO
 IO_EXTEND = 2  # 扩展IO
 
+
 class RobotInfo:
     mini = dict()
     mini["axis_number"] = '6'
@@ -150,6 +151,12 @@ class JakaRobot(object):
         collision = 5
         if "collision" in self.config.keys():
             collision = self.config["collision"]
+        tool_dynamics = RobotDefaultParameters.tool_dynamics
+        if "payload" in self.config.keys():
+            tool_dynamics["payload"] = self.config["payload"]
+        if "COM" in self.config.keys():
+            tool_dynamics["position"] = self.config["COM"]
+
         # 上电
         logger.info("jaka_power_on")
         ret = self.robot.power_on()
@@ -194,7 +201,7 @@ class JakaRobot(object):
         """
         if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
             raise self.last_error
-        if self.rshd == -1 or not self.connected:
+        if not self.connected:
             self.raise_error(RobotErrorType.RobotError_NoLink, 0, "no socket link")
 
     def reset_event(self):
@@ -413,10 +420,15 @@ class JakaRobot(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        rotation_matrix = OrientationMethod.quaternion_matrix(ori)
-        euler = OrientationMethod.euler_from_matrix(rotation_matrix)
-        ret = self.robot.linear_move([pos[0]*1000, pos[1]*1000, pos[2]*1000,
-                                      euler[0], euler[1], euler[2]], 0, block, self.linear_speed)
+        # rotation_matrix = OrientationMethod.quaternion_matrix(ori)
+        # euler = OrientationMethod.euler_from_matrix(rotation_matrix)
+        # ret = self.robot.linear_move([pos[0]*1000, pos[1]*1000, pos[2]*1000,
+        #                               euler[0], euler[1], euler[2]], 0, block, self.linear_speed)
+
+        result = self.robot.kine_forward(joints)
+        pose = result[1]
+        print(pose)
+        ret = self.robot.linear_move(pose, 0, block, self.linear_speed)
         if ret[0] == 0:
             return RobotErrorType.RobotError_SUCC
         else:
@@ -440,7 +452,7 @@ class JakaRobot(object):
             rotation_matrix = OrientationMethod.euler_matrix(rpy[0], rpy[1], rpy[2])
             ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
             fk = {
-                'joint': joint_radian,
+                'joint': joints,
                 'pos': [ret[1][0]/1000, ret[1][1]/1000, ret[1][2]/1000],
                 'ori': ori
             }
@@ -518,12 +530,14 @@ class JakaRobot(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        if moveType == "MoveL":
+        if move_type == "MoveL":
             logger.info("teachMotionStart moveType={0}, joints={1}, "
-                        "pos={2}, ori={3}".format(moveType, joints, pos, ori))
+                        "pos={2}, ori={3}".format(move_type, joints, pos, ori))
             self.move_state = True
             self.move_line(joints, pos, ori, block=False)
-        elif moveType == "MoveJ":
+        elif move_type == "MoveJ":
+            logger.info("teachMotionStart moveType={0}, joints={1}, "
+                        "pos={2}, ori={3}".format(move_type, joints, pos, ori))
             self.move_state = True
             self.move_joint(joints, pos, ori, block=False)
 
@@ -564,13 +578,17 @@ class JakaRobot(object):
                 姿态 'ori': []}
         """
         ret = self.robot.get_joint_position()
-        joint = list(ret[1])
-        ret = self.robot.get_tcp_position()
-        pos = [ret[1][0]/1000.0, ret[1][1]/1000.0, ret[1][2]/1000.0]
+        joints = list(ret[1])
+        # ret = self.robot.get_tcp_position()
+        # pos = [ret[1][0]/1000.0, ret[1][1]/1000.0, ret[1][2]/1000.0]
+        # rpy = [ret[1][3], ret[1][4], ret[1][5]]
+        # rotation_matrix = OrientationMethod.euler_matrix(rpy[0], rpy[1], rpy[2])
+        # ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
+        ret = self.robot.kine_forward(joints)
         rpy = [ret[1][3], ret[1][4], ret[1][5]]
         rotation_matrix = OrientationMethod.euler_matrix(rpy[0], rpy[1], rpy[2])
         ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
-        return {'joint': joint, 'pos': pos, 'ori': ori}
+        return {'joint': joints, 'pos': [ret[1][0]/1000, ret[1][1]/1000, ret[1][2]/1000], 'ori': ori}
 
     def get_robot_state(self):
         """

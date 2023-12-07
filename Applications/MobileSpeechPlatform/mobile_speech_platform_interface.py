@@ -167,6 +167,18 @@ class MobileSpeechPlatformInterface(object):
             self.__r818_comm.shutdown()
             self.__r818_comm = None
 
+    def change_wakeup_keywords(self, keyword, threshold):
+        """
+            Change wakeup keywords.
+
+            :param keyword: Keyword string
+            :param threshold: Wakeup threshold
+
+            :return:
+        """
+        if self.__r818_comm is not None:
+            self.__r818_comm.change_wakeup_keywords(keyword, threshold)
+
     def qivw(self, timeout=None):
         """
             Speech Voice Wakeup
@@ -188,13 +200,14 @@ class MobileSpeechPlatformInterface(object):
                 return self.__r818_comm.get_awaken_data()
             time.sleep(0.5)
 
-    def qisr(self, src=None, duration=5, bnf=None):
+    def qisr(self, src=None, duration=5, bnf=None, welcome=None):
         """
             Speech Recognizer
 
             :param src: Recognizer resource
             :param duration: Speech duration, invaild if src is wav file
             :param bnf: Recognizer with bnf grammar
+            :param welcome: Welcome words (.wav)
 
             :return: Speech Recognizer result
         """
@@ -259,7 +272,10 @@ class MobileSpeechPlatformInterface(object):
             else:
                 print("Voice wakeup with: %s" % self.__r818_comm.get_awaken_data())
             # arecord录制文件
-            self.playsound(os.path.abspath(os.path.join(os.path.dirname(__file__), 'wav', 'please.wav')))
+            if welcome is not None:
+                self.playsound(welcome)
+            else:
+                self.playsound(os.path.abspath(os.path.join(os.path.dirname(__file__), 'wav', 'please.wav')))
             print("Detecting speech, automatically stopping in %s seconds" % duration)
             time.sleep(1)
             p = subprocess.Popen("sudo arecord -D hw:1,0 -r %s -f s16_LE -d %s -t wav %s"
@@ -375,7 +391,6 @@ class MobileSpeechPlatformInterface(object):
         if MSP_SUCCESS != ret:
             raise Exception("MSP Login falied: %d" % ret)
         print("MSP Login succeed: %d" % ret)
-        time.sleep(1)
 
         if not os.path.isdir(os.path.dirname(tts_des)):
             raise Exception("Can not find wav file destination in %s" % os.path.dirname(asr_src))
@@ -405,7 +420,6 @@ class MobileSpeechPlatformInterface(object):
                         audio_file.setparams((1, 2, SAMPLE_RATE_16K, frame_nums, 'NONE', 'not compressed'))
                         audio_file.writeframesraw(raw_data.getvalue())
                     break
-                time.sleep(0.05)
         except Exception as err:
             raise err
         finally:

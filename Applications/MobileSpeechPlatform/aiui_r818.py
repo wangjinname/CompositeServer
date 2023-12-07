@@ -231,7 +231,7 @@ class AIUIR818Communication(threading.Thread):
         # 等待返回
         response = None
         while self.__isAlive:
-            if message_id in self.__recv_pool:
+            if message_id in self.__recv_pool.keys():
                 # 获取数据
                 recv = copy.deepcopy(self.__recv_pool[message_id])
                 self.__lock_buffer()
@@ -290,7 +290,7 @@ class AIUIR818Communication(threading.Thread):
                         # 等待返回
                         while self.__isAlive:
                             dpool = self.__receiving.get_dpool()
-                            for key in dpool.keys():
+                            for key in list(dpool.keys()):
                                 message = dpool[key]
                                 if message['message_type'] == MessageType.CONFIRM:
                                     self.__receiving.pop_dpool(key)
@@ -310,7 +310,7 @@ class AIUIR818Communication(threading.Thread):
                                         # 发送数据
                                         self.__serial.write(target + checkcode)
                                         self.__receiving.pop_dpool(key)
-                            if msg.message_id in self.__recv_pool.keys():
+                            if msg.message_id in list(self.__recv_pool.keys()):
                                 break
                     except Exception as err:
                         print(repr(err))
@@ -383,7 +383,8 @@ class AIUIR818Communication(threading.Thread):
 
             :return:
         """
-        content = {"keyword": keyword, "threshold": threshold}
+        content = {"keyword": str(keyword), "threshold": str(threshold)}
+        # TODO 判断模块重启
         return self.__transmit(ControllerMessageType.WAKEUP_KEYWORDS, content)
 
     def manual_wakeup(self, beam):
@@ -405,7 +406,7 @@ class AIUIR818Communication(threading.Thread):
 
             :return:
         """
-        content = {"mic": mic}
+        content = {"mic": str(mic)}
         return self.__transmit(ControllerMessageType.SWITCH_MIC, content)
 
     def setting(self, group, key, value):
@@ -419,7 +420,7 @@ class AIUIR818Communication(threading.Thread):
 
             :return:
         """
-        content = {"group": group, "key": key, "value": value}
+        content = {"group": str(group), "key": str(key), "value": str(value)}
         return self.__transmit(ControllerMessageType.SETTING, content)
 
     def shutdown(self):

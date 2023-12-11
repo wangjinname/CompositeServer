@@ -111,22 +111,24 @@ class FAO(metaclass=FAOSingleton):
 
     # 2023.07.21 nyz add
     @_checking_equip_status
-    def GetMethods(self):
+    def GetMethods(self, response=None, equip_status=None):
         return {"methods": [
             {
                 "method_name": "initialize",
                 "method_des": "机器人初始化.",
                 "method_parameters": [
                     {
-                        "homed": 0,
+                        "name": "homed",
+                        "value": "0",
                         "type": "int",                      # 参数类型:"int/string"
-                        "selected": 1,                      # 0:非必填 1:必填
+                        "selected": 0,                      # 0:非必填 1:必填
                         "description": "是否到全局安全位"
                     },
                     {
-                        "forced": 0,
+                        "name": "forced",
+                        "value": "0",
                         "type": "int",  # 参数类型:"int/string"
-                        "selected": 1,  # 0:非必填 1:必填
+                        "selected": 0,  # 0:非必填 1:必填
                         "description": "是否强制初始化"
                     },
                 ],
@@ -136,13 +138,15 @@ class FAO(metaclass=FAOSingleton):
                 "method_des": "重置机器人错误",
                 "method_parameters": [
                     {
-                        "recover": 0,
+                        "name": "recover",
+                        "value": "0",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "是否自动回安全位"
                     },
                     {
-                        "clear": 1,
+                        "name": "clear",
+                        "value": "0",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "是否清除当前点位姿态记录"
@@ -159,31 +163,36 @@ class FAO(metaclass=FAOSingleton):
                 "method_des": "机器人转运",
                 "method_parameters": [
                     {
-                        "source": "",
+                        "name": "source",
+                        "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "起始抓取板位"
                     },
                     {
-                        "target": "",
+                        "name": "target",
+                        "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "目标放置板位"
                     },
                     {
-                        "consumable": 1,
+                        "name": "consumable",
+                        "value": "1",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "被搬运的耗材类型，影响抓板位置"
                     },
                     {
-                        "wait": 0,
+                        "name": "wait",
+                        "value": "0",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 0,  # 0:非必填 1:必填
                         "description": "是否在捷径点等待 0不等待 1等待 默认0"
                     },
                     {
-                        "covered": 0,
+                        "name": "covered",
+                        "value": "0",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 0,  # 0:非必填 1:必填
                         "description": "是否带盖 0不带该 1带盖 默认0"
@@ -195,19 +204,22 @@ class FAO(metaclass=FAOSingleton):
                 "method_des": "执行区域work流程",
                 "method_parameters": [
                     {
-                        "target": "",
+                        "name": "target",
+                        "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "目标放置板位"
                     },
                     {
-                        "consumable": 1,
+                        "name": "consumable",
+                        "value": "1",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 0,  # 0:非必填 1:必填
                         "description": "耗材类型"
                     },
                     {
-                        "covered": 0,
+                        "name": "covered",
+                        "value": "0",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 0,  # 0:非必填 1:必填
                         "description": "是否带盖 0不带该 1带盖 默认0"
@@ -219,25 +231,29 @@ class FAO(metaclass=FAOSingleton):
                 "method_des": "执行区域work流程",
                 "method_parameters": [
                     {
-                        "target": "",
+                        "name": "target",
+                        "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "目标放置板位"
                     },
                     {
-                        "consumable": 1,
+                        "name": "consumable",
+                        "value": "1",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 0,  # 0:非必填 1:必填
                         "description": "耗材类型"
                     },
                     {
-                        "wait": 0,
+                        "name": "wait",
+                        "value": "0",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 0,  # 0:非必填 1:必填
                         "description": "是否在捷径点等待 0不等待 1等待 默认0"
                     },
                     {
-                        "covered": 0,
+                        "name": "covered",
+                        "value": "0",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 0,  # 0:非必填 1:必填
                         "description": "是否带盖 0不带该 1带盖 默认0"
@@ -249,25 +265,29 @@ class FAO(metaclass=FAOSingleton):
                 "method_des": "拿取耗材",
                 "method_parameters": [
                     {
-                        "target": "",
+                        "name": "target",
+                        "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "目标拿取板位"
                     },
                     {
-                        "consumable": 1,
+                        "name": "consumable",
+                        "value": "1",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "耗材类型"
                     },
                     {
-                        "wait": 0,
+                        "name": "wait",
+                        "value": "0",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 0,  # 0:非必填 1:必填
                         "description": "是否在捷径点等待 0不等待 1等待 默认0"
                     },
                     {
-                        "covered": 0,
+                        "name": "covered",
+                        "value": "0",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 0,  # 0:非必填 1:必填
                         "description": "是否带盖 0不带该 1带盖 默认0"
@@ -279,37 +299,43 @@ class FAO(metaclass=FAOSingleton):
                 "method_des": "抓取板，去指定位置扫码，后放置到目标位置",
                 "method_parameters": [
                     {
-                        "source": "",
+                        "name": "source",
+                        "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "抓取板的工作区域"
                     },
                     {
-                        "target": "",
+                        "name": "target",
+                        "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "放置板的工作区域"
                     },
                     {
-                        "scanner": "",
+                        "name": "scanner",
+                        "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "扫码位置点"
                     },
                     {
-                        "barcode": "",
+                        "name": "barcode",
+                        "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "需要验证的条码"
                     },
                     {
-                        "error_target": "",
+                        "name": "error_target",
+                        "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "扫码不匹配后的工作区域（有实际动作）"
                     },
                     {
-                        "consumable": 1,
+                        "name": "consumable",
+                        "value": "1",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 0,  # 0:非必填 1:必填
                         "description": "耗材类型"
@@ -321,7 +347,8 @@ class FAO(metaclass=FAOSingleton):
                 "method_des": "切换末端工具",
                 "method_parameters": [
                     {
-                        "name": "",
+                        "name": "name",
+                        "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "工具名称"
@@ -333,25 +360,29 @@ class FAO(metaclass=FAOSingleton):
                 "method_des": "机器人开盖",
                 "method_parameters": [
                     {
-                        "uncoverArea": "",
+                        "name": "uncoverArea",
+                        "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "开盖位置"
                     },
                     {
-                        "storeLidArea": "",
+                        "name": "storeLidArea",
+                        "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "存盖位置"
                     },
                     {
-                        "consumable": 1,
+                        "name": "consumable",
+                        "value": "1",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "耗材ID"
                     },
                     {
-                        "wait": 0,
+                        "name": "wait",
+                        "value": "0",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 0,  # 0:非必填 1:必填
                         "description": "是否在捷径点等待 0不等待 1等待 默认0"
@@ -363,25 +394,29 @@ class FAO(metaclass=FAOSingleton):
                 "method_des": "机器人关盖",
                 "method_parameters": [
                     {
-                        "storeLidArea": "",
+                        "name": "storeLidArea",
+                        "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "存盖位置"
                     },
                     {
-                        "coverArea": "",
+                        "name": "coverArea",
+                        "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "合盖位置"
                     },
                     {
-                        "consumable": 1,
+                        "name": "consumable",
+                        "value": "1",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "耗材ID"
                     },
                     {
-                        "wait": 0,
+                        "name": "wait",
+                        "value": "0",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 0,  # 0:非必填 1:必填
                         "description": "是否在捷径点等待 0不等待 1等待 默认0"
@@ -393,13 +428,15 @@ class FAO(metaclass=FAOSingleton):
                 "method_des": "到目标位置安全位",
                 "method_parameters": [
                     {
-                        "target": "",
+                        "name": "target",
+                        "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "目标位置"
                     },
                     {
-                        "consumable": 1,
+                        "name": "consumable",
+                        "value": "1",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 0,  # 0:非必填 1:必填
                         "description": "耗材类型"
@@ -411,13 +448,15 @@ class FAO(metaclass=FAOSingleton):
                 "method_des": "抓手动作控制",
                 "method_parameters": [
                     {
-                        "action_type": "Open",
+                        "name": "action_type",
+                        "value": "Open",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "抓手动作名称, Open/Close/Position"
                     },
                     {
-                        "value": 1000,
+                        "name": "value",
+                        "value": "1000",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "抓手动作参数, 如果action_type为Open/Close时，该值无效"

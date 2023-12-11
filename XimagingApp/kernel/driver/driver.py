@@ -230,27 +230,41 @@ class RobotDriver(object):
 
         # 末端工具配置
         # Modify by sjhuang 20231025
-        # 动态模型加载
+        # 特殊模型判定
         model = None
-        for module in gripper_defines.SupportedModule.Modules:
+        for module in gripper_defines.SpecialModule.Modules:
             if module in self.grip_model.lower():
                 model = module
-        # 检查动态模型加载情况
+
         if model is None:
-            error_message = "Unrecognized gripper model: %s" % self.grip_model
-            raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-        # 动态引入
-        try:
-            package = "RobotModule.gripper"
-            module = importlib.import_module(".%s" % model, package=package)
-            self.grip = module.load(self.grip_address)
-        except ModuleNotFoundError as err:
-            error_message = "Could not find %s package" % model
-            raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-        except Exception as err:
-            error_message = "Load %s package failed with error: %s" \
-                            % (model, repr(err))
-            raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+            # 动态模型加载
+            for module in gripper_defines.SupportedModule.Modules:
+                if module in self.grip_model.lower():
+                    model = module
+                    # 检查动态模型加载情况
+                    if model is None:
+                        error_message = "Unrecognized gripper model: %s" % self.grip_model
+                        raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+                    # 动态引入
+                    try:
+                        package = "RobotModule.gripper"
+                        module = importlib.import_module(".%s" % model, package=package)
+                        self.grip = module.load(self.grip_address)
+                    except ModuleNotFoundError as err:
+                        error_message = "Could not find %s package" % model
+                        raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+                    except Exception as err:
+                        error_message = "Load %s package failed with error: %s" \
+                                        % (model, repr(err))
+                        raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+                    finally:
+                        break
+        if model == gripper_defines.SpecialModule.INBORN:
+            if hasattr(self.robot, 'grip'):
+                self.grip = self.robot.grip
+            else:
+                error_message = "Robot %s do not have inborn grip" % self.robot_model
+                raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
         # Modify by sjhuang 20231025 end
 
         # 下装移动工具

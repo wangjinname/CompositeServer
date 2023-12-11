@@ -71,7 +71,7 @@ class Dynamics:
             module = importlib.import_module(".%s" % self.__dynamics_name, package=package)
             self.__dynamics = module.load(self.__joint_size, dyn_table)
         except ModuleNotFoundError as err:
-            error_message = "Could not find %s dynamics package" % self.__dynamics_name
+            error_message = "Could not find %s dynamics package: %s" % (self.__dynamics_name, repr(err))
             raise ExecuteError(XIMAGING_ERROR_DYNAMICS_LOAD, error_message)
         except Exception as err:
             error_message = "Load %s dynamics package failed with error: %s" \

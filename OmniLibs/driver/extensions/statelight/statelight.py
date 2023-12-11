@@ -55,7 +55,7 @@ class StateLight(threading.Thread):
         self.__color_maps = {"cease": "#005000", "pause": "#505050",
                              "release": "#505000", "halt": "#501000",
                              "error": "#500000", "move": "#005000"}
-        self.__color = [0x00, 0x00, 0x00]
+        self.__color = [None, None, None]
         # Queue
         self.__queue = queue.Queue()
         # Flag

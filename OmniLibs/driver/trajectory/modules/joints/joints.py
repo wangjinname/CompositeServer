@@ -184,6 +184,9 @@ class Joints(ITrajectory):
             self.interval.append(maxt)
             self.looptime += maxt
 
+        if self.looptime < EPS:
+            raise AssertError(XIMAGING_ERROR_TRAJECTORY_ILLPARAM, "Illegal target pose")
+
         # 计算速度期望
         # 起点，开始速度为0
         for index in range(len(joint_ids)):

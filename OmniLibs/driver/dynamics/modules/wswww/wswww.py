@@ -1,4 +1,5 @@
 # Thirdparty
+import platform
 import math
 import numpy
 import roboticstoolbox as rtb
@@ -11,9 +12,14 @@ from ..idynamics import IDynamics
 from OmniLibs.utils.error import *
 from OmniLibs.utils.unit import *
 
+sysstr = platform.system()
+if sysstr == 'Windows':
+    import matplotlib
+    matplotlib.use('TkAgg')
+
 
 # /********************************************************************************************************************/
-# /****************************************      WSWWW module kinematics      *****************************************/
+# /*****************************************      WSWWW module dynamics      ******************************************/
 # /********************************************************************************************************************/
 class WSWWW(IDynamics):
     def __init__(self, joint_size, dyn_table):

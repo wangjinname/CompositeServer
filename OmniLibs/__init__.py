@@ -16,9 +16,9 @@ WORKSPACE_PATH = os.path.abspath(os.path.join(HOME_PATH, 'ximaging', 'workspace'
 
 CONFIG_PATH = os.path.abspath(os.path.join(APP_PATH, 'config'))
 
-MAIN_PATH = os.path.abspath(os.path.join(HOME_PATH, 'ximaging', 'application'))
-LOG_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'logs'))
-DATA_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'data'))
+# MAIN_PATH = os.path.abspath(os.path.join(HOME_PATH, 'ximaging', 'application'))
+# LOG_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'logs'))
+# DATA_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'data'))
 
 # libs
 OMNILIBS_DEVICE_PATH = os.path.join(APP_PATH, 'config')
@@ -39,11 +39,11 @@ try:
                         key, value = line.split("=")
                         key = key.strip()
                         value = value.strip()
-                        if key == "LOG_PATH":
-                            LOG_PATH = value
-                        if key == "DATA_PATH":
-                            DATA_PATH = value
-                        # Neolibs
+                        # if key == "LOG_PATH":
+                        #     LOG_PATH = value
+                        # if key == "DATA_PATH":
+                        #     DATA_PATH = value
+                        # OmniLibs
                         if key == "OMNILIBS_COMPO_PATH":
                             OMNILIBS_COMPO_PATH = value
                             OMNILIBS_MOTOR_CONFIG_PATH = os.path.abspath(os.path.join(OMNILIBS_COMPO_PATH, 'motors'))
@@ -52,8 +52,8 @@ try:
 except Exception as e:
     print(e)
 
-if not os.path.isdir(LOG_PATH):
-    os.makedirs(LOG_PATH, exist_ok=True)
-
-if not os.path.isdir(DATA_PATH):
-    os.makedirs(DATA_PATH, exist_ok=True)
+# if not os.path.isdir(LOG_PATH):
+#     os.makedirs(LOG_PATH, exist_ok=True)
+#
+# if not os.path.isdir(DATA_PATH):
+#     os.makedirs(DATA_PATH, exist_ok=True)

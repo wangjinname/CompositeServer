@@ -4,6 +4,8 @@ import threading
 import time
 import requests
 import json
+import math
+import random
 
 from .mobile_speech_platform_interface import *
 
@@ -102,6 +104,70 @@ class ConfigureLoader(object):
 #         self.end_headers()
 #         self.wfile.write()
 
+class Test(threading.Thread):
+    interval = 0.01
+
+    def __init__(self, interface):
+        threading.Thread.__init__(self)
+        self.setDaemon(True)
+        self.interface = interface
+        self.testing = False
+
+    def run(self) -> None:
+        time.sleep(10)
+        self.testing = True
+
+        Safe_Base = self.interface.ScriptGetPose("SAFE", "Base")
+
+        Point1_Base = self.interface.ScriptGetPose("Point1_01", "Base")
+        Point1_Prepare = self.interface.ScriptGetPose("Point1_01", "Prepare")
+        Point1_On = self.interface.ScriptGetPose("Point1_01", "On")
+
+        Point2_Base = self.interface.ScriptGetPose("Point2_01", "Base")
+        Point2_Prepare = self.interface.ScriptGetPose("Point2_01", "Prepare")
+        Point2_On = self.interface.ScriptGetPose("Point2_01", "On")
+
+        Point3_Base = self.interface.ScriptGetPose("Point3_01", "Base")
+        Point3_Prepare = self.interface.ScriptGetPose("Point3_01", "Prepare")
+        Point3_On = self.interface.ScriptGetPose("Point3_01", "On")
+
+        while self.testing:
+            for i in range(10):
+                vel = random.uniform(10.0, 80.0)
+                acc = vel * 1.5
+                joints = [random.uniform(-45.0, 0.0), random.uniform(200.0, 400.0) / 1000,
+                          random.uniform(-45.0, 45.0), random.uniform(-100.0, 100.0), 0.0]
+                joints[4] = -(joints[2] + joints[3])
+
+                waypoints = {'joint': joints, 'pose': [0.0, 0.0, 0.0, [0.0, 0.0, 0.0, 0.0]]}
+                self.interface.ScriptMove(waypoints, 'JMove', vel, acc)
+                time.sleep(1)
+
+            self.interface.ScriptMove(Safe_Base, 'JMove', 40, 60, True)
+
+            self.interface.ScriptMove(Point1_Base, 'JMove', 40, 60)
+            self.interface.ScriptMove(Point1_Prepare, 'JMove', 40, 60, True)
+            self.interface.ScriptMove(Point1_On, 'JMove', 20, 40, True)
+            time.sleep(2)
+            self.interface.ScriptMove(Point1_Prepare, 'JMove', 40, 60, True)
+            self.interface.ScriptMove(Point1_Base, 'JMove', 40, 60, True)
+
+            self.interface.ScriptMove(Point2_Base, 'JMove', 40, 60)
+            self.interface.ScriptMove(Point2_Prepare, 'JMove', 40, 60, True)
+            self.interface.ScriptMove(Point2_On, 'JMove', 20, 40, True)
+            time.sleep(2)
+            self.interface.ScriptMove(Point2_Prepare, 'JMove', 40, 60, True)
+            self.interface.ScriptMove(Point2_Base, 'JMove', 40, 60, True)
+
+            self.interface.ScriptMove(Point3_Base, 'JMove', 40, 60)
+            self.interface.ScriptMove(Point3_Prepare, 'JMove', 40, 60, True)
+            self.interface.ScriptMove(Point3_On, 'JMove', 1, 10, True)
+            time.sleep(2)
+            self.interface.ScriptMove(Point3_Prepare, 'JMove', 40, 60, True)
+            self.interface.ScriptMove(Point3_Base, 'JMove', 40, 60, True)
+
+            self.interface.ScriptMove(Safe_Base, 'JMove', 20, 20, True)
+
 
 class Application(object):
     def __init__(self):
@@ -130,6 +196,8 @@ class Application(object):
                                "生成agv订单失败": "order_failed.wav",
                                "下单成功": "order_succeed.wav"}
 
+        self.testing = None
+
     def loop(self, interface):
         # Application manager will execute this function in 100ms
         # Do not block this function for a long time
@@ -138,35 +206,31 @@ class Application(object):
         print("清除唤醒状态并等待唤醒")
         self.__msp.qivw()
         # 开始识别
-        try:
-            interface.VehicleSetPosition(155, 10, 20)
-            interface.VehicleSetPosition(165, 10, 20)
-        except Exception as err:
-            print(err)
         print("开始识别")
-        isr = self.__msp.qisr(duration=5, bnf=self.__msp_bnf)
+        welcome = self.__msp.qtts("我在，欢迎来到华测水质智慧实验室")
+        isr = self.__msp.qisr(duration=5, welcome=welcome)
         print(isr)
         result = "抱歉，我没有听清，请重说一遍"
         if isr:
-            if "实验" in isr:
-                # 请求实验接口，获取数据
-                try:
-                    payload = {'command': isr}
-                    response = requests.post(self.__experiment_address, data=payload, timeout=1)
-                    result = response.text
-                except Exception as err:
-                    print(err)
-                    result = "中控语音接口有异常"
-            else:
-                # 请求中控语音接口
-                try:
-                    payload = {'agvName': 'AMB-01', 'text': isr}
-                    headers = {'Content-Type': 'application/json'}
-                    response = requests.post('http://192.168.10.181:8075/scheduleApp/api/audio/acceptText',
-                                             headers=headers, data=json.dumps(payload), timeout=1)
-                except Exception as err:
-                    print(err)
-                    result = "中控语音接口有异常"
+            # if "开始测试" in isr:
+            #     if self.testing is None:
+            #         self.testing = Test(interface)
+            #         self.testing.start()
+            #         result = "测试开始，要动作了，请小心"
+            #     else:
+            #         result = "测试已经开始"
+            # if "停止测试" in isr:
+            #     if self.testing is not None:
+            #         self.testing.testing = False
+            #         self.testing.join()
+            #         self.testing = None
+            #         result = "测试停止，已经复位"
+            #     else:
+            #         result = "测试未开始"
+            if "开始今天的实验" in isr:
+                t = threading.Thread(target=self.working, args=(interface,))
+                t.start()
+                result = "好的"
         # 语音播报
         print("语音播报")
         print(result)
@@ -179,4 +243,21 @@ class Application(object):
         time.sleep(1)
         return
 
+    def working(self, interface):
+        print("开始")
+        PCR_01_Base = interface.ScriptGetPose("PCR_01", "Base")
+        PCR_01_Out = interface.ScriptGetPose("PCR_01", "Out")
+        PCR_01_Prepare = interface.ScriptGetPose("PCR_01", "Prepare")
+        PCR_01_On = interface.ScriptGetPose("PCR_01", "On")
 
+        interface.ScriptMove(PCR_01_Base, 'JMove', 40, 60, True)
+        interface.ScriptMoveTo("LM7", 0, 0)
+        interface.ScriptMove(PCR_01_Out, 'JMove', 40, 60, True)
+        interface.ScriptMove(PCR_01_Prepare, 'LMove', 40, 60, True)
+        interface.ScriptMove(PCR_01_On, 'LMove', 40, 60, True)
+        time.sleep(2)
+        interface.ScriptMove(PCR_01_Prepare, 'LMove', 40, 60, True)
+        interface.ScriptMove(PCR_01_Out, 'LMove', 40, 60, True)
+        interface.ScriptMove(PCR_01_Base, 'JMove', 40, 60, True)
+        interface.ScriptMoveTo("LM2", 0, 0)
+        print("结束")

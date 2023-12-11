@@ -1,10 +1,12 @@
 # Thirdparty
 import math
+import time
+import numpy
 from enum import Enum
 
-import numpy
-
 # Location
+from RobotModule.gripper import defines as gripper_defines
+
 from OmniLibs.driver import driver as omni
 from ..defines import *
 
@@ -23,6 +25,145 @@ class RobotInfo:
     rs5["lower"] = '[-179.9, -0.0005, -179.9, -179.9, -179.9]'
     rs5["upper"] = '[179.9, 0.480, 179.9, 179.9, 179.9]'
     rs5["work_radius"] = '0.6'
+
+
+# /********************************************************************************************************************/
+# /*******************************************      RS5 Robot Controller      *****************************************/
+# /********************************************************************************************************************/
+class Gripper(object):
+    def __init__(self):
+        self.robot = None
+
+    def load(self, robot, EOAT):
+        """
+            Load gripper
+
+            :param robot: Robot handle
+            :param EOAT: End of arm tool
+        """
+        self.robot = robot
+        self.robot.load_EOAT(EOAT)
+
+    # ///////////////////////////////////////////////////////////
+    # Main function declarations
+    # ///////////////////////////////////////////////////////////
+    def initialize(self):
+        """
+            Initialize inborn gripper.
+
+            :return:
+        """
+        try:
+            self.robot.emit_EOAT_signal("initialize", args={})
+            while True:
+                gripper_status = self.robot.emit_EOAT_signal("get_gripper_initialize_status", args={})
+                if gripper_status & 0x01 == 0x01 and gripper_status & 0x30 == 0x30:
+                    break
+                time.sleep(0.01)
+        except omni.OmniError as err:
+            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+
+    def finalize(self):
+        """
+            Finalize inborn gripper.
+
+            :return:
+        """
+        try:
+            pass
+        except omni.OmniError as err:
+            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+
+    def set_gripper_force(self, force):
+        """
+            Set gripper force, gripper will stop until force match this value in motion.
+
+            :param force: Force value (1-255)
+
+            :return:
+        """
+        try:
+            self.robot.emit_EOAT_signal("set_gripper_force", args={"force": force})
+        except omni.OmniError as err:
+            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+
+    def set_gripper_position(self, position, block=True):
+        """
+            Set gripper position,
+            transform to actual position base actual position range.
+
+            :param position: Position value (0-255)
+            :param block: Is blocked motion
+
+            :return:
+        """
+        try:
+            self.robot.emit_EOAT_signal("set_gripper_position", args={"position": position})
+            time.sleep(0.05)
+            if block:
+                while True:
+                    status = self.robot.emit_EOAT_signal("get_gripper_status", args={})
+                    if status != 0x00:
+                        break
+                    time.sleep(0.01)
+        except omni.OmniError as err:
+            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+
+    def set_gripper_velocity(self, velocity):
+        """
+            Set gripper velocity, gripper will move base this velocity.
+
+            :param velocity: Velocity value (1-255)
+
+            :return:
+        """
+        try:
+            self.robot.emit_EOAT_signal("set_gripper_velocity", args={"velocity": position})
+        except omni.OmniError as err:
+            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+
+    # ///////////////////////////////////////////////////////////
+    # Reading function declarations
+    # ///////////////////////////////////////////////////////////
+    def get_gripper_initialize_status(self):
+        """
+            Get gripper initialize status, check gripper is initialized or not.
+
+            :return: Initialize status
+        """
+        try:
+            return self.robot.emit_EOAT_signal("get_gripper_initialize_status", args={})
+        except omni.OmniError as err:
+            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+
+    def get_gripper_position(self):
+        """
+            Get gripper position.
+
+            :return: Gripper position (0-255)
+        """
+        try:
+            return self.robot.emit_EOAT_signal("get_gripper_position", args={})
+        except omni.OmniError as err:
+            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+
+    def get_gripper_status(self):
+        """
+            Get gripper status.
+            This status could be used to check object is catched or not and falling.
+
+            :return: Gripper status
+        """
+        try:
+            status = self.robot.emit_EOAT_signal("get_gripper_status", args={})
+            if status == 0x00:
+                return gripper_defines.STATUS_GRIPING
+            elif status == 0x40 or status == 0x80:
+                return gripper_defines.STATUS_GRIP_CATCH
+            else:
+                return gripper_defines.STATUS_GRIP_NO_CATCH
+        except omni.OmniError as err:
+            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
 
 
 # /********************************************************************************************************************/
@@ -48,9 +189,13 @@ class RS5(object):
         self.joint_acceleration = 1.0       # degree/s2
         self.linear_velocity = 100.0        # mm/s
         self.linear_acceleration = 100.0    # mm/s2
+        # Coordinate related
+        self.coordinate = {}
         # Rotate related
         self.rotate = self
         self.move_state = False
+        # Gripper related
+        self.grip = Gripper()
 
     def __del__(self):
         self.uninitialize()
@@ -108,6 +253,7 @@ class RS5(object):
                 robot_parameters = self.config["parameters"]
             if self.robot.isInitialized != omni.INITIALIZED:
                 self.robot.load("RS5", mode=robot_mode, parameters=robot_parameters)
+                self.grip.load(self.robot, 'JodellEPGCAN')
                 self.robot.enable_collision("rs5")
             self.connected = True
             return RobotErrorType.RobotError_SUCC
@@ -566,9 +712,10 @@ class RS5(object):
         """
         # 获取当前位置
         current_waypoint = self.get_current_waypoint()
-        x = current_waypoint['pos'][0]
-        y = current_waypoint['pos'][1]
-        z = current_waypoint['pos'][2]
+        rotation_matrix = OrientationMethod.quaternion_matrix(current_waypoint['ori'])
+        rotation_matrix[0][3] = current_waypoint["pos"][0]
+        rotation_matrix[1][3] = current_waypoint["pos"][1]
+        rotation_matrix[2][3] = current_waypoint["pos"][2]
 
         rate_offset = 1.0
         if vel > 30:
@@ -579,22 +726,66 @@ class RS5(object):
             rate_offset = 0.05
         else:
             rate_offset = 0.02
-        # 分类
-        if direction == "x+":
-            x = x + rate_offset
-        elif direction == "x-":
-            x = x - rate_offset
-        elif direction == "y+":
-            y = y + rate_offset
-        elif direction == "y-":
-            y = y - rate_offset
-        elif direction == "z+":
-            z = z + rate_offset
-        elif direction == "z-":
-            z = z - rate_offset
-        ik_result = self.inverse_kin(current_waypoint['joint'], [x, y, z], current_waypoint['ori'])
+
+        if not self.coordinate:
+            # 分类
+            if direction == "x+":
+                rotation_matrix[0][3] = rotation_matrix[0][3] + rate_offset
+            elif direction == "x-":
+                rotation_matrix[0][3] = rotation_matrix[0][3] - rate_offset
+            elif direction == "y+":
+                rotation_matrix[1][3] = rotation_matrix[1][3] + rate_offset
+            elif direction == "y-":
+                rotation_matrix[1][3] = rotation_matrix[1][3] - rate_offset
+            elif direction == "z+":
+                rotation_matrix[2][3] = rotation_matrix[2][3] + rate_offset
+            elif direction == "z-":
+                rotation_matrix[2][3] = rotation_matrix[2][3] - rate_offset
+        else:
+            if self.coordinate['coord_type'] == RobotCoordType.Base_Coordinate:
+                coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
+                coordinate_matrix[0][3] = self.coordinate["pos"][0]
+                coordinate_matrix[1][3] = self.coordinate["pos"][1]
+                coordinate_matrix[2][3] = self.coordinate["pos"][2]
+                rotation_matrix = numpy.dot(coordinate_matrix, rotation_matrix)
+                if direction == "x+":
+                    rotation_matrix[0][3] = rotation_matrix[0][3] + rate_offset
+                elif direction == "x-":
+                    rotation_matrix[0][3] = rotation_matrix[0][3] - rate_offset
+                elif direction == "y+":
+                    rotation_matrix[1][3] = rotation_matrix[1][3] + rate_offset
+                elif direction == "y-":
+                    rotation_matrix[1][3] = rotation_matrix[1][3] - rate_offset
+                elif direction == "z+":
+                    rotation_matrix[2][3] = rotation_matrix[2][3] + rate_offset
+                elif direction == "z-":
+                    rotation_matrix[2][3] = rotation_matrix[2][3] - rate_offset
+            else:
+                coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
+                coordinate_matrix[0][3] = self.coordinate["pos"][0]
+                coordinate_matrix[1][3] = self.coordinate["pos"][1]
+                coordinate_matrix[2][3] = self.coordinate["pos"][2]
+                rotation_matrix = numpy.dot(rotation_matrix, coordinate_matrix)
+                offset_matrix = OrientationMethod.quaternion_matrix([1.0, 0.0, 0.0, 0.0])
+                if direction == "x+":
+                    offset_matrix[0][3] = offset_matrix[0][3] + rate_offset
+                elif direction == "x-":
+                    offset_matrix[0][3] = offset_matrix[0][3] - rate_offset
+                elif direction == "y+":
+                    offset_matrix[1][3] = offset_matrix[1][3] + rate_offset
+                elif direction == "y-":
+                    offset_matrix[1][3] = offset_matrix[1][3] - rate_offset
+                elif direction == "z+":
+                    offset_matrix[2][3] = offset_matrix[2][3] + rate_offset
+                elif direction == "z-":
+                    offset_matrix[2][3] = offset_matrix[2][3] - rate_offset
+                rotation_matrix = numpy.dot(rotation_matrix, offset_matrix)
+        pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
+        matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
+        quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+        ik_result = self.inverse_kin(current_waypoint['joint'], pos, quaternion)
         if ik_result is not None:
-            return {'joint': current_waypoint["joint"], 'pos': [x, y, z], 'ori': current_waypoint['ori']}
+            return {'joint': current_waypoint["joint"], 'pos': pos, 'ori': quaternion}
         else:
             return {'joint': current_waypoint["joint"],
                     'pos': [current_waypoint['pos'][0], current_waypoint['pos'][1], current_waypoint['pos'][2]],
@@ -608,3 +799,29 @@ class RS5(object):
         """
         return self.move_state
 
+    # ///////////////////////////////////////////////////////////
+    # Coordinate function declarations
+    # ///////////////////////////////////////////////////////////
+    def set_coordinate(self, coordinate):
+        """
+            设置坐标系
+            coordinate = {'name': 'Coordinate name',
+                          'coord_type': 'base' or 'tool' or 'user',
+                          'pos': [0.0, 0.0, 0.0], # X, Y, Z
+                          'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
+
+            :return
+        """
+        self.coordinate = coordinate
+
+    def get_coordinate(self):
+        """
+            获取当前坐标系
+            coordinate = {'name': 'Coordinate name',
+                          'coord_type': 'base' or 'tool' or 'user',
+                          'pos': [0.0, 0.0, 0.0], # X, Y, Z
+                          'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
+
+            :return 当前坐标系
+        """
+        return self.coordinate

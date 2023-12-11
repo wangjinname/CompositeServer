@@ -337,9 +337,18 @@ class LinkDirectionType(int, BaseEnum):
 
 
 # 2023.11.14 nyz add
+# 关节类型枚举
 class AxisType(str, BaseEnum):
     REVOLUTE = 'revolute'
     PRISMATIC = 'prismatic'
+
+
+# 2023.12.11 sjhuang add
+# 坐标系类型枚举
+class CoordType(str, BaseEnum):
+    BASE = 'base'
+    TOOL = 'tool'
+    USER = 'user'
 
 
 def GetEnumDict(e=None):
@@ -380,6 +389,9 @@ def GetEnumDict(e=None):
         enum_dict["PoseModelType"] = PoseModelType.names()
     if e == "LinkDirectionType" or e is None:
         enum_dict["LinkDirectionType"] = LinkDirectionType.names()
+    # 2023.12.11 sjhuang add
+    if e == "CoordType" or e is None:
+        enum_dict["CoordType"] = CoordType.names()
     return enum_dict
 
 

@@ -13,6 +13,7 @@ import time
 from .listener import StatusListener
 from .cache import Cache
 from .database import Database
+from .coordinator import Coordinator
 
 from RobotModule.robot import defines as robot_defines
 from RobotModule.gripper import defines as gripper_defines
@@ -109,7 +110,6 @@ class RobotDriver(object):
             return self.daheng_localize
         else:
             return self.realsense_localize
-
     # endregion
 
     ####################################################################################################################
@@ -179,6 +179,7 @@ class RobotDriver(object):
         self.lacc = float(self.config_loader.get_config("ROBOT", "lacc"))
         self.robot_config["lacc"] = self.lacc
         # Modify by sjhuang 20230919 end
+        # endregion
 
         # 机械臂
         # Modify by sjhuang 20230919
@@ -319,6 +320,7 @@ class RobotDriver(object):
         self.sink = Sink()
         self.sink.register_callback(self.logs_record)
         self.cache = Cache(self.sql)
+        self.coordinate = Coordinator(self.sql)
         self.database = Database(self)
 
         # 2023.04.11 nyz add
@@ -444,6 +446,14 @@ class RobotDriver(object):
                                 self.events.clear()
                                 self.robot.enable_robot_event()
                                 self.robot.robot_register_callback(self.robot_callback)
+                                # 设置坐标系
+                                coordinate = self.coordinate.get_coordinate("Base")
+                                name = coordinate["Name"]
+                                coord_type = CoordType.check(coordinate["CoordType"])
+                                pos = ast.literal_eval(coordinate["Pos"])
+                                ori = ast.literal_eval(coordinate["Ori"])
+                                self.robot.set_coordinate({"name": name, "coord_type": coord_type,
+                                                           "pos": pos, "ori": ori})
                             # 初始化成功
                             self.is_robot_connected = True
                         except robot_defines.RobotError as err:
@@ -4594,3 +4604,44 @@ class RobotDriver(object):
         return robot2normal(waypoint, self.robot_config["axis_type"], model=model)
     # endregion
     # Modify by sjhuang 20230920 end
+
+    ####################################################################################################################
+    # region 外部控制接口
+    # 2023.12.11 sjhuang add
+    @_initialized
+    def set_robot_coordinate_by_name(self, name):
+        """
+            设置当前坐标系
+
+            :param name: 坐标系名称
+
+            :return:
+        """
+        try:
+            coordinate = self.coordinate.get_coordinate(name)
+            name = coordinate["Name"]
+            coord_type = CoordType.check(coordinate["CoordType"])
+            pos = ast.literal_eval(coordinate["Pos"])
+            ori = ast.literal_eval(coordinate["Ori"])
+            return self.robot.set_coordinate({"name": name, "coord_type": coord_type, "pos": pos, "ori": ori})
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Set Coordinate failed with error: %s" % repr(err))
+
+    @_initialized
+    def get_robot_coordinate(self, name):
+        """
+            设置当前坐标系
+
+            :param name: 坐标系名称
+
+            :return:
+        """
+        try:
+            return self.robot.get_coordinate()
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Get Coordinate failed with error: %s" % repr(err))
+    # endregion

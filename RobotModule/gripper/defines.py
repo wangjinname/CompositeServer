@@ -1,4 +1,10 @@
 # TODO 动态加载支持的抓手模组
+class SpecialModule:
+    INBORN = "inborn"
+
+    Modules = [INBORN]
+
+
 class SupportedModule:
     DH485 = "dh485"
     JodellEPG = "jodellepg"

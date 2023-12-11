@@ -682,6 +682,10 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def RobotControlToRxRyZero(self):
         return self.__driver.toRxRyZero()
+
+    @_checking_equip_status
+    def RobotControlSetRobotCoordinateByName(self, name):
+        return self.__driver.set_robot_coordinate_by_name(name)
     # endregion
 
     ####################################################################################################################
@@ -846,6 +850,31 @@ class FAO(metaclass=FAOSingleton):
     # endregion
 
     ####################################################################################################################
+    #                                                PeripheralControl                                                 #
+    ####################################################################################################################
+    # region actionControl API
+    @_checking_equip_status
+    def PeripheralControl(self, peripheral, actionType, value, response=None, equip_status=None):
+        return self.__driver.peripheral_control(peripheral, actionType, value)
+
+    @_checking_equip_status
+    def GripControl(self, actionType, value, response=None, equip_status=None):
+        return self.__driver.grip_action(actionType, value)
+
+    # # 2023.07.10 sjhuang add
+    # # 规范命名的接口
+    # @_checking_equip_status
+    # def ActionPeripheralAction(self, peripheral, actionType, value, response=None, equip_status=None):
+    #     return self.__driver.peripheral_action(peripheral, actionType, value)
+    #
+    # # 2023.07.10 sjhuang add
+    # # 规范命名的接口
+    # @_checking_equip_status
+    # def ActionGripAction(self, actionType, value, response=None, equip_status=None):
+    #     return self.__driver.grip_action(actionType, value)
+    # endregion
+
+    ####################################################################################################################
     #                                                  Script                                                          #
     ####################################################################################################################
     # region 脚本接口
@@ -889,31 +918,6 @@ class FAO(metaclass=FAOSingleton):
     def GetScriptStatus(self, response=None, equip_status=None):
         script_exec = ScriptExec()
         return script_exec.GetStatus()
-    # endregion
-
-    ####################################################################################################################
-    #                                                PeripheralControl                                                 #
-    ####################################################################################################################
-    # region actionControl API
-    @_checking_equip_status
-    def PeripheralControl(self, peripheral, actionType, value, response=None, equip_status=None):
-        return self.__driver.peripheral_control(peripheral, actionType, value)
-
-    @_checking_equip_status
-    def GripControl(self, actionType, value, response=None, equip_status=None):
-        return self.__driver.grip_action(actionType, value)
-
-    # # 2023.07.10 sjhuang add
-    # # 规范命名的接口
-    # @_checking_equip_status
-    # def ActionPeripheralAction(self, peripheral, actionType, value, response=None, equip_status=None):
-    #     return self.__driver.peripheral_action(peripheral, actionType, value)
-    #
-    # # 2023.07.10 sjhuang add
-    # # 规范命名的接口
-    # @_checking_equip_status
-    # def ActionGripAction(self, actionType, value, response=None, equip_status=None):
-    #     return self.__driver.grip_action(actionType, value)
     # endregion
 
     ####################################################################################################################

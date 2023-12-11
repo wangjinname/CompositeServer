@@ -323,11 +323,11 @@ class RobotToolIoAddr:
 
 class RobotCoordType:
     # 基座坐标系
-    Robot_Base_Coordinate = 0
+    Base_Coordinate = 'base'
     # 末端坐标系
-    Robot_End_Coordinate = 1
+    Tool_Coordinate = 'tool'
     # 用户坐标系
-    Robot_World_Coordinate = 2
+    User_Coordinate = 'user'
 
     def __init__(self):
         pass

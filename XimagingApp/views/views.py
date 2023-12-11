@@ -1780,6 +1780,52 @@ class RobotControlInverseView(APIView):
         return Response(response.dict)
 
 
+# 2023.12.11 sjhuang add
+class RobotControlSetRobotCoordinateByNameView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 根据名称设置上装机械臂坐标系.
+
+        input:
+          - name: name
+            desc: 坐标系名称
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            name = post_data.get("name")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            fao.RobotControlSetRobotCoordinateByName(name)
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
 ########################################################################################################################
 #                                                 Database                                                             #
 ########################################################################################################################
@@ -2926,6 +2972,7 @@ class DatabaseCheckProcess(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 class DatabaseGetConsumableData(APIView):
     schema = CustomSchema()
 
@@ -2961,6 +3008,7 @@ class DatabaseGetConsumableData(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 class DatabaseSaveConsumableData(APIView):
     schema = CustomSchema()
@@ -3043,7 +3091,7 @@ class DatabaseSaveConsumableData(APIView):
         try:
             post_data = request.data
             token = post_data.get("token")
-            id = post_data.get("id")
+            cid = post_data.get("id")
             consumable_type = post_data.get("consumable_type")
             name = post_data.get("name")
             wells = post_data.get("wells")
@@ -3060,9 +3108,9 @@ class DatabaseSaveConsumableData(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
             # fao = FAO()
-            data["result"] = fao.DatabaseSaveConsumableData(id, consumable_type, name, wells, offset_inside_z,
-                                                          offset_uncover_z, offset_lid_bottom, offset_bottom,
-                                                          offset_covered, cover_squeexe, squeeze, unsqueeze)
+            data["result"] = fao.DatabaseSaveConsumableData(cid, consumable_type, name, wells, offset_inside_z,
+                                                            offset_uncover_z, offset_lid_bottom, offset_bottom,
+                                                            offset_covered, cover_squeexe, squeeze, unsqueeze)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -3071,6 +3119,7 @@ class DatabaseSaveConsumableData(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 class DatabaseUpdateConsumableData(APIView):
     schema = CustomSchema()
@@ -3153,7 +3202,7 @@ class DatabaseUpdateConsumableData(APIView):
         try:
             post_data = request.data
             token = post_data.get("token")
-            id = post_data.get("id")
+            cid = post_data.get("id")
             consumable_type = post_data.get("consumable_type")
             name = post_data.get("name")
             wells = post_data.get("wells")
@@ -3170,13 +3219,10 @@ class DatabaseUpdateConsumableData(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            logger.info("SaveConsumable  id:{0} consumable_type:{1} name:{2} wells:{3} offset_inside_z:{4} offset_uncover_z:{5} offset_lid_bottom:{6} offset_bottom:{7} offset_covered:{8} cover_squeexe:{9} squeeze:{10} unsqueeze:{11}".format(
-                id, consumable_type, name, wells, offset_inside_z, offset_uncover_z, offset_lid_bottom, offset_bottom, offset_covered, cover_squeexe, squeeze, unsqueeze
-            ))
             # fao = FAO()
-            data["result"] = fao.DatabaseUpdateConsumableData(id, consumable_type, name, wells, offset_inside_z,
-                                                          offset_uncover_z, offset_lid_bottom, offset_bottom,
-                                                          offset_covered, cover_squeexe, squeeze, unsqueeze)
+            data["result"] = fao.DatabaseUpdateConsumableData(cid, consumable_type, name, wells, offset_inside_z,
+                                                              offset_uncover_z, offset_lid_bottom, offset_bottom,
+                                                              offset_covered, cover_squeexe, squeeze, unsqueeze)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -3185,6 +3231,7 @@ class DatabaseUpdateConsumableData(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 class DatabaseDeleteConsumableData(APIView):
     schema = CustomSchema()
@@ -3212,14 +3259,14 @@ class DatabaseDeleteConsumableData(APIView):
         try:
             post_data = request.data
             token = post_data.get("token")
-            id = post_data.get("id")
+            cid = post_data.get("id")
             access_token = AccessToken()
             if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
             # fao = FAO()
-            data["result"] = fao.DatabaseDeleteConsumableData(id)
+            data["result"] = fao.DatabaseDeleteConsumableData(cid)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -3644,6 +3691,9 @@ class GripControlView(APIView):
 # endregion
 
 
+########################################################################################################################
+#                                                  Command                                                             #
+########################################################################################################################
 # region 命令
 # 2023.03.30 nyz add
 class CommandTransfer(APIView):

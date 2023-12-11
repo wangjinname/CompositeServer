@@ -88,6 +88,8 @@ urlpatterns = [
     path('robotControl/setRelativeZero/', RobotControlSetRelativeZero.as_view()),
     path('robotControl/setAbsoluteZero/', RobotControlSetAbsoluteZero.as_view()),
     path('robotControl/robotToRxRyZero/', RobotControlToRxRyZero.as_view()),
+    # 2023.12.11 sjhuang add
+    path('robotControl/setRobotCoordinateByName/', RobotControlSetRobotCoordinateByNameView.as_view()),
 
     ######################################################################
     # 2023.02.09 sjhunag add

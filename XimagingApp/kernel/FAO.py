@@ -462,7 +462,12 @@ class FAO(metaclass=FAOSingleton):
                         "description": "抓手动作参数, 如果action_type为Open/Close时，该值无效"
                     }
                 ],
-            }
+            },
+            {
+                "method_name": "TrySyncAreas",
+                "method_des": "同步机器人点位",
+                "method_parameters": [],
+            },
         ]}
 
     @_checking_equip_status

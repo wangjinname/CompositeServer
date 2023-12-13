@@ -825,7 +825,6 @@ class RobotControlSetJointsSteppingView(APIView):
             location: form
         ...
         """
-
         response = XimagingRes()
         data = {}
         try:
@@ -1091,7 +1090,6 @@ class RobotControlSetPoseTuningView(APIView):
             location: form
         ...
         """
-
         response = XimagingRes()
         data = {}
         try:

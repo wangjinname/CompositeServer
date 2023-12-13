@@ -39,6 +39,7 @@ def robot2normal(waypoint, axis_type, model=PoseModelType.EULER):
         Quatornion表征为：[w, x, y, z]即[q1, q2, q3, q4]
 
         :param waypoint: 机械臂路点信息
+        :param axis_type: 关节类型
         :param model: 姿态描述类型
         :return:
     """
@@ -84,6 +85,7 @@ def normal2robot(waypoint, axis_type, model=PoseModelType.EULER):
         Quatornion表征为：[w, x, y, z]即[q1, q2, q3, q4]
 
         :param waypoint: 标准位姿信息
+        :param axis_type: 关节类型
         :param model: 姿态描述类型
         :return:
     """
@@ -91,8 +93,7 @@ def normal2robot(waypoint, axis_type, model=PoseModelType.EULER):
     jointdata = to_robot_joint(waypoint['joint'], axis_type)
     # value = {'joint': [math.radians(joint) for joint in waypoint['joint']],
     #          'pos': [0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0]}
-    value = {'joint': jointdata,
-             'pos': [0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0]}
+    value = {'joint': jointdata, 'pos': [0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0]}
     # 2023.11.14 nyz update end
     if model == PoseModelType.ROTATION_MATRIX:
         value['pos'] = [waypoint['pose'][0][3], waypoint['pose'][1][3], waypoint['pose'][2][3]]

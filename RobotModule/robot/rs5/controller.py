@@ -23,7 +23,7 @@ class RobotInfo:
     rs5["axis_number"] = '5'
     rs5["axis_type"] = "['revolute', 'prismatic', 'revolute', 'revolute', 'revolute']"
     rs5["lower"] = '[-179.9, -0.0005, -179.9, -179.9, -179.9]'
-    rs5["upper"] = '[179.9, 0.480, 179.9, 179.9, 179.9]'
+    rs5["upper"] = '[179.9, 0.440, 179.9, 179.9, 179.9]'
     rs5["work_radius"] = '0.6'
 
 
@@ -785,7 +785,83 @@ class RS5(object):
         quaternion = OrientationMethod.quaternion_from_matrix(matrix)
         ik_result = self.inverse_kin(current_waypoint['joint'], pos, quaternion)
         if ik_result is not None:
-            return {'joint': current_waypoint["joint"], 'pos': pos, 'ori': quaternion}
+            return {'joint': ik_result["joint"], 'pos': pos, 'ori': quaternion}
+        else:
+            return {'joint': current_waypoint["joint"],
+                    'pos': [current_waypoint['pos'][0], current_waypoint['pos'][1], current_waypoint['pos'][2]],
+                    'ori': current_waypoint['ori']}
+
+    def get_stepping_value(self, steps):
+        """
+            计算机械臂步进值
+
+            :param steps: 步进距离
+
+            :return 步进后的目标位置
+        """
+        # 获取当前位置
+        current_waypoint = self.get_current_waypoint()
+        if not self.coordinate:
+            rotation_matrix = OrientationMethod.quaternion_matrix(current_waypoint['ori'])
+            # 步进偏移
+            rotation_matrix[0][3] = current_waypoint["pos"][0] + steps["pos"][0]
+            rotation_matrix[1][3] = current_waypoint["pos"][1] + steps["pos"][1]
+            rotation_matrix[2][3] = current_waypoint["pos"][2] + steps["pos"][2]
+            step_matrix = OrientationMethod.quaternion_matrix(steps['ori'])
+            rotation_matrix = numpy.dot(rotation_matrix, step_matrix)
+            # 转换
+            pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
+            matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
+            quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+        else:
+            if self.coordinate['coord_type'] == RobotCoordType.Base_Coordinate:
+                rotation_matrix = OrientationMethod.quaternion_matrix(current_waypoint['ori'])
+                rotation_matrix[0][3] = current_waypoint["pos"][0]
+                rotation_matrix[1][3] = current_waypoint["pos"][1]
+                rotation_matrix[2][3] = current_waypoint["pos"][2]
+                # 坐标系偏移
+                coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
+                coordinate_matrix[0][3] = self.coordinate["pos"][0]
+                coordinate_matrix[1][3] = self.coordinate["pos"][1]
+                coordinate_matrix[2][3] = self.coordinate["pos"][2]
+                rotation_matrix = numpy.dot(coordinate_matrix, rotation_matrix)
+                # 步进偏移
+                rotation_matrix[0][3] = rotation_matrix[0][3] + steps["pos"][0]
+                rotation_matrix[1][3] = rotation_matrix[1][3] + steps["pos"][1]
+                rotation_matrix[2][3] = rotation_matrix[2][3] + steps["pos"][2]
+                step_matrix = OrientationMethod.quaternion_matrix(steps['ori'])
+                rotation_matrix = numpy.dot(rotation_matrix, step_matrix)
+                # 转换
+                pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
+                matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
+                quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+            else:
+                rotation_matrix = OrientationMethod.quaternion_matrix(current_waypoint['ori'])
+                rotation_matrix[0][3] = current_waypoint["pos"][0]
+                rotation_matrix[1][3] = current_waypoint["pos"][1]
+                rotation_matrix[2][3] = current_waypoint["pos"][2]
+                # 坐标系偏移
+                coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
+                coordinate_matrix[0][3] = self.coordinate["pos"][0]
+                coordinate_matrix[1][3] = self.coordinate["pos"][1]
+                coordinate_matrix[2][3] = self.coordinate["pos"][2]
+                rotation_matrix = numpy.dot(rotation_matrix, coordinate_matrix)
+                # 步进偏移
+                offset_matrix = OrientationMethod.quaternion_matrix(steps["ori"])
+                offset_matrix[0][3] = offset_matrix[0][3] + steps["pos"][0]
+                offset_matrix[1][3] = offset_matrix[1][3] + steps["pos"][1]
+                offset_matrix[2][3] = offset_matrix[2][3] + steps["pos"][2]
+                rotation_matrix = numpy.dot(rotation_matrix, offset_matrix)
+                # 转换
+                pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
+                matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
+                quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+
+        print(pos, quaternion)
+        ik_result = self.inverse_kin(current_waypoint['joint'], pos, quaternion)
+        print(ik_result)
+        if ik_result is not None:
+            return {'joint': ik_result["joint"], 'pos': pos, 'ori': quaternion}
         else:
             return {'joint': current_waypoint["joint"],
                     'pos': [current_waypoint['pos'][0], current_waypoint['pos'][1], current_waypoint['pos'][2]],

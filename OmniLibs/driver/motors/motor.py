@@ -33,6 +33,13 @@ class Simulator(threading.Thread):
         # Target params
         self.target_position = 0.0
         self.event_status = 1
+        # PVT params
+        self.point_buffer_size = PVT_BUFFER_SIZE_DEFAULT
+        self.point_queue = Queue()
+        self.point_queue_size = 0
+        self.point_count = 0
+        self.point_status = 0
+        self.pvt_start = False
         # Active flag
         self.active = False
         self.start()
@@ -77,6 +84,38 @@ class Simulator(threading.Thread):
                     time.sleep(self.interval)
                     # Set to simulation params
                     self.position = int(self.motor.deg_to_enc(self.motor.enc_to_deg(self.position) + delta_position))
+            # Cyclic Synchronous Position Mode
+            if self.motor.motion_mode == MOTION_CSP:
+                if self.pvt_start:
+                    self.event_status = False
+                    if self.point_queue_size == 0:
+                        if self.velocity != 0.0:
+                            self.point_status = self.point_count | PVT_BUFFER_EMPTY
+                        else:
+                            self.point_status = self.point_count | PVT_BUFFER_EMPTY
+                        self.velocity = 0.0
+                        self.acceleration = 0.0
+                        self.pvt_start = False
+                        self.event_status = True
+                    else:
+                        point = self.point_queue.get()
+                        self.point_queue_size -= 1
+                        if point is not None:
+                            self.position = point[0]
+                            self.velocity = point[1]
+                            time.sleep(point[2])
+                            if self.point_queue_size >= self.point_buffer_size:
+                                self.point_status = self.point_count | PVT_BUFFER_FULL
+                            elif 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
+                                self.point_status = self.point_count | PVT_BUFFER_LOW
+                            else:
+                                self.point_status = self.point_count
+                        else:
+                            self.velocity = 0.0
+                            self.acceleration = 0.0
+                            self.pvt_start = False
+                            self.event_status = True
+                # time.sleep(0.01)
             time.sleep(0.01)
 
     def move_absolute(self, position, velocity, acceleration):
@@ -89,6 +128,8 @@ class Simulator(threading.Thread):
 
             :return:
         """
+        if self.pvt_start:
+            self.stop()
         self.target_position = position
         self.velocity = velocity
         self.acceleration = acceleration
@@ -103,9 +144,19 @@ class Simulator(threading.Thread):
 
             :return:
         """
+        if self.pvt_start:
+            self.stop()
         self.velocity = velocity
         self.acceleration = acceleration
         self.event_status = 1
+
+    def update_motion(self):
+        """
+            Update to PVT motion, the PVT motion start
+
+            :return:
+        """
+        self.pvt_start = True
 
     def pvt_setup(self, position, velocity, duration, count, initial_position):
         """
@@ -119,30 +170,33 @@ class Simulator(threading.Thread):
 
             :return:
         """
-        pass
+        self.point_queue.queue.clear()
+        self.point_count = count - 1
+        self.send_pvt_point(position, velocity, duration, count)
 
     def send_pvt_point(self, position, velocity, duration, count, last=False):
         """
             Add a PVT point to the motor buffer.
             PVT points can be added dynamically, while path is being executed.
 
-            :param position: Final position of motor in degrees.
-            :param duration: Time the motor takes to get to the final position in seconds.
-            :param velocity: Final velocity at final position in degrees per second.
-            :param count: Calculator number of PVT point.
+            :param position: Final position of motor in degrees [degree].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param count: PVT point count
             :param last: Is last PVT point or not.
 
             :return: Flag on whether point was successfully sent.
         """
-        pass
-
-    def update_motion(self):
-        """
-            Update to PVT motion, the PVT motion start
-
-            :return:
-        """
-        pass
+        if ((self.point_count + 1) & MAX_PVT_COUNT) == count:
+            if self.point_queue_size >= self.point_buffer_size:
+                self.point_status = self.point_count | PVT_BUFFER_FULL
+            else:
+                self.point_queue.put([position, velocity, duration, count])
+                self.point_queue_size += 1
+                self.point_count = (self.point_count + 1) & MAX_PVT_COUNT
+                self.point_status = self.point_count
+                if 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
+                    self.point_status = self.point_status | PVT_BUFFER_LOW
 
     def set_position(self, position):
         """
@@ -163,7 +217,7 @@ class Simulator(threading.Thread):
 
             :return:
         """
-        pass
+        self.point_buffer_size = buffer_length
 
     def set_buffer(self, buffer_status):
         """
@@ -173,7 +227,7 @@ class Simulator(threading.Thread):
 
             :return:
         """
-        pass
+        self.point_status = buffer_status
 
     def get_position(self):
         """
@@ -197,7 +251,7 @@ class Simulator(threading.Thread):
 
             :return: Buffer status
         """
-        pass
+        return self.point_status
 
     def get_event_status(self):
         """
@@ -213,9 +267,13 @@ class Simulator(threading.Thread):
 
             :return:
         """
+        # PP
         self.velocity = 0.0
         self.acceleration = 0.0
         self.event_status = 1
+        # CSP
+        self.point_queue.queue.clear()
+        self.point_queue.put(None)
 
     def finalize(self):
         """
@@ -223,6 +281,8 @@ class Simulator(threading.Thread):
 
             :return:
         """
+        if self.pvt_start:
+            self.stop()
         self.active = False
         self.join()
 
@@ -903,12 +963,12 @@ class MotorBase(threading.Thread):
             :param velocity: Final velocity at final position in degrees per second [degree/s].
             :param duration: Time the motor takes to get to the final position in seconds [s].
 
-            :return: flag on whether point was successfully sent.
+            :return: Flag on whether point was successfully sent.
         """
         pass
 
     # Virtual Function
-    def send_pvt_point(self, position, velocity, duration, last=False):
+    def send_pvt_point(self, position, velocity, duration, count, last=False):
         """
             Add a PVT point to the motor buffer.
             PVT points can be added dynamically, while path is being executed.
@@ -916,6 +976,7 @@ class MotorBase(threading.Thread):
             :param position: Final position of motor in degrees [degree].
             :param duration: Time the motor takes to get to the final position in seconds [s].
             :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param count: PVT point count
             :param last: Is last PVT point or not.
 
             :return: Flag on whether point was successfully sent.
@@ -1162,4 +1223,3 @@ class MotorBase(threading.Thread):
             :return : The value after convert
         """
         return value
-

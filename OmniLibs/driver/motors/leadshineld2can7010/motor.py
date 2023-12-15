@@ -1,6 +1,8 @@
 # Thirdparty
 import os
 import time
+import threading
+from queue import Queue
 
 # Location
 from OmniLibs.driver.motors.leadshineld2can7010.profile_ld2can7010 import *
@@ -13,6 +15,196 @@ from OmniLibs import logger
 
 # Local Thirdparty
 from SitePackages.canopen import Network
+
+
+# /********************************************************************************************************************/
+# /***********************************************      PVT Motion      ***********************************************/
+# /********************************************************************************************************************/
+class PVT(threading.Thread):
+    interval = 0.01
+
+    def __init__(self, motor):
+        threading.Thread.__init__(self)
+        self.setDaemon(True)
+        self.motor = motor
+
+        # params
+        self.position = 0.0
+        self.velocity = 0.0
+        self.acceleration = 0.0
+        # Target params
+        self.event_status = 1
+        # PVT params
+        self.point_buffer_size = PVT_BUFFER_SIZE_DEFAULT
+        self.point_queue = Queue()
+        self.point_queue_size = 0
+        self.point_count = 0
+        self.point_status = 0
+        self.pvt_start = False
+        # Active flag
+        self.active = False
+        self.start()
+
+    # ///////////////////////////////////////////////////////////
+    # Main function declarations
+    # ///////////////////////////////////////////////////////////
+    def run(self):
+        """
+            Main loop
+        """
+        self.active = True
+        while self.active:
+            # Cyclic Synchronous Position Mode
+            if self.motor.motion_mode == MOTION_CSP:
+                if self.pvt_start:
+                    self.event_status = False
+                    if self.point_queue_size == 0:
+                        if self.velocity != 0.0:
+                            self.point_status = self.point_count | PVT_BUFFER_EMPTY
+                        else:
+                            self.point_status = self.point_count | PVT_BUFFER_EMPTY
+                        self.velocity = 0.0
+                        self.acceleration = 0.0
+                        self.pvt_start = False
+                        self.event_status = True
+                    else:
+                        point = self.point_queue.get()
+                        self.point_queue_size -= 1
+                        if point is not None:
+                            self.position = point[0]
+                            self.velocity = point[1]
+                            time.sleep(point[2])
+                            if self.point_queue_size >= self.point_buffer_size:
+                                self.point_status = self.point_count | PVT_BUFFER_FULL
+                            elif 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
+                                self.point_status = self.point_count | PVT_BUFFER_LOW
+                            else:
+                                self.point_status = self.point_count
+                        else:
+                            self.velocity = 0.0
+                            self.acceleration = 0.0
+                            self.pvt_start = False
+                            self.event_status = True
+                # time.sleep(0.01)
+            time.sleep(0.01)
+
+    def update_motion(self):
+        """
+            Update to PVT motion, the PVT motion start
+
+            :return:
+        """
+        self.pvt_start = True
+
+    def pvt_setup(self, position, velocity, duration, count, initial_position):
+        """
+            Setup PVT motion and add a first PVT point to the motor buffer.
+
+            :param position: Final position of motor in degrees.
+            :param velocity: Final velocity at final position in degrees per second.
+            :param duration: Time the motor takes to get to the final position in seconds.
+            :param count: Calculator number of PVT point.
+            :param initial_position: Initial position of the PVT motion.
+
+            :return:
+        """
+        self.point_queue.queue.clear()
+        self.point_count = count - 1
+        self.send_pvt_point(position, velocity, duration, count)
+
+    def send_pvt_point(self, position, velocity, duration, count, last=False):
+        """
+            Add a PVT point to the motor buffer.
+            PVT points can be added dynamically, while path is being executed.
+
+            :param position: Final position of motor in degrees [degree].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param count: PVT point count
+            :param last: Is last PVT point or not.
+
+            :return: Flag on whether point was successfully sent.
+        """
+        if ((self.point_count + 1) & MAX_PVT_COUNT) == count:
+            if self.point_queue_size >= self.point_buffer_size:
+                self.point_status = self.point_count | PVT_BUFFER_FULL
+            else:
+                self.point_queue.put([position, velocity, duration, count])
+                self.point_queue_size += 1
+                self.point_count = (self.point_count + 1) & MAX_PVT_COUNT
+                self.point_status = self.point_count
+                if 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
+                    self.point_status = self.point_status | PVT_BUFFER_LOW
+
+    def set_position(self, position):
+        """
+            Changing simultaneously the load position,
+            Position is measured in ENC.
+
+            :param position: Load position value
+
+            :return:
+        """
+        self.position = position
+
+    def set_buffer_length(self, buffer_length):
+        """
+            Set buffer length for this pvt motion.
+
+            :param buffer_length: Buffer length
+
+            :return:
+        """
+        self.point_buffer_size = buffer_length
+
+    def set_buffer(self, buffer_status):
+        """
+            Set buffer status for this pvt motion.
+
+            :param buffer_status: Buffer status
+
+            :return:
+        """
+        self.point_status = buffer_status
+
+    def get_buffer_status(self):
+        """
+            Get buffer status
+
+            :return: Buffer status
+        """
+        return self.point_status
+
+    def get_event_status(self):
+        """
+            Get event status. Return a flag on whether event has occurred or not
+
+            :return: Event status
+        """
+        return self.event_status
+
+    def stop(self):
+        """
+            Stop the motion
+
+            :return:
+        """
+        self.velocity = 0.0
+        self.acceleration = 0.0
+        self.event_status = 1
+        self.point_queue.queue.clear()
+        self.point_queue.put(None)
+
+    def finalize(self):
+        """
+            pvt motion finalize
+
+            :return:
+        """
+        if self.pvt_start:
+            self.stop()
+        self.active = False
+        self.join()
 
 
 # /********************************************************************************************************************/
@@ -29,6 +221,8 @@ class Motor(MotorBase):
         self.__eds_file = os.path.join(self.config.motor_config_path,
                                        self.config.get('motor'), "%s.eds" % self.config.get('motor'))
         self.node = BaseNodeLD2CAN7010(self.axis_id, self.__eds_file)
+        # PVT Motion
+        self.pvt_motion = PVT(self)
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
@@ -63,31 +257,8 @@ class Motor(MotorBase):
                          "All data exchanges including SDOs and PDOs are allowed."
                          % (self.axis_id, self.node.nmt.state))
 
-            # # Check error log
-            # (index, subindex) = ODLD2CAN7010.OD_PREDEFINED_ERROR_FIELD
-            # error_log = self.node.sdo[index]
-            # logger.debug(self.message_filter("checking error log from CAN-Open network"))
-            # for error in error_log.values():
-            #     logger.warning(self.message_filter("error {0} was found in the log".format(error.raw)))
-
             # Load eds configuration
             self.node.load_configuration()
-
-            # # Set Communication cycle period
-            # (index, subindex) = ODLD2CAN7010.OD_COMMUNICATION_CYCLE_PERIOD
-            # self.node.sdo[index].raw = 1
-            # # Set Guard time
-            # (index, subindex) = ODLD2CAN7010.OD_GUARD_TIME
-            # self.node.sdo[index].raw = 100
-            # # Set Life time factor
-            # (index, subindex) = ODLD2CAN7010.OD_LIFE_TIME_FACTOR
-            # self.node.sdo[index].raw = 3
-            # # Set COB-ID EMCY
-            # (index, subindex) = ODLD2CAN7010.OD_COBID_EMCY
-            # self.node.sdo[index].raw = 0x80 + int(self.axis_id, 16)  # COB-ID = 0x80 + Node-ID
-            # # Reset error log
-            # (index, subindex) = ODLD2CAN7010.OD_PREDEFINED_ERROR_FIELD
-            # self.node.sdo[index][subindex].raw = 0
 
             # Read PDO configuration from node
             self.node.tpdo.read()
@@ -141,14 +312,13 @@ class Motor(MotorBase):
 
             # Transmit SYNC every 100 ms
             try:
-                self.canopen.sync.start(0.05)
+                self.canopen.sync.start(0.1)
             except Exception as err:
                 logger.warning(self.message_filter(str(err)))
             # Setup LeadShine LD2-CAN 7010 Driver state machine
             self.node.setup_state_machine()
             # Make sure to load SYNC data
-            time.sleep(0.5)
-
+            self.node.tpdo[1].wait_for_reception()
             # Power on motor
             self.power_on()
             # Set motion to PP mode
@@ -169,7 +339,7 @@ class Motor(MotorBase):
         """
         try:
             self.shutdown()
-            # self.power_off()
+            self.power_off()
         except OmniError as err:
             raise err
         except Exception as err:
@@ -197,10 +367,6 @@ class Motor(MotorBase):
                 logger.warning(self.message_filter("Errorcode Register(0x603F) is %s" % error_code))
                 self.node.reset_from_fault()
                 logger.info(self.message_filter("reset from fault state"))
-            # Avoid fake Operation Enable state
-            # self.node.state = 'SWITCH ON DISABLED'
-            # Make sure switch to SWITCH ON DISABLED state
-            # time.sleep(1)
             if set_mode:
                 # Make sure switching in the OPERATION ENABLED state
                 # Before switching from another operation mode to position mode (PP, CSP)
@@ -213,8 +379,10 @@ class Motor(MotorBase):
                 self.motion_mode = MOTION_PP
             # Power on
             self.node.state = 'OPERATION ENABLED'
-            time.sleep(0.5)
+            # time.sleep(0.5)
             logger.info(self.message_filter("power on, current statusword: %s" % self.node.statusword))
+        except OmniError as err:
+            raise err
         except Exception as err:
             error_message = self.message_filter("power on failed with error: %s" % repr(err))
             logger.error(error_message)
@@ -233,8 +401,10 @@ class Motor(MotorBase):
             # Power off
             self.node.state = 'SWITCH ON DISABLED'
             # Make sure switch to SWITCH ON DISABLED state
-            time.sleep(1)
+            # time.sleep(1)
             logger.info(self.message_filter("power off, current statusword: %s" % self.node.statusword))
+        except OmniError as err:
+            raise err
         except Exception as err:
             error_message = self.message_filter("power off failed with error: %s" % repr(err))
             logger.error(error_message)
@@ -251,6 +421,8 @@ class Motor(MotorBase):
                 return
             else:
                 self.node.reset_from_fault()
+        except OmniError as err:
+            raise err
         except Exception as err:
             error_message = self.message_filter("reset fault status failed with error: %s" % repr(err))
             logger.error(error_message)
@@ -324,6 +496,8 @@ class Motor(MotorBase):
                     if statusword & mask == bits:
                         break
                     time.sleep(0.01)
+        except OmniError as err:
+            raise err
         except Exception as err:
             error_message = self.message_filter("set up torque motion failed with error: %s" % repr(err))
             logger.error(error_message)
@@ -346,20 +520,19 @@ class Motor(MotorBase):
                 return
 
             (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
-            if not bool(self.node.check_statusword() & mask == bits):
+            if not bool(self.node.check_statusword() & mask == bits) and self.node.state == 'OPERATION ENABLED':
                 # Quick stop
                 (quick_stop_index, quick_stop_subindex) = ODLD2CAN7010.OD_QUICK_STOP_OPTION_CODE
                 self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_ENERGIZED
                 self.node.state = 'QUICK STOP ACTIVE'
                 # Make sure quick stop is done
-                # TODO 需要判断急停是否结束
                 while True:
                     (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
                     if bool(self.node.check_statusword() & mask == bits):
                         break
-                    time.sleep(0.1)
-                # re power on
-                self.power_on(set_mode)
+                    time.sleep(0.05)
+                # Power on
+                # self.power_on(set_mode)
         except OmniError as err:
             raise err
         except Exception as err:
@@ -378,21 +551,18 @@ class Motor(MotorBase):
                 self.simulator.stop()
                 return
 
-            (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
-            if not bool(self.node.check_statusword() & mask == bits):
-                # Quick stop
-                (quick_stop_index, quick_stop_subindex) = ODLD2CAN7010.OD_QUICK_STOP_OPTION_CODE
-                self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_TURN_DISABLE
-                self.node.state = 'QUICK STOP ACTIVE'
-                # Make sure quick stop is done
-                # TODO 需要判断急停是否结束
-                while True:
-                    (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
-                    if bool(self.node.check_statusword() & mask == bits):
-                        break
-                    time.sleep(0.1)
-                # re power on
-                # self.power_on(set_mode)
+            # Quick stop
+            (quick_stop_index, quick_stop_subindex) = ODLD2CAN7010.OD_QUICK_STOP_OPTION_CODE
+            self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_TURN_DISABLE
+            self.node.state = 'QUICK STOP ACTIVE'
+            # Make sure quick stop is done
+            while True:
+                (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
+                if bool(self.node.check_statusword() & mask == bits):
+                    break
+                time.sleep(0.05)
+            # Power on
+            # self.power_on(set_mode)
         except OmniError as err:
             raise err
         except Exception as err:
@@ -590,7 +760,7 @@ class Motor(MotorBase):
             :return: Flag on whether motion is stopped.
         """
         try:
-            if self.motion_mode != MOTION_PP:
+            if self.motion_mode != MOTION_PP and self.motion_mode != MOTION_CSP:
                 logger.warning(self.message_filter("is unable to wait for motion stop in %s mode" % self.motion_mode))
                 return False
 
@@ -622,13 +792,14 @@ class Motor(MotorBase):
                 raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_FAULT, error_message)
 
             # 超时检查
-            run_time = time.monotonic() - self.motion_start_time
-            if run_time > self.motion_time:
-                error_message = "Failed in wait for motors when Joint %s motion timed out, " \
-                                "run_time: %s, motion_time: %s" \
-                                % (str(self.id), run_time, self.motion_time)
-                self.motion_event = MOTION_TIMEOUT
-                raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_TIMEOUT, error_message)
+            if self.motion_mode == MOTION_PP:
+                run_time = time.monotonic() - self.motion_start_time
+                if run_time > self.motion_time:
+                    error_message = "Failed in wait for motors when Joint %s motion timed out, " \
+                                    "run_time: %s, motion_time: %s" \
+                                    % (str(self.id), run_time, self.motion_time)
+                    self.motion_event = MOTION_TIMEOUT
+                    raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_TIMEOUT, error_message)
 
             # 检查IO
             if bit_checking:
@@ -642,6 +813,106 @@ class Motor(MotorBase):
             raise err
         except Exception as err:
             error_message = self.message_filter("wait for motor failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def update_motion(self):
+        """
+            Update to PVT motion, the PVT motion start
+
+            :return:
+        """
+        try:
+            if self.mode == OFFLINE:
+                self.simulator.update_motion()
+            else:
+                self.pvt_motion.update_motion()
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("update motion failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def set_up_pvt_motion(self, initial_position, position, velocity, duration):
+        """
+            Setup PVT motion
+            and add a first PVT point to the motor buffer.
+
+            :param initial_position: Initial position of the PVT motion [degree].
+            :param position: Final position of motor in degrees [degree].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
+
+            :return: Flag on whether point was successfully sent.
+        """
+        if duration < 0.05 or duration > 0.5:
+            error_message = self.message_filter("pvt duration can not be smaller than 0.05 seconds "
+                                                "or greater than 0.5 seconds")
+            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+        try:
+            if self.mode == OFFLINE:
+                unit_initial_position = int(round(self.deg_to_enc(initial_position)))
+                unit_position = int(round(self.deg_to_enc(position)))
+                unit_velocity = self.deg_to_enc(velocity)
+                unit_velocity = self.enc_to_viu(unit_velocity)
+                unit_duration = self.sec_to_tiu(duration)
+                self.set_buffer_status(0)
+                self.simulator.pvt_setup(unit_position, unit_velocity, unit_duration, 0, unit_initial_position)
+                self.motion_mode = MOTION_CSP
+            else:
+                unit_initial_position = int(round(self.deg_to_enc(initial_position +
+                                                                  self.config.get('mechanical_offset'))))
+                unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
+                unit_velocity = self.deg_to_enc(velocity)
+                unit_velocity = self.enc_to_viu(unit_velocity)
+                unit_duration = self.sec_to_tiu(duration)
+                self.set_buffer_status(0)
+                self.pvt_motion.pvt_setup(unit_position, unit_velocity, unit_duration, 0, unit_initial_position)
+                self.motion_mode = MOTION_CSP
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("set up pvt motion failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def send_pvt_point(self, position, velocity, duration, count, last=False):
+        """
+            Add a PVT point to the motor buffer.
+            PVT points can be added dynamically, while path is being executed.
+
+            :param position: Final position of motor in degrees [degree].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param count: PVT point count
+            :param last: Is last PVT point or not.
+
+            :return: Flag on whether point was successfully sent.
+        """
+        if duration < 0.05 or duration > 0.5:
+            error_message = self.message_filter("pvt duration can not be smaller than 0.05 seconds "
+                                                "or greater than 0.5 seconds")
+            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+        try:
+            if self.mode == OFFLINE:
+                unit_position = int(round(self.deg_to_enc(position)))
+                unit_velocity = self.deg_to_enc(velocity)
+                unit_velocity = self.enc_to_viu(unit_velocity)
+                unit_duration = self.sec_to_tiu(duration)
+                self.simulator.send_pvt_point(unit_position, unit_velocity, unit_duration, count, last)
+            else:
+                unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
+                unit_velocity = self.deg_to_enc(velocity)
+                unit_velocity = self.enc_to_viu(unit_velocity)
+                unit_duration = self.sec_to_tiu(duration)
+                self.pvt_motion.send_pvt_point(unit_position, unit_velocity, unit_duration, count, last)
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("send pvt point failed with error: %s" % repr(err))
             logger.error(error_message)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
@@ -676,8 +947,30 @@ class Motor(MotorBase):
                     if statusword & mask == bits:
                         break
                     time.sleep(0.01)
+        except OmniError as err:
+            raise err
         except Exception as err:
             error_message = self.message_filter("set current failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def set_buffer_status(self, buffer_status):
+        """
+            Set buffer status for this motor.
+
+            :param buffer_status: Buffer status
+
+            :return:
+        """
+        try:
+            if self.mode == OFFLINE:
+                self.simulator.set_buffer(int(buffer_status))
+            else:
+                self.pvt_motion.set_buffer(int(buffer_status))
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("set buffer status failed with error: %s" % repr(err))
             logger.error(error_message)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
@@ -699,6 +992,8 @@ class Motor(MotorBase):
 
                 # (index, subindex) = ODLD2CAN7010.OD_DIGITAL_OUTPUTS
                 # self.node.sdo[index].raw = signal << 16
+        except OmniError as err:
+            raise err
         except Exception as err:
             error_message = self.message_filter("set output failed with error: %s" % repr(err))
             logger.error(error_message)
@@ -721,6 +1016,8 @@ class Motor(MotorBase):
                 (index, subindex) = ODLD2CAN7010.OD_DIGITAL_INPUTS
                 IO_input = self.node.sdo[index].raw >> 16
                 return IO_input
+        except OmniError as err:
+            raise err
         except Exception as err:
             error_message = self.message_filter("read input failed with error: %s" % repr(err))
             logger.error(error_message)
@@ -748,6 +1045,8 @@ class Motor(MotorBase):
                     position = self.node.tpdo_value[index]
                     position = self.enc_to_deg(position, encoder=True) - self.config.get('mechanical_offset')
                 return position
+        except OmniError as err:
+            raise err
         except Exception as err:
             error_message = self.message_filter("read position failed with error: %s" % repr(err))
             logger.error(error_message)
@@ -776,6 +1075,8 @@ class Motor(MotorBase):
                     velocity = self.viu_to_enc(velocity)
                     velocity = self.enc_to_deg(velocity, encoder=True)
                 return velocity
+        except OmniError as err:
+            raise err
         except Exception as err:
             error_message = self.message_filter("read velocity failed with error: %s" % repr(err))
             logger.error(error_message)
@@ -799,8 +1100,10 @@ class Motor(MotorBase):
                 else:
                     current = self.node.tpdo_value[index]
                     return self.ciu_to_amp(current)
+        except OmniError as err:
+            raise err
         except Exception as err:
-            error_message = self.message_filter("read velocity failed with error: %s" % repr(err))
+            error_message = self.message_filter("read current failed with error: %s" % repr(err))
             logger.error(error_message)
             raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
@@ -822,6 +1125,8 @@ class Motor(MotorBase):
                 else:
                     torque = self.node.tpdo_value[index]
                     return self.ciu_to_amp(torque)
+        except OmniError as err:
+            raise err
         except Exception as err:
             error_message = self.message_filter("read torque failed with error: %s" % repr(err))
             logger.error(error_message)
@@ -834,14 +1139,41 @@ class Motor(MotorBase):
 
             :return: fault status <integer>
         """
-        status = {"fault": 0, "mer": 0, "der": 0, "der2": 0}
-        if self.mode == OFFLINE:
-            return status
-        else:
-            (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
-            error_status = self.node.tpdo_value[index]
-            status["fault"] = error_status
-            return status
+        try:
+            status = {"fault": 0}
+            if self.mode == OFFLINE:
+                return status
+            else:
+                (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
+                error_status = self.node.tpdo_value[index]
+                status["fault"] = error_status
+                return status
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("read fault status failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def read_buffer_status(self):
+        """
+            Get buffer status
+            buffer status is a 15 bit integer
+            it includes much information including the buffer_low condition and the integrity count.
+
+            :return: Buffer status <integer>
+        """
+        try:
+            if self.mode == OFFLINE:
+                return self.simulator.get_buffer_status()
+            else:
+                return self.pvt_motion.get_buffer_status()
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("read buffer status failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
     def read_event_status(self):
         """
@@ -853,8 +1185,13 @@ class Motor(MotorBase):
             if self.mode == OFFLINE:
                 return self.simulator.get_event_status()
             else:
-                (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
-                return bool(self.node.check_statusword() & mask == bits)
+                if self.motion_mode == MOTION_CSP:
+                    return self.pvt_motion.get_event_status()
+                else:
+                    (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
+                    return bool(self.node.check_statusword() & mask == bits)
+        except OmniError as err:
+            raise err
         except Exception as err:
             error_message = self.message_filter("read event status failed with error: %s" % repr(err))
             logger.error(error_message)
@@ -933,7 +1270,7 @@ class Motor(MotorBase):
 
             :return : The value after convert
         """
-        return round(value / self.config.get('ts_s'))
+        return value / self.config.get('ts_s')
 
     # Position unit conversion
     def deg_to_enc(self, value, encoder=False):

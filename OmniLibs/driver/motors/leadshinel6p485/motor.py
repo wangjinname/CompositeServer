@@ -89,7 +89,8 @@ class Motor(MotorBase):
         # 读取错误状态
         status = self.__read_running_status()
         if status & STATUS_ERR:
-            logger.warning(self.message_filter("in fault status, Error register: %s" % str(status)))
+            error_status = self.__read_error_status()
+            logger.warning(self.message_filter("in fault status, Error register: %s" % str(error_status)))
             # 复位错误
             self.reset_fault_status()
 
@@ -167,7 +168,7 @@ class Motor(MotorBase):
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
                     # 读取使能状态
                     status = self.__read_running_status()
-                    if not status & STATUS_ENABLE:
+                    if not status & STATUS_RUN:
                         break
                     time.sleep(0.1)
             except Exception as err:
@@ -788,6 +789,36 @@ class Motor(MotorBase):
             # 重新检查驱动器错误
             self.__check_error_status()
 
+    def update_motion(self):
+        """
+            Update to PVT motion, the PVT motion start.
+            Trigger Path 0 (The first PVT point) motion start in LeadShine 485 driver.
+
+            :return:
+        """
+        if self.mode == OFFLINE:
+            self.simulator.update_motion()
+        else:
+            try:
+                # Trigger Path 0 motion
+                attempt = 0
+                while True:
+                    response = self.connection.write_register(address=CONTROL_OPERATION,
+                                                              value=CONTROL_OPERATION_PATH0, unit=self.axis_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set motion trigger, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+            except Exception as err:
+                error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
     def set_up_pvt_motion(self, initial_position, position, velocity, duration):
         """
             Setup PVT motion, and add a first PVT point to the path buffer.
@@ -802,23 +833,23 @@ class Motor(MotorBase):
         """
         # Unit transform
         self.point_count = 0
-        self.motion_mode = MOTION_IP
         if self.mode == OFFLINE:
             unit_initial_position = int(round(self.deg_to_enc(initial_position)))
             unit_position = int(round(self.deg_to_enc(position)))
             unit_velocity = self.deg_to_enc(velocity)
             unit_velocity = abs(self.enc_to_viu(unit_velocity))
             unit_duration = self.sec_to_tiu(duration)
-
+            self.set_buffer_status(0)
             self.simulator.pvt_setup(unit_position, unit_velocity, unit_duration,
                                      self.point_count, unit_initial_position)
+            self.motion_mode = MOTION_IP
         else:
             unit_initial_position = int(round(self.deg_to_enc(initial_position + self.config.get('mechanical_offset'))))
             unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
             unit_velocity = self.deg_to_enc(velocity)
             unit_velocity = abs(self.enc_to_viu(unit_velocity))
             unit_duration = self.sec_to_tiu(duration)
-
+            self.set_buffer_status(0)
             for i in range(self.MAX_PVT_COUNT):
                 try:
                     # Set Path motion mode
@@ -953,31 +984,36 @@ class Motor(MotorBase):
                     error_message = self.message_filter("failed to set delay with error: %s" % str(err))
                     logger.error(error_message)
                     raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            self.motion_mode = MOTION_IP
         # Set initial position and path loop success
         self.point_count = (self.point_count + 1) % self.MAX_PVT_COUNT
         return True
 
-    def send_pvt_point(self, position, velocity, duration, last=False):
+    def send_pvt_point(self, position, velocity, duration, count, last=False):
         """
             Add a PVT point to the motor buffer.
             PVT points can be added dynamically, while path is being executed.
-            Replacing PVT points with path loop in LeadShine 485 driver.
 
             :param position: Final position of motor in degrees [degree].
             :param duration: Time the motor takes to get to the final position in seconds [s].
             :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param count: PVT point count
             :param last: Is last PVT point or not.
 
             :return: Flag on whether point was successfully sent.
         """
+        if duration > 0.5:
+            error_message = self.message_filter("pvt duration can not be greater than 0.5 seconds")
+            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
         # Unit transform
         if self.mode == OFFLINE:
             unit_position = int(round(self.deg_to_enc(position)))
             unit_velocity = self.deg_to_enc(velocity)
             unit_velocity = abs(self.enc_to_viu(unit_velocity))
             unit_duration = self.sec_to_tiu(duration)
-
-            self.simulator.send_pvt_point(unit_position, unit_velocity, unit_duration, self.point_count, last)
+            self.simulator.send_pvt_point(unit_position, unit_velocity, unit_duration, count, last)
+            self.point_count = count
         else:
             unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
             unit_velocity = self.deg_to_enc(velocity)
@@ -1101,36 +1137,6 @@ class Motor(MotorBase):
         # Set next path variables
         self.point_count = (self.point_count + 1) % self.MAX_PVT_COUNT
 
-    def update_motion(self):
-        """
-            Update to PVT motion, the PVT motion start.
-            Trigger Path 0 (The first PVT point) motion start in LeadShine 485 driver.
-
-            :return:
-        """
-        if self.mode == OFFLINE:
-            self.simulator.update_motion()
-        else:
-            try:
-                # Trigger Path 0 motion
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=CONTROL_OPERATION,
-                                                              value=CONTROL_OPERATION_PATH0, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set motion trigger, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
-            except Exception as err:
-                error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-
     # ///////////////////////////////////////////////////////////
     # Setting function declarations
     # ///////////////////////////////////////////////////////////
@@ -1172,6 +1178,26 @@ class Motor(MotorBase):
                 error_message = self.message_filter("failed to set position to zero with error: %s" % str(err))
                 logger.error(error_message)
                 raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def set_buffer_status(self, buffer_status):
+        """
+            Set buffer status for this motor.
+
+            :param buffer_status: Buffer status
+
+            :return:
+        """
+        try:
+            if self.mode == OFFLINE:
+                self.simulator.set_buffer(int(buffer_status))
+            else:
+                pass
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("set buffer status failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
     def set_output(self, signal):
         """

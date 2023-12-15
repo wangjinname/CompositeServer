@@ -26,7 +26,7 @@ JUDGE_ACTION_RECOVER = 3
 # /********************************************************************************************************************/
 class Context:
     _ELEMENTS = {"position": 0.0, "velocity": 0.0, "current": 0.0, "torque": 0.0,
-                 "fault_status": 0, "buffer_status": 0, "event_status": False,
+                 "fault_status": {}, "buffer_status": 0, "event_status": False,
                  "io_input": 0}
 
     # 实时更新各项参数

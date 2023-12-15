@@ -36,14 +36,14 @@ class RS5Collision(ICollision):
         self.__dynamics = None
 
         if CheckTypes.is_dictionary(arguments):
-            if "ratio" not in arguments.keys():
+            if "ratio" in arguments.keys():
                 self.__ratio = float(arguments["ratio"])
-            if "offset" not in arguments.keys():
+            if "offset" in arguments.keys():
                 self.__offset = float(arguments["offset"])
 
-            if "kinematics" not in arguments.keys():
+            if "kinematics" in arguments.keys():
                 self.__kinematics = arguments["kinematics"]
-            if "dynamics" not in arguments.keys():
+            if "dynamics" in arguments.keys():
                 self.__dynamics = arguments["dynamics"]
 
         self.last_timestamp = None
@@ -70,26 +70,26 @@ class RS5Collision(ICollision):
             torque = context.parameters["torque"]
             timestamp = time.monotonic()
 
-            if self.__dynamics is None:
+            if self.__dynamics is not None:
                 for aid in joint_ids:
                     if str(aid) != "1":
                         if str(aid) == "2":
                             if velocity[aid] < -5.0:
                                 offset = (velocity[aid] + 140) * 0.1 if velocity[aid] < -140 else 0.0
-                                if torque[aid] < -80 + offset:
+                                if torque[aid] < -160 + offset:
                                     print(timestamp, velocity, torque)
                                     return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
                             if velocity[aid] > 5.0:
                                 offset = (velocity[aid] - 40) * 2.0 if velocity[aid] > 40 else 0.0
-                                if torque[aid] > 1150 + offset:
+                                if torque[aid] > 1250 + offset:
                                     print(timestamp, velocity, torque)
                                     return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
                         if str(aid) == "3":
-                            if abs(torque[aid]) > 10000:
+                            if abs(torque[aid]) > 11000 + 60 * abs(velocity[aid]):
                                 print(timestamp, velocity, torque)
                                 return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
                         if str(aid) == "4":
-                            if abs(torque[aid]) > 5200:
+                            if abs(torque[aid]) > 8000 + 50 * abs(velocity[aid]):
                                 print(timestamp, velocity, torque)
                                 return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
                         if str(aid) == "5":

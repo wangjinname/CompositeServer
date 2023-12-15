@@ -496,7 +496,7 @@ class Motor(MotorBase):
             :return: Flag on whether motion is stopped.
         """
         try:
-            if self.motion_mode != MOTION_PP:
+            if self.motion_mode != MOTION_PP and self.motion_mode != MOTION_CSP:
                 logger.warning(self.message_filter("is unable to wait for motion stop in %s mode" % self.motion_mode))
                 return False
 
@@ -551,6 +551,88 @@ class Motor(MotorBase):
             logger.error(error_message)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
+    def update_motion(self):
+        """
+            Update to PVT motion, the PVT motion start
+
+            :return:
+        """
+        try:
+            if self.mode == OFFLINE:
+                self.simulator.update_motion()
+            else:
+                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, self.message_filter("is not supported to run as CSP"))
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("update motion failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def set_up_pvt_motion(self, initial_position, position, velocity, duration):
+        """
+            Setup PVT motion
+            and add a first PVT point to the motor buffer.
+
+            :param initial_position: Initial position of the PVT motion [degree].
+            :param position: Final position of motor in degrees [degree].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
+
+            :return: Flag on whether point was successfully sent.
+        """
+        try:
+            if self.mode == OFFLINE:
+                unit_initial_position = int(round(self.deg_to_enc(initial_position)))
+                unit_position = int(round(self.deg_to_enc(position)))
+                unit_velocity = self.deg_to_enc(velocity)
+                unit_velocity = self.enc_to_viu(unit_velocity)
+                unit_duration = self.sec_to_tiu(duration)
+                self.set_buffer_status(0)
+                self.simulator.pvt_setup(unit_position, unit_velocity, unit_duration, 0, unit_initial_position)
+                self.motion_mode = MOTION_CSP
+            else:
+                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, self.message_filter("is not supported to run as CSP"))
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("set up pvt motion failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def send_pvt_point(self, position, velocity, duration, count, last=False):
+        """
+            Add a PVT point to the motor buffer.
+            PVT points can be added dynamically, while path is being executed.
+
+            :param position: Final position of motor in degrees [degree].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param count: PVT point count
+            :param last: Is last PVT point or not.
+
+            :return: Flag on whether point was successfully sent.
+        """
+        if duration > 0.5:
+            error_message = self.message_filter("pvt duration can not be greater than 0.5 seconds")
+            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+        try:
+            if self.mode == OFFLINE:
+                unit_position = int(round(self.deg_to_enc(position)))
+                unit_velocity = self.deg_to_enc(velocity)
+                unit_velocity = self.enc_to_viu(unit_velocity)
+                unit_duration = self.sec_to_tiu(duration)
+                self.simulator.send_pvt_point(unit_position, unit_velocity, unit_duration, count, last)
+            else:
+                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, self.message_filter("is not supported to run as CSP"))
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("send pvt point failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
     # ///////////////////////////////////////////////////////////
     # Setting function declarations
     # ///////////////////////////////////////////////////////////
@@ -581,6 +663,26 @@ class Motor(MotorBase):
             raise err
         except Exception as err:
             error_message = self.message_filter("set current failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def set_buffer_status(self, buffer_status):
+        """
+            Set buffer status for this motor.
+
+            :param buffer_status: Buffer status
+
+            :return:
+        """
+        try:
+            if self.mode == OFFLINE:
+                self.simulator.set_buffer(int(buffer_status))
+            else:
+                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, self.message_filter("is not supported to run as CSP"))
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("set buffer status failed with error: %s" % repr(err))
             logger.error(error_message)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
@@ -694,6 +796,26 @@ class Motor(MotorBase):
             logger.error(error_message)
             raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
+    def read_torque(self):
+        """
+            Get torque value from torque sensor. Unit mN*m
+
+            :return: Torque
+        """
+        try:
+            torque = 0.0
+            if self.mode == OFFLINE:
+                return torque
+            else:
+                torque = self.bus.transmit(OD.OD_ACTUAL_TORQUE)
+                return torque
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("read torque failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
     def read_fault_status(self):
         """
             Get fault status
@@ -711,6 +833,26 @@ class Motor(MotorBase):
                 return status
         except Exception as err:
             error_message = self.message_filter("read fault status failed with error: %s" % repr(err))
+            logger.error(error_message)
+            raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def read_buffer_status(self):
+        """
+            Get buffer status
+            buffer status is a 15 bit integer
+            it includes much information including the buffer_low condition and the integrity count.
+
+            :return: Buffer status <integer>
+        """
+        try:
+            if self.mode == OFFLINE:
+                return self.simulator.get_buffer_status()
+            else:
+                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, self.message_filter("is not supported to run as CSP"))
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = self.message_filter("read buffer status failed with error: %s" % repr(err))
             logger.error(error_message)
             raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
@@ -804,7 +946,7 @@ class Motor(MotorBase):
 
             :return : The value after convert
         """
-        return round(value / self.config.get('ts_s'))
+        return value / self.config.get('ts_s')
 
     # Position unit conversion
     def deg_to_enc(self, value, encoder=False):

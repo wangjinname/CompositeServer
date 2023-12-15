@@ -631,7 +631,7 @@ class Motor(MotorBase):
         self.point_count += 1
         return True
 
-    def send_pvt_point(self, position, velocity, duration, last=False):
+    def send_pvt_point(self, position, velocity, duration, count, last=False):
         """
             Add a PVT point to the motor buffer.
             PVT points can be added dynamically, while path is being executed.
@@ -639,6 +639,7 @@ class Motor(MotorBase):
             :param position: Final position of motor in degrees [degree].
             :param duration: Time the motor takes to get to the final position in seconds [s].
             :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param count: PVT point count
             :param last: Is last PVT point or not.
 
             :return: Flag on whether point was successfully sent.

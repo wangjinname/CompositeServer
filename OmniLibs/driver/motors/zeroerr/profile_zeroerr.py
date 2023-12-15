@@ -15,6 +15,7 @@
 #  ------------------------------------------------------------------
 #
 import time
+
 from SitePackages.canopen.node import RemoteNode
 from SitePackages.canopen.sdo import SdoCommunicationError
 
@@ -117,6 +118,9 @@ class DeviceError(object):
     DE_MULTI_TURN_CIRCLE_COUNT_ERROR = 0xF006  # 多圈计数错误（Multi-turn circle count error）
 
 
+# /********************************************************************************************************************/
+# /****************************************      ZeroErr Object Dictionary      ***************************************/
+# /********************************************************************************************************************/
 class ODZeroErr(object):
     # Communication Profile Area
     OD_DEVICE_TYPE = (0x1000, 0x00)  # 设备类型（Device type）
@@ -268,6 +272,9 @@ class ODZeroErr(object):
     OD_SUPPORTED_DRIVE_MODES = (0x6502, 0x00)  # 支持伺服运行模式（Supported drive modes）
 
 
+# /********************************************************************************************************************/
+# /**********************************************      ZeroErr State      *********************************************/
+# /********************************************************************************************************************/
 class StateZeroErr(object):
     # ZeroErr Driver Controlword (0x6040) commands
     # Bit 0     | Switch on               | 1-valid, 0-invalid
@@ -463,6 +470,9 @@ class StateZeroErr(object):
                 return next_state
 
 
+# /********************************************************************************************************************/
+# /*********************************************      Operation Mode      *********************************************/
+# /********************************************************************************************************************/
 class OperationMode(object):
     NO_MODE = 0  # 无运动模式
     PROFILED_POSITION = 1  # 轮廓位置模式
@@ -518,6 +528,9 @@ class OperationMode(object):
     }
 
 
+# /********************************************************************************************************************/
+# /*******************************************      ZeroErr Base Node      ********************************************/
+# /********************************************************************************************************************/
 class BaseNodeZeroErr(RemoteNode):
     """
         A CANopen ZeroErr profile slave node.
@@ -910,5 +923,4 @@ class BaseNodeZeroErr(RemoteNode):
             :return:
         """
         for obj in mapobject:
-            # print("Index %s receive data: %s" % (obj.index, obj.raw))
             self.__tpdo_values[obj.index] = obj.raw

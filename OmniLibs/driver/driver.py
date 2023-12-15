@@ -885,14 +885,6 @@ class Driver:
             raise err
 
     @initialized
-    def pause(self):
-        pass
-
-    @initialized
-    def resume(self):
-        pass
-
-    @initialized
     @format_parameters
     def calibrate(self, joint_ids):
         """
@@ -1171,7 +1163,35 @@ class Driver:
 
     @initialized
     @format_parameters
-    def movej(self, joint_ids, joints, velocity, acceleration, interval=0.02):
+    def reset_fault_status(self, joint_ids):
+        """
+            Reset fault status.
+
+            :param joint_ids: Execute for the following joint ids.
+
+            :return:
+        """
+        try:
+            return self.__commander.reset_fault_status(joint_ids)
+        except OmniError as e:
+            logger.error(e.message_text)
+            raise e
+
+    @initialized
+    @format_parameters
+    def movej(self, joint_ids, joints, velocity, acceleration, interval=0.01, block=True):
+        """
+            Trajectory for joint coordinate
+
+            :param joint_ids: Execute for the following joint ids.
+            :param joints: Target joints
+            :param velocity: Velocity by which the joints will move measured in [degrees/seconds].
+            :param acceleration: Acceleration by which the joints will move measured in [degrees/seconds^2].
+            :param interval: Interpolation time interval
+            :param block: Flag on whether this is a blocking motion.
+
+            return:
+        """
         try:
             # Check Parameters
             if not CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
@@ -1186,11 +1206,20 @@ class Driver:
             logger.error(str(err))
             raise ParamError(XIMAGING_ERROR_PARAMS, str(err))
 
+        logger.info("MoveJ %s to Position %s with velocity: %s and acceleration: %s"
+                    % (joint_ids, joints, velocity, acceleration))
+
         try:
             jmove = Trajectory("joints")
-            jmove.load({"joint_ids": joint_ids})
-            current = self.get_joints(joint_ids)
-            points = [current, joints]
+            jmove.load({"joint_ids": self.get_joint_ids()})
+            current = self.get_joints(self.get_joint_ids())
+            target_joints = copy.deepcopy(current)
+            ids = self.get_joint_ids()
+            for i in range(len(ids)):
+                for j in range(len(joint_ids)):
+                    if str(ids[i]) == str(joint_ids[j]):
+                        target_joints[i] = joints[j]
+            points = [current, target_joints]
             jmove.set(points, velocity, acceleration, interval, 1, False)
             pvts = []
             while True:
@@ -1199,13 +1228,13 @@ class Driver:
                     p = list()
                     v = list()
                     t = list()
-                    for i in range(len(joint_ids)):
+                    for i in range(len(ids)):
                         p.append(pvt[i].position)
                         v.append(pvt[i].velocity)
                     pvts.append([p, v, interval])
                 if not info.success:
                     break
-            self.move_process(pvts)
+            self.move_process(pvts, block)
         except OmniError as e:
             logger.error(e.message_text)
             raise e
@@ -1215,7 +1244,19 @@ class Driver:
             raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
 
     @initialized
-    def movel(self, point, euler, velocity, acceleration, interval=0.02):
+    def movel(self, point, euler, velocity, acceleration, interval=0.1, block=True):
+        """
+            Trajectory for Cartesian Coordinate
+
+            :param point: x, y, z, coordinate parameters measured in [mm].
+            :param euler: roll, pitch, yaw, directional parameters measured in [degrees].
+            :param velocity: Velocity by which the joints will move measured in [degrees/seconds].
+            :param acceleration: Acceleration by which the joints will move measured in [degrees/seconds^2].
+            :param interval: Interpolation time interval
+            :param block: Flag on whether this is a blocking motion.
+
+            return:
+        """
         # Check kinematics module
         if not self.__kinematics:
             error_message = "There is no kinematic module for this Device(%s), " \
@@ -1251,6 +1292,9 @@ class Driver:
         except Exception as err:
             logger.error(str(err))
             raise ParamError(XIMAGING_ERROR_PARAMS, str(err))
+
+        logger.info("MoveL to Pose %s, %s with velocity: %s and acceleration: %s"
+                    % (point.tolist(), euler.degree(), velocity, acceleration))
 
         try:
             lmove = Trajectory("polygon")
@@ -1304,7 +1348,7 @@ class Driver:
                     last_point = pvts[-1].copy()
                 if not info.success:
                     break
-            self.move_process(pvts)
+            self.move_process(pvts, block)
         except OmniError as e:
             logger.error(e.message_text)
             raise e
@@ -1314,11 +1358,12 @@ class Driver:
             raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
 
     @initialized
-    def move_process(self, points):
+    def move_process(self, points, block):
         """
             Force the robot to move along the planned route in PVT mode.
 
-            :param points: a list of PVT points.
+            :param points: a list of PVT points, matching number of joint ids.
+            :param block: Flag on whether this is a blocking motion.
 
             :return:
         """
@@ -1335,6 +1380,7 @@ class Driver:
             if not CheckTypes.is_list_of_numbers(points[cnt][0], len(joint_ids)):
                 error_message = "Position of the %d PVT point must be matching number of joints" % (cnt + 1)
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            position = dict(zip(joint_ids, points[cnt][0]))
 
             if CheckTypes.is_number(points[cnt][1]):
                 points[cnt][1] = [points[cnt][1]]*len(joint_ids)
@@ -1342,17 +1388,20 @@ class Driver:
             if not CheckTypes.is_list_of_numbers(points[cnt][1], len(joint_ids)):
                 error_message = "Velocity of the %d PVT point must be matching number of joints" % (cnt + 1)
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            velocity = dict(zip(joint_ids, points[cnt][1]))
 
             if not CheckTypes.is_number(points[cnt][2]):
                 error_message = "Duration of the %d PVT point must be type of number" % (cnt + 1)
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            duration = points[cnt][2]
+            points[cnt] = [position, velocity, duration]
 
         initial_position = points[0][0]
         # Confirm that if robot is on departure point
         _on_departure = True
         current_position = self.get_joints(joint_ids)
         for _id_index in range(len(joint_ids)):
-            if abs(current_position[_id_index] - initial_position[_id_index]) > 0.2:
+            if abs(current_position[_id_index] - initial_position[joint_ids[_id_index]]) > 0.2:
                 _on_departure = False
                 break
 
@@ -1363,36 +1412,59 @@ class Driver:
             raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
 
         try:
-            self.__commander.create_motion()
-            for cnt in range(len(points)):
+            max_count = len(points)
+            self.__commander.create_pvt_motion()
+            for cnt in range(max_count):
                 point = points[cnt]
-                self.__commander.send_pvt_point(joint_ids, point[0], point[1], point[2])
-                while self.__commander.get_motion_buffer_size() > 15:
+                last = False
+                if cnt >= max_count - 1:
+                    last = True
+                self.__commander.add_point_to_pvt_motion(point[0], point[1], point[2], last)
+                while self.__commander.get_pvt_motion_buffer_status():
                     time.sleep(0.01)
+            self.__commander.wait_for_pvt_motion_start()
 
-            while True:
-                status = self.__motion_status.value()
-                if (status & ST_STOP) or (status & ST_HALT):
-                    error_message = "PVT motion is interrupted"
-                    raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-                elif not (status & ST_RUN_PVT):
-                    break
-                time.sleep(0.01)
+            if block:
+                # Wait for motion stopping
+                self.__commander.wait_for_motors(joint_ids)
             logger.info("PVT motion is finished")
         except OmniError as e:
             logger.error(e.message_text)
             raise e
 
     @initialized
-    def setup_pvt_motion(self):
+    def update_motion(self, joint_ids):
         """
-            Setup PVT motion, use send_pvt_point to force robot move in pvt mode.
+            Execute the PVT motion stored in path point buffer.
+            After execution, PVT points may still be added to the motor buffer.
+
+            :param joint_ids: Execute for the following joint ids.
 
             :return:
         """
         try:
-            self.__commander.create_motion()
+            self.__commander.update_motion(joint_ids)
             logger.info("Setup PVT motion successfully.")
+        except OmniError as e:
+            logger.error(e.message_text)
+            raise e
+
+    @initialized
+    def set_up_pvt_motion(self, joint_ids, initial_position, position, velocity, duration):
+        """
+            Setup PVT motion and add a first PVT point to the motor buffer.
+
+            :param joint_ids: List of motor ids that are to be used for the movement.
+            :param initial_position: Initial position of the PVT motion [degree].
+            :param position: Final position of motor in degrees [degree].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
+
+            :return:
+        """
+
+        try:
+            self.__commander.set_up_pvt_motion(joint_ids, initial_position, position, velocity, duration)
         except OmniError as e:
             logger.error(e.message_text)
             raise e
@@ -1412,35 +1484,6 @@ class Driver:
 
         try:
             self.__commander.send_pvt_point(joint_ids, p, v, t)
-        except OmniError as e:
-            logger.error(e.message_text)
-            raise e
-
-    @initialized
-    def get_pvt_motion_buffer_size(self):
-        """
-            Send pvt point to force robot move in pvt mode.
-
-            :return: pvt motion buffer size.
-        """
-        try:
-            return self.__commander.get_motion_buffer_size()
-        except OmniError as e:
-            logger.error(e.message_text)
-            raise e
-
-    @initialized
-    @format_parameters
-    def reset_fault_status(self, joint_ids):
-        """
-            Reset fault status.
-
-            :param joint_ids: Execute for the following joint ids.
-
-            :return:
-        """
-        try:
-            return self.__commander.reset_fault_status(joint_ids)
         except OmniError as e:
             logger.error(e.message_text)
             raise e

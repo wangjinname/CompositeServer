@@ -14,6 +14,7 @@
 #  ------------------------------------------------------------------
 #
 import time
+
 from SitePackages.canopen.node import RemoteNode
 from SitePackages.canopen.sdo import SdoCommunicationError
 
@@ -134,6 +135,9 @@ class DeviceError(object):
     DE_IO_INPUT_PARAMETER_OUT_OF_RANGE = 0x6322  # 输入IO参数超过范围（I/O input parameter out of range）
 
 
+# /********************************************************************************************************************/
+# /************************************      LeadShine LD2CAN Object Dictionary      **********************************/
+# /********************************************************************************************************************/
 class ODLD2CAN7010(object):
     # Communication Profile Area
     # TODO
@@ -421,6 +425,9 @@ class ODLD2CAN7010(object):
     OD_SUPPORTED_DRIVE_MODES = (0x6502, 0x00)  # 支持伺服运行模式（Supported drive modes）
 
 
+# /********************************************************************************************************************/
+# /******************************************      LeadShine LD2CAN State      ****************************************/
+# /********************************************************************************************************************/
 class StateLD2CAN7010(object):
     # LeadShine LD2-CAN 7010 Driver Controlword (0x6040) commands
     # Bit 0     | Switch on               | 1-valid, 0-invalid
@@ -615,6 +622,9 @@ class StateLD2CAN7010(object):
                 return next_state
 
 
+# /********************************************************************************************************************/
+# /*********************************************      Operation Mode      *********************************************/
+# /********************************************************************************************************************/
 class OperationMode(object):
     NO_MODE = 0  # 无运动模式
     PROFILED_POSITION = 1  # 轮廓位置模式
@@ -623,12 +633,12 @@ class OperationMode(object):
     PROFILED_TORQUE = 4  # 轮廓扭矩模式
     HOMING = 6  # 回零模式
     # INTERPOLATED_POSITION = 7  # Not supported
-    CYCLIC_SYNCHRONOUS_POSITION = 8  # 周期同步位置模式
-    CYCLIC_SYNCHRONOUS_VELOCITY = 9  # 周期同步速度模式
-    CYCLIC_SYNCHRONOUS_TORQUE = 10  # 周期同步扭矩模式
+    # CYCLIC_SYNCHRONOUS_POSITION = 8  # Not supported
+    # CYCLIC_SYNCHRONOUS_VELOCITY = 9  # Not supported
+    # CYCLIC_SYNCHRONOUS_TORQUE = 10  # Not supported
 
-    OPEN_LOOP_SCALAR_MODE = -1  # Not supported
-    OPEN_LOOP_VECTOR_MODE = -2  # Not supported
+    # OPEN_LOOP_SCALAR_MODE = -1  # Not supported
+    # OPEN_LOOP_VECTOR_MODE = -2  # Not supported
 
     CODE2NAME = {
         NO_MODE: 'NO MODE',
@@ -638,9 +648,9 @@ class OperationMode(object):
         PROFILED_TORQUE: 'PROFILED TORQUE',
         HOMING: 'HOMING',
         # INTERPOLATED_POSITION: 'INTERPOLATED POSITION',
-        CYCLIC_SYNCHRONOUS_POSITION: 'CYCLIC SYNCHRONOUS POSITION',
-        CYCLIC_SYNCHRONOUS_VELOCITY: 'CYCLIC SYNCHRONOUS VELOCITY',
-        CYCLIC_SYNCHRONOUS_TORQUE: 'CYCLIC SYNCHRONOUS TORQUE',
+        # CYCLIC_SYNCHRONOUS_POSITION: 'CYCLIC SYNCHRONOUS POSITION',
+        # CYCLIC_SYNCHRONOUS_VELOCITY: 'CYCLIC SYNCHRONOUS VELOCITY',
+        # CYCLIC_SYNCHRONOUS_TORQUE: 'CYCLIC SYNCHRONOUS TORQUE',
     }
 
     NAME2CODE = {
@@ -651,9 +661,9 @@ class OperationMode(object):
         'PROFILED TORQUE': PROFILED_TORQUE,
         'HOMING': HOMING,
         # 'INTERPOLATED POSITION':        INTERPOLATED_POSITION,
-        'CYCLIC SYNCHRONOUS POSITION': CYCLIC_SYNCHRONOUS_POSITION,
-        'CYCLIC SYNCHRONOUS VELOCITY': CYCLIC_SYNCHRONOUS_VELOCITY,
-        'CYCLIC SYNCHRONOUS TORQUE': CYCLIC_SYNCHRONOUS_TORQUE,
+        # 'CYCLIC SYNCHRONOUS POSITION': CYCLIC_SYNCHRONOUS_POSITION,
+        # 'CYCLIC SYNCHRONOUS VELOCITY': CYCLIC_SYNCHRONOUS_VELOCITY,
+        # 'CYCLIC SYNCHRONOUS TORQUE': CYCLIC_SYNCHRONOUS_TORQUE,
     }
 
     SUPPORTED = {
@@ -664,12 +674,15 @@ class OperationMode(object):
         'PROFILED TORQUE': 0x0008,
         'HOMING': 0x0020,
         # 'INTERPOLATED POSITION':        0x0040,
-        'CYCLIC SYNCHRONOUS POSITION': 0x0080,
-        'CYCLIC SYNCHRONOUS VELOCITY': 0x0100,
-        'CYCLIC SYNCHRONOUS TORQUE': 0x0200,
+        # 'CYCLIC SYNCHRONOUS POSITION': 0x0080,
+        # 'CYCLIC SYNCHRONOUS VELOCITY': 0x0100,
+        # 'CYCLIC SYNCHRONOUS TORQUE': 0x0200,
     }
 
 
+# /********************************************************************************************************************/
+# /***************************************      LeadShine LD2CAN Base Node      ***************************************/
+# /********************************************************************************************************************/
 class BaseNodeLD2CAN7010(RemoteNode):
     """
         A CANopen LeadShine LD2-CAN 7010 profile slave node.
@@ -707,11 +720,11 @@ class BaseNodeLD2CAN7010(RemoteNode):
             - 'VELOCITY' (Not supported)
             - 'PROFILED VELOCITY'
             - 'PROFILED TORQUE'
-            - 'HOMING' (Not supported)
+            - 'HOMING'
             - 'INTERPOLATED POSITION' (Not supported)
-            - 'CYCLIC SYNCHRONOUS POSITION'
-            - 'CYCLIC SYNCHRONOUS VELOCITY'
-            - 'CYCLIC SYNCHRONOUS TORQUE'
+            - 'CYCLIC SYNCHRONOUS POSITION' (Not supported)
+            - 'CYCLIC SYNCHRONOUS VELOCITY' (Not supported)
+            - 'CYCLIC SYNCHRONOUS TORQUE' (Not supported)
             - 'OPEN LOOP SCALAR MODE' (Not supported)
             - 'OPEN LOOP VECTOR MODE' (Not supported)
 
@@ -745,11 +758,11 @@ class BaseNodeLD2CAN7010(RemoteNode):
             - 'VELOCITY' (Not supported)
             - 'PROFILED VELOCITY'
             - 'PROFILED TORQUE'
-            - 'HOMING' (Not supported)
+            - 'HOMING'
             - 'INTERPOLATED POSITION' (Not supported)
-            - 'CYCLIC SYNCHRONOUS POSITION'
-            - 'CYCLIC SYNCHRONOUS VELOCITY'
-            - 'CYCLIC SYNCHRONOUS TORQUE'
+            - 'CYCLIC SYNCHRONOUS POSITION' (Not supported)
+            - 'CYCLIC SYNCHRONOUS VELOCITY' (Not supported)
+            - 'CYCLIC SYNCHRONOUS TORQUE' (Not supported)
             - 'OPEN LOOP SCALAR MODE' (Not supported)
             - 'OPEN LOOP VECTOR MODE' (Not supported)
         """

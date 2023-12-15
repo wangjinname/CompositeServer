@@ -2,6 +2,7 @@
 import copy
 import os
 import importlib
+import threading
 import time
 import math
 import serial
@@ -95,6 +96,165 @@ def format_parameters(func):
     return wrapped_func
 
 
+class PVTMotion(threading.Thread):
+    def __init__(self, commander):
+        threading.Thread.__init__(self)
+        self.setDaemon(True)
+        # Command handle
+        self.__commander = commander
+        # PVT point cache
+        self.__pvt_points = Queue()
+        self.__pvt_cache = list()
+        # Count
+        self.__cindex = 0
+        self.__ncount = 0
+        # Error
+        self.__err = None
+        # Flag
+        self.__running = False
+        self.__actived = False
+
+    @property
+    def actived(self):
+        return self.__actived
+
+    @property
+    def running(self):
+        return self.__running
+
+    @property
+    def err(self):
+        return self.__err
+
+    @staticmethod
+    def check_buffer(joint_ids, buffer_status, state, flag):
+        value = state
+        for aid in joint_ids:
+            status = buffer_status[aid]
+            value &= status if flag else ~status
+        return value > 0
+
+    def run(self) -> None:
+        # Set Flag
+        self.__actived = True
+        try:
+            # Check commander
+            if self.__commander is None:
+                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, "Invalid Commander")
+            if not self.__commander.enabled:
+                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, "Commander is not enabled")
+            joint_ids = self.__commander.get_joint_ids()
+            # Get initialized node
+            points = self.__pvt_points.get()
+            self.__pvt_cache.append(points)
+            self.__ncount += 1
+            self.__commander.set_buffer_status(joint_ids, PVT_BUFFER_SIZE_DEFAULT)
+            self.__commander.set_up_pvt_motion(joint_ids, None, points[0], points[1], points[2])
+            self.__cindex += 1
+            # Get primary nodes
+            while self.__actived:
+                if self.__err is not None:
+                    break
+                self.update(joint_ids)
+                if self.__cindex >= PVT_BUFFER_SIZE_DEFAULT - 1:
+                    break
+                time.sleep(0.001)
+            if self.__err is None:
+                self.__running = True
+                self.__commander.update_motion(joint_ids)
+                while self.__actived:
+                    # start = time.monotonic()
+                    # while self.__actived:
+                    #     # self.__commander.check_callback()
+                    #     buffer_status = self.__commander.update_buffer_status(joint_ids)
+                    #     # One of buffer is empty
+                    #     if not self.check_buffer(joint_ids, buffer_status, PVT_BUFFER_EMPTY, 0):
+                    #         if not self.__pvt_points.empty():
+                    #             logger.warning("PVT motion ran out of points")
+                    #             self.__err = AssertError(XIMAGING_ERROR_DRIVER_EXECUTE, "PVT motion ran out of points")
+                    #             break
+                    #         else:
+                    #             logger.warning("PVT motion cache is empty")
+                    #             # self.__err = AssertError(XIMAGING_ERROR_DRIVER_EXECUTE, "PVT motion cache is empty")
+                    #             self.__actived = False
+                    #             break
+                    #     # All of buffer is full
+                    #     if self.check_buffer(joint_ids, buffer_status, PVT_BUFFER_FULL, 1):
+                    #         # Synchronization
+                    #         index = list()
+                    #         for aid in joint_ids:
+                    #             index.append(buffer_status[aid] & MAX_PVT_COUNT)
+                    #         count = min(index)
+                    #         cur = self.__cindex % (MAX_PVT_COUNT + 1)
+                    #         offset = cur - count
+                    #         if offset < 0:
+                    #             offset = offset + MAX_PVT_COUNT + 1
+                    #         self.__cindex -= offset
+                    #     else:
+                    #         break
+                    #     time.sleep(0.001)
+                    # print(time.monotonic() - start)
+                    if not self.__actived or self.__err is not None:
+                        break
+                    self.update(joint_ids)
+                    if self.__err is not None:
+                        self.stop()
+                    time.sleep(0.001)
+                self.__running = False
+        except OmniError as err:
+            self.__err = err
+            logger.error(self.__err.message)
+        except Exception as err:
+            self.__err = ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, repr(err))
+            logger.error(self.__err.message)
+        finally:
+            # PVT point cache
+            self.__pvt_points = Queue()
+            self.__pvt_cache = list()
+            # Count
+            self.__cindex = 0
+            self.__ncount = 0
+            # Flag
+            self.__actived = False
+
+    def update(self, joint_ids):
+        if (self.__cindex == self.__ncount) and not self.__pvt_points.empty():
+            points = self.__pvt_points.get()
+            self.__pvt_cache.append(points)
+            self.__ncount += 1
+
+        if self.__ncount >= self.__cindex + 1:
+            if self.__pvt_cache[self.__cindex] is None:
+                last = self.__cindex - 1
+                if last < 0:
+                    last = 0
+                last = self.__pvt_cache[last]
+                self.__commander.send_pvt_point(joint_ids, last[0], last[1], last[2],
+                                                count=self.__cindex % (MAX_PVT_COUNT + 1), last=True)
+                logger.info("Finishing PVT motion")
+                self.__actived = False
+                return
+            point = self.__pvt_cache[self.__cindex]
+            self.__commander.send_pvt_point(joint_ids, point[0], point[1], point[2],
+                                            count=self.__cindex % (MAX_PVT_COUNT + 1), last=point[3])
+            self.__cindex += 1
+
+    def add(self, points):
+        self.__pvt_points.put(points)
+
+    def stop(self):
+        self.__pvt_points.queue.clear()
+        self.__pvt_points.put(None)
+
+    def wait_for_motion(self):
+        while self.running:
+            time.sleep(0.05)
+
+    def get_buffer_status(self):
+        # return self.__pvt_points.qsize() >= PVT_BUFFER_SIZE_DEFAULT
+        return False
+
+
 class Commander:
     DEFAULT_PARAMETERS = {CANTECHNOSOFT: {'channel_name': '/dev/pcanusb32', 'channel_type': 'PEAK_SYS_PCAN_USB',
                                           'protocol': 'TMLCAN', 'host_id': 10, 'baud_rate': 500000},
@@ -121,6 +281,8 @@ class Commander:
         self.__connections = {}
         # Base context (Joint state monitor)
         self.__context = Context(self)
+        # PVT Motion handle
+        self.__pvt_motion = None
         # Flag
         self.__enabled = False
         logger.info("Loading in mode %s with parameters: %s"
@@ -163,7 +325,7 @@ class Commander:
 
             :return Joint ids
         """
-        return self.__joint_ids
+        return copy.deepcopy(self.__joint_ids)
 
     def add_joints(self, name):
         """
@@ -429,9 +591,14 @@ class Commander:
             error_message = "It can't stop when it's halt"
             raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
 
+        if self.__pvt_motion is not None:
+            if self.__pvt_motion.actived:
+                self.__pvt_motion.stop()
         if joint_ids is None:
             joint_ids = set(self.__joint_ids)
         self.__append_command(joint_ids, 'stop', sync=False)
+        if self.__pvt_motion is not None:
+            self.__pvt_motion.wait_for_motion()
 
     @format_parameters
     def collision(self, joint_ids=None):
@@ -500,9 +667,9 @@ class Commander:
             :return:
         """
         if (not self.__motion_status.isReady()) \
-                or self.__motion_status & ST_BIT1 \
-                or self.__motion_status & ST_BIT4 \
-                or (not self.__motion_status & ST_BIT8):
+                or self.__motion_status.value & ST_BIT1 \
+                or self.__motion_status.value & ST_BIT4 \
+                or (not self.__motion_status.value & ST_BIT8):
             error_message = "It can't calibrate robot when it's not ready"
             raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
 
@@ -611,6 +778,9 @@ class Commander:
         logger.info("Move Joint %s to Position %s with velocity: %s and acceleration: %s"
                     % (joint_ids, position, velocity, acceleration))
 
+        if self.__pvt_motion is not None:
+            self.__pvt_motion = None
+
         # Set motion value
         function_arguments = dict()
         for aid in joint_ids:
@@ -665,6 +835,9 @@ class Commander:
         #     error_message = "It can't move joints in this state"
         #     raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
 
+        if self.__pvt_motion is not None:
+            self.__pvt_motion = None
+
         # Motion start
         function_arguments = dict()
         for aid in joint_ids:
@@ -716,7 +889,17 @@ class Commander:
             for aid in status.keys():
                 if status[aid]:
                     wait_for_joint_ids.discard(aid)
+
+            if self.__pvt_motion is not None:
+                if not self.__pvt_motion.running:
+                    break
             time.sleep(0.01)
+
+        if self.__pvt_motion is not None:
+            self.__pvt_motion.wait_for_motion()
+            if self.__pvt_motion.err is not None:
+                raise self.__pvt_motion.err
+
         if not self.__motion_status.value & ST_BIT8:
             self.__context.remove_parameters_to_discover("event_status")
             self.__motion_status.Cease()
@@ -729,6 +912,29 @@ class Commander:
             :return:
         """
         self.__append_command(joint_ids, 'reset_fault_status', sync=False)
+
+    @check_context
+    @format_parameters
+    def update_motion(self, joint_ids):
+        """
+            Execute the PVT motion stored in path point buffer.
+            After execution, PVT points may still be added to the motor buffer.
+
+            :param joint_ids: Execute for the following joint ids.
+
+            :return:
+        """
+        # check if no joint is released (this is a safety)
+        if self.check_released() is True:
+            error_message = "Robots can not move when any joint is released"
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+
+        if not self.__motion_status.Move_PVT():
+            error_message = "It can't move joints in this state"
+            raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
+
+        self.__append_command(joint_ids, 'update_motion', sync=False)
+        self.__context.add_parameters_to_discover("event_status")
 
     @check_context
     @format_parameters
@@ -750,10 +956,13 @@ class Commander:
             raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
 
         # Check validity
-        if not isinstance(initial_position, dict):
-            error_message = "'initial_position' needs to be of type dictionary"
-            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-        initial_position = initial_position.copy()
+        if initial_position is None:
+            initial_position = self.get_joints(joint_ids)
+        else:
+            if not isinstance(initial_position, dict):
+                error_message = "'initial_position' needs to be of type dictionary"
+                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            initial_position = initial_position.copy()
         if not isinstance(position, dict):
             error_message = "'position' needs to be of type dictionary"
             raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
@@ -778,7 +987,7 @@ class Commander:
 
     @check_context
     @format_parameters
-    def send_pvt_point(self, joint_ids, position, velocity, duration, last=False):
+    def send_pvt_point(self, joint_ids, position, velocity, duration, count, last=False):
         """
             Append the command to add a pvt point to the motor buffer.
             PVT points can be added dynamically, while path is being executed.
@@ -787,55 +996,55 @@ class Commander:
             :param position: Final position of motor in degrees [degree].
             :param duration: Time the motor takes to get to the final position in seconds [s].
             :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param count: PVT point count
             :param last: Is last PVT point or not.
 
             :return:
         """
-        # check if no joint is released (this is a safety)
-        if self.check_released() is True:
-            error_message = "Robots can not move when any joint is released"
-            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+        # # check if no joint is released (this is a safety)
+        # if self.check_released() is True:
+        #     error_message = "Robots can not move when any joint is released"
+        #     raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+        #
+        # # Check validity
+        # if not isinstance(position, dict):
+        #     error_message = "'position' needs to be of type dictionary"
+        #     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+        # position = position.copy()
+        # if not isinstance(velocity, dict):
+        #     error_message = "'velocity' needs to be of type dictionary"
+        #     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+        # velocity = velocity.copy()
+        # if not isinstance(duration, dict):
+        #     if isinstance(duration, float):
+        #         _duration = {aid: duration for aid in joint_ids}
+        #     else:
+        #         error_message = "'duration' needs to be of type dictionary or float"
+        #         raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+        # else:
+        #     _duration = duration.copy()
+        # if not isinstance(count, dict):
+        #     if isinstance(count, int):
+        #         _count = {aid: count for aid in joint_ids}
+        #     else:
+        #         error_message = "'count' needs to be of type dictionary or integer"
+        #         raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+        # else:
+        #     _count = count.copy()
+        # if not isinstance(last, dict):
+        #     if isinstance(last, bool):
+        #         _last = {aid: last for aid in joint_ids}
+        #     else:
+        #         error_message = "'last' needs to be of type dictionary or bool"
+        #         raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+        # else:
+        #     _last = last.copy()
 
-        # Check validity
-        if type(position) is not dict:
-            error_message = "'position' needs to be of type dictionary"
-            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-        position = position.copy()
-        if type(velocity) is not dict:
-            error_message = "'velocity' needs to be of type dictionary"
-            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-        velocity = velocity.copy()
-        if type(duration) is not dict:
-            if type(duration) is float:
-                _duration = {aid: duration for aid in joint_ids}
-            else:
-                error_message = "'duration' needs to be of type dictionary or number"
-                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-        else:
-            _duration = duration.copy()
         # Send PVT point
         function_arguments = dict()
         for aid in joint_ids:
-            function_arguments[aid] = (position[aid], velocity[aid], _duration[aid])
+            function_arguments[aid] = (position[aid], velocity[aid], duration, count, last)
         self.__append_command(joint_ids, 'send_pvt_point', function_arguments, sync=False)
-
-    @check_context
-    @format_parameters
-    def update_motion(self, joint_ids):
-        """
-            Execute the PVT motion stored in path point buffer.
-            After execution, PVT points may still be added to the motor buffer.
-
-            :param joint_ids: Execute for the following joint ids.
-
-            :return:
-        """
-        # check if no joint is released (this is a safety)
-        if self.check_released() is True:
-            error_message = "Robots can not move when any joint is released"
-            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
-
-        self.__append_command(joint_ids, 'update_motion', sync=False)
 
     # ///////////////////////////////////////////////////////////
     # Setting function declarations
@@ -889,6 +1098,34 @@ class Commander:
         for aid in joint_ids:
             function_arguments[aid] = (positions[aid],)
         self.__append_command(joint_ids, 'set_position', function_arguments, sync=False)
+
+    @check_context
+    @format_parameters
+    def set_buffer_status(self, joint_ids, buffer_status):
+        """
+            Set buffer status for this motor.
+
+            :param joint_ids: Execute for the following joint ids.
+            :param buffer_status: Buffer status
+
+            :return:
+        """
+        if not isinstance(buffer_status, dict):
+            if isinstance(buffer_status, int):
+                buffer_status = {aid: buffer_status for aid in joint_ids}
+            else:
+                error_message = "'buffer_status' needs to be of type dict or integer"
+                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+        else:
+            for aid in joint_ids:
+                if aid not in buffer_status.keys():
+                    error_message = "Can not find the %s joint value in 'buffer_status'" % aid
+                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+        function_arguments = dict()
+        for aid in joint_ids:
+            function_arguments[aid] = (buffer_status[aid],)
+        self.__append_command(joint_ids, 'set_buffer_status', function_arguments, sync=False)
 
     @check_context
     @format_parameters
@@ -1137,6 +1374,7 @@ class Commander:
             return
         for aid in joint_ids:
             self.__context.parameters['position'][aid] = position[aid]
+        return position
 
     @format_parameters
     def update_velocity(self, joint_ids):
@@ -1152,6 +1390,7 @@ class Commander:
             return
         for aid in joint_ids:
             self.__context.parameters['velocity'][aid] = velocity[aid]
+        return velocity
 
     @format_parameters
     def update_current(self, joint_ids):
@@ -1167,6 +1406,7 @@ class Commander:
             return
         for aid in joint_ids:
             self.__context.parameters['current'][aid] = current[aid]
+        return current
 
     @format_parameters
     def update_torque(self, joint_ids):
@@ -1183,6 +1423,7 @@ class Commander:
         for aid in joint_ids:
             if torque[aid] is not None:
                 self.__context.parameters['torque'][aid] = torque[aid]
+        return torque
 
     @format_parameters
     def update_fault_status(self, joint_ids):
@@ -1198,9 +1439,7 @@ class Commander:
             return
         for aid in joint_ids:
             self.__context.parameters['fault_status'][aid] = fault_status[aid]
-            # status = fault_status[aid]
-            # if status["fault"]:
-            #     logger.error("Raise a fault status(%s) with Joint %s" % (status, aid))
+        return fault_status
 
     @format_parameters
     def update_buffer_status(self, joint_ids):
@@ -1216,6 +1455,7 @@ class Commander:
             return
         for aid in joint_ids:
             self.__context.parameters['buffer_status'][aid] = buffer_status[aid]
+        return buffer_status
 
     @format_parameters
     def update_event_status(self, joint_ids):
@@ -1238,6 +1478,7 @@ class Commander:
                 self.__motion_status.Cease()
             else:
                 self.__context.remove_parameters_to_discover("event_status")
+        return event_status
 
     @format_parameters
     def update_input(self, joint_ids):
@@ -1253,6 +1494,7 @@ class Commander:
             return
         for aid in joint_ids:
             self.__context.parameters['io_input'][aid] = input_status[aid]
+        return input_status
 
     def check_callback(self):
         """
@@ -1346,3 +1588,97 @@ class Commander:
             else:
                 result[aid] = answer[aid]
         return result
+
+    # ///////////////////////////////////////////////////////////
+    # PVT Motion function declarations
+    # ///////////////////////////////////////////////////////////
+    @check_context
+    def create_pvt_motion(self):
+        """
+            Create the PVT motion
+
+            :return:
+        """
+        if (not self.__motion_status.isReady()) \
+                or self.__motion_status.value & ST_BIT1 \
+                or self.__motion_status.value & ST_BIT4 \
+                or (not self.__motion_status.value & ST_BIT8):
+            error_message = "It can't create PVT motion when it's not ready"
+            raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
+
+        if self.__pvt_motion is not None:
+            if self.__pvt_motion.actived:
+                logger.warning("PVT Motion is actived, wait for stopping")
+                self.__pvt_motion.join()
+                self.__pvt_motion = None
+        self.__pvt_motion = PVTMotion(self)
+        self.__pvt_motion.start()
+        time.sleep(0.1)
+
+    @check_context
+    def add_point_to_pvt_motion(self, position, velocity, duration, last):
+        """
+            Add a pvt point to the pvt motion.
+
+            :param position: Final position of motor in degrees [degree].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
+            :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param last: Is last PVT point or not.
+
+            :return:
+        """
+        if self.__pvt_motion is None:
+            error_message = "PVT motion is not ceate"
+            raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+
+        if not self.__pvt_motion.actived:
+            if self.__pvt_motion.err is not None:
+                raise self.__pvt_motion.err
+            else:
+                error_message = "PVT motion is not actived, create it firstly"
+                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+
+        self.__pvt_motion.add([position, velocity, duration, last])
+
+    @check_context
+    def get_pvt_motion_buffer_status(self):
+        """
+            Get buffer status from pvt motion.
+
+            :return: Buffer status
+        """
+        if self.__pvt_motion is None:
+            error_message = "PVT motion is not ceate"
+            raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+
+        if not self.__pvt_motion.actived:
+            if self.__pvt_motion.err is not None:
+                raise self.__pvt_motion.err
+            else:
+                error_message = "PVT motion is not actived, create it firstly"
+                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+
+        return self.__pvt_motion.get_buffer_status()
+
+    @check_context
+    def wait_for_pvt_motion_start(self):
+        """
+            Wait for pvt motion start
+
+            :return:
+        """
+        if self.__pvt_motion is None:
+            error_message = "PVT motion is not ceate"
+            raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+
+        if not self.__pvt_motion.actived:
+            if self.__pvt_motion.err is not None:
+                raise self.__pvt_motion.err
+            else:
+                error_message = "PVT motion is not actived, create it firstly"
+                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+
+        while not self.__pvt_motion.running:
+            if self.__pvt_motion.err is not None:
+                raise self.__pvt_motion.err
+            time.sleep(0.05)

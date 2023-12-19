@@ -18,8 +18,6 @@ class ConfigureLoaderSingleton(type):
 
 
 class ConfigureLoader(object, metaclass=ConfigureLoaderSingleton):
-    _instance_lock = threading.Lock()
-
     def __init__(self):
         """
             Biosen驱动配置加载器

@@ -636,10 +636,6 @@ class MotorConfig:
 # /********************************************************************************************************************/
 # /***********************************************      Motor Base      ***********************************************/
 # /********************************************************************************************************************/
-# 线程锁
-OMNI_ML = threading.Lock()
-
-
 # 关节基类
 class MotorBase(threading.Thread):
     def __init__(self, aid, model, connection, mode, resources, config=None):
@@ -707,7 +703,6 @@ class MotorBase(threading.Thread):
             answer = [0, None]
         except Exception as error:
             answer = [0, error]
-        global OMNI_ML
         self.response['initialize'].put(answer)
         while self.enabled:
             self.execute()
@@ -728,7 +723,6 @@ class MotorBase(threading.Thread):
 
             :return:
         """
-        global OMNI_ML
         # Get request from queue
         current_request = self.request.get()
         function_name = current_request[0]
@@ -738,7 +732,6 @@ class MotorBase(threading.Thread):
         # Check request funtion exist
         if hasattr(self, function_name):
             current_function = getattr(self, function_name)
-            # if OMNI_ML.acquire():
             try:
                 # Prepare for function execution
                 self.prepare_for_execute()
@@ -746,7 +739,6 @@ class MotorBase(threading.Thread):
                 answer = [current_function(*function_arguments), None]
             except Exception as error:
                 answer = [0, error]
-                # OMNI_ML.release()
         else:
             assertion_message = self.message_filter('does not have a function called "%s"' % str(function_name))
             answer = [0, AssertError(XIMAGING_ERROR_DRIVER_ILLFUNC, assertion_message)]

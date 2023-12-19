@@ -9,8 +9,6 @@ class Mysql:
     """
         MySQL工具类
     """
-    LOCK = threading.Lock()
-
     def __init__(self):
         self.pool = None    # 数据库连接池
         self.conn = None
@@ -63,7 +61,6 @@ class Mysql:
         if reconn:
             conn, cursor = self.connect()
         else:
-            self.LOCK.acquire()
             conn = self.conn
             cursor = self.cursor
         try:
@@ -81,8 +78,6 @@ class Mysql:
         finally:
             if reconn:
                 self.close(conn, cursor)
-            else:
-                self.LOCK.release()
 
     # 提交
     def commit_many(self, sql_list, reconn=False):
@@ -102,7 +97,6 @@ class Mysql:
         if reconn:
             conn, cursor = self.connect()
         else:
-            self.LOCK.acquire()
             conn = self.conn
             cursor = self.cursor
         try:
@@ -122,8 +116,6 @@ class Mysql:
         finally:
             if reconn:
                 self.close(conn, cursor)
-            else:
-                self.LOCK.release()
 
     # 返回单条数据
     def fetch_one(self, sql, reconn=False):
@@ -140,7 +132,6 @@ class Mysql:
         if reconn:
             conn, cursor = self.connect()
         else:
-            self.LOCK.acquire()
             conn = self.conn
             cursor = self.cursor
         try:
@@ -157,8 +148,6 @@ class Mysql:
         finally:
             if reconn:
                 self.close(conn, cursor)
-            else:
-                self.LOCK.release()
 
     # 返回多条数据
     def fetch_all(self, sql, reconn=False):
@@ -175,7 +164,6 @@ class Mysql:
         if reconn:
             conn, cursor = self.connect()
         else:
-            self.LOCK.acquire()
             conn = self.conn
             cursor = self.cursor
         try:
@@ -195,8 +183,6 @@ class Mysql:
         finally:
             if reconn:
                 self.close(conn, cursor)
-            else:
-                self.LOCK.release()
 
     def close(self, cursor=None, conn=None):
         """

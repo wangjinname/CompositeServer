@@ -521,7 +521,6 @@ class InstructionClient(threading.Thread):
     def __init__(self, socket, queue, dpool):
         super().__init__()
         self.setDaemon(True)
-        self.DATA_ML = threading.Lock()
         # Load cache
         self.__socket = socket
         self.__queue = queue
@@ -600,9 +599,7 @@ class InstructionClient(threading.Thread):
                                         response = part2.split(PARAMETER_SPLIT)
                                         error_code = response[0]
                                         data = response[1:]
-                                        self.DATA_ML.acquire()
                                         self.__dpool[instruction.uuid] = {"error_code": error_code, "data": data}
-                                        self.DATA_ML.release()
                                 else:
                                     # Offset to the origin character of message
                                     first_header = self.__buffer.find(ORIGIN)
@@ -624,7 +621,7 @@ class InstructionClient(threading.Thread):
 
             :return:
         """
-        # Generate CAN bus message
+        # Generate message
         instruction_uuid = uuid.uuid1()
         message = Instruction(instruction_uuid, instruction, parameters)
         # Put into send queue
@@ -634,10 +631,8 @@ class InstructionClient(threading.Thread):
         while self.__is_alive:
             if instruction_uuid in self.__dpool:
                 # Receive and pop data
-                self.DATA_ML.acquire()
                 recv = copy.deepcopy(self.__dpool[instruction_uuid])
                 self.__dpool.pop(instruction_uuid)
-                self.DATA_ML.release()
                 # Receive data is response message
                 if isinstance(recv, dict):
                     if recv["error_code"] in ERROR_RESPONSE:

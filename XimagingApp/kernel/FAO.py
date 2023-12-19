@@ -80,9 +80,6 @@ class FAO(metaclass=FAOSingleton):
         self.__equip_status = EQUIP_STATUS_READY
         self.__driver = RobotDriver()
 
-        # 2023.07.10 sjhuang add
-        self.__lock = threading.Lock()
-
         # 2023.10.13 sjhuang add
         self.__app_manager = AppManager(self)
         self.__app_manager.initialize()
@@ -105,9 +102,7 @@ class FAO(metaclass=FAOSingleton):
     @equip_status.setter
     def equip_status(self, status):
         # 2023.07.10 sjhuang add
-        self.__lock.acquire()
         self.__equip_status = status
-        self.__lock.release()
 
     # 2023.07.21 nyz add
     @_checking_equip_status

@@ -62,8 +62,6 @@ class EpsonClient(threading.Thread):
     def __init__(self, ip, port, event_callback, task_timeout=5, is_heart=1, heart_timeout=10):
         super().__init__()
         self.setDaemon(True)
-        self.lock = threading.Lock()
-
         self.__socket = None
         self.__heart = None
         self.__IPADDR = ip

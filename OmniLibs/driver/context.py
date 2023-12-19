@@ -11,8 +11,6 @@ from OmniLibs.driver.motors.defines import *
 from OmniLibs.utils.error import OmniError, XIMAGING_OK
 from OmniLibs import logger
 
-L = threading.Lock()
-
 
 JUDGE_ACTION_NONE = -1
 JUDGE_ACTION_COLLISION = 0
@@ -40,47 +38,44 @@ class Context:
             self.setDaemon(True)
 
         def run(self):
-            global L
             logger.info("Creating discovery context")
             while self.context.active:
                 joint_ids = set(self.context.joint_ids)
                 if len(joint_ids) > 0:
                     parameters_to_discover = self.context.parameters_to_discover[:]
-                    if L.acquire():
-                        # Update parameters which exist in parameters_to_discover
-                        for parameter in parameters_to_discover:
-                            try:
-                                if not self.context.active:
-                                    break
-                                self.context.interface.check_callback()
-                                time.sleep(0.05)
-                                if parameter == "position":
-                                    self.context.interface.update_position(joint_ids)
-                                elif parameter == "velocity":
-                                    self.context.interface.update_velocity(joint_ids)
-                                elif parameter == "current":
-                                    self.context.interface.update_current(joint_ids)
-                                elif parameter == "torque":
-                                    self.context.interface.update_torque(joint_ids)
-                                elif parameter == "fault_status":
-                                    self.context.interface.update_fault_status(joint_ids)
-                                elif parameter == "buffer_status":
-                                    self.context.interface.update_buffer_status(joint_ids)
-                                elif parameter == "event_status":
-                                    self.context.interface.update_event_status(joint_ids)
-                                elif parameter == "io_input":
-                                    self.context.interface.update_input(joint_ids)
-                            except KeyboardInterrupt as e:
-                                logger.info("Connection has lost, Shutdown context")
-                                self.context.active = False
+                    # Update parameters which exist in parameters_to_discover
+                    for parameter in parameters_to_discover:
+                        try:
+                            if not self.context.active:
                                 break
-                            except OmniError as e:
-                                logger.warning('Can\'t read parameter "%s": %s %s'
-                                               % (parameter, e.message_title, e.message_text))
-                            except Exception as e:
-                                logger.warning('Can\'t read parameter "%s": %s' % (parameter, str(e)))
-                        self.report = True
-                        L.release()
+                            self.context.interface.check_callback()
+                            time.sleep(0.05)
+                            if parameter == "position":
+                                self.context.interface.update_position(joint_ids)
+                            elif parameter == "velocity":
+                                self.context.interface.update_velocity(joint_ids)
+                            elif parameter == "current":
+                                self.context.interface.update_current(joint_ids)
+                            elif parameter == "torque":
+                                self.context.interface.update_torque(joint_ids)
+                            elif parameter == "fault_status":
+                                self.context.interface.update_fault_status(joint_ids)
+                            elif parameter == "buffer_status":
+                                self.context.interface.update_buffer_status(joint_ids)
+                            elif parameter == "event_status":
+                                self.context.interface.update_event_status(joint_ids)
+                            elif parameter == "io_input":
+                                self.context.interface.update_input(joint_ids)
+                        except KeyboardInterrupt as e:
+                            logger.info("Connection has lost, Shutdown context")
+                            self.context.active = False
+                            break
+                        except OmniError as e:
+                            logger.warning('Can\'t read parameter "%s": %s %s'
+                                           % (parameter, e.message_title, e.message_text))
+                        except Exception as e:
+                            logger.warning('Can\'t read parameter "%s": %s' % (parameter, str(e)))
+                    self.report = True
                 time.sleep(0.05)
             logger.info("Stop discovery context")
 
@@ -171,10 +166,10 @@ class Context:
 
             :return:
         """
-        for id in joint_ids:
-            self.joint_ids.append(id)
+        for aid in joint_ids:
+            self.joint_ids.append(aid)
             for (element, default) in self._ELEMENTS.items():
-                self.parameters[element][id] = default
+                self.parameters[element][aid] = default
 
         start = time.monotonic()
         while not self.discovery_thread.report:

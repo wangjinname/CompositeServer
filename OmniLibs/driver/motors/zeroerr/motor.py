@@ -15,9 +15,6 @@ from OmniLibs.driver.motors.defines import *
 from OmniLibs.utils.error import *
 from OmniLibs import logger
 
-# Local Thirdparty
-from SitePackages.canopen import Network
-
 
 # /********************************************************************************************************************/
 # /*********************************************      CANOpen Cycle      **********************************************/
@@ -110,8 +107,8 @@ class CANOpenCycle(object):
         """
         # Override period
         self.CYCLE_PERIOD = period
-        self.COMMAND_SEND = 0.5 * self.CYCLE_PERIOD
-        self.CYCLE_FINISH = 0.8 * self.CYCLE_PERIOD
+        self.COMMAND_SEND = 0.0 * self.CYCLE_PERIOD
+        self.CYCLE_FINISH = 0.6 * self.CYCLE_PERIOD
         # Add default task
         self.add_task(self.CYCLE_FINISH, self.CYCLE_CHECK_PRIO,
                       self.__check_finished, override=True)
@@ -179,7 +176,8 @@ class CANOpenCycle(object):
         if not self.__schedule.empty():
             for event in self.__queued:
                 try:
-                    self.__schedule.cancel(event)
+                    pass
+                    # self.__schedule.cancel(event)
                 except ValueError:
                     pass
         self.__queued.clear()
@@ -189,8 +187,8 @@ class CANOpenCycle(object):
              Queue cycle
         """
         delay_cycles = math.floor(self.now / self.CYCLE_PERIOD)
-        if delay_cycles > 0:
-            logger.warning('Skipping %s cycles to compensate overrun' % delay_cycles)
+        # if delay_cycles > 0:
+        #     logger.warning('Skipping %s cycles to compensate overrun' % delay_cycles)
         # If the cycle was already overrun, advance start time to next sensible value
         self.__start_time += (1 + delay_cycles) * self.CYCLE_PERIOD
         for (t, prio), task in self.__tasks.items():
@@ -204,6 +202,8 @@ class CANOpenCycle(object):
 # /********************************************************************************************************************/
 class PVT(object):
     def __init__(self, motor, max_count, buffer_size):
+        # Period
+        self.period = 0.1
         # Motor handle
         self.motor = motor
         # Status
@@ -235,6 +235,7 @@ class PVT(object):
 
             :return:
         """
+        self.period = period
         self.cycle.start(period)
         self.cycle.add_command(1, self.cyclic)
 
@@ -243,6 +244,7 @@ class PVT(object):
             Cyclic PVT motion
         """
         if self.active:
+            # Ran out of points
             if self.queue_size == 0:
                 if self.velocity != 0.0:
                     self.status = self.count | PVT_BUFFER_EMPTY
@@ -256,18 +258,22 @@ class PVT(object):
                 if point is not None:
                     position = point[0]
                     velocity = point[1]
+                    last = point[3]
                     # Set value to CSP rpdo
                     (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
-                    self.motor.node.rpdo[2][target_index].raw = position
+                    self.motor.node.rpdo[1][target_index].raw = position
                     # (velocity_index, velocity_subindex) = ODZeroErr.OD_VELOCITY_OFFSET
                     # self.motor.node.rpdo[2][velocity_index].raw = velocity
                     self.motor.node.controlword = StateZeroErr.CW_OPERATION_ENABLED | StateZeroErr.CW_PP_NEW_SET_POINT
-                    print("Motor %s set position: %s, velocity: %s" % (self.motor.axis_id, position, velocity))
                     if self.motor.node.state == "FAULT":
                         self.stop()
-                    if self.queue_size >= self.buffer_size:
-                        self.status = self.count | PVT_BUFFER_FULL
-                    elif 0 <= self.queue_size < int(self.buffer_size / 2):
+                    # if self.queue_size >= self.buffer_size:
+                    #     self.status = self.count | PVT_BUFFER_FULL
+                    # elif 0 <= self.queue_size < int(self.buffer_size / 2):
+                    #     self.status = self.count | PVT_BUFFER_LOW
+                    # else:
+                    #     self.status = self.count
+                    if 0 <= self.queue_size < int(self.buffer_size / 2):
                         self.status = self.count | PVT_BUFFER_LOW
                     else:
                         self.status = self.count
@@ -314,40 +320,16 @@ class PVT(object):
 
             :return: Flag on whether point was successfully sent.
         """
-        # if ((self.count + 1) & MAX_PVT_COUNT) == count:
-        #     if self.queue_size >= self.buffer_size:
-        #         self.status = self.count | PVT_BUFFER_FULL
-        #     else:
-        self.queue.put([position, velocity, duration, count])
-        self.queue_size += 1
-        self.count = (self.count + 1) & MAX_PVT_COUNT
-        self.status = self.count
-        if 0 <= self.queue_size < int(self.buffer_size / 2):
-            self.status = self.status | PVT_BUFFER_LOW
-
-    def update_position(self, position):
-        """
-            Position value sync
-        """
-        self.position = position
-
-    def update_velocity(self, velocity):
-        """
-            Velocity value sync
-        """
-        self.velocity = velocity
-
-    def update_current(self, current):
-        """
-            Current value sync
-        """
-        self.current = current
-
-    def update_torque(self, torque):
-        """
-            Torque value sync
-        """
-        self.torque = torque
+        if ((self.count + 1) & MAX_PVT_COUNT) == count:
+            # if self.queue_size >= self.buffer_size:
+            #     self.status = self.count | PVT_BUFFER_FULL
+            # else:
+            self.queue.put([position, velocity, duration, count])
+            self.queue_size += 1
+            self.count = (self.count + 1) & MAX_PVT_COUNT
+            self.status = self.count
+            if 0 <= self.queue_size < int(self.buffer_size / 2):
+                self.status = self.status | PVT_BUFFER_LOW
 
     def set_buffer_length(self, buffer_length):
         """
@@ -409,7 +391,7 @@ class Motor(MotorBase):
         # 轴ID (Node-ID)
         self.axis_id = self.config.get('id')
         # 创建CAN-Open网络
-        self.canopen = Network(self.connection['bus'], self.connection['notifier'])
+        self.canopen = self.connection['canopen']
         # CAN网络节点句柄
         self.__eds_file = os.path.join(self.config.motor_config_path,
                                        self.config.get('motor'), "ZeroErr Driver_V1.5.eds")
@@ -433,8 +415,6 @@ class Motor(MotorBase):
                 return
 
             # region Initialize CAN-Open node
-            self.canopen.connect()
-            self.canopen.check()
             self.canopen.add_node(self.node)
 
             # Reset NMT communication node
@@ -505,8 +485,8 @@ class Motor(MotorBase):
             self.node.rpdo[1].cob_id = 0x200 + self.axis_id
             (index, subindex) = ODZeroErr.OD_CONTROL_WORD
             self.node.rpdo[1].add_variable(index)
-            (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
-            self.node.rpdo[1].add_variable(index)
+            # (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+            # self.node.rpdo[1].add_variable(index)
             self.node.rpdo[1].trans_type = 0xFF
             # self.node.rpdo[1].event_timer = 0
             self.node.rpdo[1].enabled = True
@@ -515,19 +495,12 @@ class Motor(MotorBase):
 
             # Setup ZeroErr Driver state machine
             self.node.setup_ZeroErr_state_machine()
-            # Transmit SYNC every 100 ms
-            try:
-                self.canopen.sync.start(0.1)
-            except Exception as err:
-                logger.warning(self.message_filter(str(err)))
             # Make sure to load SYNC data
             self.node.tpdo[1].wait_for_reception()
-            # Sync PVT Motion
-            self.pvt_motion.sync(0.1)
             # Avoid fake Operation Enable state
             self.node.state = 'SWITCH ON DISABLED'
             # Make sure switch to SWITCH ON DISABLED state
-            time.sleep(0.5)
+            time.sleep(0.2)
             # Power on motor
             self.power_on()
             # Set motion to PP mode
@@ -806,20 +779,20 @@ class Motor(MotorBase):
             :return:
         """
         try:
-            # velocity_limit_in_deg = self.config.get('velocity_limit')
-            # acceleration_limit_in_deg = self.config.get('acceleration_limit')
-            # if velocity is None:
-            #     velocity = self.config.get('velocity_in_deg')
-            # else:
-            #     if velocity > velocity_limit_in_deg:
-            #         error_message = self.message_filter("velocity out of range")
-            #         raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-            # if acceleration is None:
-            #     acceleration = self.config.get('acceleration_in_deg')
-            # else:
-            #     if acceleration > acceleration_limit_in_deg:
-            #         error_message = self.message_filter("acceleration out of range")
-            #         raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            velocity_limit_in_deg = self.config.get('velocity_limit')
+            acceleration_limit_in_deg = self.config.get('acceleration_limit')
+            if velocity is None:
+                velocity = self.config.get('velocity_in_deg')
+            else:
+                if velocity > velocity_limit_in_deg:
+                    error_message = self.message_filter("velocity out of range")
+                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            if acceleration is None:
+                acceleration = self.config.get('acceleration_in_deg')
+            else:
+                if acceleration > acceleration_limit_in_deg:
+                    error_message = self.message_filter("acceleration out of range")
+                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
 
             control_error_time = self.config.get('control_error_time')
             motion_complete_ratio = self.config.get('motion_complete_ratio')
@@ -1078,11 +1051,6 @@ class Motor(MotorBase):
 
             :return: Flag on whether point was successfully sent.
         """
-        # if duration < 0.05 or duration > 0.5:
-        #     error_message = self.message_filter("pvt duration can not be smaller than 0.05 seconds "
-        #                                         "or greater than 0.5 seconds")
-        #     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-
         try:
             if self.mode == OFFLINE:
                 unit_initial_position = int(round(self.deg_to_enc(initial_position)))
@@ -1128,11 +1096,6 @@ class Motor(MotorBase):
 
             :return: Flag on whether point was successfully sent.
         """
-        # if duration < 0.05 or duration > 0.5:
-        #     error_message = self.message_filter("pvt duration can not be smaller than 0.05 seconds "
-        #                                         "or greater than 0.5 seconds")
-        #     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-
         try:
             if self.mode == OFFLINE:
                 unit_position = int(round(self.deg_to_enc(position)))
@@ -1277,11 +1240,9 @@ class Motor(MotorBase):
                 (index, subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
                 if not self.config.get('host_callback_mode'):
                     position = self.node.sdo[index].raw
-                    self.pvt_motion.update_position(position)
                     position = self.enc_to_deg(position, encoder=True) - self.config.get('mechanical_offset')
                 else:
                     position = self.node.tpdo_value[index]
-                    self.pvt_motion.update_position(position)
                     position = self.enc_to_deg(position, encoder=True) - self.config.get('mechanical_offset')
                 return position
         except OmniError as err:
@@ -1307,12 +1268,10 @@ class Motor(MotorBase):
                 (index, subindex) = ODZeroErr.OD_ACTUAL_VELOCITY
                 if not self.config.get('host_callback_mode'):
                     velocity = self.node.sdo[index].raw
-                    self.pvt_motion.update_velocity(velocity)
                     velocity = self.viu_to_enc(velocity)
                     velocity = self.enc_to_deg(velocity, encoder=True)
                 else:
                     velocity = self.node.tpdo_value[index]
-                    self.pvt_motion.update_velocity(velocity)
                     velocity = self.viu_to_enc(velocity)
                     velocity = self.enc_to_deg(velocity, encoder=True)
                 return velocity
@@ -1337,11 +1296,9 @@ class Motor(MotorBase):
                 (index, subindex) = ODZeroErr.OD_MOTOR_ACTUAL_CUEENT
                 if not self.config.get('host_callback_mode'):
                     current = self.node.sdo[index].raw
-                    self.pvt_motion.update_current(current)
                     return self.ciu_to_amp(current)
                 else:
                     current = self.node.tpdo_value[index]
-                    self.pvt_motion.update_current(current)
                     return self.ciu_to_amp(current)
         except OmniError as err:
             raise err
@@ -1364,11 +1321,9 @@ class Motor(MotorBase):
                 (index, subindex) = ODZeroErr.OD_TORQUE_SENSOR
                 if not self.config.get('host_callback_mode'):
                     torque = self.node.sdo[index].raw
-                    self.pvt_motion.update_torque(torque)
                     return torque
                 else:
                     torque = self.node.tpdo_value[index]
-                    self.pvt_motion.update_torque(torque)
                     return torque
         except OmniError as err:
             raise err
@@ -1523,12 +1478,6 @@ class Motor(MotorBase):
                 self.motion_mode = MOTION_PT
         if mode == MOTION_CSP:
             if self.node.op_mode != 'CYCLIC SYNCHRONOUS POSITION':
-                # # Stop SYNC
-                # try:
-                #     self.canopen.sync.stop()
-                # except Exception as err:
-                #     logger.warning(self.message_filter(str(err)))
-                # Write PDO configuration from node
                 # Make sure switching in the SWITCH ON DISABLED state
                 self.node.state = 'SWITCH ON DISABLED'
                 time.sleep(0.2)
@@ -1538,28 +1487,24 @@ class Motor(MotorBase):
                 self.node.rpdo[1].cob_id = 0x200 + self.axis_id
                 (index, subindex) = ODZeroErr.OD_CONTROL_WORD
                 self.node.rpdo[1].add_variable(index)
-                (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+                (index, subindex) = ODZeroErr.OD_TARGET_POSITION
                 self.node.rpdo[1].add_variable(index)
                 self.node.rpdo[1].trans_type = 0x01
-                self.node.rpdo[1].event_timer = 0
+                # self.node.rpdo[1].event_timer = 0
                 self.node.rpdo[1].enabled = True
                 # Re-map RxPDO2
-                self.node.rpdo[2].clear()
-                self.node.rpdo[2].cob_id = 0x300 + self.axis_id
-                (index, subindex) = ODZeroErr.OD_TARGET_POSITION
-                self.node.rpdo[2].add_variable(index)
-                (index, subindex) = ODZeroErr.OD_VELOCITY_OFFSET
-                self.node.rpdo[2].add_variable(index)
-                self.node.rpdo[2].trans_type = 0x01
-                self.node.rpdo[2].event_timer = 0
-                self.node.rpdo[2].enabled = True
+                # self.node.rpdo[2].clear()
+                # self.node.rpdo[2].cob_id = 0x300 + self.axis_id
+                # (index, subindex) = ODZeroErr.OD_VELOCITY_OFFSET
+                # self.node.rpdo[2].add_variable(index)
+                # self.node.rpdo[2].trans_type = 0x01
+                # # self.node.rpdo[2].event_timer = 0
+                # self.node.rpdo[2].enabled = True
                 # Save new Write PDO configuration to node
                 self.node.rpdo.save()
                 # Sync Control word state to rpdo
                 (index, subindex) = ODZeroErr.OD_CONTROL_WORD
                 self.node.rpdo[1][index].raw = StateZeroErr.CW_SWITCH_ON_DISABLED
-                (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
-                self.node.rpdo[1][index].raw = OperationMode.CYCLIC_SYNCHRONOUS_POSITION
                 # Before switching from another operation mode to position mode (PP, CSP)
                 # Assign the actual position to the target position
                 (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
@@ -1567,20 +1512,15 @@ class Motor(MotorBase):
                 actual_value = self.node.sdo[actual_index].raw
                 self.node.sdo[target_index].raw = actual_value
                 # Set Initial value to CSP rpdo
-                self.node.rpdo[2][target_index].raw = actual_value
-                (velocity_index, velocity_subindex) = ODZeroErr.OD_VELOCITY_OFFSET
-                self.node.rpdo[2][velocity_index].raw = 0
-                # Transmit SYNC every duration
-                # try:
-                #     self.canopen.sync.start(unit_duration)
-                # except Exception as err:
-                #     logger.warning(self.message_filter(str(err)))
+                self.node.rpdo[1][target_index].raw = actual_value
+                # (velocity_index, velocity_subindex) = ODZeroErr.OD_VELOCITY_OFFSET
+                # self.node.rpdo[2][velocity_index].raw = 0
                 # Make sure to load SYNC data
-                # self.node.tpdo[1].wait_for_reception()
-                self.node.rpdo[1].start(duration)
-                self.node.rpdo[2].start(duration)
+                self.node.tpdo[1].wait_for_reception()
                 # Sync PVT Motion
-                # self.pvt_motion.sync(duration)
+                self.pvt_motion.sync(duration)
+                # # Start rpdo
+                self.node.rpdo[1].start(duration)
                 # Switch operation mode in the PROFILED POSITION mode
                 self.node.op_mode = 'CYCLIC SYNCHRONOUS POSITION'
                 self.motion_mode = MOTION_CSP

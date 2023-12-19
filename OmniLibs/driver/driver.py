@@ -1244,7 +1244,7 @@ class Driver:
             raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
 
     @initialized
-    def movel(self, point, euler, velocity, acceleration, interval=0.1, block=True):
+    def movel(self, point, euler, velocity, acceleration, interval=0.01, block=True):
         """
             Trajectory for Cartesian Coordinate
 
@@ -1414,14 +1414,15 @@ class Driver:
         try:
             max_count = len(points)
             self.__commander.create_pvt_motion()
+            # Add All points into PVT Motion queue
             for cnt in range(max_count):
                 point = points[cnt]
                 last = False
                 if cnt >= max_count - 1:
                     last = True
                 self.__commander.add_point_to_pvt_motion(point[0], point[1], point[2], last)
-                while self.__commander.get_pvt_motion_buffer_status():
-                    time.sleep(0.01)
+                # while self.__commander.get_pvt_motion_buffer_status():
+                #     time.sleep(0.01)
             self.__commander.wait_for_pvt_motion_start()
 
             if block:
@@ -1432,61 +1433,61 @@ class Driver:
             logger.error(e.message_text)
             raise e
 
-    @initialized
-    def update_motion(self, joint_ids):
-        """
-            Execute the PVT motion stored in path point buffer.
-            After execution, PVT points may still be added to the motor buffer.
-
-            :param joint_ids: Execute for the following joint ids.
-
-            :return:
-        """
-        try:
-            self.__commander.update_motion(joint_ids)
-            logger.info("Setup PVT motion successfully.")
-        except OmniError as e:
-            logger.error(e.message_text)
-            raise e
-
-    @initialized
-    def set_up_pvt_motion(self, joint_ids, initial_position, position, velocity, duration):
-        """
-            Setup PVT motion and add a first PVT point to the motor buffer.
-
-            :param joint_ids: List of motor ids that are to be used for the movement.
-            :param initial_position: Initial position of the PVT motion [degree].
-            :param position: Final position of motor in degrees [degree].
-            :param velocity: Final velocity at final position in degrees per second [degree/s].
-            :param duration: Time the motor takes to get to the final position in seconds [s].
-
-            :return:
-        """
-
-        try:
-            self.__commander.set_up_pvt_motion(joint_ids, initial_position, position, velocity, duration)
-        except OmniError as e:
-            logger.error(e.message_text)
-            raise e
-
-    @initialized
-    def send_pvt_point(self, joint_ids, p, v, t):
-        """
-            Send pvt point to force robot move in pvt mode.
-
-            :param joint_ids: joint ids that are to be included in the pvt motion.
-            :param p: position
-            :param v: velocity
-            :param t: time
-
-            :return:
-        """
-
-        try:
-            self.__commander.send_pvt_point(joint_ids, p, v, t)
-        except OmniError as e:
-            logger.error(e.message_text)
-            raise e
+    # region Disable PVT API
+    # @initialized
+    # def update_motion(self, joint_ids):
+    #     """
+    #         Execute the PVT motion stored in path point buffer.
+    #         After execution, PVT points may still be added to the motor buffer.
+    #
+    #         :param joint_ids: Execute for the following joint ids.
+    #
+    #         :return:
+    #     """
+    #     try:
+    #         self.__commander.update_motion(joint_ids)
+    #         logger.info("Setup PVT motion successfully.")
+    #     except OmniError as e:
+    #         logger.error(e.message_text)
+    #         raise e
+    #
+    # @initialized
+    # def set_up_pvt_motion(self, joint_ids, initial_position, position, velocity, duration):
+    #     """
+    #         Setup PVT motion and add a first PVT point to the motor buffer.
+    #
+    #         :param joint_ids: List of motor ids that are to be used for the movement.
+    #         :param initial_position: Initial position of the PVT motion [degree].
+    #         :param position: Final position of motor in degrees [degree].
+    #         :param velocity: Final velocity at final position in degrees per second [degree/s].
+    #         :param duration: Time the motor takes to get to the final position in seconds [s].
+    #
+    #         :return:
+    #     """
+    #     try:
+    #         self.__commander.set_up_pvt_motion(joint_ids, initial_position, position, velocity, duration)
+    #     except OmniError as e:
+    #         logger.error(e.message_text)
+    #         raise e
+    #
+    # @initialized
+    # def send_pvt_point(self, joint_ids, p, v, t):
+    #     """
+    #         Send pvt point to force robot move in pvt mode.
+    #
+    #         :param joint_ids: joint ids that are to be included in the pvt motion.
+    #         :param p: position
+    #         :param v: velocity
+    #         :param t: time
+    #
+    #         :return:
+    #     """
+    #     try:
+    #         self.__commander.send_pvt_point(joint_ids, p, v, t)
+    #     except OmniError as e:
+    #         logger.error(e.message_text)
+    #         raise e
+    # endregion
 
     # ///////////////////////////////////////////////////////////
     # Setting function declarations

@@ -104,9 +104,13 @@ class Simulator(threading.Thread):
                             self.position = point[0]
                             self.velocity = point[1]
                             time.sleep(point[2])
-                            if self.point_queue_size >= self.point_buffer_size:
-                                self.point_status = self.point_count | PVT_BUFFER_FULL
-                            elif 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
+                            # if self.point_queue_size >= self.point_buffer_size:
+                            #     self.point_status = self.point_count | PVT_BUFFER_FULL
+                            # elif 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
+                            #     self.point_status = self.point_count | PVT_BUFFER_LOW
+                            # else:
+                            #     self.point_status = self.point_count
+                            if 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
                                 self.point_status = self.point_count | PVT_BUFFER_LOW
                             else:
                                 self.point_status = self.point_count
@@ -157,6 +161,7 @@ class Simulator(threading.Thread):
             :return:
         """
         self.pvt_start = True
+        self.event_status = False
 
     def pvt_setup(self, position, velocity, duration, count, initial_position):
         """
@@ -188,15 +193,15 @@ class Simulator(threading.Thread):
             :return: Flag on whether point was successfully sent.
         """
         if ((self.point_count + 1) & MAX_PVT_COUNT) == count:
-            if self.point_queue_size >= self.point_buffer_size:
-                self.point_status = self.point_count | PVT_BUFFER_FULL
-            else:
-                self.point_queue.put([position, velocity, duration, count])
-                self.point_queue_size += 1
-                self.point_count = (self.point_count + 1) & MAX_PVT_COUNT
-                self.point_status = self.point_count
-                if 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
-                    self.point_status = self.point_status | PVT_BUFFER_LOW
+            # if self.point_queue_size >= self.point_buffer_size:
+            #     self.point_status = self.point_count | PVT_BUFFER_FULL
+            # else:
+            self.point_queue.put([position, velocity, duration, count])
+            self.point_queue_size += 1
+            self.point_count = (self.point_count + 1) & MAX_PVT_COUNT
+            self.point_status = self.point_count
+            if 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
+                self.point_status = self.point_status | PVT_BUFFER_LOW
 
     def set_position(self, position):
         """

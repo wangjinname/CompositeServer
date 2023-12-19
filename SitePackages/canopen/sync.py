@@ -35,7 +35,6 @@ class SyncProducer(object):
         if not self.period:
             raise ValueError("A valid transmission period has not been given")
 
-        self.stop()
         self._task = self.network.send_periodic(self.cob_id, [], self.period)
 
     def stop(self):

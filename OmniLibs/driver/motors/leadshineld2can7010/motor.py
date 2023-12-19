@@ -13,9 +13,6 @@ from OmniLibs.driver.motors.defines import *
 from OmniLibs.utils.error import *
 from OmniLibs import logger
 
-# Local Thirdparty
-from SitePackages.canopen import Network
-
 
 # /********************************************************************************************************************/
 # /***********************************************      PVT Motion      ***********************************************/
@@ -33,7 +30,7 @@ class PVT(threading.Thread):
         self.velocity = 0.0
         self.acceleration = 0.0
         # Target params
-        self.event_status = 1
+        self.event_status = True
         # PVT params
         self.point_buffer_size = PVT_BUFFER_SIZE_DEFAULT
         self.point_queue = Queue()
@@ -74,9 +71,13 @@ class PVT(threading.Thread):
                             self.position = point[0]
                             self.velocity = point[1]
                             time.sleep(point[2])
-                            if self.point_queue_size >= self.point_buffer_size:
-                                self.point_status = self.point_count | PVT_BUFFER_FULL
-                            elif 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
+                            # if self.point_queue_size >= self.point_buffer_size:
+                            #     self.point_status = self.point_count | PVT_BUFFER_FULL
+                            # elif 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
+                            #     self.point_status = self.point_count | PVT_BUFFER_LOW
+                            # else:
+                            #     self.point_status = self.point_count
+                            if 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
                                 self.point_status = self.point_count | PVT_BUFFER_LOW
                             else:
                                 self.point_status = self.point_count
@@ -95,6 +96,7 @@ class PVT(threading.Thread):
             :return:
         """
         self.pvt_start = True
+        self.event_status = False
 
     def pvt_setup(self, position, velocity, duration, count, initial_position):
         """
@@ -126,15 +128,15 @@ class PVT(threading.Thread):
             :return: Flag on whether point was successfully sent.
         """
         if ((self.point_count + 1) & MAX_PVT_COUNT) == count:
-            if self.point_queue_size >= self.point_buffer_size:
-                self.point_status = self.point_count | PVT_BUFFER_FULL
-            else:
-                self.point_queue.put([position, velocity, duration, count])
-                self.point_queue_size += 1
-                self.point_count = (self.point_count + 1) & MAX_PVT_COUNT
-                self.point_status = self.point_count
-                if 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
-                    self.point_status = self.point_status | PVT_BUFFER_LOW
+            # if self.point_queue_size >= self.point_buffer_size:
+            #     self.point_status = self.point_count | PVT_BUFFER_FULL
+            # else:
+            self.point_queue.put([position, velocity, duration, count])
+            self.point_queue_size += 1
+            self.point_count = (self.point_count + 1) & MAX_PVT_COUNT
+            self.point_status = self.point_count
+            if 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
+                self.point_status = self.point_status | PVT_BUFFER_LOW
 
     def set_position(self, position):
         """
@@ -216,7 +218,7 @@ class Motor(MotorBase):
         # 轴ID (Node-ID)
         self.axis_id = self.config.get('id')
         # 创建CAN-Open网络
-        self.canopen = Network(self.connection['bus'], self.connection['notifier'])
+        self.canopen = self.connection['canopen']
         # CAN网络节点句柄
         self.__eds_file = os.path.join(self.config.motor_config_path,
                                        self.config.get('motor'), "%s.eds" % self.config.get('motor'))
@@ -240,8 +242,6 @@ class Motor(MotorBase):
                 return
 
             # region Initialize CAN-Open node
-            self.canopen.connect()
-            self.canopen.check()
             self.canopen.add_node(self.node)
 
             # Reset NMT communication node
@@ -310,11 +310,6 @@ class Motor(MotorBase):
             # Save new Write PDO configuration to node
             self.node.rpdo.save()
 
-            # Transmit SYNC every 100 ms
-            try:
-                self.canopen.sync.start(0.1)
-            except Exception as err:
-                logger.warning(self.message_filter(str(err)))
             # Setup LeadShine LD2-CAN 7010 Driver state machine
             self.node.setup_state_machine()
             # Make sure to load SYNC data
@@ -846,11 +841,6 @@ class Motor(MotorBase):
 
             :return: Flag on whether point was successfully sent.
         """
-        if duration < 0.05 or duration > 0.5:
-            error_message = self.message_filter("pvt duration can not be smaller than 0.05 seconds "
-                                                "or greater than 0.5 seconds")
-            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-
         try:
             if self.mode == OFFLINE:
                 unit_initial_position = int(round(self.deg_to_enc(initial_position)))
@@ -891,11 +881,6 @@ class Motor(MotorBase):
 
             :return: Flag on whether point was successfully sent.
         """
-        if duration < 0.05 or duration > 0.5:
-            error_message = self.message_filter("pvt duration can not be smaller than 0.05 seconds "
-                                                "or greater than 0.5 seconds")
-            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-
         try:
             if self.mode == OFFLINE:
                 unit_position = int(round(self.deg_to_enc(position)))

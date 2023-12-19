@@ -287,6 +287,7 @@ class Motor(MotorBase):
                     else:
                         raise Exception(response.message)
                 break
+            time.sleep(0.1)
         except Exception as err:
             error_message = self.message_filter("failed to set high velocity with error: %s" % str(err))
             logger.error(error_message)
@@ -307,6 +308,7 @@ class Motor(MotorBase):
                     else:
                         raise Exception(response.message)
                 break
+            time.sleep(0.1)
         except Exception as err:
             error_message = self.message_filter("failed to set low velocity with error: %s" % str(err))
             logger.error(error_message)
@@ -328,6 +330,7 @@ class Motor(MotorBase):
                     else:
                         raise Exception(response.message)
                 break
+            time.sleep(0.1)
         except Exception as err:
             error_message = self.message_filter("failed to set zero position with error: %s" % str(err))
             logger.error(error_message)
@@ -357,6 +360,7 @@ class Motor(MotorBase):
                     else:
                         raise Exception(response.message)
                 break
+            time.sleep(0.1)
         except Exception as err:
             error_message = self.message_filter("failed to set set homing mode with error: %s" % str(err))
             logger.error(error_message)
@@ -377,6 +381,7 @@ class Motor(MotorBase):
                     else:
                         raise Exception(response.message)
                 break
+            time.sleep(0.1)
         except Exception as err:
             error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
             logger.error(error_message)
@@ -457,6 +462,7 @@ class Motor(MotorBase):
                         else:
                             raise Exception(response.message)
                     break
+                time.sleep(0.1)
             except Exception as err:
                 error_message = self.message_filter("failed to set position control mode with error: %s" % str(err))
                 logger.error(error_message)
@@ -478,6 +484,7 @@ class Motor(MotorBase):
                         else:
                             raise Exception(response.message)
                     break
+                time.sleep(0.1)
             except Exception as err:
                 error_message = self.message_filter("failed to set position with error: %s" % str(err))
                 logger.error(error_message)
@@ -498,6 +505,7 @@ class Motor(MotorBase):
                         else:
                             raise Exception(response.message)
                     break
+                time.sleep(0.1)
             except Exception as err:
                 error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
                 logger.error(error_message)
@@ -518,6 +526,7 @@ class Motor(MotorBase):
                         else:
                             raise Exception(response.message)
                     break
+                time.sleep(0.1)
             except Exception as err:
                 error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
                 logger.error(error_message)
@@ -538,6 +547,7 @@ class Motor(MotorBase):
                         else:
                             raise Exception(response.message)
                     break
+                time.sleep(0.1)
             except Exception as err:
                 error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
                 logger.error(error_message)
@@ -624,6 +634,7 @@ class Motor(MotorBase):
                         else:
                             raise Exception(response.message)
                     break
+                time.sleep(0.1)
             except Exception as err:
                 error_message = self.message_filter("failed to set velocity control mode with error: %s" % str(err))
                 logger.error(error_message)
@@ -644,6 +655,7 @@ class Motor(MotorBase):
                         else:
                             raise Exception(response.message)
                     break
+                time.sleep(0.1)
             except Exception as err:
                 error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
                 logger.error(error_message)
@@ -664,6 +676,7 @@ class Motor(MotorBase):
                         else:
                             raise Exception(response.message)
                     break
+                time.sleep(0.1)
             except Exception as err:
                 error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
                 logger.error(error_message)
@@ -684,6 +697,7 @@ class Motor(MotorBase):
                         else:
                             raise Exception(response.message)
                     break
+                time.sleep(0.1)
             except Exception as err:
                 error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
                 logger.error(error_message)
@@ -704,6 +718,7 @@ class Motor(MotorBase):
                         else:
                             raise Exception(response.message)
                     break
+                time.sleep(0.1)
             except Exception as err:
                 error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
                 logger.error(error_message)
@@ -780,6 +795,7 @@ class Motor(MotorBase):
                         else:
                             raise Exception(response.message)
                     break
+                time.sleep(0.1)
             except Exception as err:
                 error_message = self.message_filter("failed to clear error with error: %s" % str(err))
                 logger.error(error_message)
@@ -1174,6 +1190,7 @@ class Motor(MotorBase):
                         else:
                             raise Exception(response.message)
                     break
+                time.sleep(0.1)
             except Exception as err:
                 error_message = self.message_filter("failed to set position to zero with error: %s" % str(err))
                 logger.error(error_message)
@@ -1223,6 +1240,7 @@ class Motor(MotorBase):
                         else:
                             raise Exception(response.message)
                     break
+                time.sleep(0.1)
             except Exception as err:
                 error_message = self.message_filter("failed to set output signal with error: %s" % str(err))
                 logger.error(error_message)

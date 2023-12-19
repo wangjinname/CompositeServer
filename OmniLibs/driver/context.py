@@ -53,7 +53,7 @@ class Context:
                                 if not self.context.active:
                                     break
                                 self.context.interface.check_callback()
-                                time.sleep(0.01)
+                                time.sleep(0.05)
                                 if parameter == "position":
                                     self.context.interface.update_position(joint_ids)
                                 elif parameter == "velocity":
@@ -81,7 +81,7 @@ class Context:
                                 logger.warning('Can\'t read parameter "%s": %s' % (parameter, str(e)))
                         self.report = True
                         L.release()
-                time.sleep(0.01)
+                time.sleep(0.05)
             logger.info("Stop discovery context")
 
     # 实时判定各项模型

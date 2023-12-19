@@ -286,6 +286,7 @@ class RWSClient(object):
             self.rapid_load_program_to_task("home/Program/MoveJ/MoveJ.pgf")
             time.sleep(0.5)
         self.mastership_request(MastershipDomain.EDIT)
+        time.sleep(0.4)
         try:
             # Set velocity variable to rapid
             if vel is not None:
@@ -299,6 +300,7 @@ class RWSClient(object):
             raise err
         finally:
             self.mastership_release(MastershipDomain.EDIT)
+            time.sleep(0.4)
         # Check motor on
         self.startup()
         # Reset Program Pointer to Main
@@ -334,6 +336,7 @@ class RWSClient(object):
             self.rapid_load_program_to_task("home/Program/MoveL/MoveL.pgf")
             time.sleep(0.5)
         self.mastership_request(MastershipDomain.EDIT)
+        time.sleep(0.4)
         try:
             # Set velocity variable to rapid
             if vel is not None:
@@ -350,6 +353,7 @@ class RWSClient(object):
             raise err
         finally:
             self.mastership_release(MastershipDomain.EDIT)
+            time.sleep(0.4)
         # Check motor on
         self.startup()
         # Reset Program Pointer to Main

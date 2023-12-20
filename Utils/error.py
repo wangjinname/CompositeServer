@@ -45,6 +45,7 @@ XIMAGING_ERROR_MYSQL_PARAM                      = "EC-24-1240" # MySQL数据库�
 XIMAGING_ERROR_MYSQL_CONN                       = "EC-24-1241" # MySQL数据库连接错误
 XIMAGING_ERROR_MYSQL_COMMIT                     = "EC-24-1242" # 提交MySQL指令错误
 XIMAGING_ERROR_MYSQL_FETCH                      = "EC-24-1243" # 查询MySQL指令错误
+XIMAGING_ERROR_MYSQL_ACCESS                     = "EC-24-1245" # 执行MySQL指令错误
 
 # 2023.07.10 sjhuang add
 XIMAGING_ERROR_NETWORK_ILLEGAL_NETPLAN          = "EC-24-1260" # Netplan无效设置

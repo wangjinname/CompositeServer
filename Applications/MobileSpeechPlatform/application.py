@@ -179,12 +179,14 @@ class Application(object):
         self.__msp_timeout = int(configureloader.get_config("MSP", "timeout"))
         self.__msp_bnf = configureloader.get_config("MSP", "bnf")
         # 实验相关配置
+
         # 动作相关配置
         self.__experiment_address = configureloader.get_config("EXPERIMENT", "address")
         self.__work_address = configureloader.get_config("WORK", "address")
         # 启动语音模块
         self.__msp = MobileSpeechPlatformInterface()
         self.__msp.initialize(self.__msp_port, self.__msp_baudrate, self.__msp_timeout)
+        self.__msp.build_grammar(bnf="command.bnf")
         self.__command_maps = {"中控语音接口有异常": "http_error.wav",
                                "抱歉，我没有听清，请重说一遍": "respeech.wav",
                                "没有找到您想要的": "no_match.wav",
@@ -207,8 +209,8 @@ class Application(object):
         self.__msp.qivw()
         # 开始识别
         print("开始识别")
-        welcome = self.__msp.qtts("我在，欢迎来到华测水质智慧实验室")
-        isr = self.__msp.qisr(duration=5, welcome=welcome)
+        # welcome = self.__msp.qtts("我在，欢迎来到华测水质智慧实验室")
+        isr = self.__msp.qisr(duration=3)
         print(isr)
         result = "抱歉，我没有听清，请重说一遍"
         if isr:
@@ -227,10 +229,14 @@ class Application(object):
             #         result = "测试停止，已经复位"
             #     else:
             #         result = "测试未开始"
-            if "开始今天的实验" in isr:
+            # if "开始今天的实验" in isr:
+            #     t = threading.Thread(target=self.working, args=(interface,))
+            #     t.start()
+            #     result = "好的"
+            if "请帮我拿一个96孔板" in isr:
                 t = threading.Thread(target=self.working, args=(interface,))
                 t.start()
-                result = "好的"
+                result = "好的，请稍等"
         # 语音播报
         print("语音播报")
         print(result)
@@ -245,19 +251,20 @@ class Application(object):
 
     def working(self, interface):
         print("开始")
-        PCR_01_Base = interface.ScriptGetPose("PCR_01", "Base")
-        PCR_01_Out = interface.ScriptGetPose("PCR_01", "Out")
-        PCR_01_Prepare = interface.ScriptGetPose("PCR_01", "Prepare")
-        PCR_01_On = interface.ScriptGetPose("PCR_01", "On")
-
-        interface.ScriptMove(PCR_01_Base, 'JMove', 40, 60, True)
-        interface.ScriptMoveTo("LM7", 0, 0)
-        interface.ScriptMove(PCR_01_Out, 'JMove', 40, 60, True)
-        interface.ScriptMove(PCR_01_Prepare, 'LMove', 40, 60, True)
-        interface.ScriptMove(PCR_01_On, 'LMove', 40, 60, True)
-        time.sleep(2)
-        interface.ScriptMove(PCR_01_Prepare, 'LMove', 40, 60, True)
-        interface.ScriptMove(PCR_01_Out, 'LMove', 40, 60, True)
-        interface.ScriptMove(PCR_01_Base, 'JMove', 40, 60, True)
-        interface.ScriptMoveTo("LM2", 0, 0)
+        # PCR_01_Base = interface.ScriptGetPose("PCR_01", "Base")
+        # PCR_01_Out = interface.ScriptGetPose("PCR_01", "Out")
+        # PCR_01_Prepare = interface.ScriptGetPose("PCR_01", "Prepare")
+        # PCR_01_On = interface.ScriptGetPose("PCR_01", "On")
+        #
+        # interface.ScriptMove(PCR_01_Base, 'JMove', 40, 60, True)
+        # interface.ScriptMoveTo("LM7", 0, 0)
+        # interface.ScriptMove(PCR_01_Out, 'JMove', 40, 60, True)
+        # interface.ScriptMove(PCR_01_Prepare, 'LMove', 40, 60, True)
+        # interface.ScriptMove(PCR_01_On, 'LMove', 40, 60, True)
+        # time.sleep(2)
+        # interface.ScriptMove(PCR_01_Prepare, 'LMove', 40, 60, True)
+        # interface.ScriptMove(PCR_01_Out, 'LMove', 40, 60, True)
+        # interface.ScriptMove(PCR_01_Base, 'JMove', 40, 60, True)
+        # interface.ScriptMoveTo("LM2", 0, 0)
+        interface.Transfer("HX_Stack02_R1C1D1", "固定点_01")
         print("结束")

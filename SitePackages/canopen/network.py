@@ -7,9 +7,9 @@ import threading
 from typing import Callable, Dict, Iterable, List, Optional, Union
 
 try:
-    import can
-    from can import Listener
-    from can import CanError
+    from SitePackages import can
+    from SitePackages.can import Listener
+    from SitePackages.can import CanError
 except ImportError:
     # Do not fail if python-can is not installed
     can = None
@@ -322,6 +322,16 @@ class PeriodicMessageTask(object):
 
     def _start(self):
         self._task = self.bus.send_periodic(self.msg, self.period)
+
+    def wait_for_reception(self, timeout=None):
+        """
+            Wait for the next transmit.
+
+            :param float timeout: Max time to wait in seconds.
+
+            :return:
+        """
+        return self._task.wait_for_reception(timeout)
 
     def stop(self):
         """Stop transmission"""

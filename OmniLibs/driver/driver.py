@@ -1423,6 +1423,7 @@ class Driver:
                 self.__commander.add_point_to_pvt_motion(point[0], point[1], point[2], last)
                 # while self.__commander.get_pvt_motion_buffer_status():
                 #     time.sleep(0.01)
+            time.sleep(0.1)
             self.__commander.wait_for_pvt_motion_start()
 
             if block:

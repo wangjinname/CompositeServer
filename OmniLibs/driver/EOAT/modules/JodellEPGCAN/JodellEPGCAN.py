@@ -1,7 +1,6 @@
 # Thirdparty
 import time
 import threading
-import can
 import queue
 import uuid
 import copy
@@ -18,6 +17,9 @@ from OmniLibs.driver.EOAT.modules.JodellEPGCAN.defines import *
 from OmniLibs.utils.tools import HEXS2INT
 from OmniLibs.utils.error import *
 from OmniLibs import logger
+
+# Local Thirdparty
+from SitePackages import can
 
 
 # /********************************************************************************************************************/

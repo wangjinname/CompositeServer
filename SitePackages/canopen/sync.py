@@ -37,6 +37,17 @@ class SyncProducer(object):
 
         self._task = self.network.send_periodic(self.cob_id, [], self.period)
 
+    def wait_for_reception(self, timeout=None):
+        """
+            Wait for the next transmit.
+
+            :param float timeout: Max time to wait in seconds.
+
+            :return:
+        """
+        if self._task is not None:
+            return self._task.wait_for_reception(timeout)
+
     def stop(self):
         """Stop periodic transmission of SYNC message."""
         if self._task is not None:

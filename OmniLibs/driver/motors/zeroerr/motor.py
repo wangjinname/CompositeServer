@@ -17,193 +17,12 @@ from OmniLibs import logger
 
 
 # /********************************************************************************************************************/
-# /*********************************************      CANOpen Cycle      **********************************************/
-# /********************************************************************************************************************/
-class CANOpenCycle(object):
-    """
-        Deterministic timing for cycle.
-    """
-    def __init__(self):
-        # Overall duration of cycle
-        self.CYCLE_PERIOD = 0.1  # [seconds]
-        # Sync timing
-        self.SYNC = 0.000  # [seconds]
-        self.SYNC_RESET_PRIO = -1
-        # Command sending
-        self.COMMAND_SEND = 0.5 * self.CYCLE_PERIOD  # [seconds]
-        self.COMMAND_SEND_PRIO = -1
-        # Cycle
-        self.CYCLE_FINISH = 0.8 * self.CYCLE_PERIOD  # [seconds]
-        self.CYCLE_CHECK_PRIO = -1
-        # Terminate call back
-        self.terminate_cb = None
-        # Task
-        self.__tasks = {}
-        # Start time
-        self.__start_time = 0.0
-        # Worker handle
-        self.__worker_thread = None
-        # Scheduler handler
-        self.__schedule = sched.scheduler()
-        self.__queued = []
-
-    class EndTaskException(Exception):
-        def __call__(self):
-            raise self
-
-    @property
-    def starttime(self):
-        """
-            Time of cyclic start
-        """
-        return self.__start_time
-
-    @property
-    def now(self):
-        """
-            Time pass base cyclic start
-        """
-        return time.monotonic() - self.__start_time
-
-    def add_task(self, t, prio, task, override=False):
-        """
-            Add task to cycle
-
-            :param t: Cyclic time
-            :param prio: Priority
-            :param task: Task function
-            :param override: Is override current task or not
-
-            :return:
-        """
-        if not override and (t, prio) in self.__tasks:
-            raise Exception('Not overriding cyclic task at %s priority %s' % (t, prio))
-        self.__tasks[t, prio] = task
-
-    def add_command(self, prio, task, override=True):
-        """
-            Add command task to cycle
-
-            :param prio: Priority
-            :param task: Task function
-            :param override: Is override current task or not
-
-            :return:
-        """
-        t = self.COMMAND_SEND
-        self.add_task(t, prio, task, override)
-
-    # ///////////////////////////////////////////////////////////
-    # Main function declarations
-    # ///////////////////////////////////////////////////////////
-    def start(self, period=0.1, thread_name: str = None):
-        """
-            Start Cycle
-
-            :param period: Cyclic period
-            :param thread_name: Work thread name
-
-            :return:
-        """
-        # Override period
-        self.CYCLE_PERIOD = period
-        self.COMMAND_SEND = 0.0 * self.CYCLE_PERIOD
-        self.CYCLE_FINISH = 0.6 * self.CYCLE_PERIOD
-        # Add default task
-        self.add_task(self.CYCLE_FINISH, self.CYCLE_CHECK_PRIO,
-                      self.__check_finished, override=True)
-
-        # Tasks will start after the first complete period
-        self.__start_time = time.monotonic() + self.CYCLE_PERIOD
-        # Initialized worker thread
-        if self.__worker_thread is not None:
-            self.stop()
-        self.__worker_thread = threading.Thread(
-            target=self.__run, name=thread_name or __name__,
-            daemon=True)
-        self.__worker_thread.start()
-        self.__queue_cycle()
-
-    def __run(self):
-        """
-            Work loop
-        """
-        while True:
-            try:
-                self.__schedule.run()
-            except self.EndTaskException:
-                break
-            except Exception as e:
-                logger.debug(repr(e))
-                if self.terminate_cb is not None:
-                    self.terminate_cb(e)
-                break
-        self.__clear_schedule()
-
-    def stop(self, delay: int = 0):
-        """
-            Abort the scheduled tasks and let the background thread end.
-
-            :param delay: Optional number of cycles to keep running for.
-
-            :return:
-        """
-        if self.__worker_thread is not None:
-            delay *= self.CYCLE_PERIOD
-            # Queue an invalid object to terminate the worker thread
-            self.__schedule.enter(delay, 0, self.EndTaskException())
-            self.__worker_thread.join()
-        self.__worker_thread = None
-
-    def __check_finished(self):
-        """
-            Checking cycle that is finished or not
-        """
-        # elapsed = self.now
-        # if elapsed >= self.CYCLE_PERIOD:
-        #     # Cycle is running late, missed next starting point
-        #     logger.debug('Elapsed time overrun by %f s',
-        #                  elapsed - self.CYCLE_PERIOD)
-        # else:
-        #     logger.debug('Cycle finished in %f s', elapsed)
-        self.__clear_schedule()
-        self.__queue_cycle()
-
-    def __clear_schedule(self):
-        """
-             Clear all schedule
-        """
-        if not self.__schedule.empty():
-            for event in self.__queued:
-                try:
-                    pass
-                    # self.__schedule.cancel(event)
-                except ValueError:
-                    pass
-        self.__queued.clear()
-
-    def __queue_cycle(self):
-        """
-             Queue cycle
-        """
-        delay_cycles = math.floor(self.now / self.CYCLE_PERIOD)
-        # if delay_cycles > 0:
-        #     logger.warning('Skipping %s cycles to compensate overrun' % delay_cycles)
-        # If the cycle was already overrun, advance start time to next sensible value
-        self.__start_time += (1 + delay_cycles) * self.CYCLE_PERIOD
-        for (t, prio), task in self.__tasks.items():
-            event = self.__schedule.enterabs(
-                self.__start_time + t, prio, task)
-            self.__queued.append(event)
-
-
-# /********************************************************************************************************************/
 # /***********************************************      PVT Motion      ***********************************************/
 # /********************************************************************************************************************/
-class PVT(object):
+class PVT(threading.Thread):
     def __init__(self, motor, max_count, buffer_size):
-        # Period
-        self.period = 0.1
+        threading.Thread.__init__(self)
+        self.setDaemon(True)
         # Motor handle
         self.motor = motor
         # Status
@@ -219,68 +38,66 @@ class PVT(object):
         self.queue_size = 0
         self.count = 0
         self.status = 0
-        # Flag
+        # PVT Flag
+        self.pvt_start = False
+        # Active flag
         self.active = False
-        # Cycle
-        self.cycle = CANOpenCycle()
+        self.start()
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
-    def sync(self, period):
+    def run(self):
         """
-            Change cyclic period
-
-            :param period: Cyclic period
-
-            :return:
+            Main simulation loop
         """
-        self.period = period
-        self.cycle.start(period)
-        self.cycle.add_command(1, self.cyclic)
-
-    def cyclic(self):
-        """
-            Cyclic PVT motion
-        """
-        if self.active:
-            # Ran out of points
-            if self.queue_size == 0:
-                if self.velocity != 0.0:
-                    self.status = self.count | PVT_BUFFER_EMPTY
-                else:
-                    self.status = self.count | PVT_BUFFER_EMPTY
-                self.active = False
-                self.event_status = 1
-            else:
-                point = self.queue.get()
-                self.queue_size -= 1
-                if point is not None:
-                    position = point[0]
-                    velocity = point[1]
-                    last = point[3]
-                    # Set value to CSP rpdo
-                    (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
-                    self.motor.node.rpdo[1][target_index].raw = position
-                    # (velocity_index, velocity_subindex) = ODZeroErr.OD_VELOCITY_OFFSET
-                    # self.motor.node.rpdo[2][velocity_index].raw = velocity
-                    self.motor.node.controlword = StateZeroErr.CW_OPERATION_ENABLED | StateZeroErr.CW_PP_NEW_SET_POINT
-                    if self.motor.node.state == "FAULT":
-                        self.stop()
-                    # if self.queue_size >= self.buffer_size:
-                    #     self.status = self.count | PVT_BUFFER_FULL
-                    # elif 0 <= self.queue_size < int(self.buffer_size / 2):
-                    #     self.status = self.count | PVT_BUFFER_LOW
-                    # else:
-                    #     self.status = self.count
-                    if 0 <= self.queue_size < int(self.buffer_size / 2):
-                        self.status = self.count | PVT_BUFFER_LOW
+        self.active = True
+        while self.active:
+            if self.pvt_start:
+                # Ran out of points
+                if self.queue_size == 0:
+                    if self.velocity != 0.0:
+                        self.status = self.count | PVT_BUFFER_EMPTY
                     else:
-                        self.status = self.count
-                else:
-                    self.status = self.count | PVT_BUFFER_EMPTY
-                    self.active = False
+                        self.status = self.count | PVT_BUFFER_EMPTY
+                    self.pvt_start = False
                     self.event_status = 1
+                else:
+                    point = self.queue.get()
+                    self.queue_size -= 1
+                    if point is not None:
+                        position = point[0]
+                        velocity = point[1]
+                        last = point[3]
+                        # Set value to CSP rpdo
+                        while not self.motor.canopen.sync.wait_for_reception():
+                            logger.debug(self.motor.message_filter("Synchronization miss with CANOpen's sync"))
+                            time.sleep(0.001)
+                        (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
+                        self.motor.node.rpdo[1][target_index].raw = position
+                        # (velocity_index, velocity_subindex) = ODZeroErr.OD_VELOCITY_OFFSET
+                        # self.motor.node.rpdo[2][velocity_index].raw = velocity
+                        # if not self.motor.node.rpdo[2].is_periodic:
+                        #     pdo.transmit()
+                        self.motor.node.controlword = StateZeroErr.CW_OPERATION_ENABLED \
+                            | StateZeroErr.CW_PP_NEW_SET_POINT
+                        if self.motor.node.state == "FAULT":
+                            self.stop()
+                        # if self.queue_size >= self.buffer_size:
+                        #     self.status = self.count | PVT_BUFFER_FULL
+                        # elif 0 <= self.queue_size < int(self.buffer_size / 2):
+                        #     self.status = self.count | PVT_BUFFER_LOW
+                        # else:
+                        #     self.status = self.count
+                        if 0 <= self.queue_size < int(self.buffer_size / 2):
+                            self.status = self.count | PVT_BUFFER_LOW
+                        else:
+                            self.status = self.count
+                    else:
+                        self.status = self.count | PVT_BUFFER_EMPTY
+                        self.pvt_start = False
+                        self.event_status = 1
+            time.sleep(0.001)
 
     def update_motion(self):
         """
@@ -288,7 +105,7 @@ class PVT(object):
 
             :return:
         """
-        self.active = True
+        self.pvt_start = True
         self.event_status = 0
 
     def pvt_setup(self, position, velocity, duration, count, initial_position):
@@ -373,13 +190,14 @@ class PVT(object):
 
             :return:
         """
-        if self.active:
+        if self.pvt_start:
             self.queue.queue.clear()
             self.queue.put(None)
 
     def finalize(self):
         self.stop()
-        self.cycle.stop()
+        self.active = False
+        self.join()
 
 
 # /********************************************************************************************************************/
@@ -485,11 +303,17 @@ class Motor(MotorBase):
             self.node.rpdo[1].cob_id = 0x200 + self.axis_id
             (index, subindex) = ODZeroErr.OD_CONTROL_WORD
             self.node.rpdo[1].add_variable(index)
-            # (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
-            # self.node.rpdo[1].add_variable(index)
             self.node.rpdo[1].trans_type = 0xFF
             # self.node.rpdo[1].event_timer = 0
             self.node.rpdo[1].enabled = True
+            # Re-map RxPDO2
+            self.node.rpdo[2].clear()
+            self.node.rpdo[2].cob_id = 0x300 + self.axis_id
+            (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+            self.node.rpdo[2].add_variable(index)
+            self.node.rpdo[2].trans_type = 0xFF
+            # self.node.rpdo[2].event_timer = 0
+            self.node.rpdo[2].enabled = True
             # Save new Write PDO configuration to node
             self.node.rpdo.save()
 
@@ -500,7 +324,7 @@ class Motor(MotorBase):
             # Avoid fake Operation Enable state
             self.node.state = 'SWITCH ON DISABLED'
             # Make sure switch to SWITCH ON DISABLED state
-            time.sleep(0.2)
+            time.sleep(0.5)
             # Power on motor
             self.power_on()
             # Set motion to PP mode
@@ -558,7 +382,7 @@ class Motor(MotorBase):
                 self.set_op_mode(MOTION_PP)
             # Power on
             self.node.state = 'OPERATION ENABLED'
-            # time.sleep(0.2)
+            time.sleep(0.2)
             logger.info(self.message_filter("power on, current statusword: %s" % self.node.statusword))
         except OmniError as err:
             raise err
@@ -1385,7 +1209,7 @@ class Motor(MotorBase):
             if self.mode == OFFLINE:
                 return self.simulator.get_event_status()
             else:
-                if self.pvt_motion.active:
+                if self.pvt_motion.pvt_start:
                     return self.pvt_motion.get_event_status()
                 else:
                     (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
@@ -1407,12 +1231,22 @@ class Motor(MotorBase):
                 time.sleep(0.2)
                 # Write PDO configuration from node
                 self.node.rpdo.read()
+                # Re-map RxPDO1
+                self.node.rpdo[1].clear()
+                self.node.rpdo[1].cob_id = 0x200 + self.axis_id
+                (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+                self.node.rpdo[1].add_variable(index)
+                self.node.rpdo[1].trans_type = 0xFF
+                # self.node.rpdo[1].event_timer = 0
+                self.node.rpdo[1].enabled = True
                 # Re-map RxPDO2
                 self.node.rpdo[2].clear()
                 self.node.rpdo[2].cob_id = 0x300 + self.axis_id
+                (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+                self.node.rpdo[2].add_variable(index)
                 self.node.rpdo[2].trans_type = 0xFF
                 # self.node.rpdo[2].event_timer = 0
-                self.node.rpdo[2].enabled = False
+                self.node.rpdo[2].enabled = True
                 # Save new Write PDO configuration to node
                 self.node.rpdo.save()
                 # Make sure switching in the OPERATION ENABLED state
@@ -1430,12 +1264,22 @@ class Motor(MotorBase):
             if self.node.op_mode != 'PROFILED VELOCITY':
                 # Write PDO configuration from node
                 self.node.rpdo.read()
+                # Re-map RxPDO1
+                self.node.rpdo[1].clear()
+                self.node.rpdo[1].cob_id = 0x200 + self.axis_id
+                (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+                self.node.rpdo[1].add_variable(index)
+                self.node.rpdo[1].trans_type = 0xFF
+                # self.node.rpdo[1].event_timer = 0
+                self.node.rpdo[1].enabled = True
                 # Re-map RxPDO2
                 self.node.rpdo[2].clear()
                 self.node.rpdo[2].cob_id = 0x300 + self.axis_id
+                (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+                self.node.rpdo[2].add_variable(index)
                 self.node.rpdo[2].trans_type = 0xFF
                 # self.node.rpdo[2].event_timer = 0
-                self.node.rpdo[2].enabled = False
+                self.node.rpdo[2].enabled = True
                 # Save new Write PDO configuration to node
                 self.node.rpdo.save()
                 # Make sure switching in the SWITCH ON DISABLED state
@@ -1455,12 +1299,22 @@ class Motor(MotorBase):
             if self.node.op_mode != 'PROFILED TORQUE':
                 # Write PDO configuration from node
                 self.node.rpdo.read()
+                # Re-map RxPDO1
+                self.node.rpdo[1].clear()
+                self.node.rpdo[1].cob_id = 0x200 + self.axis_id
+                (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+                self.node.rpdo[1].add_variable(index)
+                self.node.rpdo[1].trans_type = 0xFF
+                # self.node.rpdo[1].event_timer = 0
+                self.node.rpdo[1].enabled = True
                 # Re-map RxPDO2
                 self.node.rpdo[2].clear()
                 self.node.rpdo[2].cob_id = 0x300 + self.axis_id
+                (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+                self.node.rpdo[2].add_variable(index)
                 self.node.rpdo[2].trans_type = 0xFF
                 # self.node.rpdo[2].event_timer = 0
-                self.node.rpdo[2].enabled = False
+                self.node.rpdo[2].enabled = True
                 # Save new Write PDO configuration to node
                 self.node.rpdo.save()
                 # Make sure switching in the SWITCH ON DISABLED state
@@ -1490,16 +1344,16 @@ class Motor(MotorBase):
                 (index, subindex) = ODZeroErr.OD_TARGET_POSITION
                 self.node.rpdo[1].add_variable(index)
                 self.node.rpdo[1].trans_type = 0x01
-                # self.node.rpdo[1].event_timer = 0
+                self.node.rpdo[1].event_timer = 0
                 self.node.rpdo[1].enabled = True
                 # Re-map RxPDO2
-                # self.node.rpdo[2].clear()
-                # self.node.rpdo[2].cob_id = 0x300 + self.axis_id
-                # (index, subindex) = ODZeroErr.OD_VELOCITY_OFFSET
-                # self.node.rpdo[2].add_variable(index)
-                # self.node.rpdo[2].trans_type = 0x01
-                # # self.node.rpdo[2].event_timer = 0
-                # self.node.rpdo[2].enabled = True
+                self.node.rpdo[2].clear()
+                self.node.rpdo[2].cob_id = 0x300 + self.axis_id
+                (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+                self.node.rpdo[2].add_variable(index)
+                self.node.rpdo[2].trans_type = 0xFF
+                # self.node.rpdo[2].event_timer = 0
+                self.node.rpdo[2].enabled = True
                 # Save new Write PDO configuration to node
                 self.node.rpdo.save()
                 # Sync Control word state to rpdo
@@ -1517,9 +1371,7 @@ class Motor(MotorBase):
                 # self.node.rpdo[2][velocity_index].raw = 0
                 # Make sure to load SYNC data
                 self.node.tpdo[1].wait_for_reception()
-                # Sync PVT Motion
-                self.pvt_motion.sync(duration)
-                # # Start rpdo
+                # Start rpdo TODO
                 self.node.rpdo[1].start(duration)
                 # Switch operation mode in the PROFILED POSITION mode
                 self.node.op_mode = 'CYCLIC SYNCHRONOUS POSITION'

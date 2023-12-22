@@ -1,11 +1,13 @@
 import time
 import threading
-import can
 import queue
 import uuid
 import copy
 
 from OmniLibs.utils.tools import write_multi_int, read_multi_int
+
+# Local Thirdparty
+from SitePackages import can
 
 
 # /********************************************************************************************************************/

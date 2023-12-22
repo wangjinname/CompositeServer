@@ -6,7 +6,7 @@ import threading
 import time
 import math
 import serial
-import can
+
 from pymodbus.client.sync import ModbusSerialClient as ModbusClient
 from queue import Queue
 from threading import get_ident
@@ -21,6 +21,7 @@ from OmniLibs.utils.error import *
 from OmniLibs import logger
 
 # Local Thirdparty
+from SitePackages import can
 from SitePackages.canopen import Network
 
 
@@ -1756,4 +1757,4 @@ class Commander:
         while not self.__pvt_motion.running:
             if self.__pvt_motion.err is not None:
                 raise self.__pvt_motion.err
-            time.sleep(0.05)
+            time.sleep(0.1)

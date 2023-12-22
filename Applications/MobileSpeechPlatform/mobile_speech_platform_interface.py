@@ -65,7 +65,7 @@ class MobileSpeechPlatformInterface(object):
         self.__baudrate = 115200
         self.__timeout = 3
         # MSCLIBS variable
-        self.__login_config = "appid = 1d0a2398"
+        self.__login_config = "appid = b86848b6"
         # Login status
         self.__is_login = False
 
@@ -110,8 +110,7 @@ class MobileSpeechPlatformInterface(object):
     def playsound(wav, volume=100, device=None, blocking=True):
         if device is not None:
             device = MobileSpeechPlatformInterface.get_output_device_id_by_name(device)
-        p = subprocess.Popen('su ximaging -c "amixer -D pulse set Master %s;'
-                             'aplay %s"' % ((str(volume) + "%"), wav),
+        p = subprocess.Popen('sudo aplay -D plughw:1,0 %s' % wav,
                              shell=True,
                              stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT,
@@ -157,12 +156,21 @@ class MobileSpeechPlatformInterface(object):
             self.__timeout = timeout
             self.__r818_comm = AIUIR818Communication(self.__port, self.__baudrate, self.__timeout)
 
+        ret = self.MSPLogin(None, None, self.__login_config)
+        if MSP_SUCCESS != ret:
+            raise Exception("MSP Login falied: %d" % ret)
+        print("MSP Login succeed: %d" % ret)
+        time.sleep(1)
+
     def finalize(self):
         """
             Finalize Mobile Speech Platform, destory AIUI R818 communication.
 
             :return:
         """
+        self.MSPLogout()
+        print("MSP Logout succeed")
+
         if self.__r818_comm is not None:
             self.__r818_comm.shutdown()
             self.__r818_comm = None
@@ -179,56 +187,14 @@ class MobileSpeechPlatformInterface(object):
         if self.__r818_comm is not None:
             self.__r818_comm.change_wakeup_keywords(keyword, threshold)
 
-    def qivw(self, timeout=None):
+    def build_grammar(self, bnf=None):
         """
-            Speech Voice Wakeup
+            Build grammar
 
-            :param timeout: Wakeup timeout。
+            :param bnf: Recognizer with bnf file
 
-            :return: Speech voice wakeup keyword data
+            :return:
         """
-        if self.__r818_comm is None:
-            raise Exception("AIUI R818 is not initialized")
-
-        self.__r818_comm.reset_awaken()
-        start = time.monotonic()
-        while True:
-            if timeout is not None:
-                if time.monotonic() - start > timeout:
-                    raise Exception("Mobile Speech Platform qivw timed out")
-            if self.__r818_comm.check_awaken():
-                return self.__r818_comm.get_awaken_data()
-            time.sleep(0.5)
-
-    def qisr(self, src=None, duration=5, bnf=None, welcome=None):
-        """
-            Speech Recognizer
-
-            :param src: Recognizer resource
-            :param duration: Speech duration, invaild if src is wav file
-            :param bnf: Recognizer with bnf grammar
-            :param welcome: Welcome words (.wav)
-
-            :return: Speech Recognizer result
-        """
-        if self.__r818_comm is None:
-            raise Exception("AIUI R818 is not initialized")
-
-        arecord = False
-        if src is not None:
-            # qisr with wav file
-            asr_src = os.path.abspath(src)
-        else:
-            # qisr with arecord
-            asr_src = os.path.abspath(os.path.join(os.path.dirname(__file__), 'wav', 'irecode.wav'))
-            arecord = True
-
-        ret = self.MSPLogin(None, None, self.__login_config)
-        if MSP_SUCCESS != ret:
-            raise Exception("MSP Login falied: %d" % ret)
-        print("MSP Login succeed: %d" % ret)
-        time.sleep(1)
-
         if bnf is not None:
             # build grammar
             global user_data
@@ -254,7 +220,60 @@ class MobileSpeechPlatformInterface(object):
             if user_data["errcode"] != MSP_SUCCESS:
                 raise Exception("Failed to build gammar %s" % user_data["errcode"])
             print("Offline recognition grammar construction completed")
-            # TODO 使用BNF总会提示路径错误
+        else:
+            raise Exception("Illegal bnf file: %s" % bnf)
+
+    def qivw(self, timeout=None):
+        """
+            Speech Voice Wakeup
+
+            :param timeout: Wakeup timeout。
+
+            :return: Speech voice wakeup keyword data
+        """
+        if self.__r818_comm is None:
+            raise Exception("AIUI R818 is not initialized")
+
+        self.__r818_comm.reset_awaken()
+        start = time.monotonic()
+        while True:
+            if timeout is not None:
+                if time.monotonic() - start > timeout:
+                    raise Exception("Mobile Speech Platform qivw timed out")
+            if self.__r818_comm.check_awaken():
+                return self.__r818_comm.get_awaken_data()
+            time.sleep(0.5)
+
+    def qisr(self, src=None, duration=5, online=False, welcome=None):
+        """
+            Speech Recognizer
+
+            :param src: Recognizer resource
+            :param duration: Speech duration, invaild if src is wav file
+            :param online: Recognizer with online engine
+            :param welcome: Welcome words (.wav)
+
+            :return: Speech Recognizer result
+        """
+        if self.__r818_comm is None:
+            raise Exception("AIUI R818 is not initialized")
+
+        arecord = False
+        if src is not None:
+            # qisr with wav file
+            asr_src = os.path.abspath(src)
+        else:
+            # qisr with arecord
+            asr_src = os.path.abspath(os.path.join(os.path.dirname(__file__), 'wav', 'irecode.wav'))
+            arecord = True
+
+        if not online:
+            # build grammar
+            global user_data
+
+            ASR_RES_PATH = "fo|res/asr/common.jet"
+            GRM_BUILD_PATH = "res/asr/GrmBuilld"
+
             asr_params = "engine_type = local, asr_res_path = %s, sample_rate = %d, " \
                          "grm_build_path = %s, local_grammar = %s, result_type = plain, result_encoding = utf8" \
                          % (ASR_RES_PATH, SAMPLE_RATE_16K, GRM_BUILD_PATH, user_data['grammar_id'])
@@ -278,7 +297,7 @@ class MobileSpeechPlatformInterface(object):
                 self.playsound(os.path.abspath(os.path.join(os.path.dirname(__file__), 'wav', 'please.wav')))
             print("Detecting speech, automatically stopping in %s seconds" % duration)
             time.sleep(1)
-            p = subprocess.Popen("sudo arecord -D hw:1,0 -r %s -f s16_LE -d %s -t wav %s"
+            p = subprocess.Popen("sudo arecord -D hw:3,0 -r %s -f s16_LE -d %s -t wav %s"
                                  % (SAMPLE_RATE_16K, int(duration), asr_src),
                                  shell=True,
                                  stdout=subprocess.PIPE,
@@ -350,8 +369,6 @@ class MobileSpeechPlatformInterface(object):
         finally:
             self.QISRSessionEnd(session_id, None)
             print("Stop recognizer")
-            self.MSPLogout()
-            print("MSP Logout succeed")
             return asr_result
 
     def qtts(self, text, des=None, voice_name='xiaoyan', speed=50, volume=50, pitch=50, speed_increase=1, effect=0):
@@ -387,11 +404,6 @@ class MobileSpeechPlatformInterface(object):
         else:
             tts_des = os.path.abspath(des)
 
-        ret = self.MSPLogin(None, None, self.__login_config)
-        if MSP_SUCCESS != ret:
-            raise Exception("MSP Login falied: %d" % ret)
-        print("MSP Login succeed: %d" % ret)
-
         if not os.path.isdir(os.path.dirname(tts_des)):
             raise Exception("Can not find wav file destination in %s" % os.path.dirname(asr_src))
 
@@ -425,8 +437,6 @@ class MobileSpeechPlatformInterface(object):
         finally:
             self.QTTSSessionEnd(session_id, None)
             print("Stop synthesizer")
-            self.MSPLogout()
-            print("MSP Logout succeed")
             return tts_des
 
     def qise(self):

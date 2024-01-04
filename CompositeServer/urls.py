@@ -99,6 +99,7 @@ urlpatterns = [
     path('database/updateArea/', DatabaseUpdateAreaView.as_view()),
     path('database/deleteArea/', DatabaseDeleteAreaView.as_view()),
     path('database/newArea/', DatabaseNewAreaView.as_view()),
+    path('database/getAllTagArea/', DatabaseGetAllTagAreaView.as_view()),
 
     # 2023.02.22 nyz add
     path('database/getAreasProcess/', DatabaseGetAreasProcess.as_view()),
@@ -144,6 +145,14 @@ urlpatterns = [
     path('actionControl/vehicleHome/', VehicleHomeView.as_view()),
     path('actionControl/vehicleStop/', VehicleStopView.as_view()),
     path('actionControl/vehicleReset/', VehicleResetView.as_view()),
+    # 2023.11.21 nyz add
+    path('actionControl/getCameraJpg/', GetCameraJpgView.as_view()),
+    path('actionControl/getCameraOffset/', GetCameraOffsetView.as_view()),
+    path('actionControl/calibrateLocation/', CalibrateLocationView.as_view()),
+    # 2023.11.21 nyz add end
+    # 2023.12.21 nyz add
+    path('actionControl/agvGetMapList/', GetAgvMapListView.as_view()),
+    # 2023.12.21 nyz add end
 
     ######################################################################
     # 2023.03.30 nyz add
@@ -230,4 +239,7 @@ urlpatterns = [
     path('monitor/', WebSocketMonitor),
     path('logger/', WebSocketLogger),
     path('event/', WebSocketEvent),
+
+    # 2023.11.21 nyz add
+    re_path(r'camera/(?P<path>.*)$', serve, {'document_root': DATA_PATH}),
 ]

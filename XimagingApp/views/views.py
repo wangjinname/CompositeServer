@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from Utils.error import *
+from resources import DATA_PATH
 from .utils.response import XimagingRes
 from .utils.schema import CustomSchema
 from .utils.accesstoken import AccessToken
@@ -2081,7 +2082,17 @@ class DatabaseNewAreaView(APIView):
             required: true
             location: form
           - name: type
-            desc: 区域类型
+            desc: 区域类型(普通，特殊，暂存架，标签位)
+            type: string
+            required: true
+            location: form
+          - name: AreaType
+            desc: 区域属性种类(固定，动态，标签 fixed;dynamically;apriltag)
+            type: string
+            required: true
+            location: form
+          - name: TagArea
+            desc: 区域标签位
             type: string
             required: true
             location: form
@@ -2113,7 +2124,9 @@ class DatabaseNewAreaView(APIView):
             offsetZ = post_data.get("offsetZ")
             uplandZ = post_data.get("uplandZ")
             teachPlateInsideZ = post_data.get("teachPlateInsideZ")
-            area_type = post_data.get("type")
+            area_type = post_data.get("AreaType")
+            tag_area = post_data.get("TagArea")
+            type = post_data.get("type")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isAccessible(token):
@@ -2129,7 +2142,44 @@ class DatabaseNewAreaView(APIView):
                 teachPlateInsideZ = 0.0
 
             data["success"] = fao.DatabaseNewArea(nameList, eoat, pose, rotation, offsetZ,
-                                                  uplandZ, teachPlateInsideZ, area_type)
+                                                  uplandZ, teachPlateInsideZ, area_type, tag_area, type)
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+class DatabaseGetAllTagAreaView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取所有tagArea区域
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            data["tagAreas"] = fao.DatabaseGetAllTagArea()
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -3048,32 +3098,32 @@ class DatabaseSaveConsumableData(APIView):
             required: true
             location: form
           - name: offset_lid_bottom
-            desc: 开盖时抓取位到盖底部的高度
+            desc: 开盖抓取位到盖子底边的高度(如果示教时没有抓底边，则与示教位做差后记录)
             type: string
             required: true
             location: form
-          - name: token
-            desc: token
+          - name: offset_covered
+            desc: 带盖搬运的抓取位置 相对于示教点的偏移，一般是向下偏移，所以一般是0或负值。
             type: string
             required: true
             location: form
-          - name: token
-            desc: token
+          - name: cover_squeexe
+            desc: 开合盖抓取时电爪数值 (纵,横版夹爪值 半角逗号分隔)
             type: string
             required: true
             location: form
-          - name: token
-            desc: token
+          - name: offset_bottom
+            desc: 距离示教位的偏移值
             type: string
             required: true
             location: form
-          - name: token
-            desc: token
+          - name: squeeze
+            desc: 抓手抓紧时的夹爪间距，抓手单位 (纵,横版夹爪值 半角逗号分隔)
             type: string
             required: true
             location: form
-          - name: token
-            desc: token
+          - name: unsqueeze
+            desc: 抓手松开时的夹爪间距，抓手单位
             type: string
             required: true
             location: form
@@ -3089,7 +3139,7 @@ class DatabaseSaveConsumableData(APIView):
         try:
             post_data = request.data
             token = post_data.get("token")
-            cid = post_data.get("id")
+            id = post_data.get("id")
             consumable_type = post_data.get("consumable_type")
             name = post_data.get("name")
             wells = post_data.get("wells")
@@ -3106,9 +3156,9 @@ class DatabaseSaveConsumableData(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
             # fao = FAO()
-            data["result"] = fao.DatabaseSaveConsumableData(cid, consumable_type, name, wells, offset_inside_z,
-                                                            offset_uncover_z, offset_lid_bottom, offset_bottom,
-                                                            offset_covered, cover_squeexe, squeeze, unsqueeze)
+            data["result"] = fao.DatabaseSaveConsumableData(id, consumable_type, name, wells, offset_inside_z,
+                                                          offset_uncover_z, offset_lid_bottom, offset_bottom,
+                                                          offset_covered, cover_squeexe, squeeze, unsqueeze)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -3200,7 +3250,7 @@ class DatabaseUpdateConsumableData(APIView):
         try:
             post_data = request.data
             token = post_data.get("token")
-            cid = post_data.get("id")
+            id = post_data.get("id")
             consumable_type = post_data.get("consumable_type")
             name = post_data.get("name")
             wells = post_data.get("wells")
@@ -3218,9 +3268,9 @@ class DatabaseUpdateConsumableData(APIView):
                 return Response(response.dict)
 
             # fao = FAO()
-            data["result"] = fao.DatabaseUpdateConsumableData(cid, consumable_type, name, wells, offset_inside_z,
-                                                              offset_uncover_z, offset_lid_bottom, offset_bottom,
-                                                              offset_covered, cover_squeexe, squeeze, unsqueeze)
+            data["result"] = fao.DatabaseUpdateConsumableData(id, consumable_type, name, wells, offset_inside_z,
+                                                          offset_uncover_z, offset_lid_bottom, offset_bottom,
+                                                          offset_covered, cover_squeexe, squeeze, unsqueeze)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -3257,14 +3307,14 @@ class DatabaseDeleteConsumableData(APIView):
         try:
             post_data = request.data
             token = post_data.get("token")
-            cid = post_data.get("id")
+            id = post_data.get("id")
             access_token = AccessToken()
             if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
             # fao = FAO()
-            data["result"] = fao.DatabaseDeleteConsumableData(cid)
+            data["result"] = fao.DatabaseDeleteConsumableData(id)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -3507,6 +3557,166 @@ class VehicleResetView(APIView):
         return Response(response.dict)
 # 2023.04.26 nyz add end
 
+
+# 2023.11.21 nyz add
+class CalibrateLocationView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: Script API - CalibrateLocation - 视觉校准当前位置点.
+
+        input:
+          - name: area
+            desc: 需要校准的位置区域
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            area = post_data.get("area")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            fao.ScriptCalibrateLocation(area)
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class GetCameraJpgView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取当前定位相机的图片
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            fao.getCameraJpg()
+            data['jpg'] = "camera/camera.jpg"
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+class GetCameraOffsetView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取当前定位相机的图片
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data['offset'] = fao.getCameraOffset()
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# 2023.11.21 nyz add end
+
+# 2023.12.21 nyz add
+class GetAgvMapListView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取仙工AGV地图列表信息
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            data['maps'] = fao.getAgvMapList()
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# 2023.12.21 nyz add end
 
 # 2023.07.06 nyz add
 class UncoverView(APIView):
@@ -3762,7 +3972,9 @@ class CommandTransfer(APIView):
             if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
-
+            if vel < 0:
+                vel = None
+                acc = None
             # fao = FAO()
             if consumable == 0:
                 fao.Transfer(source, target, vel, acc, None, wait)
@@ -3841,6 +4053,9 @@ class CommandPick(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            if vel < 0:
+                vel = None
+                acc = None
             # fao = FAO()
             if consumable == 0:
                 fao.Pick(target, vel, acc, None, wait)
@@ -3919,6 +4134,9 @@ class CommandPlace(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            if vel < 0:
+                vel = None
+                acc = None
             # fao = FAO()
             if consumable == 0:
                 fao.Place(target, vel, acc, None, wait)
@@ -3991,6 +4209,9 @@ class CommandPerform(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            if vel < 0:
+                vel = None
+                acc = None
             # fao = FAO()
             if consumable == 0:
                 fao.Perform(target, vel, acc, None, wait)

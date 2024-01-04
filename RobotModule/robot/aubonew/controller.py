@@ -70,12 +70,12 @@ class RobotInfo:
 # /********************************************************************************************************************/
 # /*******************************************      Aubo new Robot Controller      ****************************************/
 # /********************************************************************************************************************/
-class Auboi5Robot:
+class Auboi5RobotNew:
     # 客户端个数
     __client_count = 0
 
     def __init__(self, config):
-        Auboi5Robot.__client_count += 1
+        Auboi5RobotNew.__client_count += 1
         # Config
         self.config = config
         # State related
@@ -98,7 +98,7 @@ class Auboi5Robot:
         # 2023.04.11 nyz add end
 
     def __del__(self):
-        Auboi5Robot.__client_count -= 1
+        Auboi5RobotNew.__client_count -= 1
         self.uninitialize()
 
     def __str__(self):
@@ -769,7 +769,7 @@ class Auboi5Robot:
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.move_faststop(self.rshd)
+            return libpyauboi5.move_stop(self.rshd)
         else:
             logger.warn("RSHD uninitialized or not login!!!")
             return RobotErrorType.RobotError_NotLogin
@@ -819,7 +819,7 @@ class Auboi5Robot:
             self.rotate.stop()
         else:
             self.move_pause()
-            self.move_faststop()
+            self.move_stop()
             self.motionProcess.terminate()
             self.move_state = False
         return True
@@ -1065,7 +1065,7 @@ class RotateProcess:
             msg = stopQueue.get()
             if msg == "stop":
                 libpyauboi5.move_pause(rshd)
-                libpyauboi5.move_faststop(rshd)
+                libpyauboi5.move_stop(rshd)
 
     def teachRotate(self, rotateQueue):
         # 初始化机械臂控制库

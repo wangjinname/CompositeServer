@@ -566,6 +566,18 @@ class FAO(metaclass=FAOSingleton):
     def VehicleReset(self, response=None, equip_status=None):
         self.__driver.vehicle_reset()
 
+    # 2023.11.21 nyz add
+    @_checking_equip_status
+    def CalibrateLocation(self, area, response=None, equip_status=None):
+        return self.__driver.calibrate_location(area)
+
+    def getCameraJpg(self, response=None, equip_status=None):
+        self.__driver.get_camera_jpg()
+
+    def getCameraOffset(self, response=None, equip_status=None):
+        return self.__driver.get_camera_offset()
+    # 2023.11.21 nyz add end
+
     # 2023.04.26 nyz add
     @_checking_equip_status
     def VehicleStop(self, response=None, equip_status=None):
@@ -592,6 +604,12 @@ class FAO(metaclass=FAOSingleton):
             response(data=post_try_sync_areas)
         else:
             return areas
+
+    # 2023.12.21 nyz add
+    @_checking_equip_status
+    def getAgvMapList(self, response=None, equip_status=None):
+        return self.__driver.getAgvMapList()
+    # 2023.12.21 nyz add end
 
     ####################################################################################################################
     #                                               RobotControl                                                       #
@@ -788,10 +806,14 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.database.GetLogData(startDate, endDate, level)
 
     # 2023.02.27 nyz add
-    def DatabaseNewArea(self, nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ, type, response=None,
+    def DatabaseNewArea(self, nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ, area_type, tag_area, type, response=None,
                         equip_status=None):
         return self.__driver.database.CreateNewArea(nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ,
-                                                    type)
+                                                    area_type, tag_area, type)
+
+    def DatabaseGetAllTagArea(self, response=None, equip_status=None):
+        return self.__driver.database.get_all_tag_area()
+
 
     # 2023.03.01 nyz add
     def DatabaseUpdateProcess(self, areaName, processType, processList, response=None, equip_status=None):

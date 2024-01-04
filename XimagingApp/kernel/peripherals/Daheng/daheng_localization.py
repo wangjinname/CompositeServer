@@ -102,6 +102,7 @@ class DahengLocalization(object):
             raise ExecuteError(XIMAGING_ERROR_LOC_INITIALIZE,
                                "Initialize Daheng Apriltags Localization failed with error: " + str(err))
 
+
     def calibrate(self, area):
         """
             校准定位点
@@ -149,6 +150,28 @@ class DahengLocalization(object):
 
         record = ast.literal_eval(location_data["Value"])
         return [current[i] - record[i] for i in range(len(record))]
+
+
+    # 2023.11.21 nyz add
+    def get_camera_jpg(self):
+        try:
+            # 获取未加工图像
+            raw_image = self.__cam.data_stream[0].get_image()
+            if raw_image is None:
+                logger.warning("Getting Daheng frames failed")
+            # 图像转Numpy图像
+            numpy_image = raw_image.get_numpy_array()
+        except Exception as err:
+            logger.warning("Getting Daheng frames failed with error: %s" % repr(err))
+        if numpy_image:
+            image = cv2.cvtColor(numpy.asarray(numpy_image), cv2.COLOR_GRAY2BGR)
+            cv2.resize(image, (self.WIDTH, self.HEIGH))
+            return True
+        else:
+            logger.warning("Get image error")
+            return False
+
+    # 2023.11.21 nyz add end
 
     def get_location(self, timeout=15):
         """

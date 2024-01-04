@@ -6,10 +6,13 @@ import apriltag
 import os
 import time
 import ast
+from PIL import Image
 
 from Utils.error import *
 from Utils.defines import *
 from Utils.logger import LoggerManager
+from resources import DATA_PATH
+
 logger = LoggerManager().getLogger('ext.RealsenseLocalization')
 
 
@@ -137,6 +140,34 @@ class RealsenseLocalization(object):
 
         return [current[i] - record[i] for i in range(len(record))]
 
+    # 2023.11.21 nyz add
+    def get_camera_jpg(self):
+        if os.path.exists(os.path.join(DATA_PATH, 'camera.jpg')):
+            os.remove(os.path.join(DATA_PATH, 'camera.jpg'))
+        if self.color_intrin is None:
+            raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_INTRIN,
+                               "Can not get Realsense intrin")
+        try:
+            frame = self.pipeline.wait_for_frames(100)
+        except Exception as err:
+            logger.warning("Get Realsense frames error: %s" % repr(err))
+        else:
+            align_to = rs.stream.color
+            align = rs.align(align_to)
+            aligned_frames = align.process(frame)
+            color_frame = aligned_frames.get_color_frame()
+            if color_frame:
+                image = numpy.asanyarray(color_frame.get_data())
+                ret_code, jpg_buffer = cv2.imencode(".jpg", image, [int(cv2.IMWRITE_PNG_COMPRESSION), 0])
+                image_array = numpy.frombuffer(jpg_buffer, dtype=numpy.uint8)
+                image = cv2.imdecode(image_array, cv2.IMREAD_COLOR)
+                logger.info("get_camera_jpg imwrite")
+                cv2.imwrite(os.path.join(DATA_PATH, 'camera.jpg'), image)
+            else:
+                raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_INTRIN, "Get jpg buffer error")
+    # 2023.11.21 nyz add end
+
+
     def get_location(self, fixed_depth=None, timeout=15):
         """
             获取定位数据
@@ -154,6 +185,9 @@ class RealsenseLocalization(object):
             avg_y = 0
             avg_rotate = 0
             avg_d = 0
+            # 2023.11.21 nyz update
+            reconnect_times = 0
+            # 2023.11.21 nyz update end
             start = time.time()
             while self.__is_connected:
                 try:
@@ -172,7 +206,7 @@ class RealsenseLocalization(object):
                         ret_code, jpg_buffer = cv2.imencode(".jpg", image, [int(cv2.IMWRITE_PNG_COMPRESSION), 0])
                         color = cv2.imdecode(numpy.frombuffer(jpg_buffer, dtype=numpy.uint8), -1)
                         # 灰度增强，y=alpha*x+beta
-                        color = cv2.convertScaleAbs(color, alpha=2, beta=0)
+                        # color = cv2.convertScaleAbs(color, alpha=2, beta=0)
                         detections = self.__detect(color)
                         res_list = list()
                         for detection in detections:
@@ -199,7 +233,22 @@ class RealsenseLocalization(object):
                                     break
 
                 if time.time() - start > timeout:
-                    return None
+                    # 2023.12.25 nyz update
+                    # return None
+                    if reconnect_times < 3:
+                        logger.warning("get_location timeout, reconnect")
+                        self.pipeline.stop()
+                        self.pipeline = None
+                        time.sleep(1.0)
+                        self.pipeline = rs.pipeline()
+                        self.__is_connected = False
+                        self.initialize(self.__mode, self.__db)
+                        reconnect_times = reconnect_times + 1
+                        start = time.time()
+                        continue
+                    else:
+                        return None
+                    # 2023.12.25 nyz update end
                 time.sleep(0.001)
 
             if self.__is_connected:

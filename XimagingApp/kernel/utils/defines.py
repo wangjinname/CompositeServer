@@ -138,6 +138,12 @@ class SpecialArea(str, BaseEnum):
     LINK = "LINK"
 
 
+# 2023.11.21 nyz add
+class AreaKind(str, BaseEnum):
+    FIXED = "fixed"
+    DYNAMICALLY = "dynamically"
+    APRILTAG = "apriltag"
+# 2023.11.21 nyz add end
 # 区域类型枚举
 class AreaType(int, BaseEnum):
     Safe = 0            # 全局安全位
@@ -199,9 +205,10 @@ class RotationType(int, BaseEnum):
 
 # 动作设备类型枚举
 class ActionDeviceType(int, BaseEnum):
-    Gripper = 0         # 抓手
-    Peripheral = 1      # 外围设备
-    Other = 2           # 其他
+    Gripper = 0  # 抓手
+    Peripheral = 1  # 外围设备
+    Other = 2  # 其他
+    Camera = 3  # 标签定位相机
 
 
 # 外围设备类型枚举
@@ -213,6 +220,10 @@ class PeripheralType(int, BaseEnum):
     Sensing = 4         # 北微电子水平仪
     DHMCEPipette = 5    # 大寰MCE推杆+移液枪
     Switch = 6          # IO开关控制
+# 2023.11.21 nyz add
+class CameraActionType(str, BaseEnum):
+    PoseCorrect = 'PoseCorrect'
+# 2023.11.21 nyz add end
 
 
 # 外围设备通讯类

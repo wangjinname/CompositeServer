@@ -841,6 +841,20 @@ class RobotDriver(object):
             logger.error(error_message)
             raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
 
+    # 2023.11.21 nyz add
+    def get_area_type(self, area):
+        """
+            区域类型获取
+        """
+        areas = self.sql.fetch_all("SELECT * FROM t_areas WHERE AreaName = '{0}'".format(area))
+        if areas == None:
+            error_message = "Unrecognized area: %s" % area
+            logger.error(error_message)
+            raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+        else:
+            return areas[0]["AreaType"]
+    # 2023.11.21 nyz add end
+
     def __area_check(self, area, exclude=None):
         """
             区域可操作性检查
@@ -1341,6 +1355,14 @@ class RobotDriver(object):
         # source、target参数检查
         source = self.__area_check(source, [SpecialArea.ROTATION.name])  # 动作区域检查
         target = self.__area_check(target, [SpecialArea.ROTATION.name])  # 动作区域检查
+        # 2023.11.21 nyz add
+        source_type = self.get_area_type(source)
+        target_type = self.get_area_type(target)
+        if source_type == AreaKind.APRILTAG or target_type == AreaKind.APRILTAG:
+            error_message = "Can not transfer area type apriltag"
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_PARAMS, error_message)
+        # 2023.11.21 nyz add end
         if source == target:  # 特殊情况检查
             error_message = "Can not transfer object to same area"
             logger.error(error_message)
@@ -1361,7 +1383,7 @@ class RobotDriver(object):
         rotation = self.__get_area_rotation(target)
         # 判断当前板位方向，动作执行前判断需不需要转板，若需要先转到起始动作方向
         # TODO 灵活板位方向实现
-        if self.cache.get_rotation() != origin and origin != rotation and origin != RotationType.Adapting:
+        if (self.cache.get_rotation() != origin and origin != RotationType.Adapting) or (origin != rotation and origin != RotationType.Adapting):
             self.__peripheral_rotation(self.__get_peripheral_rotary(), PeripheralRotaryActionType.Rotation, origin)
         # 从旋转板位抓取，将旋转板位转向与目标工作区域一致
         if self.__get_area_type(source) == AreaType.Rotary \
@@ -1372,6 +1394,71 @@ class RobotDriver(object):
         link = None
         link_direction_type = LinkDirectionType.FORWARD
         next_process_type = ProcessType.Safe
+
+        # 2023.11.21 nyz update
+        if (source_type == AreaKind.DYNAMICALLY or target_type == AreaKind.DYNAMICALLY) and self.vehicle_model == "SEER":
+            location = ""
+            area = ""
+            if source_type == AreaKind.DYNAMICALLY:
+                location = self.__get_area_location(source)
+                area = source
+            elif target_type == AreaKind.DYNAMICALLY:
+                location = self.__get_area_location(target)
+                area = target
+            cur_location = self.get_cur_location_offset()
+            if cur_location["Location"] == "" or (cur_location["Location"] != location):
+                area_tag = self.__get_tag_area_by_area(area)
+                self.__exec_process(area_tag, ProcessType.Work, vel=vel, acc=acc, consumable=consumable,
+                                    cover_type=cover_type, covered=covered)
+                # 需要扫码
+                while cur_location["Location"] == "" or (
+                        cur_location["Location"] != location) or not self.cache.get_switch():
+                    # 循环检查
+                    self.__loop_check()
+                    # 当前不在捷径中
+                    if self.cache.get_process_type() != ProcessType.Link:
+                        # 当前动作到初始工作区域是否有捷径
+                        link, link_direction_type = self.__get_link(source)  # 获取当前关联的捷径路线
+                        # 有捷径
+                        if link is not None:
+                            self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable,
+                                                     cover_type=cover_type, covered=covered)
+                            next_process_type = ProcessType.Pick
+                        # 无捷径
+                        else:
+                            self.__exec_process(area_tag, ProcessType.Work, vel=vel, acc=acc, consumable=consumable,
+                                                cover_type=cover_type, covered=covered)
+                    # 捷径流程
+                    if self.cache.get_process_type() == ProcessType.Link:
+                        # 判断捷径是否规范
+                        if link is not None:
+                            # 走捷径流程
+                            self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc,
+                                                     consumable=consumable,
+                                                     cover_type=cover_type, covered=covered)
+                            # 当走到捷径流程的目标工作区域
+                            if link_direction_type == LinkDirectionType.FORWARD:
+                                area_to = link["AreaTo"]
+                                pose_to = link["PoseTo"]
+                            else:
+                                area_to = link["AreaFrom"]
+                                pose_to = link["PoseFrom"]
+                            if self.cache.get_area() == area_to and self.cache.get_pose() == pose_to:
+                                # 回到目标工作区域流程中
+                                self.__exec_link_process(link, link_direction_type,
+                                                         target_process=next_process_type, end=True,
+                                                         vel=vel, acc=acc, consumable=consumable,
+                                                         cover_type=cover_type,
+                                                         covered=covered)
+                        else:
+                            error_message = "Illegal link"
+                            logger.error(error_message)
+                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+                    # 更新定位数据
+                    cur_location = self.get_cur_location_offset()
+            # 2023.11.21 nyz update end
+
+
         while True:
             # 循环检查
             self.__loop_check()
@@ -1495,6 +1582,24 @@ class RobotDriver(object):
                     error_message = "Illegal link"
                     logger.error(error_message)
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+
+    # 2023.11.21 nyz add
+    def __get_area_location(self, area):
+        data = self.sql.fetch_all("SELECT Location FROM t_waypoints WHERE Area = '{0}' AND Pose = 'Base'".format(area))
+        return data[0]["Location"]
+
+    def __get_tag_area_by_area(self, area):
+        data = self.sql.fetch_one("SELECT TagArea FROM t_areas WHERE AreaName = '{0}'".format(area))
+        return data["TagArea"]
+
+    def __get_area_tag_info(self, area):
+        info = self.sql.fetch_one("SELECT AreaType, TagArea FROM t_areas WHERE AreaName = '{0}'".format(area))
+        return info
+
+    def __get_tag_waypoints(self, tag_area):
+        wp = self.sql.fetch_one("SELECT Joints, Pos, Ori FROM t_waypoints WHERE Area = '{0}' AND Pose = 'On'".format(tag_area))
+        return wp
+    # 2023.11.21 nyz add end
 
     # 2023.07.06 nyz add
     def uncover(self, uncoverArea, storeLidArea, consumable, wait=0):
@@ -2230,7 +2335,7 @@ class RobotDriver(object):
                     current_pos_matrix[2][3] = current_pos["pos"][2]
                     print("姿态偏移-当前姿态: %s" % current_pos_matrix)
                     # 姿态偏移
-                    rotate_matrix = numpy.array(OrientationMethod.euler_matrix(0.0, 0.0, -rotate_loc))
+                    rotate_matrix = numpy.array(OrientationMethod.euler_matrix(0.0, 0.0, rotate_loc))
                     new_current_pos_matrix = numpy.dot(current_pos_matrix, rotate_matrix)
                     if abs(rotate_loc) > 10:
                         # 计算不同安装角度彩色摄像头偏置对应的旋转量
@@ -2247,15 +2352,16 @@ class RobotDriver(object):
                     new_current_pos_qua = OrientationMethod.quaternion_from_matrix(new_current_pos_matrix)
                     new_current_pos = copy.deepcopy(current_pos)
                     new_current_pos["ori"] = new_current_pos_qua
-                    new_current_pos["pos"] = [new_current_pos["pos"][0] + new_current_pos_qua[0][3],
-                                              new_current_pos["pos"][1] + new_current_pos_qua[1][3],
-                                              new_current_pos["pos"][2]]
+                    print("new_current_pos: {0}".format(new_current_pos))
+                    print("new_current_pos_qua: {0}".format(new_current_pos_qua))
                     print("姿态偏移-计算后姿态: %s" % new_current_pos)
                     waypoints = self.robot.inverse_kin(new_current_pos["joint"],
                                                        new_current_pos["pos"],
                                                        new_current_pos["ori"])
                     print("姿态偏移-逆解后姿态: %s" % waypoints)
-                    waypoints = robot2normal(waypoints, self.robot_config["axis_type"])
+                    # waypoints = robot2normal(waypoints, self.robot_config["axis_type"])
+                    # print("姿态偏移后 waypoints: {0}".format(waypoints))
+                    self.robot.move_joint(waypoints["joint"], waypoints["pos"], waypoints["ori"], block=True)
                     time.sleep(0.2)
 
                 offset = self.get_location_offset(area)
@@ -2273,9 +2379,9 @@ class RobotDriver(object):
                     # 位置偏移
                     if abs(offset[3]) < 3.0:
                         offset[3] = 0.0
-                    pos_offset_matrix = numpy.array([[1.0, 0.0, 0.0, offset[1] / 1000],
-                                                     [0.0, 1.0, 0.0, -offset[0] / 1000],
-                                                     [0.0, 0.0, 1.0, -offset[0] / 1000],
+                    pos_offset_matrix = numpy.array([[1.0, 0.0, 0.0, offset[0] / 1000],
+                                                     [0.0, 1.0, 0.0, offset[1] / 1000],
+                                                     [0.0, 0.0, 1.0, -offset[3] / 1000],
                                                      [0.0, 0.0, 0.0, 1.0]])
                     pos_offset_matrix = numpy.dot(self.camera_mounting_rotation, pos_offset_matrix)
                     target_matrix = numpy.array([[1.0, 0.0, 0.0, pos_offset_matrix[0][3]],
@@ -2295,12 +2401,63 @@ class RobotDriver(object):
                                                        new_target["pos"],
                                                        new_target["ori"])
                     print("位置偏移-逆解后姿态: %s" % waypoints)
-                    waypoints = robot2normal(waypoints, self.robot_config["axis_type"])
+                    # waypoints = robot2normal(waypoints, self.robot_config["axis_type"])
+                    # raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "To do")
+                    self.robot.move_line(waypoints["joint"], waypoints["pos"], waypoints["ori"])
                     time.sleep(0.2)
+                    offset = self.get_location_offset(area)
+                    print("pos_loc: %s" % offset)
+                    # raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "To do")
+                    if abs(offset[2]) < r_range and abs(offset[0]) < p_range and abs(offset[1]) < p_range:
+                        print("match range")
+                        break
         except BaseError as err:
             raise err
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, repr(err))
+
+    @_initialized
+    def calc_pose_base_location_robot(self, current_pos, base_pos, target_pos):
+        try:
+            # 当前位姿旋转矩阵
+            current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
+            current_pos_matrix[0][3] = current_pos["pos"][0]
+            current_pos_matrix[1][3] = current_pos["pos"][1]
+            current_pos_matrix[2][3] = current_pos["pos"][2]
+            # 拍照点旋转矩阵
+            base_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(base_pos['ori']))
+            base_pos_matrix[0][3] = base_pos["pos"][0]
+            base_pos_matrix[1][3] = base_pos["pos"][1]
+            base_pos_matrix[2][3] = base_pos["pos"][2]
+
+            # 目标点旋转矩阵
+            target_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(target_pos['ori']))
+            target_pos_matrix[0][3] = target_pos["pos"][0]
+            target_pos_matrix[1][3] = target_pos["pos"][1]
+            target_pos_matrix[2][3] = target_pos["pos"][2]
+
+            # 计算偏差矩阵
+            transfer_matrix = numpy.dot(numpy.linalg.inv(base_pos_matrix), target_pos_matrix)
+            # 计算目标位置矩阵
+            calc_target_pos_matrix = numpy.dot(current_pos_matrix, transfer_matrix)
+            # 转换四元数
+            calc_target_pos_qua = OrientationMethod.quaternion_from_matrix(calc_target_pos_matrix[0:3, 0:3])
+            # 构建路点
+            calc_target_pos = copy.deepcopy(target_pos)
+            calc_target_pos["ori"] = calc_target_pos_qua
+            calc_target_pos["pos"] = [calc_target_pos_matrix[0][3],
+                                      calc_target_pos_matrix[1][3],
+                                      calc_target_pos_matrix[2][3]]
+            # 逆解算
+            calc_target_pos = self.robot.inverse_kin(calc_target_pos["joint"],
+                                                     calc_target_pos["pos"],
+                                                     calc_target_pos["ori"])
+            return calc_target_pos
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, repr(err))
+
 
     @_initialized
     def calc_pose_base_location(self, current_pos, base_pos, target_pos):
@@ -2386,6 +2543,19 @@ class RobotDriver(object):
         except PLCError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
+
+    # 2023.12.21 nyz add
+    @_initialized
+    def getAgvMapList(self):
+        """
+            下装移动工具获取地图列表信息
+            :return: 地图列表信息
+        """
+        if self.vehicle_model == "SEER":
+            return self.vehicle.robot_status_map()
+        else:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Illegal vehicle model.")
+    # 2023.12.21 nyz add end
 
     # 2023.04.26 nyz add
     @_initialized
@@ -2733,67 +2903,6 @@ class RobotDriver(object):
             return -angle
         else:
             return 0
-
-    # def getMaxValue(self, direction):
-    #     """
-    #         计算 机械臂XYZ平移最大值时 关节角度
-    #
-    #         :param direction: 方向
-    #         :return 最大值时关节角度
-    #     """
-    #     # 获取当前位置
-    #     current_wp = self.robot.get_current_waypoint()
-    #     x = current_wp['pos'][0]
-    #     y = current_wp['pos'][1]
-    #     z = current_wp['pos'][2]
-    #     offset_x = 0.0
-    #     offset_y = 0.0
-    #     offset_z = 0.0
-    #     changeflg = -1  # 计算方向转换flg 起始是-1
-    #     changeV = 0.1  # 步进值 起始是0.1米
-    #     changeCnt = 0  # 计算方向转换累计次数 每次转换步进值除以10  最大3次转换 1分米/1厘米/1毫米
-    #     addflg = 1
-    #     # 分类
-    #     if direction == "x+":
-    #         addflg = 1
-    #         x = 0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(y, 2) - pow(z, 2)), 5)
-    #         offset_x = -0.005
-    #     elif direction == "x-":
-    #         addflg = -1
-    #         x = -1 * (0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(y, 2) - pow(z, 2)), 5))
-    #         offset_x = 0.005
-    #     elif direction == "y+":
-    #         addflg = 1
-    #         y = 0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(x, 2) - pow(z, 2)), 5)
-    #         offset_y = -0.005
-    #     elif direction == "y-":
-    #         addflg = -1
-    #         y = -1 * (0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(x, 2) - pow(z, 2)), 5))
-    #         offset_y = 0.005
-    #     elif direction == "z+":
-    #         addflg = 1
-    #         z = 0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(x, 2) - pow(y, 2)), 5)
-    #         offset_z = -0.005
-    #     elif direction == "z-":
-    #         addflg = -1
-    #         z = -1 * (0.05 + round(math.sqrt(pow(self.work_radius, 2) - pow(x, 2) - pow(y, 2)), 5))
-    #         offset_z = 0.005
-    #     # 迭代次数必须是奇数 精度要1mm 迭代3次/ 0.01mm 迭代5次
-    #     while changeCnt < 3:
-    #         if direction == "x+" or direction == "x-":
-    #             x = x + (changeflg * addflg * changeV)
-    #         elif direction == "y+" or direction == "y-":
-    #             y = y + (changeflg * addflg * changeV)
-    #         elif direction == "z+" or direction == "z-":
-    #             z = z + (changeflg * addflg * changeV)
-    #         ik = self.robot.inverse_kin(current_wp['joint'], [x, y, z], current_wp['ori'])
-    #         if (changeflg < 0 and ik != None) or (changeflg > 0 and ik == None):
-    #             changeCnt = changeCnt + 1
-    #             changeflg = changeflg * -1
-    #             changeV = changeV * 0.1
-    #     ik_result = self.robot.inverse_kin(current_wp['joint'], [x + offset_x, y + offset_y, z + offset_z], current_wp['ori'])
-    #     return {'joint': ik_result["joint"], 'pos': (x + offset_x, y + offset_y, z + offset_z), 'ori': current_wp['ori']}
-
     # 2023.04.11 nyz add end
 
     @_initialized
@@ -2839,7 +2948,11 @@ class RobotDriver(object):
                     self.robot.set_joint_vel(jvel)
                     # 设置关节最大加速度
                     self.robot.set_joint_acc(jacc)
-                    self.robot.move_joint(robot_joints, waypoint['pos'], waypoint['ori'])
+                    self.robot.move_joint(robot_joints, waypoint['pos'], waypoint['ori'], block=False)
+                    while True:
+                        time.sleep(0.2)
+                        if self.robot.get_robot_state() != robot_defines.RobotStatus.Running:
+                            break
                 elif motion_mode == MotionType.LMove:
                     kin = self.robot.inverse_kin(waypoint['joint'], waypoint['pos'], waypoint['ori'])
                     robot_joints = kin['joint']
@@ -2973,6 +3086,9 @@ class RobotDriver(object):
                         poses.append({"pose": pose["Pose"], "description": pose["Description"]})
                 areas.append({"name": data["AreaName"],
                               "zone": data["RealName"],
+                              # 2023.12.21 nyz add
+                              "alias": data["Alias"],
+                              # 2023.12.21 nyz add end
                               "EOAT": data["EOAT"],
                               "description": data["Description"],
                               "rotation": data["Rotation"],
@@ -3450,9 +3566,25 @@ class RobotDriver(object):
                 else:
                     vehicle_location = float(position["Location"])
 
-            robot_joints = ast.literal_eval(position["Joints"])
-            robot_pos = ast.literal_eval(position["Pos"])
-            robot_ori = ast.literal_eval(position["Ori"])
+            # 2023.11.21 nyz add
+            tag_info = self.__get_area_tag_info(area)
+            if tag_info["AreaType"] == AreaKind.DYNAMICALLY:
+                cur_location_offset = self.get_cur_location_offset()["LocationOffset"]["{0}".format(tag_info["TagArea"])]
+                base_pos = self.__get_tag_waypoints(tag_info["TagArea"])
+                # 格式转换
+                cur_location_offset_robot = normal2robot(cur_location_offset, self.robot_config["axis_type"])
+                base_pos_robot = {'joint': ast.literal_eval(base_pos["Joints"]), 'pos': ast.literal_eval(base_pos["Pos"]), 'ori': ast.literal_eval(base_pos["Ori"])}
+                position_robot = {'joint': ast.literal_eval(position["Joints"]), 'pos': ast.literal_eval(position["Pos"]), 'ori': ast.literal_eval(position["Ori"])}
+                position = self.calc_pose_base_location_robot(cur_location_offset_robot, base_pos_robot, position_robot)
+                logger.info("calc_pose_base_location after position: {0}".format(position))
+                robot_joints = position["joint"]
+                robot_pos = position["pos"]
+                robot_ori = position["ori"]
+            else:
+            # 2023.11.21 nyz add end
+                robot_joints = ast.literal_eval(position["Joints"])
+                robot_pos = ast.literal_eval(position["Pos"])
+                robot_ori = ast.literal_eval(position["Ori"])
 
             if area != "LINK":
                 print("offsetGrip: " + str(offset_grip))
@@ -3490,7 +3622,7 @@ class RobotDriver(object):
                             if cur_lock["locked"]:
                                 if cur_lock["type"] != CURRENT_LOCK_RDS_CORE:
                                     vehicle_available = False
-                            if vehicle_available:
+                            if vehicle_available and len(vehicle_location.strip()) > 0:
                                 if self.vehicle.GetLocation() != vehicle_location:
                                     self.vehicle.MoveTo(vehicle_location)
                                     # 清除定位信息
@@ -3550,7 +3682,7 @@ class RobotDriver(object):
                             if cur_lock["locked"]:
                                 if cur_lock["type"] != CURRENT_LOCK_RDS_CORE:
                                     vehicle_available = False
-                            if vehicle_available:
+                            if vehicle_available and len(vehicle_location.strip()) > 0:
                                 if self.vehicle.GetLocation() != vehicle_location:
                                     self.vehicle.MoveTo(vehicle_location)
                                     # 清除定位信息
@@ -3596,6 +3728,10 @@ class RobotDriver(object):
             elif peripheral == ActionDeviceType.Other.name:
                 if action_type == OtherActionType.Wait.name:
                     time.sleep(int(value))
+            # 2023.11.21 nyz add
+            elif peripheral == ActionDeviceType.Camera.name:
+                return self.__peripheral_camera_action(action_type, value)
+            # 2023.11.21 nyz add end
             else:
                 if set_value is not None:
                     value = set_value
@@ -3811,6 +3947,15 @@ class RobotDriver(object):
 
     def set_io_status(self, io_name, io_value):
         self.robot.set_io_status(io_name, int(io_value))
+
+    # 2023.11.21 nyz add
+    def __peripheral_camera_action(self, action_type, area):
+        if action_type == CameraActionType.PoseCorrect:
+            self.align_location(area)
+            current_pose = self.get_current_pose()
+            self.set_cur_location_offset(self.__get_area_location(area), area, current_pose)
+            offset = self.get_cur_location_offset()
+    # 2023.11.21 nyz add end
 
     def __peripheral_rotation(self, peripheral, action_type, value):
         """
@@ -4409,13 +4554,25 @@ class RobotDriver(object):
                 error_message = "'steps' is not match number of axis"
                 logger.error(error_message)
                 raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-            joint_steps = to_robot_joint(steps, self.robot_config["axis_type"])
-            joints = [joint_steps[i] + robot_joints[i] for i in range(0, len(robot_joints))]
+            joints = [math.radians(steps[i]) + robot_joints[i] for i in range(0, len(robot_joints))]
+
+            for i in range(0, len(joints)):
+                if math.radians(self.robot_lower[i]) > joints[i] \
+                        or math.radians(self.robot_upper[i]) < joints[i]:
+                    error_message = "The %s joint Out of range" % (i + 1)
+                    logger.error(error_message)
+                    raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
             # 设置关节最大加速度
             self.robot.set_joint_vel(jvel)
             # 设置关节最大加速度
             self.robot.set_joint_acc(jacc)
-            self.robot.move_joint(joints, waypoint['pos'], waypoint['ori'])
+            self.robot.move_joint(joints, waypoint['pos'], waypoint['ori'], block=False)
+            while True:
+                time.sleep(0.2)
+                if self.robot.get_robot_state() != robot_defines.RobotStatus.Running:
+                    break
+        else:
+            pass
 
     @_initialized
     def SetPoseStepping(self, steps, velocity, acceleration, block=True):
@@ -4453,27 +4610,61 @@ class RobotDriver(object):
         motion_acc_percent = acceleration / 100
         if self.base_mode != OFFLINE:
             moveL_flg = False
+            robot_waypoint = self.robot.get_current_waypoint()
+            normal_waypoint = robot2normal(robot_waypoint, self.robot_config["axis_type"])
+            if len(steps) != len(normal_waypoint) and len(steps) > 4:
+                error_message = "'steps' is not match normal waypoint"
+                logger.error(error_message)
+                raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+            if not isinstance(steps[3], list) and len(steps[3]) != 3:
+                error_message = "'steps' is not match normal waypoint"
+                logger.error(error_message)
+                raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
             if steps[0] == 0 and steps[1] == 0 and steps[2] == 0:
                 moveL_flg = False
             else:
                 moveL_flg = True
-            waypoint = {'joint': [0.0 for i in range(self.robot_config["axis_number"])], 'pose': steps}
+            normal_pose = normal_waypoint['pose']
+            position = [steps[i] + normal_pose[i] for i in range(len(normal_pose[:3]))]
+            orientation = [steps[3][i] + normal_pose[3][i] for i in range(len(normal_pose[3]))]
+            orientation = OrientationFilter(orientation)
+            pose = position
+            pose.append(orientation)
+            waypoint = dict()
+            waypoint['joint'] = normal_waypoint['joint']
+            waypoint['pose'] = pose
             waypoint = normal2robot(waypoint, self.robot_config["axis_type"])
-            stepping_waypoint = self.robot.get_stepping_value(waypoint)
-            if not moveL_flg:
+            calc_waypoint = self.robot.inverse_kin(waypoint['joint'], waypoint['pos'], waypoint['ori'])
+            for i in range(0, len(calc_waypoint['joint'])):
+                if math.radians(self.robot_lower[i]) > calc_waypoint['joint'][i] \
+                        or math.radians(self.robot_upper[i]) < calc_waypoint['joint'][i]:
+                    error_message = "The %s joint Out of range" % (i + 1)
+                    logger.error(error_message)
+                    raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+            if moveL_flg == False:
                 jvel = self.jvel * motion_vel_percent
                 jacc = self.jacc * motion_acc_percent
                 # 设置关节最大加速度
                 self.robot.set_joint_vel(jvel)
                 # 设置关节最大加速度
                 self.robot.set_joint_acc(jacc)
-                self.robot.move_joint(stepping_waypoint['joint'], stepping_waypoint['pos'], stepping_waypoint['ori'])
+                self.robot.move_joint(calc_waypoint['joint'], waypoint['pos'], waypoint['ori'])
             else:
                 lvel = self.lvel * motion_vel_percent
                 lacc = self.lacc * motion_acc_percent
                 self.robot.set_line_vel(lvel)
                 self.robot.set_line_acc(lacc)
-                self.robot.move_line(stepping_waypoint['joint'], stepping_waypoint['pos'], stepping_waypoint['ori'])
+                self.robot.move_line(calc_waypoint['joint'], waypoint['pos'], waypoint['ori'])
+        else:
+            pass
+
+    # 2023.11.21 nyz add
+    def get_camera_jpg(self):
+        return self.camera.get_camera_jpg()
+
+    def get_camera_offset(self):
+        return self.camera.get_location()
+    # 2023.11.21 nyz add end
 
     # 2023.06.13 nyz add 倾角传感器相关
     # @_initialized

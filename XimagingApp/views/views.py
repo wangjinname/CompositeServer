@@ -12,7 +12,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from Utils.error import *
-from resources import DATA_PATH
 from .utils.response import XimagingRes
 from .utils.schema import CustomSchema
 from .utils.accesstoken import AccessToken
@@ -2126,7 +2125,7 @@ class DatabaseNewAreaView(APIView):
             teachPlateInsideZ = post_data.get("teachPlateInsideZ")
             area_type = post_data.get("AreaType")
             tag_area = post_data.get("TagArea")
-            type = post_data.get("type")
+            atype = post_data.get("type")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isAccessible(token):
@@ -2142,7 +2141,7 @@ class DatabaseNewAreaView(APIView):
                 teachPlateInsideZ = 0.0
 
             data["success"] = fao.DatabaseNewArea(nameList, eoat, pose, rotation, offsetZ,
-                                                  uplandZ, teachPlateInsideZ, area_type, tag_area, type)
+                                                  uplandZ, teachPlateInsideZ, area_type, tag_area, atype)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -2151,6 +2150,7 @@ class DatabaseNewAreaView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 class DatabaseGetAllTagAreaView(APIView):
     schema = CustomSchema()
@@ -3139,7 +3139,7 @@ class DatabaseSaveConsumableData(APIView):
         try:
             post_data = request.data
             token = post_data.get("token")
-            id = post_data.get("id")
+            cid = post_data.get("id")
             consumable_type = post_data.get("consumable_type")
             name = post_data.get("name")
             wells = post_data.get("wells")
@@ -3156,9 +3156,9 @@ class DatabaseSaveConsumableData(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
             # fao = FAO()
-            data["result"] = fao.DatabaseSaveConsumableData(id, consumable_type, name, wells, offset_inside_z,
-                                                          offset_uncover_z, offset_lid_bottom, offset_bottom,
-                                                          offset_covered, cover_squeexe, squeeze, unsqueeze)
+            data["result"] = fao.DatabaseSaveConsumableData(cid, consumable_type, name, wells, offset_inside_z,
+                                                            offset_uncover_z, offset_lid_bottom, offset_bottom,
+                                                            offset_covered, cover_squeexe, squeeze, unsqueeze)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -3250,7 +3250,7 @@ class DatabaseUpdateConsumableData(APIView):
         try:
             post_data = request.data
             token = post_data.get("token")
-            id = post_data.get("id")
+            cid = post_data.get("id")
             consumable_type = post_data.get("consumable_type")
             name = post_data.get("name")
             wells = post_data.get("wells")
@@ -3268,9 +3268,10 @@ class DatabaseUpdateConsumableData(APIView):
                 return Response(response.dict)
 
             # fao = FAO()
-            data["result"] = fao.DatabaseUpdateConsumableData(id, consumable_type, name, wells, offset_inside_z,
-                                                          offset_uncover_z, offset_lid_bottom, offset_bottom,
-                                                          offset_covered, cover_squeexe, squeeze, unsqueeze)
+            data["result"] = fao.DatabaseUpdateConsumableData(cid, consumable_type, name, wells, offset_inside_z,
+                                                              offset_uncover_z, offset_lid_bottom, offset_bottom,
+                                                              offset_covered, cover_squeexe, squeeze, unsqueeze)
+
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -3307,14 +3308,14 @@ class DatabaseDeleteConsumableData(APIView):
         try:
             post_data = request.data
             token = post_data.get("token")
-            id = post_data.get("id")
+            cid = post_data.get("id")
             access_token = AccessToken()
             if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
             # fao = FAO()
-            data["result"] = fao.DatabaseDeleteConsumableData(id)
+            data["result"] = fao.DatabaseDeleteConsumableData(cid)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -3642,6 +3643,7 @@ class GetCameraJpgView(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 class GetCameraOffsetView(APIView):
     schema = CustomSchema()
 
@@ -3678,6 +3680,7 @@ class GetCameraOffsetView(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 # 2023.11.21 nyz add end
+
 
 # 2023.12.21 nyz add
 class GetAgvMapListView(APIView):
@@ -3717,6 +3720,7 @@ class GetAgvMapListView(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 # 2023.12.21 nyz add end
+
 
 # 2023.07.06 nyz add
 class UncoverView(APIView):

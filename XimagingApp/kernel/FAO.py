@@ -509,13 +509,15 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def BarcodeScan(self, target, barcode, error_target, vel=None, acc=None, consumable=None, covered=0, response=None,
                     equip_status=None):
-        result = self.__driver.barcode_scan(target, barcode, error_target, vel=vel, acc=acc, consumable=consumable, covered=covered)
+        result = self.__driver.barcode_scan(target, barcode, error_target,
+                                            vel=vel, acc=acc, consumable=consumable, covered=covered)
         return {"result": result}
 
     @_checking_equip_status
-    def BarcodeScanEx(self, source, target, scanner, barcode, error_target, vel=None, acc=None, consumable=None, covered=0,
-                      response=None, equip_status=None):
-        result = self.__driver.barcode_scan_ex(source, target, scanner, barcode, error_target, vel=vel, acc=acc, consumable=consumable, covered=covered)
+    def BarcodeScanEx(self, source, target, scanner, barcode, error_target,
+                      vel=None, acc=None, consumable=None, covered=0, response=None, equip_status=None):
+        result = self.__driver.barcode_scan_ex(source, target, scanner, barcode, error_target,
+                                               vel=vel, acc=acc, consumable=consumable, covered=covered)
         return {"result": result}
 
     @_checking_equip_status
@@ -617,7 +619,9 @@ class FAO(metaclass=FAOSingleton):
     # region 机械臂控制
     @_checking_equip_status
     def SetRobotIO(self, io_type, io_name, io_value):
-        return self.__driver.set_io_status(io_type, io_name, io_value)
+        # TODO
+        # return self.__driver.set_io_status(io_type, io_name, io_value)
+        return
 
     @_checking_equip_status
     def RobotControlInverse(self, waypoint, response=None, equip_status=None):
@@ -806,14 +810,13 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.database.GetLogData(startDate, endDate, level)
 
     # 2023.02.27 nyz add
-    def DatabaseNewArea(self, nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ, area_type, tag_area, type, response=None,
-                        equip_status=None):
+    def DatabaseNewArea(self, nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ, area_type, tag_area,
+                        atype, response=None, equip_status=None):
         return self.__driver.database.CreateNewArea(nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ,
-                                                    area_type, tag_area, type)
+                                                    area_type, tag_area, atype)
 
     def DatabaseGetAllTagArea(self, response=None, equip_status=None):
         return self.__driver.database.get_all_tag_area()
-
 
     # 2023.03.01 nyz add
     def DatabaseUpdateProcess(self, areaName, processType, processList, response=None, equip_status=None):
@@ -851,24 +854,24 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseGetConsumableData(self, response=None, equip_status=None):
         return self.__driver.database.GetConsumableData()
 
-    def DatabaseSaveConsumableData(self, id, consumable_type, name, wells, offset_inside_z,
+    def DatabaseSaveConsumableData(self, cid, consumable_type, name, wells, offset_inside_z,
                                    offset_uncover_z, offset_lid_bottom, offset_bottom,
                                    offset_covered, cover_squeexe, squeeze, unsqueeze,
                                    unsqueezeresponse=None, equip_status=None):
-        return self.__driver.database.SaveConsumable(id, consumable_type, name, wells, offset_inside_z,
-                                                offset_uncover_z, offset_lid_bottom, offset_bottom,
-                                                offset_covered, cover_squeexe, squeeze, unsqueeze)
+        return self.__driver.database.SaveConsumable(cid, consumable_type, name, wells, offset_inside_z,
+                                                     offset_uncover_z, offset_lid_bottom, offset_bottom,
+                                                     offset_covered, cover_squeexe, squeeze, unsqueeze)
 
-    def DatabaseUpdateConsumableData(self, id, consumable_type, name, wells, offset_inside_z,
-                                   offset_uncover_z, offset_lid_bottom, offset_bottom,
-                                   offset_covered, cover_squeexe, squeeze, unsqueeze,
-                                   unsqueezeresponse=None, equip_status=None):
-        return self.__driver.database.UpdateConsumable(id, consumable_type, name, wells, offset_inside_z,
-                                                offset_uncover_z, offset_lid_bottom, offset_bottom,
-                                                offset_covered, cover_squeexe, squeeze, unsqueeze)
+    def DatabaseUpdateConsumableData(self, cid, consumable_type, name, wells, offset_inside_z,
+                                     offset_uncover_z, offset_lid_bottom, offset_bottom,
+                                     offset_covered, cover_squeexe, squeeze, unsqueeze,
+                                     unsqueezeresponse=None, equip_status=None):
+        return self.__driver.database.UpdateConsumable(cid, consumable_type, name, wells, offset_inside_z,
+                                                       offset_uncover_z, offset_lid_bottom, offset_bottom,
+                                                       offset_covered, cover_squeexe, squeeze, unsqueeze)
 
-    def DatabaseDeleteConsumableData(self, id, unsqueezeresponse=None, equip_status=None):
-        return self.__driver.database.DeleteConsumable(id)
+    def DatabaseDeleteConsumableData(self, cid, unsqueezeresponse=None, equip_status=None):
+        return self.__driver.database.DeleteConsumable(cid)
     # endregion
 
     ####################################################################################################################

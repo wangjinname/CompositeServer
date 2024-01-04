@@ -167,7 +167,6 @@ class RealsenseLocalization(object):
                 raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_INTRIN, "Get jpg buffer error")
     # 2023.11.21 nyz add end
 
-
     def get_location(self, fixed_depth=None, timeout=15):
         """
             获取定位数据
@@ -221,7 +220,7 @@ class RealsenseLocalization(object):
                                 y = res[2][1]
                                 rotate = res[3]
                                 d = res[-1]
-                                if d < 100: # 深度范围外
+                                if d < 100:  # 深度范围外
                                     continue
 
                                 avg_x += x
@@ -233,6 +232,7 @@ class RealsenseLocalization(object):
                                     break
 
                 if time.time() - start > timeout:
+                    # TODO 待测
                     # 2023.12.25 nyz update
                     # return None
                     if reconnect_times < 3:
@@ -274,7 +274,7 @@ class RealsenseLocalization(object):
             :param image:
             :return:
         """
-        image = cv2.convertScaleAbs(image, alpha=1.5, beta=0)
+        # image = cv2.convertScaleAbs(image, alpha=1.5, beta=0)
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
         tags = self.at_detector.detect(gray)
         code_set = []

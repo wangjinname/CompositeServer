@@ -6,7 +6,7 @@ from .controller import *
 # /********************************************************************************************************************/
 def load(config):
     robot = Auboi5RobotNew(config)
-    # Á¬½Ó»úÆ÷ÈË
+    # è¿žæŽ¥æœºå™¨äºº
     if Auboi5RobotNew.initialize() != RobotErrorType.RobotError_SUCC:
         error_message = "Robot RSHD init failed"
         raise Exception(error_message)

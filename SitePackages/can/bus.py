@@ -166,7 +166,7 @@ class BusABC(object):
         """
         raise NotImplementedError("Trying to write to a readonly bus?")
 
-    def send_periodic(self, msg, period, duration=None, store_task=True):
+    def send_periodic(self, msg, period, duration=None, store_task=True, rebase=None):
         """Start sending a message at a given period on this bus.
 
         The task will be active until one of the following conditions are met:
@@ -187,6 +187,8 @@ class BusABC(object):
         :param bool store_task:
             If True (the default) the task will be attached to this Bus instance.
             Disable to instead manage tasks manually.
+        :param callable rebase:
+            Adjust cyclic time base cyclic time of other task
         :return:
             A started task instance. Note the task can be stopped (and depending on
             the backend modified) by calling the :meth:`stop` method.
@@ -205,7 +207,7 @@ class BusABC(object):
             api with ``store_task==True`` may not be appropriate as the stopped tasks are
             still taking up memory as they are associated with the Bus instance.
         """
-        task = self._send_periodic_internal(msg, period, duration)
+        task = self._send_periodic_internal(msg, period, duration, rebase)
         # we wrap the task's stop method to also remove it from the Bus's list of tasks
         original_stop_method = task.stop
 
@@ -223,7 +225,7 @@ class BusABC(object):
 
         return task
 
-    def _send_periodic_internal(self, msg, period, duration=None):
+    def _send_periodic_internal(self, msg, period, duration=None, rebase=None):
         """Default implementation of periodic message sending using threading.
 
         Override this method to enable a more efficient backend specific approach.
@@ -235,6 +237,8 @@ class BusABC(object):
         :param float duration:
             The duration to keep sending this message at given rate. If
             no duration is provided, the task will continue indefinitely.
+        :param callable rebase:
+            Adjust cyclic time base cyclic time of other task
         :return:
             A started task instance. Note the task can be stopped (and depending on
             the backend modified) by calling the :meth:`stop` method.
@@ -243,7 +247,7 @@ class BusABC(object):
         if not hasattr(self, "_lock_send_periodic"):
             # Create a send lock for this bus
             self._lock_send_periodic = threading.Lock()
-        task = ThreadBasedCyclicSendTask(self, self._lock_send_periodic, msg, period, duration)
+        task = ThreadBasedCyclicSendTask(self, self._lock_send_periodic, msg, period, duration, rebase)
         return task
 
     def stop_all_periodic_tasks(self, remove_tasks=True):

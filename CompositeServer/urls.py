@@ -19,6 +19,8 @@ from rest_framework_swagger.views import get_swagger_view
 
 from XimagingApp.views.views import *
 
+from resources import DATA_PATH
+
 # Wire up our API using automatic URL routing.
 # Additionally, we include login URLs for the browsable API.
 urlpatterns = [
@@ -241,5 +243,6 @@ urlpatterns = [
     path('event/', WebSocketEvent),
 
     # 2023.11.21 nyz add
-    re_path(r'camera/(?P<path>.*)$', serve, {'document_root': DATA_PATH}),
+    # TODO re_path报错
+    # re_path(r'camera/(?P<path>.*)$', serve, {'document_root': DATA_PATH}),
 ]

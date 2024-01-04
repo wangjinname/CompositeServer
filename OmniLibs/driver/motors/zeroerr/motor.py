@@ -70,9 +70,6 @@ class PVT(threading.Thread):
                         velocity = point[1]
                         last = point[3]
                         # Set value to CSP rpdo
-                        while not self.motor.canopen.sync.wait_for_reception():
-                            logger.debug(self.motor.message_filter("Synchronization miss with CANOpen's sync"))
-                            time.sleep(0.001)
                         (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
                         self.motor.node.rpdo[1][target_index].raw = position
                         # (velocity_index, velocity_subindex) = ODZeroErr.OD_VELOCITY_OFFSET
@@ -81,6 +78,10 @@ class PVT(threading.Thread):
                         #     pdo.transmit()
                         self.motor.node.controlword = StateZeroErr.CW_OPERATION_ENABLED \
                             | StateZeroErr.CW_PP_NEW_SET_POINT
+                        # Wait for sync
+                        while not self.motor.canopen.sync.wait_for_reception():
+                            logger.debug(self.motor.message_filter("Synchronization miss with CANOpen's sync"))
+                            time.sleep(0.001)
                         if self.motor.node.state == "FAULT":
                             self.stop()
                         # if self.queue_size >= self.buffer_size:
@@ -382,7 +383,7 @@ class Motor(MotorBase):
                 self.set_op_mode(MOTION_PP)
             # Power on
             self.node.state = 'OPERATION ENABLED'
-            time.sleep(0.2)
+            time.sleep(0.5)
             logger.info(self.message_filter("power on, current statusword: %s" % self.node.statusword))
         except OmniError as err:
             raise err
@@ -1371,8 +1372,8 @@ class Motor(MotorBase):
                 # self.node.rpdo[2][velocity_index].raw = 0
                 # Make sure to load SYNC data
                 self.node.tpdo[1].wait_for_reception()
-                # Start rpdo TODO
-                self.node.rpdo[1].start(duration)
+                # Start rpdo
+                self.node.rpdo[1].start()
                 # Switch operation mode in the PROFILED POSITION mode
                 self.node.op_mode = 'CYCLIC SYNCHRONOUS POSITION'
                 self.motion_mode = MOTION_CSP

@@ -37,6 +37,15 @@ class SyncProducer(object):
 
         self._task = self.network.send_periodic(self.cob_id, [], self.period)
 
+    def startd(self):
+        """
+            Cyclic start time.
+
+            :return:
+        """
+        if self._task is not None:
+            return self._task.startd()
+
     def wait_for_reception(self, timeout=None):
         """
             Wait for the next transmit.

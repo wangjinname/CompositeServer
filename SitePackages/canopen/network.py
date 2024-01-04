@@ -220,7 +220,7 @@ class Network(MutableMapping):
         self.check()
 
     def send_periodic(
-        self, can_id: int, data: bytes, period: float, remote: bool = False
+        self, can_id: int, data: bytes, period: float, remote: bool = False, rebase=None
     ) -> "PeriodicMessageTask":
         """Start sending a message periodically.
 
@@ -232,11 +232,17 @@ class Network(MutableMapping):
             Seconds between each message
         :param remote:
             indicates if the message frame is a remote request to the slave node
+        :param rebase:
+            Adjust cyclic time base cyclic time of other task
 
         :return:
             An task object with a ``.stop()`` method to stop the transmission
         """
-        return PeriodicMessageTask(can_id, data, period, self.bus, remote)
+        if period is None:
+            period = self.sync.period
+            return PeriodicMessageTask(can_id, data, period, self.bus, remote, self.sync.startd)
+        else:
+            return PeriodicMessageTask(can_id, data, period, self.bus, remote)
 
     def notify(self, can_id: int, data: bytearray, timestamp: float) -> None:
         """Feed incoming message to this library.
@@ -301,6 +307,7 @@ class PeriodicMessageTask(object):
         period: float,
         bus,
         remote: bool = False,
+        rebase=None,
     ):
         """ 
         :param can_id:
@@ -311,17 +318,28 @@ class PeriodicMessageTask(object):
             Seconds between each message
         :param can.BusABC bus:
             python-can bus to use for transmission
+        :param callable rebase:
+            Adjust cyclic time base cyclic time of other task
         """
         self.bus = bus
         self.period = period
         self.msg = can.Message(is_extended_id=can_id > 0x7FF,
                                arbitration_id=can_id,
                                data=data, is_remote_frame=remote)
+        self.rebase = rebase
         self._task = None
         self._start()
 
     def _start(self):
-        self._task = self.bus.send_periodic(self.msg, self.period)
+        self._task = self.bus.send_periodic(self.msg, self.period, rebase=self.rebase)
+
+    def startd(self):
+        """
+            Cyclic start time.
+
+            :return:
+        """
+        return self._task.startd()
 
     def wait_for_reception(self, timeout=None):
         """

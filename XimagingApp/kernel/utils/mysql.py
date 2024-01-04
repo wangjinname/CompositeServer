@@ -96,7 +96,7 @@ class Mysql:
             :param reconn: 同步连接
             :return:
         """
-        return self.access(self.sid, self.CMD_COMMIT_MANY, sql, reconn)
+        return self.access(self.sid, self.CMD_COMMIT_MANY, sql_list, reconn)
 
     # 返回单条数据
     def fetch_one(self, sql, reconn=False):

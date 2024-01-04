@@ -488,15 +488,21 @@ class Map(object):
         # overwrite the reference and can lose our handle to shut it down
         self.stop()
 
-        if period is not None:
-            self.period = period
-
-        if not self.period:
-            raise ValueError("A valid transmission period has not been given")
-        logger.info("Starting %s with a period of %s seconds", self.name, self.period)
+        # if period is not None:
+        #     self.period = period
+        # else:
+        #     self.period = self.pdo_node.network.sync.period
+        #
+        # if not self.period:
+        #     raise ValueError("A valid transmission period has not been given")
+        # logger.info("Starting %s with a period of %s seconds", self.name, self.period)
 
         self._task = self.pdo_node.network.send_periodic(
-            self.cob_id, self.data, self.period)
+            self.cob_id, self.data, period)
+        if period is not None:
+            self.period = period
+        else:
+            self.period = self.pdo_node.network.sync.period
 
     def stop(self) -> None:
         """Stop transmission."""

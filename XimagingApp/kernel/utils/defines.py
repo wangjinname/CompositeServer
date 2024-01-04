@@ -144,6 +144,8 @@ class AreaKind(str, BaseEnum):
     DYNAMICALLY = "dynamically"
     APRILTAG = "apriltag"
 # 2023.11.21 nyz add end
+
+
 # 区域类型枚举
 class AreaType(int, BaseEnum):
     Safe = 0            # 全局安全位
@@ -220,6 +222,8 @@ class PeripheralType(int, BaseEnum):
     Sensing = 4         # 北微电子水平仪
     DHMCEPipette = 5    # 大寰MCE推杆+移液枪
     Switch = 6          # IO开关控制
+
+
 # 2023.11.21 nyz add
 class CameraActionType(str, BaseEnum):
     PoseCorrect = 'PoseCorrect'

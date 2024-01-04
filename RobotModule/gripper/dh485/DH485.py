@@ -173,7 +173,7 @@ class DH485:
                 break
 
             if block:
-                time.sleep(0.05)
+                time.sleep(0.1)
                 while True:
                     status = self.get_gripper_status()
                     if status != GRIPING:

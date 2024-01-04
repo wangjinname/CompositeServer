@@ -678,6 +678,7 @@ class Database(object):
         value = copy.deepcopy(waypoint)
         value["location"] = location
 
+        print()
         maxid = self.__driver.sql.fetch_one("SELECT MAX(PoseId) AS maxid FROM t_waypoints")
         sqlTextList = []
         if maxid["maxid"] == None:

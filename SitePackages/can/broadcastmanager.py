@@ -107,24 +107,20 @@ class ThreadBasedCyclicSendTask(ModifiableCyclicTaskABC,
                                 RestartableCyclicTaskABC):
     """Fallback cyclic send task using thread."""
 
-    def __init__(self, bus, lock, message, period, duration=None):
+    def __init__(self, bus, lock, message, period, duration=None, rebase=None):
         super(ThreadBasedCyclicSendTask, self).__init__(message, period, duration)
         # Origin
         self.bus = bus
         self.lock = lock
         self.stopped = True
         self.thread = None
+        self.start_time = time.monotonic()
         self.end_time = time.monotonic() + duration if duration else None
+        # Rebase
+        self.rebase = rebase
         # Condition
         self.cond = threading.Condition()
         self.start()
-
-    @property
-    def now(self):
-        """
-            Time pass base cyclic start
-        """
-        return time.monotonic() - self.start_time
 
     def stop(self):
         self.stopped = True
@@ -136,6 +132,14 @@ class ThreadBasedCyclicSendTask(ModifiableCyclicTaskABC,
             self.thread = threading.Thread(target=self._run, name=name)
             self.thread.daemon = True
             self.thread.start()
+
+    def startd(self):
+        """
+            Cyclic start time.
+
+            :return:
+        """
+        return self.start_time
 
     def wait_for_reception(self, timeout=None):
         """
@@ -153,10 +157,33 @@ class ThreadBasedCyclicSendTask(ModifiableCyclicTaskABC,
                 return self.cond.wait(self.period * 1.5)
 
     def _run(self):
+        # if self.rebase is not None and callable(self.rebase):
+        #     while not self.stopped:
+        #         # Prevent calling bus.send from multiple threads
+        #         with self.lock:
+        #             self.start_time = time.monotonic()
+        #             rebase = self.rebase()
+        #             print(self.start_time, rebase)
+        #             if rebase < self.start_time < (rebase + self.period):
+        #                 time.sleep(max(0.0, self.start_time - rebase))
+        #                 self.start_time = time.monotonic()
+        #             try:
+        #                 with self.cond:
+        #                     self.bus.send(self.message)
+        #                     self.cond.notify_all()
+        #             except Exception as exc:
+        #                 log.exception(exc)
+        #                 break
+        #         if self.end_time is not None and time.monotonic() >= self.end_time:
+        #             break
+        #         # Compensate for the time it takes to send the message
+        #         delay = self.period - (time.monotonic() - self.start_time)
+        #         time.sleep(max(0.0, delay))
+        # else:
         while not self.stopped:
             # Prevent calling bus.send from multiple threads
             with self.lock:
-                started = time.monotonic()
+                self.start_time = time.monotonic()
                 try:
                     with self.cond:
                         self.bus.send(self.message)
@@ -167,7 +194,7 @@ class ThreadBasedCyclicSendTask(ModifiableCyclicTaskABC,
             if self.end_time is not None and time.monotonic() >= self.end_time:
                 break
             # Compensate for the time it takes to send the message
-            delay = self.period - (time.monotonic() - started)
+            delay = self.period - (time.monotonic() - self.start_time)
             time.sleep(max(0.0, delay))
 
 

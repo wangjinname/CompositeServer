@@ -622,31 +622,32 @@ class RobotDriver(object):
         try:
             logger.info("Loading Peripherals")
             for name in self.peripheral_interface.keys():
-                interface_class = self.peripheral_interface[name]["class"]  # 实例类名称
-                enable = int(self.peripheral_interface[name]["enable"])  # 使能情况
-                model = self.peripheral_interface[name]["model"]  # 通讯模式
-                address = self.peripheral_interface[name]["address"]  # 通讯地址信息
-                if interface_class == PeripheralClassType.Peripheral.name:
-                    interface = Peripheral(self)
-                    interface.initialize(model, address, enable)
-                    self.peripherals[name] = interface
-                if interface_class == PeripheralClassType.ScanCode.name:
-                    interface = ScanCode()
-                    interface.initialize(model, address, enable)
-                    self.peripherals[name] = interface
-                if interface_class == PeripheralClassType.BWSensing.name:
-                    interface = BWSensing()
-                    interface.initialize(model, address, enable)
-                    self.peripherals[name] = interface
-                if interface_class == PeripheralClassType.DHMCE.name:
-                    interface = DH485(0, address, None)
-                    interface.initialize(enable=enable)
-                    while True:
-                        gripper_status = interface.get_gripper_initialize_status()
-                        if gripper_status == GRIPPER_INITIALIZED:
-                            break
-                        time.sleep(0.1)
-                    self.peripherals[name] = interface
+                if name not in self.peripherals.keys():
+                    interface_class = self.peripheral_interface[name]["class"]  # 实例类名称
+                    enable = int(self.peripheral_interface[name]["enable"])  # 使能情况
+                    model = self.peripheral_interface[name]["model"]  # 通讯模式
+                    address = self.peripheral_interface[name]["address"]  # 通讯地址信息
+                    if interface_class == PeripheralClassType.Peripheral.name:
+                        interface = Peripheral(self)
+                        interface.initialize(model, address, enable)
+                        self.peripherals[name] = interface
+                    if interface_class == PeripheralClassType.ScanCode.name:
+                        interface = ScanCode()
+                        interface.initialize(model, address, enable)
+                        self.peripherals[name] = interface
+                    if interface_class == PeripheralClassType.BWSensing.name:
+                        interface = BWSensing()
+                        interface.initialize(model, address, enable)
+                        self.peripherals[name] = interface
+                    if interface_class == PeripheralClassType.DHMCE.name:
+                        interface = DH485(0, address, None)
+                        interface.initialize(enable=enable)
+                        while True:
+                            gripper_status = interface.get_gripper_initialize_status()
+                            if gripper_status == GRIPPER_INITIALIZED:
+                                break
+                            time.sleep(0.1)
+                        self.peripherals[name] = interface
             for peripheral in self.peripheral_group.keys():
                 interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
                 peripheral_type = PeripheralType.check(self.peripheral_group[peripheral]["type"])  # 检查类型
@@ -2948,11 +2949,7 @@ class RobotDriver(object):
                     self.robot.set_joint_vel(jvel)
                     # 设置关节最大加速度
                     self.robot.set_joint_acc(jacc)
-                    self.robot.move_joint(robot_joints, waypoint['pos'], waypoint['ori'], block=False)
-                    while True:
-                        time.sleep(0.2)
-                        if self.robot.get_robot_state() != robot_defines.RobotStatus.Running:
-                            break
+                    self.robot.move_joint(robot_joints, waypoint['pos'], waypoint['ori'])
                 elif motion_mode == MotionType.LMove:
                     kin = self.robot.inverse_kin(waypoint['joint'], waypoint['pos'], waypoint['ori'])
                     robot_joints = kin['joint']
@@ -4554,25 +4551,13 @@ class RobotDriver(object):
                 error_message = "'steps' is not match number of axis"
                 logger.error(error_message)
                 raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-            joints = [math.radians(steps[i]) + robot_joints[i] for i in range(0, len(robot_joints))]
-
-            for i in range(0, len(joints)):
-                if math.radians(self.robot_lower[i]) > joints[i] \
-                        or math.radians(self.robot_upper[i]) < joints[i]:
-                    error_message = "The %s joint Out of range" % (i + 1)
-                    logger.error(error_message)
-                    raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+            joint_steps = to_robot_joint(steps, self.robot_config["axis_type"])
+            joints = [joint_steps[i] + robot_joints[i] for i in range(0, len(robot_joints))]
             # 设置关节最大加速度
             self.robot.set_joint_vel(jvel)
             # 设置关节最大加速度
             self.robot.set_joint_acc(jacc)
-            self.robot.move_joint(joints, waypoint['pos'], waypoint['ori'], block=False)
-            while True:
-                time.sleep(0.2)
-                if self.robot.get_robot_state() != robot_defines.RobotStatus.Running:
-                    break
-        else:
-            pass
+            self.robot.move_joint(joints, waypoint['pos'], waypoint['ori'])
 
     @_initialized
     def SetPoseStepping(self, steps, velocity, acceleration, block=True):
@@ -4610,53 +4595,27 @@ class RobotDriver(object):
         motion_acc_percent = acceleration / 100
         if self.base_mode != OFFLINE:
             moveL_flg = False
-            robot_waypoint = self.robot.get_current_waypoint()
-            normal_waypoint = robot2normal(robot_waypoint, self.robot_config["axis_type"])
-            if len(steps) != len(normal_waypoint) and len(steps) > 4:
-                error_message = "'steps' is not match normal waypoint"
-                logger.error(error_message)
-                raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-            if not isinstance(steps[3], list) and len(steps[3]) != 3:
-                error_message = "'steps' is not match normal waypoint"
-                logger.error(error_message)
-                raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
             if steps[0] == 0 and steps[1] == 0 and steps[2] == 0:
                 moveL_flg = False
             else:
                 moveL_flg = True
-            normal_pose = normal_waypoint['pose']
-            position = [steps[i] + normal_pose[i] for i in range(len(normal_pose[:3]))]
-            orientation = [steps[3][i] + normal_pose[3][i] for i in range(len(normal_pose[3]))]
-            orientation = OrientationFilter(orientation)
-            pose = position
-            pose.append(orientation)
-            waypoint = dict()
-            waypoint['joint'] = normal_waypoint['joint']
-            waypoint['pose'] = pose
+            waypoint = {'joint': [0.0 for i in range(self.robot_config["axis_number"])], 'pose': steps}
             waypoint = normal2robot(waypoint, self.robot_config["axis_type"])
-            calc_waypoint = self.robot.inverse_kin(waypoint['joint'], waypoint['pos'], waypoint['ori'])
-            for i in range(0, len(calc_waypoint['joint'])):
-                if math.radians(self.robot_lower[i]) > calc_waypoint['joint'][i] \
-                        or math.radians(self.robot_upper[i]) < calc_waypoint['joint'][i]:
-                    error_message = "The %s joint Out of range" % (i + 1)
-                    logger.error(error_message)
-                    raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-            if moveL_flg == False:
+            stepping_waypoint = self.robot.get_stepping_value(waypoint)
+            if not moveL_flg:
                 jvel = self.jvel * motion_vel_percent
                 jacc = self.jacc * motion_acc_percent
                 # 设置关节最大加速度
                 self.robot.set_joint_vel(jvel)
                 # 设置关节最大加速度
                 self.robot.set_joint_acc(jacc)
-                self.robot.move_joint(calc_waypoint['joint'], waypoint['pos'], waypoint['ori'])
+                self.robot.move_joint(stepping_waypoint['joint'], stepping_waypoint['pos'], stepping_waypoint['ori'])
             else:
                 lvel = self.lvel * motion_vel_percent
                 lacc = self.lacc * motion_acc_percent
                 self.robot.set_line_vel(lvel)
                 self.robot.set_line_acc(lacc)
-                self.robot.move_line(calc_waypoint['joint'], waypoint['pos'], waypoint['ori'])
-        else:
-            pass
+                self.robot.move_line(stepping_waypoint['joint'], stepping_waypoint['pos'], stepping_waypoint['ori'])
 
     # 2023.11.21 nyz add
     def get_camera_jpg(self):

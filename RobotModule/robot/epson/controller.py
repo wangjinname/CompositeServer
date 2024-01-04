@@ -384,7 +384,7 @@ class EpsonRobot(object):
                     str(math.degrees(joints[3])) + PARA_SPLIT_TXT + str(math.degrees(joints[4])) + PARA_SPLIT_TXT + str(math.degrees(joints[5]))
         data = self.robot.execute(CMD_FORWARD_KIN, parameter=parameter)
         pos_ori = data.split(PARA_SPLIT_TXT)
-        kin = {'joint': joint_radian, 'pos': [float(pos_ori[0]) / 1000.0, float(pos_ori[1]) / 1000.0, float(pos_ori[2]) / 1000.0],
+        kin = {'joint': joints, 'pos': [float(pos_ori[0]) / 1000.0, float(pos_ori[1]) / 1000.0, float(pos_ori[2]) / 1000.0],
                'ori': [math.radians(float(pos_ori[3])), math.radians(float(pos_ori[4])), math.radians(float(pos_ori[5]))]}
         logger.info("正解结果：{0}".format(json.dumps(kin)))
         return kin
@@ -465,10 +465,10 @@ class EpsonRobot(object):
             失败返回: 其他
         """
         logger.info("teachMotionStart moveType={0}, joints={1}, pos={2}, ori={3}".format(move_type, joints, pos, ori))
-        if moveType == "MoveL":
+        if move_type == "MoveL":
             self.move_state = True
             self.move_line(joints, pos, ori, False)
-        elif moveType == "MoveJ":
+        elif move_type == "MoveJ":
             self.move_state = True
             self.move_joint_agl(joints, False)
 

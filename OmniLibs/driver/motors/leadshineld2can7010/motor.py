@@ -622,7 +622,7 @@ class Motor(MotorBase):
                     # Assign the actual position to the target position
                     (target_index, target_subindex) = ODLD2CAN7010.OD_TARGET_POSITION
                     (actual_index, actual_subindex) = ODLD2CAN7010.OD_ACTUAL_POSITION_VALUE
-                    self.node.sdo[target_index].raw = node.sdo[actual_index].raw
+                    self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
                     # Switch operation mode in the PROFILED POSITION mode
                     self.node.op_mode = 'PROFILED POSITION'
                     self.motion_mode = MOTION_PP
@@ -647,6 +647,13 @@ class Motor(MotorBase):
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
     def run_position_trigger(self):
+        """
+            Profile Position Mode.
+            Move with trapezoidal speed profile.
+            Trigger motion starting
+
+            :return:
+        """
         try:
             if self.mode == ONLINE:
                 # Motion start (Set new point and Immediate update)
@@ -689,13 +696,13 @@ class Motor(MotorBase):
                 velocity = self.config.get('velocity_in_deg')
             else:
                 if velocity > velocity_limit_in_deg:
-                    error_message = self.message_filter("velocity out of range", last_err=False)
+                    error_message = self.message_filter("velocity out of range")
                     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
             if acceleration is None:
                 acceleration = self.config.get('acceleration_in_deg')
             else:
                 if acceleration > acceleration_limit_in_deg:
-                    error_message = self.message_filter("acceleration out of range", last_err=False)
+                    error_message = self.message_filter("acceleration out of range")
                     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
 
             unit_velocity = self.deg_to_enc(velocity)
@@ -1286,7 +1293,7 @@ class Motor(MotorBase):
         value = int(value)
         # 判断补码情况
         if value > 0 and value & 0x80000000 > 0:
-            value = value - 0xFFFFFFFF
+            value -= 0xFFFFFFFF
         if not encoder:
             value /= self.config.get('epc') / 360.0
         else:

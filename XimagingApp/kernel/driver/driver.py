@@ -14,6 +14,7 @@ from .listener import StatusListener
 from .cache import Cache
 from .database import Database
 from .coordinator import Coordinator
+from .state import State
 
 from RobotModule.robot import defines as robot_defines
 from RobotModule.gripper import defines as gripper_defines
@@ -21,6 +22,8 @@ from RobotModule.gripper import defines as gripper_defines
 from RobotModule.vehicle.plc.controller import *
 from RobotModule.vehicle.SEER.netprotocol import *
 from RobotModule.vehicle.omni.controller import *
+
+from ..ext.statelight.statelight import StateLight
 
 from ..peripherals.Ximaging.barcode_scanner import ScanCode
 from ..peripherals.Ximaging.bewis_sensing import BWSensing
@@ -294,6 +297,14 @@ class RobotDriver(object):
         self.peripheral_interface = ast.literal_eval(self.config_loader.get_config("PERIPHERALS", "interfaces"))
         self.peripheral_group = ast.literal_eval(self.config_loader.get_config("PERIPHERALS", "group"))
 
+        # 状态灯
+        # Add by sjhuang 20240105
+        self.statelight_address = None
+        if self.config_loader.check_config("STATELIGHT", "address"):
+            self.statelight_address = ast.literal_eval(self.config_loader.get_config("STATELIGHT", "address"))
+        self.statelight = None
+        # Add by sjhuang 20240105 end
+
         # 相关状态
         self.is_robot_connected = False
         self.is_robot_startup = False
@@ -322,6 +333,8 @@ class RobotDriver(object):
         self.cache = Cache(self.sql)
         self.coordinate = Coordinator(self.sql)
         self.database = Database(self)
+        # Add by sjhuang 20240105
+        self.state = State()
 
         # 2023.04.11 nyz add
         self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
@@ -469,6 +482,18 @@ class RobotDriver(object):
                     self.load_grip()
                     # 加载标签定位
                     self.load_camera()
+                # Add by sjhuang 20240105
+                # 状态灯初始化
+                if self.statelight_address is not None:
+                    try:
+                        self.statelight = StateLight(self.statelight_address, self.base_mode)
+                        self.statelight.initialize()
+                        self.state.set_state_light(self.statelight)
+                    except BaseError as err:
+                        logger.warning("Load default State Light failed, %s" % repr(err))
+                    except Exception as err:
+                        logger.warning("Load default State Light failed with unknow error %s" % repr(err))
+                # Add by sjhuang 20240105 end
                 # 到初始位
                 if homed:
                     # 初始化机械臂
@@ -738,8 +763,7 @@ class RobotDriver(object):
                 if self.cache.get_switch():
                     break
                 else:
-                    self.__exec_process(self.cache.get_area(), ProcessType.Safe,
-                                        vel=None, acc=None, consumable=None, vehicle=False)
+                    self.__exec_process(self.cache.get_area(), ProcessType.Safe, vehicle=False)
             else:
                 break
         logger.info("Robot return to safe area successfully")
@@ -848,7 +872,7 @@ class RobotDriver(object):
             区域类型获取
         """
         areas = self.sql.fetch_all("SELECT * FROM t_areas WHERE AreaName = '{0}'".format(area))
-        if areas == None:
+        if areas is None:
             error_message = "Unrecognized area: %s" % area
             logger.error(error_message)
             raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
@@ -1993,6 +2017,8 @@ class RobotDriver(object):
                 self.cache.set_switch(1)
                 self.cache.set_process_id(0)
                 self.cache.set_eoat("DEFAULT")
+        # Add by sjhuang 20240105
+        self.state.Recover()
 
     # region 示教
     @_initialized
@@ -4477,6 +4503,8 @@ class RobotDriver(object):
                                    event_obj.code, pymysql.converters.escape_string(event_obj.message)))
                 logger.info("event_obj :{0}".format(str(event_obj)))
                 self.events[GetUUID()] = str(event_obj)
+                # Add by sjhuang 20240105
+                self.state.Error(None)
                 logger.info("set event over")
 
     def logs_record(self, log):

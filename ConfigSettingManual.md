@@ -145,3 +145,8 @@ port = /dev/ttyS0 _# 扫码器端口_
 baudrate = 115200 _# 扫码器波特率_  
 timeout = 3 _# 扫码通讯超时时间_  
 scan_timeout = 3 _# 读码超时时间_  
+
+[STATELIGHT] _# 状态灯设置_  
+address = {"id": 1, "port": "/dev/ttyLight", "baudrate": 9600, 
+"bytesize": 8, "parity": "N", "stopbits": 1, "timeout": 0.5} _# 状态灯连接信息_  
+

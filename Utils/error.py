@@ -55,6 +55,13 @@ XIMAGING_ERROR_NETWORK_ILLEGAL_IP_FORMAT        = "EC-24-1262" # IP格式不正�
 # 2023.10.16 sjhuang add
 XIMAGING_ERROR_APP_EXEC                         = "EC-24-1280" # App执行异常
 
+# 2024.1.5 sjhuang add
+XIMAGING_ERROR_STATELIGHT_ASSERT                = "EC-24-1300" # 断言错误
+XIMAGING_ERROR_STATELIGHT_ILLPARAM              = "EC-24-1301" # 末端工具参数错误
+XIMAGING_ERROR_STATELIGHT_LOAD                  = "EC-24-1302" # 末端工具加载错误
+XIMAGING_ERROR_STATELIGHT_EXEC                  = "EC-24-1303" # 执行方法异常
+XIMAGING_ERROR_STATELIGHT_CONFIG                = "EC-24-1304" # 末端工具文件异常
+
 # 第三方
 XIMAGING_ERROR_SEER_INIT                        = "EC-24-5200" # 仙工AGV 无法初始化
 XIMAGING_ERROR_SEER_INACTIVE                    = "EC-24-5205" # 仙工AGV SEER未使能

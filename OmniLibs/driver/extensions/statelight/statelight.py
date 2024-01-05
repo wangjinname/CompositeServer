@@ -1,5 +1,4 @@
 # Thirdparty
-import os
 import threading
 import time
 import queue
@@ -97,7 +96,7 @@ class StateLight(threading.Thread):
         while self.__is_active:
             try:
                 color = self.__queue.get(timeout=0.1)
-            except Exception as err:
+            except Exception:
                 pass
             else:
                 while True:

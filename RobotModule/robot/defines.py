@@ -137,6 +137,8 @@ class RobotErrorType:
     RobotError_NotLogin = RobotError_Base + 6  # 机械臂未登录
     RobotError_ERROR_ARGS = RobotError_Base + 7  # 参数错误
 
+    RobotError_Error = 9999
+
     def __init__(self):
         pass
 

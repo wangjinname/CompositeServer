@@ -14,7 +14,8 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, include, re_path
+from django.views.static import serve
 from rest_framework_swagger.views import get_swagger_view
 
 from XimagingApp.views.views import *
@@ -244,5 +245,5 @@ urlpatterns = [
 
     # 2023.11.21 nyz add
     # TODO re_path报错
-    # re_path(r'camera/(?P<path>.*)$', serve, {'document_root': DATA_PATH}),
+    re_path(r'camera/(?P<path>.*)$', serve, {'document_root': DATA_PATH}),
 ]

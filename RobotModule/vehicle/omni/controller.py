@@ -62,9 +62,9 @@ class OMNI(object):
         else:
             return 0
 
-    def servo_set_position(self, position, velocity, acceleration):
+    def servo_set_position(self, position, velocity, acceleration, block=True):
         if self.__name == "ROTATE":
-            self.__driver.move_joints([1], position, velocity, acceleration, True)
+            self.__driver.move_joints([1], position, velocity, acceleration, block)
         else:
             pass
 

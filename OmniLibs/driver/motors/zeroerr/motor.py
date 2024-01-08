@@ -27,6 +27,7 @@ class PVT(threading.Thread):
         self.motor = motor
         # Status
         self.event_status = 1
+        self.initial_position = 0
         self.position = 0
         self.velocity = 0
         self.current = 0
@@ -67,8 +68,8 @@ class PVT(threading.Thread):
                     self.queue_size -= 1
                     if point is not None:
                         position = point[0]
-                        velocity = point[1]
-                        last = point[3]
+                        # velocity = point[1]
+                        # last = point[3]
                         # Set value to CSP rpdo
                         (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
                         self.motor.node.rpdo[1][target_index].raw = position
@@ -121,6 +122,7 @@ class PVT(threading.Thread):
 
             :return:
         """
+        self.initial_position = initial_position
         self.queue.queue.clear()
         self.count = count - 1
         self.send_pvt_point(position, velocity, duration, count)
@@ -142,7 +144,7 @@ class PVT(threading.Thread):
             # if self.queue_size >= self.buffer_size:
             #     self.status = self.count | PVT_BUFFER_FULL
             # else:
-            self.queue.put([position, velocity, duration, count])
+            self.queue.put([position, velocity, duration, count, last])
             self.queue_size += 1
             self.count = (self.count + 1) & MAX_PVT_COUNT
             self.status = self.count
@@ -382,8 +384,9 @@ class Motor(MotorBase):
             if set_mode:
                 self.set_op_mode(MOTION_PP)
             # Power on
-            self.node.state = 'OPERATION ENABLED'
-            time.sleep(0.5)
+            if self.node.state != 'OPERATION ENABLED':
+                self.node.state = 'OPERATION ENABLED'
+                time.sleep(0.5)
             logger.info(self.message_filter("power on, current statusword: %s" % self.node.statusword))
         except OmniError as err:
             raise err
@@ -518,7 +521,7 @@ class Motor(MotorBase):
                 # Quick stop
                 self.node.state = 'QUICK STOP ACTIVE'
                 # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
-                timeout = time.monotonic() + 0.2
+                timeout = time.monotonic() + 0.5
                 while True:
                     if self.node.state == 'SWITCH ON DISABLE':
                         break
@@ -691,13 +694,14 @@ class Motor(MotorBase):
                 self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED
                 # Wait for MOTION COMPLETE reset
                 if self.motion_range > 0.2:
-                    timeout = time.monotonic() + 0.3
+                    timeout = time.monotonic() + 1.0
                     while True:
                         statusword = self.node.check_statusword()
                         (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
                         if statusword & mask == 0x00:
                             break
                         if time.monotonic() > timeout:
+                            self.power_off()
                             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, self.message_filter("motion reset timed out"))
                         time.sleep(0.01)
             # Records motion variables
@@ -727,13 +731,13 @@ class Motor(MotorBase):
                 velocity = self.config.get('velocity_in_deg')
             else:
                 if velocity > velocity_limit_in_deg:
-                    error_message = self.message_filter("velocity out of range", last_err=False)
+                    error_message = self.message_filter("velocity out of range")
                     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
             if acceleration is None:
                 acceleration = self.config.get('acceleration_in_deg')
             else:
                 if acceleration > acceleration_limit_in_deg:
-                    error_message = self.message_filter("acceleration out of range", last_err=False)
+                    error_message = self.message_filter("acceleration out of range")
                     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
 
             unit_velocity = self.deg_to_enc(velocity)
@@ -894,7 +898,7 @@ class Motor(MotorBase):
                 unit_velocity = self.enc_to_viu(unit_velocity)
                 unit_duration = self.sec_to_tiu(duration)
                 # Change Operation mode
-                self.set_op_mode(MOTION_CSP, unit_duration)
+                self.set_op_mode(MOTION_CSP)
                 # Check Power State
                 if self.node.state != 'OPERATION ENABLED':
                     self.power_on(set_mode=False)
@@ -1225,7 +1229,7 @@ class Motor(MotorBase):
     # ///////////////////////////////////////////////////////////
     # Operation Mode Change function declarations
     # ///////////////////////////////////////////////////////////
-    def set_op_mode(self, mode, duration=0.1):
+    def set_op_mode(self, mode):
         if mode == MOTION_PP:
             if self.node.op_mode != 'PROFILED POSITION':
                 self.node.state = 'SWITCH ON DISABLED'
@@ -1484,7 +1488,7 @@ class Motor(MotorBase):
         value = int(value)
         # 判断补码情况
         if value > 0 and value & 0x80000000 > 0:
-            value = value - 0xFFFFFFFF
+            value -= 0xFFFFFFFF
         if not encoder:
             value /= self.config.get('epc') / 360.0
         else:

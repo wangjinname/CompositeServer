@@ -25,7 +25,7 @@ control_error_time      = 3
 
 mounting_direction      = -1
 mechanical_stop         = 1
-mechanical_offset       = 167.22084045410156
+mechanical_offset       = -177.6667
 
 host_callback_mode      = 1
 

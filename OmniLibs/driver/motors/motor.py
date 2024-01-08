@@ -27,6 +27,7 @@ class Simulator(threading.Thread):
         self.motor = motor
 
         # Simulation params
+        self.initial_position = 0.0
         self.position = 0.0
         self.velocity = 0.0
         self.acceleration = 0.0
@@ -73,7 +74,7 @@ class Simulator(threading.Thread):
                     delta = int(self.motor.deg_to_enc(delta_position))
                     if abs(delta_position) > 0.0 and delta == 0:
                         delta = 1 if error_posiiton > 0 else -1
-                    self.position = self.position + delta
+                    self.position += delta
             # Profile velocity mode
             if self.motor.motion_mode == MOTION_PV:
                 while self.motor.motion_mode == MOTION_PV and self.active:
@@ -175,6 +176,7 @@ class Simulator(threading.Thread):
 
             :return:
         """
+        self.initial_position = initial_position
         self.point_queue.queue.clear()
         self.point_count = count - 1
         self.send_pvt_point(position, velocity, duration, count)
@@ -196,7 +198,7 @@ class Simulator(threading.Thread):
             # if self.point_queue_size >= self.point_buffer_size:
             #     self.point_status = self.point_count | PVT_BUFFER_FULL
             # else:
-            self.point_queue.put([position, velocity, duration, count])
+            self.point_queue.put([position, velocity, duration, count, last])
             self.point_queue_size += 1
             self.point_count = (self.point_count + 1) & MAX_PVT_COUNT
             self.point_status = self.point_count
@@ -355,7 +357,7 @@ class MotorConfig:
         # Load joint parameters
         try:
             model_path = os.path.normpath(os.path.join(self.__robot_config_path, self.__name))
-            model_config_file = configparser.ConfigParser(strict=True)
+            model_config_file = configparser.ConfigParser()
             model_config_file.read(model_path)
             self.__read_base_parameters(model_config_file)
         except Exception as err:
@@ -376,7 +378,7 @@ class MotorConfig:
                                              self.__parameters['motor'], self.__parameters['motor'] + '.t.zip')
             motor_path = os.path.normpath(os.path.join(self.__motor_config_path,
                                                        self.__parameters['motor'], 'config'))
-            motor_config_file = configparser.ConfigParser(strict=True)
+            motor_config_file = configparser.ConfigParser()
             motor_config_file.read(motor_path)
             self.__read_motor_parameters(motor_config_file)
         except Exception as err:
@@ -728,7 +730,6 @@ class MotorBase(threading.Thread):
         function_name = current_request[0]
         function_arguments = current_request[1]
         thread_id = current_request[2]
-        answer = [0, None]
         # Check request funtion exist
         if hasattr(self, function_name):
             current_function = getattr(self, function_name)
@@ -1051,7 +1052,7 @@ class MotorBase(threading.Thread):
                     # Execute read function
                     answer = current_function()
                     return answer
-                except CommError as err:
+                except CommError:
                     times += 1
                     if times >= 3:
                         error_message = self.message_filter("failed to catch data in method '%s'" % method)

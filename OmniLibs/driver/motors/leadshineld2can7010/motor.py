@@ -26,6 +26,7 @@ class PVT(threading.Thread):
         self.motor = motor
 
         # params
+        self.initial_position = 0.0
         self.position = 0.0
         self.velocity = 0.0
         self.acceleration = 0.0
@@ -110,6 +111,7 @@ class PVT(threading.Thread):
 
             :return:
         """
+        self.initial_position = initial_position
         self.point_queue.queue.clear()
         self.point_count = count - 1
         self.send_pvt_point(position, velocity, duration, count)
@@ -131,7 +133,7 @@ class PVT(threading.Thread):
             # if self.point_queue_size >= self.point_buffer_size:
             #     self.point_status = self.point_count | PVT_BUFFER_FULL
             # else:
-            self.point_queue.put([position, velocity, duration, count])
+            self.point_queue.put([position, velocity, duration, count, last])
             self.point_queue_size += 1
             self.point_count = (self.point_count + 1) & MAX_PVT_COUNT
             self.point_status = self.point_count
@@ -578,20 +580,20 @@ class Motor(MotorBase):
             :return:
         """
         try:
-            # velocity_limit_in_deg = self.config.get('velocity_limit')
-            # acceleration_limit_in_deg = self.config.get('acceleration_limit')
-            # if velocity is None:
-            #     velocity = self.config.get('velocity_in_deg')
-            # else:
-            #     if velocity > velocity_limit_in_deg:
-            #         error_message = self.message_filter("velocity out of range")
-            #         raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-            # if acceleration is None:
-            #     acceleration = self.config.get('acceleration_in_deg')
-            # else:
-            #     if acceleration > acceleration_limit_in_deg:
-            #         error_message = self.message_filter("acceleration out of range")
-            #         raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            velocity_limit_in_deg = self.config.get('velocity_limit')
+            acceleration_limit_in_deg = self.config.get('acceleration_limit')
+            if velocity is None:
+                velocity = self.config.get('velocity_in_deg')
+            else:
+                if velocity > velocity_limit_in_deg:
+                    error_message = self.message_filter("velocity out of range")
+                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+            if acceleration is None:
+                acceleration = self.config.get('acceleration_in_deg')
+            else:
+                if acceleration > acceleration_limit_in_deg:
+                    error_message = self.message_filter("acceleration out of range")
+                    raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
 
             control_error_time = self.config.get('control_error_time')
             motion_complete_ratio = self.config.get('motion_complete_ratio')

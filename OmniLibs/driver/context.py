@@ -66,7 +66,7 @@ class Context:
                                 self.context.interface.update_event_status(joint_ids)
                             elif parameter == "io_input":
                                 self.context.interface.update_input(joint_ids)
-                        except KeyboardInterrupt as e:
+                        except KeyboardInterrupt:
                             logger.info("Connection has lost, Shutdown context")
                             self.context.active = False
                             break
@@ -386,7 +386,6 @@ class MotionStatus:
         return result
 
     def Move_Joint(self):
-        result = False
         if self.status.quiescence == ST_HALT:
             result = False
         else:
@@ -408,7 +407,6 @@ class MotionStatus:
             logger.warning(err)
 
     def Move_PVT(self):
-        result = False
         if self.status.quiescence == ST_HALT:
             result = False
         else:
@@ -474,7 +472,6 @@ class MotionStatus:
         return result
 
     def Hold(self):
-        result = False
         if not self.status.ready:
             self.status.ready = True
             result = True
@@ -493,7 +490,6 @@ class MotionStatus:
         return result
 
     def Release(self):
-        result = False
         if not self.status.ready:
             result = True
         else:

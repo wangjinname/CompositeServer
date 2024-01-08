@@ -461,7 +461,7 @@ class Commander:
                             canopen.connect()
                             canopen.check()
                             # Transmit SYNC every 10 ms
-                            canopen.sync.start(0.01)
+                            canopen.sync.start(PVT_DUTATION)
                             self.__connections[CAN] = {'bus': bus, "notifier": notifier, "canopen": canopen}
                     else:
                         self.__connections[CAN] = {'bus': None, "notifier": None, "canopen": None}

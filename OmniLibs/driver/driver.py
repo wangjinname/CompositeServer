@@ -116,7 +116,7 @@ class RobotConfig:
         file_name = self.__name
         try:
             model_path = os.path.normpath(os.path.join(self.__file_path, file_name))
-            model_config_file = configparser.ConfigParser(strict=True)
+            model_config_file = configparser.ConfigParser()
             model_config_file.read(model_path)
             self.__read_motor_parameters(model_config_file)
             self.__read_kinematics(model_config_file)
@@ -147,7 +147,7 @@ class RobotConfig:
         file_name = 'default'
         try:
             model_path = os.path.normpath(os.path.join(self.__file_path, file_name))
-            default_params_file = configparser.ConfigParser(strict=True)
+            default_params_file = configparser.ConfigParser()
             default_params_file.read(model_path)
             self.__read_default_parameters(default_params_file)
         except Exception as err:
@@ -197,7 +197,7 @@ class RobotConfig:
             self.__kinematics = self.read_parameter(self.__KINEMATICS_SECTION, 'model', file)
             try:
                 self.__handtype = self.read_parameter(self.__KINEMATICS_SECTION, 'type', file)
-            except Exception as err:
+            except Exception:
                 self.__handtype = None
         else:
             self.__kinematics = None
@@ -257,7 +257,7 @@ class RobotConfig:
             try:
                 self.__statelight = ast.literal_eval(self.read_parameter(self.__EXTENSIONS_SECTION,
                                                                          'state_light', file))
-            except Exception as err:
+            except Exception:
                 self.__statelight = None
 
     def __read_default_parameters(self, file):
@@ -442,7 +442,7 @@ def format_parameters(func):
     def _wrapped_func(*args, **kwargs):
         if len(args) < 1 or not isinstance(args[0], Driver):
             assertion_message = "Functions that use the handle parameter wrapper need 'self' as the first statement"
-            raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+            raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, assertion_message)
 
         _self = args[0]
         if len(args) < 2:
@@ -914,17 +914,17 @@ class Driver:
 
             :return:
         """
-        def recalculate_parameter_for_movement(joint_ids, position, parameters, limits):
+        def recalculate_parameter_for_movement(ids, position, params, limits):
             # Delta flag
             delta_flag = {}
             # Get current positon
-            current_position = self.__commander.get_joints(joint_ids)
+            current_position = self.__commander.get_joints(ids)
             # Calc position error
             position_delta = {}
-            for aid in joint_ids:
+            for aid in ids:
                 position_delta[aid] = current_position[aid] - position[aid]
             position_max = max(abs(angle_i) for angle_i in position_delta.values())
-            for aid in joint_ids:
+            for aid in ids:
                 delta_flag[aid] = False
                 # Position is too closed
                 if abs(position_delta[aid]) < 0.1:
@@ -932,29 +932,29 @@ class Driver:
                     delta_flag[aid] = True
                     continue
                 if position_max > 0:
-                    parameters[aid] = abs(position_delta[aid] / position_max * parameters[aid])
+                    params[aid] = abs(position_delta[aid] / position_max * params[aid])
             if list(delta_flag.values()).count(False) != 1:
-                for aid in joint_ids:
+                for aid in ids:
                     delta_flag[aid] = True
             limit_delta = {}
-            for aid in joint_ids:
-                limit_delta[aid] = (limits[aid] - parameters[aid]) / limits[aid]
+            for aid in ids:
+                limit_delta[aid] = (limits[aid] - params[aid]) / limits[aid]
             limit_min = min(limit_delta.values())
             if limit_min < 0:
                 limit_actuator = None
-                for aid in joint_ids:
+                for aid in ids:
                     if limit_min == limit_delta[aid]:
                         limit_actuator = aid
                         break
-                ratio = limits[limit_actuator] / parameters[limit_actuator]
-                for aid in joint_ids:
+                ratio = limits[limit_actuator] / params[limit_actuator]
+                for aid in ids:
                     if delta_flag[aid]:
-                        parameters[aid] *= 0.999 * ratio
+                        params[aid] *= 0.999 * ratio
                     else:
-                        parameters[aid] = 0.999 * parameters[aid]
-                        if parameters[aid] > limits[aid]:
-                            parameters[aid] = limits[aid]
-            return parameters
+                        params[aid] *= 0.999
+                        if params[aid] > limits[aid]:
+                            params[aid] = limits[aid]
+            return params
 
         try:
             if velocity is None:
@@ -1111,35 +1111,33 @@ class Driver:
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
 
             parameters = {'velocity': velocity, 'acceleration': acceleration}
-            format_parameters = {'velocity': velocity, 'acceleration': acceleration}
+            fmt_parameters = {'velocity': velocity, 'acceleration': acceleration}
             # Check validity and format parameters
             for current_parameter in parameters.keys():
                 if not CheckTypes.is_number(parameters[current_parameter]):
                     error_message = "'%s' must be a number if only one motor is to be moved" % current_parameter
                     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
                 if not CheckTypes.is_dictionary(parameters[current_parameter]):
-                    format_parameters[current_parameter] = dict()
+                    fmt_parameters[current_parameter] = dict()
                     for aid in joint_ids:
-                        format_parameters[current_parameter][aid] = parameters[current_parameter]
+                        fmt_parameters[current_parameter][aid] = parameters[current_parameter]
                 else:
                     if len(parameters[current_parameter]) != len(joint_ids):
                         error_message = "Length of '%s' need to match the joint ids" % current_parameter
                         raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-                    format_parameters[current_parameter] = dict()
+                    fmt_parameters[current_parameter] = dict()
                     for aid in parameters[current_parameter]:
                         if aid not in joint_ids:
                             error_message = "Dictionary keys of '%s' need to match the joint ids" % current_parameter
                             raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-                        format_parameters[current_parameter][aid] = parameters[current_parameter]
+                        fmt_parameters[current_parameter][aid] = parameters[current_parameter]
         except ParamError as e:
             logger.error(e.message_text)
             raise e
 
         try:
             # Motion start
-            self.__commander.run_velocity(joint_ids,
-                                          format_parameters['velocity'],
-                                          format_parameters['acceleration'])
+            self.__commander.run_velocity(joint_ids, fmt_parameters['velocity'], fmt_parameters['acceleration'])
         except OmniError as e:
             logger.error(e.message_text)
             raise e
@@ -1179,7 +1177,7 @@ class Driver:
 
     @initialized
     @format_parameters
-    def movej(self, joint_ids, joints, velocity, acceleration, interval=0.01, block=True):
+    def movej(self, joint_ids, joints, velocity, acceleration, block=True):
         """
             Trajectory for joint coordinate
 
@@ -1187,7 +1185,6 @@ class Driver:
             :param joints: Target joints
             :param velocity: Velocity by which the joints will move measured in [degrees/seconds].
             :param acceleration: Acceleration by which the joints will move measured in [degrees/seconds^2].
-            :param interval: Interpolation time interval
             :param block: Flag on whether this is a blocking motion.
 
             return:
@@ -1200,8 +1197,6 @@ class Driver:
                 velocity = float(velocity)
             if not CheckTypes.is_number(acceleration):
                 acceleration = float(acceleration)
-            if not CheckTypes.is_number(interval):
-                interval = float(interval)
         except Exception as err:
             logger.error(str(err))
             raise ParamError(XIMAGING_ERROR_PARAMS, str(err))
@@ -1220,18 +1215,17 @@ class Driver:
                     if str(ids[i]) == str(joint_ids[j]):
                         target_joints[i] = joints[j]
             points = [current, target_joints]
-            jmove.set(points, velocity, acceleration, interval, 1, False)
+            jmove.set(points, velocity, acceleration, PVT_DUTATION, 1, False)
             pvts = []
             while True:
                 pvt, info = jmove.get()
                 if pvt is not None:
                     p = list()
                     v = list()
-                    t = list()
                     for i in range(len(ids)):
                         p.append(pvt[i].position)
                         v.append(pvt[i].velocity)
-                    pvts.append([p, v, interval])
+                    pvts.append([p, v, PVT_DUTATION])
                 if not info.success:
                     break
             self.move_process(pvts, block)
@@ -1244,7 +1238,7 @@ class Driver:
             raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
 
     @initialized
-    def movel(self, point, euler, velocity, acceleration, interval=0.01, block=True):
+    def movel(self, point, euler, velocity, acceleration, block=True):
         """
             Trajectory for Cartesian Coordinate
 
@@ -1252,7 +1246,6 @@ class Driver:
             :param euler: roll, pitch, yaw, directional parameters measured in [degrees].
             :param velocity: Velocity by which the joints will move measured in [degrees/seconds].
             :param acceleration: Acceleration by which the joints will move measured in [degrees/seconds^2].
-            :param interval: Interpolation time interval
             :param block: Flag on whether this is a blocking motion.
 
             return:
@@ -1284,8 +1277,6 @@ class Driver:
                 velocity = float(velocity)
             if not CheckTypes.is_number(acceleration):
                 acceleration = float(acceleration)
-            if not CheckTypes.is_number(interval):
-                interval = float(interval)
         except OmniError as e:
             logger.error(e.message_text)
             raise e
@@ -1305,7 +1296,7 @@ class Driver:
             joints = [current_joints, target_joints]
             cur_point, cur_euler = self.__kinematics.forward(current_joints)
             points = [[cur_point, cur_euler], [point, euler]]
-            lmove.set(points, velocity, acceleration, interval, 1, False)
+            lmove.set(points, velocity, acceleration, PVT_DUTATION, 1, False)
 
             pvts = list()
             lastproc = 0
@@ -1328,7 +1319,7 @@ class Driver:
                     previews = inv
                     if not initial_position:
                         initial_position = inv
-                    pvts.append([inv, None, interval])
+                    pvts.append([inv, None, PVT_DUTATION])
                     this_velocity = []
                     if len(pvts) > 2:
                         for i in range(len(joint_ids)):
@@ -1507,7 +1498,7 @@ class Driver:
         try:
             # Check validity and format parameters
             if CheckTypes.is_number(currents):
-                signal = {str(aid): currents for aid in joint_ids}
+                currents = {str(aid): currents for aid in joint_ids}
             elif CheckTypes.is_list_of_numbers(currents, length=len(joint_ids)):
                 format_currents = dict()
                 for index in range(len(joint_ids)):
@@ -1538,7 +1529,7 @@ class Driver:
         try:
             # Check validity and format parameters
             if CheckTypes.is_number(signals):
-                signal = {str(aid): signals for aid in joint_ids}
+                signals = {str(aid): signals for aid in joint_ids}
             elif CheckTypes.is_list_of_numbers(signals, length=len(joint_ids)):
                 format_signals = dict()
                 for index in range(len(joint_ids)):

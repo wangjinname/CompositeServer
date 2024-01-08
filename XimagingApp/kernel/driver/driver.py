@@ -2247,9 +2247,7 @@ class RobotDriver(object):
         try:
             if self.base_mode != OFFLINE:
                 robot_waypoint = self.robot.get_current_waypoint()
-                logger.info("get_current_position robot_waypoint: {0}".format(robot_waypoint))
                 value = copy.deepcopy(robot_waypoint)
-                logger.info("get_current_position value: {0}".format(value))
                 if self.vehicle_model == "SEER":
                     if self.vehicle_enable:
                         vehicle_location = self.vehicle.GetLocation()

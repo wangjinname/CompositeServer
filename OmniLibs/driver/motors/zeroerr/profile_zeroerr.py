@@ -765,9 +765,7 @@ class BaseNodeZeroErr(RemoteNode):
                     or (self.state, target_state) in StateZeroErr.AUTOMATIC_TRANSITIONTABLE:
                 break
             next_state = self._next_state(target_state)
-            if next_state is None:
-                next_state = self.state
-            else:
+            if next_state is not None:
                 if self._change_state(next_state):
                     timeout = time.monotonic() + self.TIMEOUT_SWITCH_STATE_SINGLE
                     continue

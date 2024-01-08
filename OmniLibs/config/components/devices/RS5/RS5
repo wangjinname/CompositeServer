@@ -31,5 +31,5 @@ model   = wswww
 model   = rs5
 
 [EXTENSIONS]
-state_light = {"id": 1, "port": "/dev/ttyLight", "baudrate": 115200, "bytesize": 8, "parity": "N", "stopbits": 1, "timeout": 0.5}
+state_light = {"id": 1, "port": "/dev/ttyLight", "baudrate": 9600, "bytesize": 8, "parity": "N", "stopbits": 1, "timeout": 0.5}
 

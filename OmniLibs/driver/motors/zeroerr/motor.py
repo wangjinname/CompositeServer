@@ -446,7 +446,9 @@ class Motor(MotorBase):
             :return:
         """
         if not self.is_released:
-            self.set_up_torque_motion(0)
+            (index, subindex) = ODZeroErr.OD_MOTOR_ACTUAL_CUEENT
+            initial = self.ciu_to_amp(self.node.sdo[index].raw)
+            self.set_up_torque_motion(initial)
             self.is_released = True
 
     def hold(self):
@@ -474,13 +476,12 @@ class Motor(MotorBase):
             else:
                 # Change Operation mode
                 self.set_op_mode(MOTION_PT)
-                # Check Power State
-                if self.node.state != 'OPERATION ENABLED':
-                    self.power_on(set_mode=False)
                 # Set initial torque
                 unit_initial = self.amp_to_ciu(initial)
                 (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
                 self.node.sdo[index].raw = int(unit_initial)
+                # Check Power State
+                self.power_on(set_mode=False)
                 # Wait for reaching target torque
                 while True:
                     statusword = self.node.check_statusword()
@@ -1122,7 +1123,7 @@ class Motor(MotorBase):
             if self.mode == OFFLINE:
                 return current
             else:
-                (index, subindex) = ODZeroErr.OD_MOTOR_ACTUAL_CUEENT
+                (index, subindex) = ODZeroErr.OD_MOTOR_ACTUAL_CURRENT
                 if not self.config.get('host_callback_mode'):
                     current = self.node.sdo[index].raw
                     return self.ciu_to_amp(current)
@@ -1233,7 +1234,7 @@ class Motor(MotorBase):
         if mode == MOTION_PP:
             if self.node.op_mode != 'PROFILED POSITION':
                 self.node.state = 'SWITCH ON DISABLED'
-                time.sleep(0.2)
+                time.sleep(0.3)
                 # Write PDO configuration from node
                 self.node.rpdo.read()
                 # Re-map RxPDO1
@@ -1267,6 +1268,10 @@ class Motor(MotorBase):
                 self.node.state = 'OPERATION ENABLED'
         if mode == MOTION_PV:
             if self.node.op_mode != 'PROFILED VELOCITY':
+                # Make sure switching in the SWITCH ON DISABLED state
+                # The target velocity takes effect once the drive is switched to OPERATION ENABLED state
+                self.node.state = 'SWITCH ON DISABLED'
+                time.sleep(0.3)
                 # Write PDO configuration from node
                 self.node.rpdo.read()
                 # Re-map RxPDO1
@@ -1287,21 +1292,19 @@ class Motor(MotorBase):
                 self.node.rpdo[2].enabled = True
                 # Save new Write PDO configuration to node
                 self.node.rpdo.save()
-                # Make sure switching in the SWITCH ON DISABLED state
-                # The target velocity takes effect once the drive is switched to OPERATION ENABLED state
-                self.node.state = 'SWITCH ON DISABLED'
-                time.sleep(0.2)
-                # Switch operation mode in the PROFILED VELOCITY mode
-                self.node.op_mode = 'PROFILED VELOCITY'
                 # Before switching from another operation mode to PV mode
                 # Assign the target velocity to 0 plus/s
                 (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
                 self.node.sdo[index].raw = 0
-                # Switch to OPERATION ENABLED state
-                self.node.state = 'OPERATION ENABLED'
+                # Switch operation mode in the PROFILED VELOCITY mode
+                self.node.op_mode = 'PROFILED VELOCITY'
                 self.motion_mode = MOTION_PV
         if mode == MOTION_PT:
             if self.node.op_mode != 'PROFILED TORQUE':
+                # Make sure switching in the SWITCH ON DISABLED state
+                # The target torque takes effect once the drive is switched to OPERATION ENABLED state
+                self.node.state = 'SWITCH ON DISABLED'
+                time.sleep(0.3)
                 # Write PDO configuration from node
                 self.node.rpdo.read()
                 # Re-map RxPDO1
@@ -1322,24 +1325,18 @@ class Motor(MotorBase):
                 self.node.rpdo[2].enabled = True
                 # Save new Write PDO configuration to node
                 self.node.rpdo.save()
-                # Make sure switching in the SWITCH ON DISABLED state
-                # The target torque takes effect once the drive is switched to OPERATION ENABLED state
-                self.node.state = 'SWITCH ON DISABLED'
-                time.sleep(0.2)
-                # Switch operation mode in the PROFILED TORQUE mode
-                self.node.op_mode = 'PROFILED TORQUE'
                 # Before switching from another operation mode to PT mode
                 # Assign the target torque to 0 plus/s
                 (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
                 self.node.sdo[index].raw = 0
-                # Switch to OPERATION ENABLED state
-                self.node.state = 'OPERATION ENABLED'
+                # Switch operation mode in the PROFILED TORQUE mode
+                self.node.op_mode = 'PROFILED TORQUE'
                 self.motion_mode = MOTION_PT
         if mode == MOTION_CSP:
             if self.node.op_mode != 'CYCLIC SYNCHRONOUS POSITION':
                 # Make sure switching in the SWITCH ON DISABLED state
                 self.node.state = 'SWITCH ON DISABLED'
-                time.sleep(0.2)
+                time.sleep(0.3)
                 self.node.rpdo.read()
                 # Re-map RxPDO1
                 self.node.rpdo[1].clear()

@@ -436,7 +436,9 @@ class Motor(MotorBase):
             :return:
         """
         if not self.is_released:
-            self.set_up_torque_motion(0)
+            (index, subindex) = ODZeroErr.OD_MOTOR_ACTUAL_CUEENT
+            initial = self.ciu_to_amp(self.node.sdo[index].raw)
+            self.set_up_torque_motion(initial)
             self.is_released = True
 
     def hold(self):
@@ -462,25 +464,14 @@ class Motor(MotorBase):
             if self.mode == OFFLINE:
                 return
             else:
-                # Operation mode not match
-                if self.node.op_mode != 'PROFILED TORQUE':
-                    # Make sure switching in the SWITCH ON DISABLED state
-                    # The target torque takes effect once the drive is switched to OPERATION ENABLED state
-                    self.node.state = 'SWITCH ON DISABLED'
-                    time.sleep(0.5)
-                    # Switch operation mode in the PROFILED TORQUE mode
-                    self.node.op_mode = 'PROFILED TORQUE'
-                    # Before switching from another operation mode to PT mode
-                    # Assign the target torque to 0 plus/s
-                    (index, subindex) = ODLD2CAN7010.OD_TARGET_TORQUE
-                    self.node.sdo[index].raw = 0
-                    # Switch to OPERATION ENABLED state
-                    self.node.state = 'OPERATION ENABLED'
-                    self.motion_mode = MOTION_PT
+                # Change Operation mode
+                self.set_op_mode(MOTION_PT)
                 # Set initial torque
                 unit_initial = self.amp_to_ciu(initial)
                 (index, subindex) = ODLD2CAN7010.OD_TARGET_TORQUE
                 self.node.sdo[index].raw = int(unit_initial)
+                # Check Power State
+                self.power_on(set_mode=False)
                 # Wait for reaching target torque
                 while True:
                     statusword = self.node.check_statusword()
@@ -615,19 +606,11 @@ class Motor(MotorBase):
                 unit_velocity = self.enc_to_viu(unit_velocity)
                 unit_acceleration = abs(self.deg_to_enc(acceleration))
                 unit_acceleration = self.enc_to_aiu(unit_acceleration)
-
-                # Operation mode not match
-                if self.node.op_mode != 'PROFILED POSITION':
-                    # Make sure switching in the OPERATION ENABLED state
-                    self.node.state = 'OPERATION ENABLED'
-                    # Before switching from another operation mode to position mode (PP, CSP)
-                    # Assign the actual position to the target position
-                    (target_index, target_subindex) = ODLD2CAN7010.OD_TARGET_POSITION
-                    (actual_index, actual_subindex) = ODLD2CAN7010.OD_ACTUAL_POSITION_VALUE
-                    self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
-                    # Switch operation mode in the PROFILED POSITION mode
-                    self.node.op_mode = 'PROFILED POSITION'
-                    self.motion_mode = MOTION_PP
+                # Change Operation mode
+                self.set_op_mode(MOTION_PP)
+                # Check Power State
+                if self.node.state != 'OPERATION ENABLED':
+                    self.power_on(set_mode=False)
                 # Clear Command Trigger
                 self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED
                 # Set motion parameters
@@ -714,21 +697,11 @@ class Motor(MotorBase):
             if self.mode == OFFLINE:
                 self.simulator.move_velocity(unit_velocity, unit_acceleration)
             else:
-                # Operation mode not match
-                if self.node.op_mode != 'PROFILED VELOCITY':
-                    # Make sure switching in the SWITCH ON DISABLED state
-                    # The target velocity takes effect once the drive is switched to OPERATION ENABLED state
-                    self.node.state = 'SWITCH ON DISABLED'
-                    time.sleep(0.5)
-                    # Switch operation mode in the PROFILED VELOCITY mode
-                    self.node.op_mode = 'PROFILED VELOCITY'
-                    # Before switching from another operation mode to PV mode
-                    # Assign the target velocity to 0 plus/s
-                    (index, subindex) = ODLD2CAN7010.OD_TARGET_VELOCITY
-                    self.node.sdo[index].raw = 0
-                    # Switch to OPERATION ENABLED state
-                    self.node.state = 'OPERATION ENABLED'
-                    self.motion_mode = MOTION_PV
+                # Change Operation mode
+                self.set_op_mode(MOTION_PV)
+                # Check Power State
+                if self.node.state != 'OPERATION ENABLED':
+                    self.power_on(set_mode=False)
                 (index, subindex) = ODLD2CAN7010.OD_TARGET_VELOCITY
                 self.node.sdo[index].raw = unit_velocity
                 (index, subindex) = ODLD2CAN7010.OD_PROFILE_ACCELERATION
@@ -1190,6 +1163,50 @@ class Motor(MotorBase):
             error_message = self.message_filter("read event status failed with error: %s" % repr(err))
             logger.error(error_message)
             raise CommError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    # ///////////////////////////////////////////////////////////
+    # Operation Mode Change function declarations
+    # ///////////////////////////////////////////////////////////
+    def set_op_mode(self, mode):
+        if mode == MOTION_PP:
+            # Operation mode not match
+            if self.node.op_mode != 'PROFILED POSITION':
+                # Make sure switching in the OPERATION ENABLED state
+                self.node.state = 'OPERATION ENABLED'
+                # Before switching from another operation mode to position mode (PP, CSP)
+                # Assign the actual position to the target position
+                (target_index, target_subindex) = ODLD2CAN7010.OD_TARGET_POSITION
+                (actual_index, actual_subindex) = ODLD2CAN7010.OD_ACTUAL_POSITION_VALUE
+                self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
+                # Switch operation mode in the PROFILED POSITION mode
+                self.node.op_mode = 'PROFILED POSITION'
+                self.motion_mode = MOTION_PP
+        if mode == MOTION_PV:
+            if self.node.op_mode != 'PROFILED VELOCITY':
+                # Make sure switching in the SWITCH ON DISABLED state
+                # The target velocity takes effect once the drive is switched to OPERATION ENABLED state
+                self.node.state = 'SWITCH ON DISABLED'
+                time.sleep(0.3)
+                # Before switching from another operation mode to PV mode
+                # Assign the target velocity to 0 plus/s
+                (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
+                self.node.sdo[index].raw = 0
+                # Switch operation mode in the PROFILED VELOCITY mode
+                self.node.op_mode = 'PROFILED VELOCITY'
+                self.motion_mode = MOTION_PV
+        if mode == MOTION_PT:
+            if self.node.op_mode != 'PROFILED TORQUE':
+                # Make sure switching in the SWITCH ON DISABLED state
+                # The target torque takes effect once the drive is switched to OPERATION ENABLED state
+                self.node.state = 'SWITCH ON DISABLED'
+                time.sleep(0.3)
+                # Before switching from another operation mode to PT mode
+                # Assign the target torque to 0 plus/s
+                (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
+                self.node.sdo[index].raw = 0
+                # Switch operation mode in the PROFILED TORQUE mode
+                self.node.op_mode = 'PROFILED TORQUE'
+                self.motion_mode = MOTION_PT
 
     # ///////////////////////////////////////////////////////////
     # Unit function declarations

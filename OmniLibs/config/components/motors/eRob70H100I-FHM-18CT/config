@@ -15,5 +15,5 @@ encoder_direction   = 1
 current_limit       = 1.2
 
 # Manual calc, i_max_ps = Value of Motor rated current(0x6075) / 1000
-i_max_ps            = 5.4
+i_max_ps            = 5
 ts_s                = 1

@@ -17,6 +17,7 @@ JUDGE_ACTION_COLLISION = 0
 JUDGE_ACTION_STOP = 1
 JUDGE_ACTION_HALT = 2
 JUDGE_ACTION_RECOVER = 3
+JUDGE_ACTION_SET_CURRENT = 4
 
 
 # /********************************************************************************************************************/
@@ -100,6 +101,9 @@ class Context:
                             if not self.context.interface.motion_status.value & ST_BIT0:
                                 self.context.event = Event(EVENT_COLLISION, XIMAGING_ERROR_DRIVER_COLLISION, msg)
                                 self.context.interface.collision()
+                        if event == JUDGE_ACTION_SET_CURRENT:
+                            if not self.context.interface.motion_status.isReady():
+                                self.context.interface.set_current(self.context.joint_ids, msg)
                     except OmniError as e:
                         logger.warning('%s: %s %s' % (name, e.message_title, e.message_text))
                         self.context.module_to_judgement.pop(name)

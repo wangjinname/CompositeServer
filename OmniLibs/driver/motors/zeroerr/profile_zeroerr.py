@@ -224,7 +224,7 @@ class ODZeroErr(object):
     OD_MOTOR_RATED_CURRENT = (0x6075, 0x00)  # 电机额定电流（Motor rated current）
     OD_MOTOR_RATED_TORQUE = (0x6076, 0x00)  # 电机额定扭矩（Motor rated torque）
     OD_TORQUE_ACTUAL_VALUE = (0x6077, 0x00)  # 实际扭矩（Torque actual value）
-    OD_MOTOR_ACTUAL_CUEENT = (0x6078, 0x00)  # 电机实际电流（Motor actual current）
+    OD_MOTOR_ACTUAL_CURRENT = (0x6078, 0x00)  # 电机实际电流（Motor actual current）
     OD_DC_LINK_CIRCUIT_VOLTAGE = (0x6079, 0x00)  # 直流链路电压（DC link circuit voltage）
     OD_TARGET_POSITION = (0x607A, 0x00)  # 目标位置（Target position）
     # 位置范围限制（Position range limit）-最小位置范围限制（Min position range limit）

@@ -36,7 +36,8 @@ class Collision:
             module = importlib.import_module(".%s" % self.__collision_name, package=package)
             self.__collision = module.load(arguments)
         except ModuleNotFoundError as err:
-            error_message = "Could not find %s collision package" % self.__collision_name
+            error_message = "Could not find %s collision package with error: %s" \
+                            % (self.__collision_name, repr(err))
             raise ParamError(XIMAGING_ERROR_COLLISION_LOAD, error_message)
         except Exception as err:
             error_message = "Load %s collision package failed with error: %s" \

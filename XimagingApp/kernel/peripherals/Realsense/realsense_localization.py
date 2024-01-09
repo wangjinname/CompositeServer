@@ -243,7 +243,7 @@ class RealsenseLocalization(object):
                         self.pipeline = rs.pipeline()
                         self.__is_connected = False
                         self.initialize(self.__mode, self.__db)
-                        reconnect_times = reconnect_times + 1
+                        reconnect_times += 1
                         start = time.time()
                         continue
                     else:
@@ -299,9 +299,3 @@ class RealsenseLocalization(object):
             self.__db = None
             self.__is_connected = False
 
-
-if __name__ == "__main__":
-    ap = RealsenseLocalization(ONLINE)
-    ap.initialize()
-    print(ap.get_location(5))
-    ap.finalize()

@@ -809,12 +809,30 @@ class Driver:
             :return:
         """
         try:
+            # # Check dynamics module and get initial current
+            # all_joint_ids = self.get_joint_ids()
+            # rne = dict(zip(all_joint_ids, [0.0 for _ in range(len(all_joint_ids))]))
+            # if self.__dynamics:
+            #     joints = self.__commander.get_joints(all_joint_ids)
+            #     q0 = list()
+            #     q1 = list()
+            #     q2 = list()
+            #     for aid in all_joint_ids:
+            #         q0.append(joints[aid])
+            #         q1.append(0.0)
+            #         q2.append(0.0)
+            #     rne = self.__dynamics.rne(q0, q1, q2)
+            #     rne = dict(zip(all_joint_ids, rne))
+            # initial_current = dict()
+            # for aid in joint_ids:
+            #     initial_current[aid] = rne[aid]
             self.__commander.release(joint_ids)
         except OmniError as err:
             logger.error(err.message)
             raise err
 
-        if True in self.__commander.check_released(self.get_joint_ids()):
+        release_status = self.__commander.check_released(self.get_joint_ids())
+        if True in release_status.values():
             if not self.__motion_status.Release():
                 error_message = "It can't Release robot"
                 raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
@@ -835,7 +853,8 @@ class Driver:
             logger.error(err.message)
             raise err
 
-        if True not in self.__commander.check_released(self.get_joint_ids()):
+        release_status = self.__commander.check_released(self.get_joint_ids())
+        if True in release_status.values():
             if not self.__motion_status.Release():
                 error_message = "It can't Hold robot"
                 raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)

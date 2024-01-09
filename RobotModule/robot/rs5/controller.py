@@ -254,7 +254,6 @@ class RS5(object):
             if self.robot.isInitialized != omni.INITIALIZED:
                 self.robot.load("RS5", mode=robot_mode, parameters=robot_parameters)
                 self.grip.load(self.robot, 'JodellEPGCAN')
-                self.robot.enable_collision("rs5")
             self.connected = True
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
@@ -292,7 +291,6 @@ class RS5(object):
             失败返回: 其他
         """
         try:
-            self.robot.disable_collision()
             self.robot.finalize()
         except omni.OmniError as err:
             logger.warning("Disconnect robot with error: %s" % err.message)
@@ -857,9 +855,7 @@ class RS5(object):
                 matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
                 quaternion = OrientationMethod.quaternion_from_matrix(matrix)
 
-        print(pos, quaternion)
         ik_result = self.inverse_kin(current_waypoint['joint'], pos, quaternion)
-        print(ik_result)
         if ik_result is not None:
             return {'joint': ik_result["joint"], 'pos': pos, 'ori': quaternion}
         else:

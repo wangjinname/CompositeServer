@@ -30,6 +30,9 @@ model   = wswww
 [COLLISION]
 model   = rs5
 
+[TEACHING]
+model   = rs5
+
 [EXTENSIONS]
 state_light = {"id": 1, "port": "/dev/ttyLight", "baudrate": 9600, "bytesize": 8, "parity": "N", "stopbits": 1, "timeout": 0.5}
 

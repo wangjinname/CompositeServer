@@ -234,6 +234,9 @@ class Context:
         if type(name) is str and name not in self.module_to_judgement.keys():
             self.module_to_judgement[name] = module
 
+        if self.module_to_judgement.keys():
+            self.add_parameters_to_discover(["torque", "velocity"])
+
     def remove_module_to_judgement(self, name):
         """
             Remove module from judgement
@@ -244,6 +247,9 @@ class Context:
         """
         if type(name) is str and name in self.module_to_judgement.keys():
             self.module_to_judgement.pop(name)
+
+        if not self.module_to_judgement.keys():
+            self.remove_parameters_to_discover(["torque", "velocity"])
 
     def finalize(self):
         """

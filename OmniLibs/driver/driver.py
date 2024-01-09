@@ -17,6 +17,7 @@ from OmniLibs.driver.EOAT.EOAT import *
 from OmniLibs.driver.extensions.statelight.statelight import StateLight, RED, GREEN, BLUE
 from OmniLibs.driver.trajectory.trajectory import Trajectory
 from OmniLibs.driver.collision.collision import Collision
+from OmniLibs.driver.teaching.teaching import Teaching
 
 # Utils
 from OmniLibs.utils.error import *
@@ -44,6 +45,7 @@ class RobotConfig:
     __LINK_SECTION = 'LINK'
     __EOAT_SECTION = 'EOAT'
     __COLLISION_SECTION = 'COLLISION'
+    __TEACHING_SECTION = 'TEACHING'
     __EXTENSIONS_SECTION = 'EXTENSIONS'
 
     @staticmethod
@@ -85,6 +87,8 @@ class RobotConfig:
         self.__eoat = None
         # Collision related cache
         self.__collision = None
+        # Teaching related cache
+        self.__teaching = None
         # Extensions related cache
         self.__statelight = None
 
@@ -124,6 +128,7 @@ class RobotConfig:
             self.__read_base_offset(model_config_file)
             self.__read_eoat(model_config_file)
             self.__read_collision(model_config_file)
+            self.__read_teaching(model_config_file)
             self.__read_extensions(model_config_file)
         except Exception as err:
             raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, "Read base parameters with error: %s" % repr(err))
@@ -247,6 +252,17 @@ class RobotConfig:
         else:
             self.__collision = None
 
+    def __read_teaching(self, file):
+        """
+            Read teaching model from config file.
+
+            :return:
+        """
+        if self.__TEACHING_SECTION in file.sections():
+            self.__teaching = self.read_parameter(self.__TEACHING_SECTION, 'model', file)
+        else:
+            self.__teaching = None
+
     def __read_extensions(self, file):
         """
             Read extensions parameters from config file.
@@ -343,6 +359,14 @@ class RobotConfig:
             :return: Collision module name
         """
         return self.__collision
+
+    def get_teaching(self):
+        """
+            Get teaching module name.
+
+            :return: Teaching module name
+        """
+        return self.__teaching
 
     def get_state_light(self):
         """
@@ -486,6 +510,9 @@ class Driver:
         # Robot collision module handle
         self.__collision_name = None
         self.__collision = None
+        # Robot teaching module handle
+        self.__teaching_name = None
+        self.__teaching = None
         # Extensions handle
         self.__statelight = None
         # Robot initialization filag
@@ -712,6 +739,12 @@ class Driver:
                                                                           'acceleration_limit')
         self.__is_initialized = INITIALIZED
 
+        # Load Collision module
+        self.enable_collision()
+
+        # Load Teaching module
+        self.enable_teaching()
+
     def finalize(self):
         """
             Finalize device.
@@ -720,6 +753,10 @@ class Driver:
             :return:
         """
         if self.__is_initialized != UNINITIALIZED:
+            # Unload Collision module
+            self.disable_collision()
+            # Unload Teaching module
+            self.disable_teaching()
             # Unload EOAT
             self.unload_EOAT()
             # Power off
@@ -854,8 +891,8 @@ class Driver:
             raise err
 
         release_status = self.__commander.check_released(self.get_joint_ids())
-        if True in release_status.values():
-            if not self.__motion_status.Release():
+        if True not in release_status.values():
+            if not self.__motion_status.Hold():
                 error_message = "It can't Hold robot"
                 raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
 
@@ -1937,6 +1974,48 @@ class Driver:
             self.__commander.context.remove_module_to_judgement(self.__collision_name)
             self.__collision_name = None
             self.__collision = None
+
+    @initialized
+    def enable_teaching(self, module=None):
+        """
+            Enable Robot teaching function
+
+            :param module: Module name. if None, load default teaching module
+
+            :return:
+        """
+        # Load teaching
+        if module is None:
+            self.__teaching_name = self.__config.get_teaching()
+        else:
+            self.__teaching_name = module
+        if self.__teaching_name is not None:
+            try:
+                # Create teaching module handle
+                logger.info("Loading %s Teaching module" % self.__teaching_name)
+                self.__teaching = Teaching(self.__teaching_name)
+                # Load teaching module
+                self.__teaching.load({'kinematics': self.__kinematics, 'dynamics': self.__dynamics})
+                self.__commander.context.add_module_to_judgement(self.__teaching_name, self.__teaching)
+            except Exception as err:
+                self.__teaching = None
+                warning_message = "Device(%s) failed to load its Teaching module with error %s" \
+                                  % (self.__name, repr(err))
+                logger.warning(warning_message)
+        else:
+            logger.warning("Device(%s) do not have Teaching module" % self.__name)
+
+    @initialized
+    def disable_teaching(self):
+        """
+            Disable Robot teaching function
+
+            :return:
+        """
+        if self.__teaching_name is not None and self.__teaching is not None:
+            self.__commander.context.remove_module_to_judgement(self.__teaching_name)
+            self.__teaching_name = None
+            self.__teaching = None
 
     # ///////////////////////////////////////////////////////////
     # Tool function declarations

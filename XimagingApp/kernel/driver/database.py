@@ -274,7 +274,7 @@ class Database(object):
         sqlText = "DELETE FROM t_process WHERE Area = '%s' AND ProcessType = '%s' " % (areaName, processType)
         sqlTextList.append(sqlText)
         for process in processList:
-            if process['Pose'] == "Base" and (process['ProcessId'] != 0 and process['ProcessId'] != "0"):
+            if process['NextProcessId'] == len(processList):
                 process['NextProcessId'] = 0
             sqlText = "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose, MotionType, VelRate, " \
                       "AccRate, Switch, Action, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
@@ -678,7 +678,6 @@ class Database(object):
         value = copy.deepcopy(waypoint)
         value["location"] = location
 
-        print()
         maxid = self.__driver.sql.fetch_one("SELECT MAX(PoseId) AS maxid FROM t_waypoints")
         sqlTextList = []
         if maxid["maxid"] == None:

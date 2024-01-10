@@ -222,6 +222,10 @@ class JakaRobot7(object):
         """
         if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
             self.last_error = RobotError()
+        # update by nyz 2024.1.10
+        self.omni.finalize()
+        self.omni.load("ROTATE", omni.ONLINE, parameters={self.config["joint7"][0]['motor']: self.config["joint7"][0]['parameters']})
+        # update end by nyz 2024.1.10
 
     # ///////////////////////////////////////////////////////////
     # Callback function declarations

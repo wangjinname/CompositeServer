@@ -93,6 +93,9 @@ urlpatterns = [
     path('robotControl/robotToRxRyZero/', RobotControlToRxRyZero.as_view()),
     # 2023.12.11 sjhuang add
     path('robotControl/setRobotCoordinateByName/', RobotControlSetRobotCoordinateByNameView.as_view()),
+    # 2024.1.11 camera相关偏移配置及计算  nyz update
+    path('robotControl/moveCameraToRobotOffset/', RobotControlMoveCameraToRobotOffsetView.as_view()),
+    # 2024.1.11 camera相关偏移配置及计算  nyz update end
 
     ######################################################################
     # 2023.02.09 sjhunag add

@@ -1,6 +1,8 @@
 # Thirdparty
 from enum import Enum
 
+import numpy
+
 from .linux.libs import jkrc
 
 # Location
@@ -449,7 +451,7 @@ class JakaRobot(object):
         ret = self.robot.kine_forward(joints)
         if ret[0] == 0:
             rpy = [ret[1][3], ret[1][4], ret[1][5]]
-            rotation_matrix = OrientationMethod.euler_matrix(rpy[0], rpy[1], rpy[2])
+            rotation_matrix = OrientationMethod.euler_matrix(numpy.rad2deg(rpy[0]), numpy.rad2deg(rpy[1]), numpy.rad2deg(rpy[2]))
             ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
             fk = {
                 'joint': joints,
@@ -586,7 +588,7 @@ class JakaRobot(object):
         # ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
         ret = self.robot.kine_forward(joints)
         rpy = [ret[1][3], ret[1][4], ret[1][5]]
-        rotation_matrix = OrientationMethod.euler_matrix(rpy[0], rpy[1], rpy[2])
+        rotation_matrix = OrientationMethod.euler_matrix(numpy.rad2deg(rpy[0]), numpy.rad2deg(rpy[1]), numpy.rad2deg(rpy[2]))
         ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
         return {'joint': joints, 'pos': [ret[1][0]/1000, ret[1][1]/1000, ret[1][2]/1000], 'ori': ori}
 
@@ -653,7 +655,7 @@ class JakaRobot(object):
             z = z - rate_offset
         ik_result = self.inverse_kin(current_wp['joint'], [x, y, z], current_wp['ori'])
         if ik_result is not None:
-            return {'joint': current_wp["joint"], 'pos': [x, y, z], 'ori': current_wp['ori']}
+            return {'joint': ik_result["joint"], 'pos': [x, y, z], 'ori': current_wp['ori']}
         else:
             return {'joint': current_wp["joint"], 'pos': [current_wp['pos'][0], current_wp['pos'][1], current_wp['pos'][2]], 'ori': current_wp['ori']}
 

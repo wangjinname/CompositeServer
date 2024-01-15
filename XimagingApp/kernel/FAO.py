@@ -708,6 +708,12 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def RobotControlSetRobotCoordinateByName(self, name):
         return self.__driver.set_robot_coordinate_by_name(name)
+
+    # 2024.1.11 camera相关偏移配置及计算  nyz update
+    @_checking_equip_status
+    def MoveCameraToRobotOffset(self, vel, acc, response=None, equip_status=None):
+        return self.__driver.move_camera_to_robot_offset(vel, acc)
+    # 2024.1.11 camera相关偏移配置及计算  nyz update end
     # endregion
 
     ####################################################################################################################

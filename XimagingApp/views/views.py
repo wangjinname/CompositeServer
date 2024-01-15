@@ -1824,6 +1824,59 @@ class RobotControlSetRobotCoordinateByNameView(APIView):
         return Response(response.dict)
 
 
+# 2024.1.11 camera相关偏移配置及计算  nyz update
+class RobotControlMoveCameraToRobotOffsetView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 自动调节机器人，是的相机读标签在正中间.
+
+        input:
+          - name: vel
+            desc: 末端调整速度
+            type: number
+            required: true
+            location: form
+          - name: acc
+            desc: 末端调整加速度
+            type: number
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            vel = post_data.get("vel")
+            acc = post_data.get("acc")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            data["success"] = fao.MoveCameraToRobotOffset(vel, acc)
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# 2024.1.11 camera相关偏移配置及计算  nyz update end
+
+
 ########################################################################################################################
 #                                                 Database                                                             #
 ########################################################################################################################

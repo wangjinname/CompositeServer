@@ -3,6 +3,8 @@ import math
 import time
 from enum import Enum
 
+import numpy
+
 from .linux.libs import jkrc
 
 # Location
@@ -471,7 +473,7 @@ class JakaRobot7(object):
         ret = self.robot.kine_forward(j6)
         if ret[0] == 0:
             rpy = [ret[1][3], ret[1][4], ret[1][5]]
-            rotation_matrix = OrientationMethod.euler_matrix(rpy[0], rpy[1], rpy[2])
+            rotation_matrix = OrientationMethod.euler_matrix(numpy.rad2deg(rpy[0]), numpy.rad2deg(rpy[1]), numpy.rad2deg(rpy[2]))
             ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
             fk = {
                 'joint': joints,
@@ -557,6 +559,7 @@ class JakaRobot7(object):
         """
         j6 = joints[0:6]
         if move_type == "MoveL":
+            logger.info("teach_motion_start moveL j6:{0}  pos:{1}  ori:{2}".format(j6, pos, ori))
             self.move_state = True
             self.move_line(j6, pos, ori, block=False)
         elif move_type == "MoveJ":
@@ -604,7 +607,7 @@ class JakaRobot7(object):
         joints = list(ret[1])
         ret = self.robot.kine_forward(joints)
         rpy = [ret[1][3], ret[1][4], ret[1][5]]
-        rotation_matrix = OrientationMethod.euler_matrix(rpy[0], rpy[1], rpy[2])
+        rotation_matrix = OrientationMethod.euler_matrix(numpy.rad2deg(rpy[0]), numpy.rad2deg(rpy[1]), numpy.rad2deg(rpy[2]))
         ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
         j7 = self.omni.get_joints(self.omni.get_joint_ids())
         joints.append(math.radians(j7[0]))
@@ -673,7 +676,7 @@ class JakaRobot7(object):
             z = z - rate_offset
         ik_result = self.inverse_kin(current_wp['joint'], [x, y, z], current_wp['ori'])
         if ik_result is not None:
-            return {'joint': current_wp["joint"], 'pos': [x, y, z], 'ori': current_wp['ori']}
+            return {'joint': ik_result["joint"], 'pos': [x, y, z], 'ori': current_wp['ori']}
         else:
             return {'joint': current_wp["joint"], 'pos': [current_wp['pos'][0], current_wp['pos'][1], current_wp['pos'][2]], 'ori': current_wp['ori']}
 

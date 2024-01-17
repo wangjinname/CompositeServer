@@ -158,6 +158,10 @@ urlpatterns = [
     # 2023.11.21 nyz add end
     # 2023.12.21 nyz add
     path('actionControl/agvGetMapList/', GetAgvMapListView.as_view()),
+    path('actionControl/agvLoadMap/', GetAgvLoadMapView.as_view()),
+    path('actionControl/agvGotoLocation/', GetAgvMoveToView.as_view()),
+    path('actionControl/agvControlMotion/', AgvControlMotionView.as_view()),
+    path('actionControl/agvControlStop/', AgvControlStopView.as_view()),
     # 2023.12.21 nyz add end
 
     ######################################################################

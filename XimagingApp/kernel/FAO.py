@@ -611,6 +611,11 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def getAgvMapList(self, response=None, equip_status=None):
         return self.__driver.getAgvMapList()
+
+
+    @_checking_equip_status
+    def getAgvMap(self, map, response=None, equip_status=None):
+        return self.__driver.getAgvMap(map)
     # 2023.12.21 nyz add end
 
     ####################################################################################################################
@@ -976,7 +981,7 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.get_vehicle_battery()
 
     @_checking_equip_status
-    def ScriptMoveTo(self, location, vel, acc, response=None, equip_status=None):
+    def ScriptMoveTo(self, location, vel=None, acc=None, response=None, equip_status=None):
         return self.__driver.MoveTo(location, vel, acc)
 
     @_checking_equip_status

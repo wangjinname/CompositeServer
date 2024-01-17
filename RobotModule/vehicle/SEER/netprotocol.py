@@ -34,6 +34,7 @@ class SEER(object):
         self.__seer_status = SEERStatus()
         self.__seer_navi = SEERNavigation()
         self.__seer_control = SEERControl()
+        self.__seer_config = SEERConfig()
         self.__is_connected = False
 
     @property
@@ -45,6 +46,7 @@ class SEER(object):
             self.__seer_status.initialize(ip)
             self.__seer_navi.initialize(ip)
             self.__seer_control.initialize(ip)
+            self.__seer_config.initialize(ip)
             self.__is_connected = True
 
     def finalize(self):
@@ -119,6 +121,33 @@ class SEER(object):
         response = self.__seer_status.robot_status_battery()
         return response
 
+    def get_status_map(self):
+        response = self.__seer_status.robot_status_map()
+        return response
+
+    def get_map_data(self, map):
+        print("get_map_data map:{0}".format(map))
+        response = self.__seer_config.robot_config_downloadmap(map)
+        return response
+
+    # 2024.1.11 nyz update
+    def RobotControlMotion(self, vx=0, vy=0, w=0):
+        if self.__AgvControl_flg:
+            return
+        self.__vx = vx
+        self.__vy = vy
+        self.__w = w
+        self.RobotLock()
+        self.__AgvControl_flg = True
+        self.__start_time = time.time()
+
+    def RobotControlStop(self):
+        self.__AgvControl_flg = False
+        return self.__seer_control.robot_control_stop()
+
+    def RobotLock(self):
+        return self.__seer_config.robot_config_lock()
+    # 2024.1.11 nyz update end
 
 class SEERStatus(object):
     def __init__(self):
@@ -1930,13 +1959,14 @@ class SEERNavigation(object):
 
 
 class SEERConfig(object):
-    def __init__(self, ip):
-        self.__ip = ip
+    def __init__(self):
+        self.__ip = None
         self.__netprotocol = None
         self.__is_initialized = False
 
-    def initialize(self):
+    def initialize(self, ip):
         if self.__netprotocol is None:
+            self.__ip = ip
             self.__netprotocol = NetProtocol(self.__ip, 19207)
             self.__is_initialized = True
 
@@ -2071,6 +2101,7 @@ class SEERConfig(object):
             msg["map_name"] = map_name
             msg = json.dumps(msg) if msg else ""
             response = self.__netprotocol.interact(4011, msg)
+            print("robot_config_downloadmap3 response:{0}".format(response))
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
             else:
@@ -2705,7 +2736,6 @@ class NetProtocol(threading.Thread):
 
                         try:
                             self.__socket.send(bytes.fromhex(self.__to_frame(task.index, task.cmd, task.msg)))
-                            # print(self.__to_frame(task.index, task.cmd, task.msg))
                             response_frame = bytes.fromhex(self.__to_response(task.index))
                             while self.__isAlive:
                                 try:
@@ -2714,7 +2744,6 @@ class NetProtocol(threading.Thread):
                                         raise Exception("Receive empty msg.")
                                     else:
                                         self.__buffer += msg
-                                        # print(self.__buffer)
                                         if self.__buffer != "":
                                             key = self.__buffer.find(response_frame)
                                             if key != -1:
@@ -2739,7 +2768,10 @@ class NetProtocol(threading.Thread):
                                                         # self.__res_queue.put(response)
                                                         self.__res_pool[task.index] = response
                                                         break
-                                                    creat_on = json_frame["create_on"]
+                                                    try:
+                                                        creat_on = json_frame["create_on"]
+                                                    except Exception as err:
+                                                        creat_on = ""
                                                     ret_code = 0
                                                     if "ret_code" in json_frame.keys():
                                                         ret_code = json_frame["ret_code"]

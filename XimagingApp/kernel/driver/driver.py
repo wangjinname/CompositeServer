@@ -2668,9 +2668,21 @@ class RobotDriver(object):
             :return: 地图列表信息
         """
         if self.vehicle_model == "SEER":
-            return self.vehicle.robot_status_map()
+            return self.vehicle.get_status_map()
         else:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Illegal vehicle model.")
+
+    @_initialized
+    def getAgvMap(self, map):
+        """
+            下装移动工具获取地图信息
+            :return: 地图信息
+        """
+        if self.vehicle_model == "SEER":
+            return self.vehicle.get_map_data(map)
+        else:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Illegal vehicle model.")
+
     # 2023.12.21 nyz add end
 
     # 2023.04.26 nyz add

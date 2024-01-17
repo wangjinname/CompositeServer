@@ -21,6 +21,7 @@ from .utils.version import *
 from BiosenServer.biosen_server import BiosenServer, BiosenDebug
 from XimagingApp.kernel.FAO import FAO
 from Utils.logger import LoggerManager
+
 logger = LoggerManager().getLogger('views')
 
 ########################################################################################################################
@@ -182,6 +183,8 @@ class InitializationFinalizeView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 
@@ -474,6 +477,7 @@ class ConfigurationActionDeviceConfigurationsView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 # endregion
 
@@ -784,6 +788,8 @@ class AuthorityIsAccessibleView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 
@@ -1435,6 +1441,7 @@ class RobotControlToRxRyZero(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2023.06.13 nyz end
 
 
@@ -1874,6 +1881,8 @@ class RobotControlMoveCameraToRobotOffsetView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2024.1.11 camera相关偏移配置及计算  nyz update end
 
 
@@ -3377,6 +3386,8 @@ class DatabaseDeleteConsumableData(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 
@@ -3609,6 +3620,8 @@ class VehicleResetView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2023.04.26 nyz add end
 
 
@@ -3732,6 +3745,8 @@ class GetCameraOffsetView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2023.11.21 nyz add end
 
 
@@ -3764,6 +3779,95 @@ class GetAgvMapListView(APIView):
 
             # fao = FAO()
             data['maps'] = fao.getAgvMapList()
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class GetAgvLoadMapView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: 获取仙工AGV地图列表信息
+
+        input:
+          - name: mapName
+            desc: Access token
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            map = post_data.get("mapName")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            data['maps'] = fao.getAgvMap(map)
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class GetAgvMoveToView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: AGV运动到某点
+
+        input:
+          - name: location
+            desc: location
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            location = post_data.get("location")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            fao.ScriptMoveTo(location)
+            data['result'] = True
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -3900,6 +4004,8 @@ class CoverView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2023.07.06 nyz add end
 
 
@@ -3953,6 +4059,8 @@ class GripControlView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 
@@ -4384,6 +4492,7 @@ class CommandTeachArray(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # endregion
 
 
@@ -4768,6 +4877,8 @@ class ScriptGetScriptStatusView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 
@@ -5849,6 +5960,8 @@ class ScriptGetConsumableView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 
@@ -6164,6 +6277,8 @@ class AppEmitSignalView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2023.10.16 sjhuang end
 
 
@@ -6261,6 +6376,8 @@ class AccessResetRobotView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 
@@ -6337,6 +6454,7 @@ class NetworkPingView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 # 2023.03.08 sjhunag add end
 
@@ -6461,6 +6579,7 @@ class NetworkSetNetcardView(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2023.07.10 sjhunag add end
 
 
@@ -6540,6 +6659,8 @@ class SynchronizationAreaView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 

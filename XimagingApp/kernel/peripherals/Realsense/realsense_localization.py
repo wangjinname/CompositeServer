@@ -284,7 +284,7 @@ class RealsenseLocalization(object):
                        [int(tag.corners[2][0]), int(tag.corners[2][1])],  # right-top
                        [int(tag.corners[3][0]), int(tag.corners[3][1])]]  # left-top
             center = [int(tag.center[0]), int(tag.center[1])]
-            rotate = numpy.rad2deg(numpy.pi / 4 + numpy.arctan2(center[1] - corners[0][1], center[0] - corners[0][0]))
+            rotate = math.degrees(numpy.pi / 4 + numpy.arctan2(center[1] - corners[0][1], center[0] - corners[0][0]))
             code_set.append([tag.tag_id, corners, center, rotate])
         return code_set
 

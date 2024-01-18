@@ -1,8 +1,6 @@
 # Thirdparty
+import math
 from enum import Enum
-
-import numpy
-
 from .linux.libs import jkrc
 
 # Location
@@ -451,7 +449,7 @@ class JakaRobot(object):
         ret = self.robot.kine_forward(joints)
         if ret[0] == 0:
             rpy = [ret[1][3], ret[1][4], ret[1][5]]
-            rotation_matrix = OrientationMethod.euler_matrix(numpy.rad2deg(rpy[0]), numpy.rad2deg(rpy[1]), numpy.rad2deg(rpy[2]))
+            rotation_matrix = OrientationMethod.euler_matrix(math.degrees(rpy[0]), math.degrees(rpy[1]), math.degrees(rpy[2]))
             ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
             fk = {
                 'joint': joints,
@@ -588,7 +586,7 @@ class JakaRobot(object):
         # ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
         ret = self.robot.kine_forward(joints)
         rpy = [ret[1][3], ret[1][4], ret[1][5]]
-        rotation_matrix = OrientationMethod.euler_matrix(numpy.rad2deg(rpy[0]), numpy.rad2deg(rpy[1]), numpy.rad2deg(rpy[2]))
+        rotation_matrix = OrientationMethod.euler_matrix(math.degrees(rpy[0]), math.degrees(rpy[1]), math.degrees(rpy[2]))
         ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
         return {'joint': joints, 'pos': [ret[1][0]/1000, ret[1][1]/1000, ret[1][2]/1000], 'ori': ori}
 

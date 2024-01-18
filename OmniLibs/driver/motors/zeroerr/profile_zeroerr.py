@@ -589,7 +589,7 @@ class BaseNodeZeroErr(RemoteNode):
                         self.id))
             code = self.__tpdo_values[index]
         except KeyError:
-            logger.warning('The object 0x6061 is not a configured TPDO, fallback to SDO')
+            # logger.warning('The object 0x6061 is not a configured TPDO, fallback to SDO')
             code = self.sdo[index].raw
         return OperationMode.CODE2NAME[code]
 
@@ -655,7 +655,7 @@ class BaseNodeZeroErr(RemoteNode):
             # print("Status Word: %s" % self.__tpdo_values[index])
             return self.__tpdo_values[index]
         except KeyError:
-            logger.debug('The object 0x6041 is not a configured TPDO, fallback to SDO')
+            # logger.debug('The object 0x6041 is not a configured TPDO, fallback to SDO')
             return self.sdo[index].raw
 
     def check_statusword(self, timeout=None):

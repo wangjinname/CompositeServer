@@ -258,6 +258,14 @@ class Motor(MotorBase):
             for error in error_log.values():
                 logger.warning(self.message_filter("error {0} was found in the log".format(error.raw)))
 
+            # Check Error Code
+            (index, subindex) = ODZeroErr.OD_ERROR_CODE
+            error_code = self.node.sdo[index].raw
+            if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
+                logger.warning(self.message_filter("Errorcode Register(0x603F) is %s" % error_code))
+                self.node.reset_from_fault()
+                logger.info(self.message_filter("reset from fault state"))
+
             # Load eds configuration
             self.node.load_configuration()
 
@@ -291,7 +299,7 @@ class Motor(MotorBase):
                 self.node.tpdo[3].cob_id = 0x380 + self.axis_id
                 (index, subindex) = ODZeroErr.OD_ACTUAL_VELOCITY
                 self.node.tpdo[3].add_variable(index)
-                (index, subindex) = ODZeroErr.OD_MOTOR_ACTUAL_CUEENT
+                (index, subindex) = ODZeroErr.OD_MOTOR_ACTUAL_CURRENT
                 self.node.tpdo[3].add_variable(index)
                 self.node.tpdo[3].trans_type = 1
                 self.node.tpdo[3].event_timer = 0
@@ -374,12 +382,13 @@ class Motor(MotorBase):
                 time.sleep(0.1)
                 return
 
-            if self.node.state == "FAULT":
-                (index, subindex) = ODZeroErr.OD_ERROR_CODE
-                error_code = self.node.sdo[index].raw
+            (index, subindex) = ODZeroErr.OD_ERROR_CODE
+            error_code = self.node.sdo[index].raw
+            if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
                 logger.warning(self.message_filter("Errorcode Register(0x603F) is %s" % error_code))
                 self.node.reset_from_fault()
                 logger.info(self.message_filter("reset from fault state"))
+
             # Set to default mode
             if set_mode:
                 self.set_op_mode(MOTION_PP)
@@ -446,8 +455,7 @@ class Motor(MotorBase):
             :return:
         """
         if not self.is_released:
-            (index, subindex) = ODZeroErr.OD_MOTOR_ACTUAL_CUEENT
-            initial = self.ciu_to_amp(self.node.sdo[index].raw)
+            initial = self.read("read_current")
             self.set_up_torque_motion(initial)
             self.is_released = True
 
@@ -561,33 +569,31 @@ class Motor(MotorBase):
                 self.simulator.stop()
                 return
 
-            (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
-            if not bool(self.node.check_statusword() & mask == bits):
-                # Quick stop
-                self.node.state = 'QUICK STOP ACTIVE'
-                # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
-                timeout = time.monotonic() + 0.5
-                while True:
-                    (mask, bits) = StateZeroErr.SW_MASK['SWITCH ON DISABLED']
-                    if bool(self.node.check_statusword() & mask == bits):
-                        break
-                    if time.monotonic() > timeout:
-                        logger.warning(self.message_filter("collision, wait for QUICK STOP ACTIVE timed out"))
-                        break
-                    time.sleep(0.05)
-                # Clear target position
-                (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
-                (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
-                self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
-                # Clear target velocity
-                (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
-                self.node.sdo[index].raw = 0
-                # Clear target torque
-                (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
-                self.node.sdo[index].raw = 0
-                # Power on
-                # self.node.state = 'OPERATION ENABLED'
-                # time.sleep(0.2)
+            # Quick stop
+            self.node.state = 'QUICK STOP ACTIVE'
+            # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
+            timeout = time.monotonic() + 0.5
+            while True:
+                (mask, bits) = StateZeroErr.SW_MASK['SWITCH ON DISABLED']
+                if bool(self.node.check_statusword() & mask == bits):
+                    break
+                if time.monotonic() > timeout:
+                    logger.warning(self.message_filter("collision, wait for QUICK STOP ACTIVE timed out"))
+                    break
+                time.sleep(0.05)
+            # Clear target position
+            (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
+            (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
+            self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
+            # Clear target velocity
+            (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
+            self.node.sdo[index].raw = 0
+            # Clear target torque
+            (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
+            self.node.sdo[index].raw = 0
+            # Power on
+            # self.node.state = 'OPERATION ENABLED'
+            # time.sleep(0.2)
         except OmniError as err:
             raise err
         except Exception as err:
@@ -962,21 +968,10 @@ class Motor(MotorBase):
                 return
             else:
                 # Set torque
-                unit_current = self.amp_to_ciu(current)
-                (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
-                self.node.sdo[index].raw = int(unit_current)
-                # Wait for reaching target torque
-                while True:
-                    statusword = self.node.check_statusword()
-                    (mask, bits) = StateZeroErr.SW_MASK['INTERNAL LIMIT ACTIVE']
-                    if statusword & mask == bits:
-                        error_message = self.message_filter("exseeds internal limit")
-                        logger.error(error_message)
-                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                    (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
-                    if statusword & mask == bits:
-                        break
-                    time.sleep(0.01)
+                if self.motion_mode == MOTION_PT:
+                    unit_current = self.amp_to_ciu(current)
+                    (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
+                    self.node.sdo[index].raw = int(unit_current)
         except OmniError as err:
             raise err
         except Exception as err:
@@ -1151,10 +1146,10 @@ class Motor(MotorBase):
                 (index, subindex) = ODZeroErr.OD_TORQUE_SENSOR
                 if not self.config.get('host_callback_mode'):
                     torque = self.node.sdo[index].raw
-                    return torque
+                    return self.tiu_to_tqe(torque)
                 else:
                     torque = self.node.tpdo_value[index]
-                    return torque
+                    return self.tiu_to_tqe(torque)
         except OmniError as err:
             raise err
         except Exception as err:
@@ -1492,3 +1487,26 @@ class Motor(MotorBase):
             value /= (self.config.get('encoder_direction') * self.config.get('encoder_epc')) / 360.0
         value /= self.config.get('mounting_direction')
         return value
+
+    # Current/Torque unit conversion
+    def tiu_to_tqe(self, value):
+        """
+            Convert torque unit from [Internal Unit] to [Nm].
+
+            :param value: The value need to convert
+
+            :return : The value after convert
+        """
+        value /= self.config.get('mounting_direction')
+        return value
+
+    def tqe_to_tiu(self, value):
+        """
+            Convert torque unit from [Nm] to [Internal Unit].
+
+            :param value: The value need to convert
+
+            :return : The value after convert
+        """
+        value *= self.config.get('mounting_direction')
+        return int(value)

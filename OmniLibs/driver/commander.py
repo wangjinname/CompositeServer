@@ -17,6 +17,7 @@ from OmniLibs.driver.motors.defines import *
 
 # Utils
 from OmniLibs.driver.context import Context
+from OmniLibs.driver.event import *
 from OmniLibs.utils.error import *
 from OmniLibs import logger
 
@@ -517,6 +518,7 @@ class Commander:
         # Add new ids in Context
         if new_ids:
             self.__context.add_ids(new_ids)
+        # Make sure realtime data load into Context
         self.__enabled = True
 
     def shutdown(self):
@@ -1656,6 +1658,7 @@ class Commander:
                     if self.__error_list[-1] - self.__error_list[0] > DISCONNECT_TIME:
                         error_message = "Connection has lost for over %d seconds" % DISCONNECT_TIME
                         logger.error(error_message)
+                        self.context.event = Event(EVENT_COLLISION, XIMAGING_ERROR_DRIVER_COMM, error_message)
                         self.shutdown()
                         raise KeyboardInterrupt(error_message)
                 else:

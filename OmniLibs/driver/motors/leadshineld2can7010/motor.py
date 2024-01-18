@@ -259,6 +259,14 @@ class Motor(MotorBase):
                          "All data exchanges including SDOs and PDOs are allowed."
                          % (self.axis_id, self.node.nmt.state))
 
+            # Check Error Code
+            (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
+            error_code = self.node.sdo[index].raw
+            if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
+                logger.warning(self.message_filter("Errorcode Register(0x603F) is %s" % error_code))
+                self.node.reset_from_fault()
+                logger.info(self.message_filter("reset from fault state"))
+
             # Load eds configuration
             self.node.load_configuration()
 
@@ -358,12 +366,13 @@ class Motor(MotorBase):
                 time.sleep(0.1)
                 return
 
-            if self.node.state == "FAULT":
-                (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
-                error_code = self.node.sdo[index].raw
+            (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
+            error_code = self.node.sdo[index].raw
+            if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
                 logger.warning(self.message_filter("Errorcode Register(0x603F) is %s" % error_code))
                 self.node.reset_from_fault()
                 logger.info(self.message_filter("reset from fault state"))
+
             if set_mode:
                 # Make sure switching in the OPERATION ENABLED state
                 # Before switching from another operation mode to position mode (PP, CSP)
@@ -436,9 +445,8 @@ class Motor(MotorBase):
             :return:
         """
         if not self.is_released:
-            (index, subindex) = ODZeroErr.OD_MOTOR_ACTUAL_CUEENT
-            initial = self.ciu_to_amp(self.node.sdo[index].raw)
-            self.set_up_torque_motion(initial)
+            initial = self.read("read_current")
+            self.set_up_torque_motion(initial * 0.8)
             self.is_released = True
 
     def hold(self):
@@ -464,12 +472,15 @@ class Motor(MotorBase):
             if self.mode == OFFLINE:
                 return
             else:
-                # Change Operation mode
-                self.set_op_mode(MOTION_PT)
+                # Set torque slope
+                (index, subindex) = ODLD2CAN7010.OD_TORQUE_SLOPE
+                self.node.sdo[index].raw = int(30000)
                 # Set initial torque
                 unit_initial = self.amp_to_ciu(initial)
                 (index, subindex) = ODLD2CAN7010.OD_TARGET_TORQUE
                 self.node.sdo[index].raw = int(unit_initial)
+                # Change Operation mode
+                self.set_op_mode(MOTION_PT)
                 # Check Power State
                 self.power_on(set_mode=False)
                 # Wait for reaching target torque
@@ -899,21 +910,10 @@ class Motor(MotorBase):
                 return
             else:
                 # Set torque
-                unit_current = self.amp_to_ciu(current)
-                (index, subindex) = ODLD2CAN7010.OD_TARGET_TORQUE
-                self.node.sdo[index].raw = int(unit_current)
-                # Wait for reaching target torque
-                while True:
-                    statusword = self.node.check_statusword()
-                    (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
-                    if statusword & mask == bits:
-                        error_message = self.message_filter("exseeds internal limit")
-                        logger.error(error_message)
-                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                    (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
-                    if statusword & mask == bits:
-                        break
-                    time.sleep(0.01)
+                if self.motion_mode == MOTION_PT and current is not None:
+                    unit_current = self.amp_to_ciu(current)
+                    (index, subindex) = ODLD2CAN7010.OD_TARGET_TORQUE
+                    self.node.sdo[index].raw = int(unit_current)
         except OmniError as err:
             raise err
         except Exception as err:
@@ -1189,21 +1189,21 @@ class Motor(MotorBase):
                 time.sleep(0.3)
                 # Before switching from another operation mode to PV mode
                 # Assign the target velocity to 0 plus/s
-                (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
+                (index, subindex) = ODLD2CAN7010.OD_TARGET_VELOCITY
                 self.node.sdo[index].raw = 0
                 # Switch operation mode in the PROFILED VELOCITY mode
                 self.node.op_mode = 'PROFILED VELOCITY'
                 self.motion_mode = MOTION_PV
         if mode == MOTION_PT:
             if self.node.op_mode != 'PROFILED TORQUE':
-                # Make sure switching in the SWITCH ON DISABLED state
-                # The target torque takes effect once the drive is switched to OPERATION ENABLED state
-                self.node.state = 'SWITCH ON DISABLED'
-                time.sleep(0.3)
-                # Before switching from another operation mode to PT mode
-                # Assign the target torque to 0 plus/s
-                (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
-                self.node.sdo[index].raw = 0
+                # # Make sure switching in the SWITCH ON DISABLED state
+                # # The target torque takes effect once the drive is switched to OPERATION ENABLED state
+                # self.node.state = 'SWITCH ON DISABLED'
+                # time.sleep(0.3)
+                # # Before switching from another operation mode to PT mode
+                # # Assign the target torque to 0 plus/s
+                # (index, subindex) = ODLD2CAN7010.OD_TARGET_TORQUE
+                # self.node.sdo[index].raw = 0
                 # Switch operation mode in the PROFILED TORQUE mode
                 self.node.op_mode = 'PROFILED TORQUE'
                 self.motion_mode = MOTION_PT

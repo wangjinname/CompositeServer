@@ -620,6 +620,20 @@ class Driver:
             logger.error('Failure in loading Robot configuration: %s' % e.message_text)
             self.__is_initialized = UNINITIALIZED
             raise e
+
+        # Load State Light extension
+        state_light_connection = self.__config.get_state_light()
+        if state_light_connection is not None:
+            try:
+                self.__statelight = StateLight(state_light_connection, self.__mode)
+                self.__statelight.initialize()
+                self.__motion_status.set_state_light(self.__statelight)
+            except OmniError as err:
+                logger.warning("Device(%s) load default State Light failed, %s" % (name, repr(err)))
+            except Exception as err:
+                logger.warning("Device(%s) load default State Light failed with unknow error %s"
+                               % (name, repr(err)))
+        
         # Load Robot commander
         self.__commander = Commander(mode, self.__parameters, OMNILIBS_COMPO_PATH, self.__motion_status)
         try:
@@ -715,19 +729,6 @@ class Driver:
         #     except Exception as err:
         #         logger.warning("Device(%s) load %s default EOAT failed with unknow error %s"
         #                        % (name, EOAT_name, repr(err)))
-
-        # Load State Light extension
-        state_light_connection = self.__config.get_state_light()
-        if state_light_connection is not None:
-            try:
-                self.__statelight = StateLight(state_light_connection, self.__mode)
-                self.__statelight.initialize()
-                self.__motion_status.set_state_light(self.__statelight)
-            except OmniError as err:
-                logger.warning("Device(%s) load default State Light failed, %s" % (name, repr(err)))
-            except Exception as err:
-                logger.warning("Device(%s) load default State Light failed with unknow error %s"
-                               % (name, repr(err)))
 
         self.__lower_angle_limit = self.__commander.get_joint_parameters(self.__commander.get_joint_ids(),
                                                                          'lower_angle_limit')
@@ -1952,8 +1953,7 @@ class Driver:
                 self.__collision = Collision(self.__collision_name)
                 # Load collision module
                 self.__collision.load({'kinematics': self.__kinematics, 'dynamics': self.__dynamics})
-                self.__commander.context.add_module_to_judgement(self.__collision_name, self.__collision)
-                self.__commander.context.add_parameters_to_discover(["torque", "velocity"])
+                self.__commander.context.add_module_to_judgement("COLLISION_" + self.__collision_name, self.__collision)
             except Exception as err:
                 self.__collision = None
                 warning_message = "Device(%s) failed to load its Collision module with error %s" \
@@ -1970,8 +1970,7 @@ class Driver:
             :return:
         """
         if self.__collision_name is not None and self.__collision is not None:
-            self.__commander.context.remove_parameters_to_discover(["torque", "velocity"])
-            self.__commander.context.remove_module_to_judgement(self.__collision_name)
+            self.__commander.context.remove_module_to_judgement("COLLISION_" + self.__collision_name)
             self.__collision_name = None
             self.__collision = None
 
@@ -1996,7 +1995,7 @@ class Driver:
                 self.__teaching = Teaching(self.__teaching_name)
                 # Load teaching module
                 self.__teaching.load({'kinematics': self.__kinematics, 'dynamics': self.__dynamics})
-                self.__commander.context.add_module_to_judgement(self.__teaching_name, self.__teaching)
+                self.__commander.context.add_module_to_judgement("TEACHING_" + self.__teaching_name, self.__teaching)
             except Exception as err:
                 self.__teaching = None
                 warning_message = "Device(%s) failed to load its Teaching module with error %s" \
@@ -2013,7 +2012,7 @@ class Driver:
             :return:
         """
         if self.__teaching_name is not None and self.__teaching is not None:
-            self.__commander.context.remove_module_to_judgement(self.__teaching_name)
+            self.__commander.context.remove_module_to_judgement("TEACHING_" + self.__teaching_name)
             self.__teaching_name = None
             self.__teaching = None
 

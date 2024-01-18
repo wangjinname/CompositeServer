@@ -379,8 +379,8 @@ class ODLD2CAN7010(object):
     OD_QUICK_STOP_DECELERATION = (0x6085, 0x00)  # 急停减速度（Quick stop deceleration）
     # OD_MOTION_PROFILE_TYPE = (0x6086, 0x00)  # 运动轮廓类型（Motion profile type）
     OD_TORQUE_SLOPE = (0x6087, 0x00)  # 扭矩斜坡（Torque slope）
-    OD_ENCODER_INCREMENTS = (0x6087, 0x01)  # 编码器分辨率（Encoder Increments）
-    OD_MOTOR_REVOLUTIONS = (0x6087, 0x02)  # 电机圈数（Motor Revolutions）
+    OD_ENCODER_INCREMENTS = (0x608F, 0x01)  # 编码器分辨率（Encoder Increments）
+    OD_MOTOR_REVOLUTIONS = (0x608F, 0x02)  # 电机圈数（Motor Revolutions）
     OD_ELECTRONIC_GEAR_MOLECULE = (0x6091, 0x01)  # 电子齿轮分子（Electronic gear molecule）
     OD_ELECTRONIC_GEAR_DENOMINATOR = (0x6091, 0x02)  # 电子齿轮分母（Electronic gear denominator）
     OD_PULSES_PER_CYCLE = (0x6092, 0x01)  # 一圈脉冲数（Pulses per cycle）
@@ -741,7 +741,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
                         self.id))
             code = self.__tpdo_values[index]
         except KeyError:
-            logger.warning('The object 0x6061 is not a configured TPDO, fallback to SDO')
+            # logger.warning('The object 0x6061 is not a configured TPDO, fallback to SDO')
             code = self.sdo[index].raw
         return OperationMode.CODE2NAME[code]
 
@@ -807,7 +807,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
             # print("Status Word: %s" % self.__tpdo_values[index])
             return self.__tpdo_values[index]
         except KeyError:
-            logger.debug('The object 0x6041 is not a configured TPDO, fallback to SDO')
+            # logger.debug('The object 0x6041 is not a configured TPDO, fallback to SDO')
             return self.sdo[index].raw
 
     def check_statusword(self, timeout=None):

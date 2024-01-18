@@ -49,8 +49,6 @@ class Context:
                         try:
                             if not self.context.active:
                                 break
-                            self.context.interface.check_callback()
-                            time.sleep(0.05)
                             if parameter == "position":
                                 self.context.interface.update_position(joint_ids)
                             elif parameter == "velocity":
@@ -76,6 +74,7 @@ class Context:
                                            % (parameter, e.message_title, e.message_text))
                         except Exception as e:
                             logger.warning('Can\'t read parameter "%s": %s' % (parameter, str(e)))
+                    self.context.interface.check_callback()
                     self.report = True
                 time.sleep(0.05)
             logger.info("Stop discovery context")
@@ -231,11 +230,12 @@ class Context:
 
             :return:
         """
+        if not self.module_to_judgement.keys():
+            self.add_parameters_to_discover(["current", "torque", "velocity"])
+            time.sleep(0.5)
+
         if type(name) is str and name not in self.module_to_judgement.keys():
             self.module_to_judgement[name] = module
-
-        if self.module_to_judgement.keys():
-            self.add_parameters_to_discover(["torque", "velocity"])
 
     def remove_module_to_judgement(self, name):
         """
@@ -249,7 +249,8 @@ class Context:
             self.module_to_judgement.pop(name)
 
         if not self.module_to_judgement.keys():
-            self.remove_parameters_to_discover(["torque", "velocity"])
+            self.remove_parameters_to_discover(["current", "torque", "velocity"])
+            time.sleep(0.5)
 
     def finalize(self):
         """

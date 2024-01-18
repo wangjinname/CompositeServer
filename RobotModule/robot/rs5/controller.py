@@ -317,9 +317,23 @@ class RS5(object):
         # 清除机械臂错误
         if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
             try:
-                self.robot.recover()
+                if self.last_error.error_type == RobotEventType.RobotEvent_collision:
+                    self.robot.recover()
+                if self.last_error.error_type == RobotEventType.RobotEvent_armCanbusError:
+                    # Finalize
+                    self.robot.finalize()
+                    # Reload
+                    robot_mode = omni.ONLINE
+                    if "mode" in self.config.keys():
+                        robot_mode = self.config["mode"]
+                    robot_parameters = None
+                    if "parameters" in self.config.keys():
+                        robot_parameters = self.config["parameters"]
+                    if self.robot.isInitialized != omni.INITIALIZED:
+                        self.robot.load("RS5", mode=robot_mode, parameters=robot_parameters)
+                        self.grip.load(self.robot, 'JodellEPGCAN')
             except omni.OmniError as err:
-                pass
+                print("reset_event: %s" % repr(err))
                 # self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
             finally:
                 self.last_error = RobotError()
@@ -351,6 +365,8 @@ class RS5(object):
         }
         if callback_event['type'] == omni.EVENT_COLLISION:
             callback_event['type'] = RobotEventType.RobotEvent_collision
+        if callback_event['type'] == omni.EVENT_DISCONNECTED:
+            callback_event['type'] = RobotEventType.RobotEvent_armCanbusError
         if callback_event['type'] not in RobotEventType.NoError:
             self.last_error = RobotError(callback_event['type'], callback_event['code'], callback_event['content'])
         else:

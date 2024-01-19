@@ -4,11 +4,14 @@ import json
 import threading
 import requests
 import hashlib
+import socket
 from queue import Queue
 
 from XimagingApp.kernel.FAO import *
 from .clientmanager import ClientManager, TERMINATOR
 from ..utils.configureloader import ConfigureLoader
+from XimagingApp.views.utils.network import Network
+
 from Utils.defines import *
 from Utils.error import *
 from Utils.logger import LoggerManager
@@ -43,6 +46,7 @@ class HeatBeat(object):
         self.message_id = ""
         self.message_type = MT_HEART_BEAT
         self.equipment_id = ""
+        self.workflow_id = ""
         self.equipment_status = EQUIP_STATUS_READY
         self.actual_device_status = ACTUAL_DEVICE_STATUS_CONNECT
         self.timestamp = ""
@@ -55,7 +59,8 @@ class HeatBeat(object):
             :return: 消息字符串
         """
         return json.dumps({"message_id": self.message_id, "message_type": self.message_type,
-                           "equipment_id": self.equipment_id, "equipment_status": self.equipment_status,
+                           "equipment_id": self.equipment_id, "workflow_id": self.workflow_id,
+                           "equipment_status": self.equipment_status,
                            "actual_device_status": self.actual_device_status,
                            "connected": self.connected, "timestamp": self.timestamp})
 
@@ -177,6 +182,59 @@ class ITask(object):
 
         self.troubleshoot = TS_IGNORE_OR_RETRY_OR_ABORT
 
+        # Get IP and Port
+        try:
+            self.equip_ip = self.__configureloader.get_config("NETWORK", "ip")
+            if self.equip_ip == "0.0.0.0":
+                self.equip_ip = ""
+                netcards = Network.netcards()
+                if netcards is not None:
+                    for key in netcards.keys():
+                        info = netcards[key]['info']
+                        dhcp = info['dhcp4']
+                        if not dhcp:
+                            addresses = info['addresses'][0]
+                            ip, mask = addresses.split('/')
+                            if ip not in self.equip_ip:
+                                if self.equip_ip == "":
+                                    self.equip_ip += "%s" % ip
+                                else:
+                                    self.equip_ip += ";%s" % ip
+                        else:
+                            ip = '127.0.0.1'
+                            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                            try:
+                                s.connect(('8.8.8.8', 80))
+                                ip = s.getsockname()[0]
+                            finally:
+                                s.close()
+                            if ip not in self.equip_ip:
+                                if self.equip_ip == "":
+                                    self.equip_ip += "%s" % ip
+                                else:
+                                    self.equip_ip += ";%s" % ip
+            self.equip_port = int(self.__configureloader.get_config("NETWORK", "port"))
+        except Exception as err:
+            logger.warning("Get Network setting failed: %s" % repr(err))
+            self.equip_ip = ""
+            self.equip_port = 0
+        # Get equipment_name
+        self.equip_name = ""
+        if self.__configureloader.check_config("DEVICE", "equipment_name"):
+            self.equip_name = self.__configureloader.get_config("DEVICE", "equipment_name")
+        # Get equipment_manufacturer
+        self.equip_manufacturer = ""
+        if self.__configureloader.check_config("DEVICE", "equipment_manufacturer"):
+            self.equip_manufacturer = self.__configureloader.get_config("DEVICE", "equipment_manufacturer")
+        # Get equipment_model
+        self.equip_model = ""
+        if self.__configureloader.check_config("DEVICE", "equipment_model"):
+            self.equip_model = self.__configureloader.get_config("DEVICE", "equipment_model")
+        # Get equipment_type
+        self.equip_type = ""
+        if self.__configureloader.check_config("DEVICE", "equipment_type"):
+            self.equip_type = self.__configureloader.get_config("DEVICE", "equipment_type")
+
     def loads(self, msg):
         """
             加载任务
@@ -222,6 +280,7 @@ class ITask(object):
                 res.message_id = self.message_id
                 res.equipment_id = self.equipment_id
                 res.equipment_status = self.__fao.equip_status
+                res.workflow_id = self.__fao.workflow_id
                 res.timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                 res.connected = 1
                 self.__clientmanager.send(self.__addr, res.dumps(), self.__server)
@@ -352,6 +411,8 @@ class ITask(object):
                     # 接口方法调用
                     if hasattr(self.__fao, self.method):
                         try:
+                            if self.method in self.__fao.block_function:
+                                self.__fao.workflow_id = self.workflow_id
                             self.parameters["response"] = self.response
                             self.parameters["equip_status"] = self.PostEquipStatus
                             func = getattr(self.__fao, self.method)
@@ -405,6 +466,9 @@ class ITask(object):
                             logger.error("Access %s@%s function error: %s." % (
                                 res.method, res.message_id, res.error["error_text"]))
                             return
+                        finally:
+                            if self.method in self.__fao.block_function:
+                                self.__fao.workflow_id = ""
                     else:
                         # 接口不存在
                         res.timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -493,7 +557,14 @@ class ITask(object):
             equip_id = self.__configureloader.get_config("DEVICE", "equipment_id")
             url = self.__configureloader.get_config("DEVICE", "http_uri")
             post_timeout = float(self.__configureloader.get_config("DEVICE", "post_timeout"))
-            data = {"equipment_id": equip_id, "status": status}
+            data = {"equipment_id": equip_id,
+                    "equipment_ip": self.equip_ip,
+                    "equipment_port": self.equip_port,
+                    "equipment_name": self.equip_name,
+                    "equipment_manufacturer": self.equip_manufacturer,
+                    "equipment_model": self.equip_model,
+                    "equipment_type": self.equip_type,
+                    "status": status}
             params = {'name': hashlib.md5((json.dumps(data) + TERMINATOR).encode("utf-8")).hexdigest()}
             headers = {'Content-Type': 'application/json'}
             self.__post(url=url, data=json.dumps(data), params=params, headers=headers, timeout=post_timeout)

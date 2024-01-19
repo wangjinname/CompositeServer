@@ -78,6 +78,7 @@ class FAO(metaclass=FAOSingleton):
 
     def __init__(self):
         self.__equip_status = EQUIP_STATUS_READY
+        self.__workflow_id = ""
         self.__driver = RobotDriver()
 
         # 2023.10.13 sjhuang add
@@ -103,6 +104,14 @@ class FAO(metaclass=FAOSingleton):
     def equip_status(self, status):
         # 2023.07.10 sjhuang add
         self.__equip_status = status
+
+    @property
+    def workflow_id(self):
+        return self.__workflow_id
+
+    @workflow_id.setter
+    def workflow_id(self, wid):
+        self.__workflow_id = wid
 
     # 2023.07.21 nyz add
     @_checking_equip_status

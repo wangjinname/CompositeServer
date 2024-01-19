@@ -14,8 +14,15 @@ timeout = 20 _# 调试通讯，设备心跳包超时时间，单位S_
 
 [DEVICE] _# 设备相关的设置_  
 equipment_id = ID9010 _# Biosen通讯，设备ID_  
+字段升级内容详见：https://m0l8vkzuws.feishu.cn/docx/FnrvdqOejovYScxUBXpc11vCncV?from=from_copylink  
+equipment_name = HelenX-5 _# Biosen通讯，设备名称_  
+equipment_manufacturer = X-imaging _# Biosen通讯，设备制造商_  
+equipment_model = X-imaging _# Biosen通讯，设备模型名称_  
+equipment_type = Robots _# Biosen通讯，设备类型_  
 http_uri = http://192.168.80.218:8099/backend/api/upload _# 中控后端数据推送地址地址_  
 post_timeout = 3  _# 数据推送超时时间，单位S_
+
+
 
 # Kernel Config
 

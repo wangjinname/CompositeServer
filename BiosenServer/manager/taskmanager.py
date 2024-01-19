@@ -546,11 +546,13 @@ class ITask(object):
                 else:
                     logger.error("TrySyncAreas Post execute error: %s." % str(err))
 
-    def PostEquipStatus(self, status):
+    def PostEquipStatus(self, status, data_type=DATA_TYPE_STATUS):
         """
             设备状态推送
 
             :param status: 设备状态
+            :param data_type: 数据类型
+
             :return:
         """
         try:
@@ -564,6 +566,7 @@ class ITask(object):
                     "equipment_manufacturer": self.equip_manufacturer,
                     "equipment_model": self.equip_model,
                     "equipment_type": self.equip_type,
+                    "data_type": data_type,
                     "status": status}
             params = {'name': hashlib.md5((json.dumps(data) + TERMINATOR).encode("utf-8")).hexdigest()}
             headers = {'Content-Type': 'application/json'}

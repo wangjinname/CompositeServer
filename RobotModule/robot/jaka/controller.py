@@ -399,13 +399,21 @@ class JakaRobot(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        logger.info("moveJ joint_speed:{0}".format(self.joint_speed))
-        ret = self.robot.joint_move(joints, 0, block, self.joint_speed)
-        if ret[0] == 0:
-            return RobotErrorType.RobotError_SUCC
+        move_ret = self.robot.joint_move(joints, 0, False, self.joint_speed)
+        if not move_ret[0] == 0:
+            logger.info("move_joint error code = {0}".format(move_ret[0]))
+            self.raise_error(RobotErrorType.RobotError_Move, move_ret[0], "move_joint error")
+        if block:
+            while True:
+                time.sleep(0.1)
+                robot_status = self.robot.get_robot_status()
+                if robot_status[0] == 0 and robot_status[1][1] == 1:
+                    return RobotErrorType.RobotError_SUCC
+                elif robot_status[1][0] != 0:
+                    logger.info("move_joint error! get_robot_status error code: {0}".format(robot_status[1][0]))
+                    self.raise_error(RobotErrorType.RobotError_Move, robot_status[1][0], "move_joint error")
         else:
-            logger.info("move_joint error code = {0}".format(ret[0]))
-            self.raise_error(RobotErrorType.RobotError_Move, ret[0], "move_joint error")
+            return RobotErrorType.RobotError_SUCC
 
     def move_line(self, joints, pos, ori, block=True):
         """
@@ -427,13 +435,22 @@ class JakaRobot(object):
 
         result = self.robot.kine_forward(joints)
         pose = result[1]
-        print(pose)
-        ret = self.robot.linear_move(pose, 0, block, self.linear_speed)
-        if ret[0] == 0:
-            return RobotErrorType.RobotError_SUCC
+        move_ret = self.robot.linear_move(pose, 0, False, self.linear_speed)
+        if not move_ret[0] == 0:
+            logger.info("move_line error code = {0}".format(move_ret[0]))
+            self.raise_error(RobotErrorType.RobotError_Move, move_ret[0], "move_line error")
+
+        if block:
+            while True:
+                time.sleep(0.1)
+                robot_status = self.robot.get_robot_status()
+                if robot_status[0] == 0 and robot_status[1][1] == 1:
+                    return RobotErrorType.RobotError_SUCC
+                elif robot_status[1][0] != 0:
+                    logger.info("move_line error! get_robot_status error code: {0}".format(robot_status[1][0]))
+                    self.raise_error(RobotErrorType.RobotError_Move, robot_status[1][0], "move_line error")
         else:
-            logger.info("move_line error code = {0}".format(ret[0]))
-            self.raise_error(RobotErrorType.RobotError_Move, ret[0], "move_line error")
+            return RobotErrorType.RobotError_SUCC
 
     def forward_kin(self, joints):
         """

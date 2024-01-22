@@ -97,11 +97,13 @@ class Context:
                             break
                         event, msg = self.context.module_to_judgement[name].judge(self.context)
                         if event == JUDGE_ACTION_COLLISION:
-                            if not self.context.interface.motion_status.value & ST_BIT0:
+                            if not self.context.interface.motion_status.value & ST_BIT0 \
+                                    and self.context.interface.motion_status.isReady():
                                 self.context.event = Event(EVENT_COLLISION, XIMAGING_ERROR_DRIVER_COLLISION, msg)
                                 self.context.interface.collision()
                         if event == JUDGE_ACTION_SET_CURRENT:
-                            if not self.context.interface.motion_status.isReady():
+                            if not self.context.interface.motion_status.value & ST_BIT0 \
+                                    and not self.context.interface.motion_status.isReady():
                                 self.context.interface.set_current(self.context.joint_ids, msg)
                     except OmniError as e:
                         logger.warning('%s: %s %s' % (name, e.message_title, e.message_text))

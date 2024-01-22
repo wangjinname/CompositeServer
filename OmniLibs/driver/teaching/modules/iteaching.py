@@ -13,6 +13,10 @@ class ITeaching(object):
     def __init__(self, arguments):
         self.arguments = arguments
 
+        self.initial = False
+        self.identifying = False
+        self.catching = False
+
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
@@ -22,6 +26,16 @@ class ITeaching(object):
             Judge Robot teaching variables
 
             :param context: Robot context
+
+            :return:
+        """
+        pass
+
+    def identify(self, commander):
+        """
+            Identify module
+
+            :param commander: Robot commander
 
             :return:
         """

@@ -12,7 +12,10 @@ from .defines import *
 class ICollision(object):
     def __init__(self, arguments):
         self.arguments = arguments
+
         self.initial = False
+        self.identifying = False
+
         self.level = 6
 
     # ///////////////////////////////////////////////////////////
@@ -42,3 +45,13 @@ class ICollision(object):
             raise ParamError(XIMAGING_ERROR_COLLISION_ILLPARAM, error_message)
 
         self.level = level
+
+    def identify(self, commander):
+        """
+            Identify module
+
+            :param commander: Robot commander
+
+            :return:
+        """
+        pass

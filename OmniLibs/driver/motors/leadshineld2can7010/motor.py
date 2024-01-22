@@ -446,7 +446,7 @@ class Motor(MotorBase):
         """
         if not self.is_released:
             initial = self.read("read_current")
-            self.set_up_torque_motion(initial * 0.8)
+            self.set_up_torque_motion(initial * 0.95)
             self.is_released = True
 
     def hold(self):
@@ -535,7 +535,7 @@ class Motor(MotorBase):
         except OmniError as err:
             raise err
         except Exception as err:
-            error_message = self.message_filter("finalized failed with error: %s" % repr(err))
+            error_message = self.message_filter("stop failed with error: %s" % repr(err))
             logger.error(error_message)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
@@ -565,7 +565,7 @@ class Motor(MotorBase):
         except OmniError as err:
             raise err
         except Exception as err:
-            error_message = self.message_filter("finalized failed with error: %s" % repr(err))
+            error_message = self.message_filter("collision failed with error: %s" % repr(err))
             logger.error(error_message)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 

@@ -67,6 +67,21 @@ class RobotConfig:
             raise Exception(error_message)
         return config_file[config_type][config_parameter]
 
+    @staticmethod
+    def write_parameter(config_type, config_parameter, config_value, config_file):
+        """
+            Write parameters for config file
+
+            :param config_type: Section name for config file
+            :param config_parameter: Parameter name for config file
+            :param config_value: Value for config file
+            :param config_file: Config file handle
+            :return:
+        """
+        if not config_file.has_section(config_type):
+            config_file.add_section(config_type)
+        config_file.set(config_type, config_parameter, config_value)
+
     def __init__(self, name):
         # Robot name
         self.__name = name
@@ -87,8 +102,10 @@ class RobotConfig:
         self.__eoat = None
         # Collision related cache
         self.__collision = None
+        self.__collision_identification = dict()
         # Teaching related cache
         self.__teaching = None
+        self.__teaching_identification = dict()
         # Extensions related cache
         self.__statelight = None
 
@@ -204,8 +221,6 @@ class RobotConfig:
                 self.__handtype = self.read_parameter(self.__KINEMATICS_SECTION, 'type', file)
             except Exception:
                 self.__handtype = None
-        else:
-            self.__kinematics = None
 
         if not self.__kinematics:
             return
@@ -224,8 +239,6 @@ class RobotConfig:
         """
         if self.__DYNAMICS_SECTION in file.sections():
             self.__dynamics = self.read_parameter(self.__DYNAMICS_SECTION, 'model', file)
-        else:
-            self.__dynamics = None
 
         if not self.__dynamics:
             return
@@ -238,8 +251,6 @@ class RobotConfig:
         """
         if self.__EOAT_SECTION in file.sections():
             self.__eoat = self.read_parameter(self.__EOAT_SECTION, 'end_effector', file)
-        else:
-            self.__eoat = None
 
     def __read_collision(self, file):
         """
@@ -249,8 +260,9 @@ class RobotConfig:
         """
         if self.__COLLISION_SECTION in file.sections():
             self.__collision = self.read_parameter(self.__COLLISION_SECTION, 'model', file)
-        else:
-            self.__collision = None
+            if 'identification' in file[self.__COLLISION_SECTION]:
+                self.__collision_identification = ast.literal_eval(self.read_parameter(self.__COLLISION_SECTION,
+                                                                                       'identification', file))
 
     def __read_teaching(self, file):
         """
@@ -260,8 +272,9 @@ class RobotConfig:
         """
         if self.__TEACHING_SECTION in file.sections():
             self.__teaching = self.read_parameter(self.__TEACHING_SECTION, 'model', file)
-        else:
-            self.__teaching = None
+            if 'identification' in file[self.__TEACHING_SECTION]:
+                self.__teaching_identification = ast.literal_eval(self.read_parameter(self.__TEACHING_SECTION,
+                                                                                      'identification', file))
 
     def __read_extensions(self, file):
         """
@@ -360,6 +373,14 @@ class RobotConfig:
         """
         return self.__collision
 
+    def get_collision_identification(self):
+        """
+            Get collision module identification.
+
+            :return: Collision module identification
+        """
+        return self.__collision_identification
+
     def get_teaching(self):
         """
             Get teaching module name.
@@ -367,6 +388,14 @@ class RobotConfig:
             :return: Teaching module name
         """
         return self.__teaching
+
+    def get_teaching_identification(self):
+        """
+            Get teaching module identification.
+
+            :return: Teaching module identification
+        """
+        return self.__teaching_identification
 
     def get_state_light(self):
         """
@@ -388,6 +417,47 @@ class RobotConfig:
             raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG,
                               "Unrecognized config key '%s' in default parameters" % param_name)
         return self.__default_parameters[param_name]
+
+    # ///////////////////////////////////////////////////////////
+    # Read function declarations
+    # ///////////////////////////////////////////////////////////
+    def __set_config(self, config_type, config_parameter, config_value):
+        """
+            Set config and write file
+
+            :param config_type: Section name for config file
+            :param config_parameter: Parameter name for config file
+            :param config_value: Value for config file
+
+            :return:
+        """
+        file_name = self.__name
+        try:
+            model_path = os.path.normpath(os.path.join(self.__file_path, file_name))
+            model_config_file = configparser.ConfigParser()
+            model_config_file.read(model_path)
+            self.write_parameter(config_type, config_parameter, config_value, model_config_file)
+            model_config_file.write(open(model_path, "w"))
+        except Exception as err:
+            raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, "Set config with error: %s" % repr(err))
+
+    def set_collision_identification(self, identification):
+        """
+            Get collision module identification.
+
+            :return: Collision module identification
+        """
+        self.__collision_identification = identification
+        self.__set_config(self.__COLLISION_SECTION, 'identification', str(self.__collision_identification))
+
+    def set_teaching_identification(self, identification):
+        """
+            Get teaching module identification.
+
+            :return: Teaching module identification
+        """
+        self.__teaching_identification = identification
+        self.__set_config(self.__TEACHING_SECTION, 'identification', str(self.__teaching_identification))
 
 
 # /********************************************************************************************************************/
@@ -510,9 +580,11 @@ class Driver:
         # Robot collision module handle
         self.__collision_name = None
         self.__collision = None
+        self.__collision_identification = None
         # Robot teaching module handle
         self.__teaching_name = None
         self.__teaching = None
+        self.__teaching_identification = None
         # Extensions handle
         self.__statelight = None
         # Robot initialization filag
@@ -741,10 +813,16 @@ class Driver:
         self.__is_initialized = INITIALIZED
 
         # Load Collision module
-        self.enable_collision()
+        try:
+            self.enable_collision()
+        except OmniError as err:
+            logger.warning(err.message)
 
         # Load Teaching module
-        self.enable_teaching()
+        try:
+            self.enable_teaching()
+        except OmniError as err:
+            logger.warning(err.message)
 
     def finalize(self):
         """
@@ -1933,34 +2011,57 @@ class Driver:
             raise err
 
     @initialized
-    def enable_collision(self, module=None):
+    def enable_collision(self, module=None, identification=None):
         """
             Enable Robot collision function
 
             :param module: Module name. if None, load default collision module
+            :param identification: Module identification. if None, load default collision identification
 
             :return:
         """
         # Load collision
         if module is None:
             self.__collision_name = self.__config.get_collision()
+            self.__collision_identification = self.__config.get_collision_identification()
         else:
             self.__collision_name = module
+            self.__collision_identification = identification
         if self.__collision_name is not None:
             try:
                 # Create collision module handle
                 logger.info("Loading %s Collision module" % self.__collision_name)
                 self.__collision = Collision(self.__collision_name)
                 # Load collision module
-                self.__collision.load({'kinematics': self.__kinematics, 'dynamics': self.__dynamics})
+                self.__collision.load({'identification': self.__collision_identification,
+                                       'kinematics': self.__kinematics, 'dynamics': self.__dynamics})
                 self.__commander.context.add_module_to_judgement("COLLISION_" + self.__collision_name, self.__collision)
             except Exception as err:
                 self.__collision = None
-                warning_message = "Device(%s) failed to load its Collision module with error %s" \
-                                  % (self.__name, repr(err))
-                logger.warning(warning_message)
+                error_message = "Device(%s) failed to load its Collision module with error %s" \
+                                % (self.__name, repr(err))
+                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
         else:
-            logger.warning("Device(%s) do not have Collision module" % self.__name)
+            error_message = "Device(%s) do not have Collision module" % self.__name
+            raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+
+    @initialized
+    def collision_identify(self):
+        """
+            Identify Robot collision
+
+            :return:
+        """
+        if self.__collision_name is not None and self.__collision is not None:
+            identification = self.__collision.identify(self.__commander)
+            if identification is None:
+                error_message = "Collision module can not be identified"
+                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+            self.__collision_identification = identification
+            self.__config.set_collision_identification(self.__collision_identification)
+        else:
+            error_message = "Device(%s) do not have Collision module" % self.__name
+            raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
 
     @initialized
     def disable_collision(self):
@@ -1975,34 +2076,57 @@ class Driver:
             self.__collision = None
 
     @initialized
-    def enable_teaching(self, module=None):
+    def enable_teaching(self, module=None, identification=None):
         """
             Enable Robot teaching function
 
             :param module: Module name. if None, load default teaching module
+            :param identification: Module identification. if None, load default teaching identification
 
             :return:
         """
         # Load teaching
         if module is None:
             self.__teaching_name = self.__config.get_teaching()
+            self.__teaching_identification = self.__config.get_teaching_identification()
         else:
             self.__teaching_name = module
+            self.__teaching_identification = identification
         if self.__teaching_name is not None:
             try:
                 # Create teaching module handle
                 logger.info("Loading %s Teaching module" % self.__teaching_name)
                 self.__teaching = Teaching(self.__teaching_name)
                 # Load teaching module
-                self.__teaching.load({'kinematics': self.__kinematics, 'dynamics': self.__dynamics})
+                self.__teaching.load({'identification': self.__teaching_identification,
+                                      'kinematics': self.__kinematics, 'dynamics': self.__dynamics})
                 self.__commander.context.add_module_to_judgement("TEACHING_" + self.__teaching_name, self.__teaching)
             except Exception as err:
                 self.__teaching = None
-                warning_message = "Device(%s) failed to load its Teaching module with error %s" \
-                                  % (self.__name, repr(err))
-                logger.warning(warning_message)
+                error_message = "Device(%s) failed to load its Teaching module with error %s" \
+                                % (self.__name, repr(err))
+                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
         else:
-            logger.warning("Device(%s) do not have Teaching module" % self.__name)
+            error_message = "Device(%s) do not have Teaching module" % self.__name
+            raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+
+    @initialized
+    def teaching_identify(self):
+        """
+            Identify Robot teaching
+
+            :return:
+        """
+        if self.__teaching_name is not None and self.__teaching is not None:
+            identification = self.__teaching.identify(self.__commander)
+            if identification is None:
+                error_message = "Teaching module can not be identified"
+                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+            self.__teaching_identification = identification
+            self.__config.set_teaching_identification(self.__teaching_identification)
+        else:
+            error_message = "Device(%s) do not have Teaching module" % self.__name
+            raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
 
     @initialized
     def disable_teaching(self):

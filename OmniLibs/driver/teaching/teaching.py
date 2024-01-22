@@ -59,3 +59,19 @@ class Teaching:
         except Exception as err:
             error_message = "Judge teaching with error: %s" % repr(err)
             raise ExecuteError(XIMAGING_ERROR_TEACHING_EXEC, error_message)
+
+    def identify(self, commander):
+        """
+            Identify module
+
+            :param commander: Robot commander
+
+            :return:
+        """
+        try:
+            return self.__teaching.identify(commander)
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = "Identify with error: %s" % repr(err)
+            raise ExecuteError(XIMAGING_ERROR_TEACHING_EXEC, error_message)

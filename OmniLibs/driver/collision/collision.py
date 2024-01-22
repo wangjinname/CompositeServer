@@ -75,3 +75,19 @@ class Collision:
         except Exception as err:
             error_message = "Set collision level with error: %s" % repr(err)
             raise ExecuteError(XIMAGING_ERROR_COLLISION_EXEC, error_message)
+
+    def identify(self, commander):
+        """
+            Identify module
+
+            :param commander: Robot commander
+
+            :return:
+        """
+        try:
+            return self.__collision.identify(commander)
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = "Identify with error: %s" % repr(err)
+            raise ExecuteError(XIMAGING_ERROR_COLLISION_EXEC, error_message)

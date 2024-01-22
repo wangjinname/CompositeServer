@@ -25,12 +25,6 @@ class RS5Collision(ICollision):
         self.__kinematics = None
         self.__dynamics = None
 
-        if CheckTypes.is_dictionary(arguments):
-            if "kinematics" in arguments.keys():
-                self.__kinematics = arguments["kinematics"]
-            if "dynamics" in arguments.keys():
-                self.__dynamics = arguments["dynamics"]
-
         self.init_current = {"1": None, "2": None, "3": None, "4": None, "5": None}
 
         self.upper = {'1': 2178.54, '2': 1153.83, '3': 2384.33, '4': 4269.13, '5': 1074.12}
@@ -39,6 +33,19 @@ class RS5Collision(ICollision):
         self.last_timestamp = None
         self.last_position = None
         self.last_velocity = None
+
+        if CheckTypes.is_dictionary(arguments):
+            if "kinematics" in arguments.keys():
+                self.__kinematics = arguments["kinematics"]
+            if "dynamics" in arguments.keys():
+                self.__dynamics = arguments["dynamics"]
+            if "identification" in arguments.keys():
+                identification = arguments["identification"]
+                if CheckTypes.is_dictionary(identification):
+                    if "upper" in identification.keys():
+                        self.upper = identification["upper"]
+                    if "lower" in identification.keys():
+                        self.lower = identification["lower"]
 
         # self.txt_file = open(os.path.join(HOME_PATH, "collision.txt"), "w")
 
@@ -154,3 +161,17 @@ class RS5Collision(ICollision):
                 # print(self.lower, self.upper)
 
         return JUDGE_ACTION_NONE, ""
+
+    def identify(self, commander):
+        """
+            Identify module
+
+            :param commander: Robot commander
+
+            :return:
+        """
+        self.identifying = True
+        time.sleep(1)
+        identification = {'upper': self.upper, 'lower': self.lower}
+        self.identifying = False
+        return identification

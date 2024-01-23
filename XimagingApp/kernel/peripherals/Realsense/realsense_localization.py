@@ -75,6 +75,10 @@ class RealsenseLocalization(object):
                     cfg = rs.config()
                     cfg.enable_stream(rs.stream.depth, self.width, self.height, rs.format.z16, 30)
                     cfg.enable_stream(rs.stream.color, self.width, self.height, rs.format.bgr8, 30)
+                    try:
+                        self.pipeline.stop()
+                    except Exception as err:
+                        pass
                     pipeline_profile = self.pipeline.start(cfg)
 
                     frame = self.pipeline.wait_for_frames()
@@ -94,6 +98,47 @@ class RealsenseLocalization(object):
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_LOC_INITIALIZE,
                                "Initialize Realsense Apriltags Localization failed with error: " + str(err))
+
+    # 2024.01.22 nyz add
+    def restart(self):
+        """
+            相机重连
+            :return: 重连是否成功
+        """
+        restart_times = 0
+
+        while restart_times < 3:
+            try:
+                self.pipeline.stop()
+            except Exception as err:
+                pass
+            time.sleep(0.5)
+            try:
+                cfg = rs.config()
+                cfg.enable_stream(rs.stream.depth, self.width, self.height, rs.format.z16, 30)
+                cfg.enable_stream(rs.stream.color, self.width, self.height, rs.format.bgr8, 30)
+                self.pipeline.start(cfg)
+                frame = self.pipeline.wait_for_frames()
+                align_to = rs.stream.color
+                align = rs.align(align_to)
+                aligned_frames = align.process(frame)
+                color_frame = aligned_frames.get_color_frame()
+                depth_frame = aligned_frames.get_depth_frame()
+                color_profile = color_frame.get_profile()
+                cvsprofile = rs.video_stream_profile(color_profile)
+                self.color_intrin = cvsprofile.get_intrinsics()
+                self.__is_connected = True
+                logger.info("Realsense restart OK.")
+                return True
+            except Exception as err:
+                self.__is_connected = False
+                restart_times += 1
+
+        self.__is_connected = False
+        logger.error("Realsense restart failed.")
+        return False
+
+    # 2024.01.22 nyz add end
 
     def calibrate(self, area):
         """
@@ -184,15 +229,24 @@ class RealsenseLocalization(object):
             avg_y = 0
             avg_rotate = 0
             avg_d = 0
-            # 2023.11.21 nyz update
-            reconnect_times = 0
-            # 2023.11.21 nyz update end
             start = time.time()
-            while self.__is_connected:
+            # 2023.11.21 nyz update
+            # while self.__is_connected:
+            while True:
+                if not self.__is_connected:
+                    if not self.restart():
+                        logger.error("camera reconnect error")
+                        return None
+            # 2023.11.21 nyz update end
                 try:
                     frame = self.pipeline.wait_for_frames(100)
                 except Exception as err:
                     logger.warning("Get Realsense frames error: %s" % repr(err))
+                    if not self.restart():
+                        return None
+                    else:
+                        start = time.time()
+                        continue
                 else:
                     align_to = rs.stream.color
                     align = rs.align(align_to)
@@ -232,23 +286,7 @@ class RealsenseLocalization(object):
                                     break
 
                 if time.time() - start > timeout:
-                    # TODO 待测
-                    # 2023.12.25 nyz update
-                    # return None
-                    if reconnect_times < 3:
-                        logger.warning("get_location timeout, reconnect")
-                        self.pipeline.stop()
-                        self.pipeline = None
-                        time.sleep(1.0)
-                        self.pipeline = rs.pipeline()
-                        self.__is_connected = False
-                        self.initialize(self.__mode, self.__db)
-                        reconnect_times += 1
-                        start = time.time()
-                        continue
-                    else:
-                        return None
-                    # 2023.12.25 nyz update end
+                    return None
                 time.sleep(0.001)
 
             if self.__is_connected:

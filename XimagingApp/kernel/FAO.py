@@ -625,6 +625,16 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def getAgvMap(self, map, response=None, equip_status=None):
         return self.__driver.getAgvMap(map)
+
+    @_checking_equip_status
+    def vehicle_direction_motion(self, vx=0, vy=0, vw=0):
+        return self.__driver.vehicle_direction_motion(vx, vy, vw)
+
+    def vehicle_direction_motion_keep(self):
+        return self.__driver.vehicle_direction_motion_keep()
+
+    def vehicle_direction_motion_stop(self):
+        return self.__driver.vehicle_direction_motion_stop()
     # 2023.12.21 nyz add end
 
     ####################################################################################################################

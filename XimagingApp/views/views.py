@@ -3751,6 +3751,138 @@ class GetCameraOffsetView(APIView):
 
 
 # 2023.12.21 nyz add
+class AgvControlMotionView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: AGV手动控制移动
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+          - name: vx
+            desc: X方向的速度
+            type: string
+            required: true
+            location: form
+          - name: vy
+            desc: Y方向的速度
+            type: string
+            required: true
+            location: form
+          - name: vw
+            desc: 转弯速度
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            vx = float(post_data.get("vx"))
+            vy = float(post_data.get("vy"))
+            vw = float(post_data.get("vw"))
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            result = fao.vehicle_direction_motion(vx, vy, vw)
+            data['result'] = result
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class AgvControlKeepView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: AGV保持运动
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            result = fao.vehicle_direction_motion_keep()
+            data['result'] = result
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class AgvControlStopView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request, *args, **kwargs):
+        """
+        ---
+        desc: AGV控制运动停止
+
+        input:
+          - name: token
+            desc: Access token
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            # fao = FAO()
+            result = fao.vehicle_direction_motion_stop()
+            data['result'] = result
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
 class GetAgvMapListView(APIView):
     schema = CustomSchema()
 
@@ -3773,7 +3905,7 @@ class GetAgvMapListView(APIView):
             post_data = request.data
             token = post_data.get("token")
             access_token = AccessToken()
-            if not access_token.isController(token):
+            if not access_token.isAccessible(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
@@ -3817,7 +3949,7 @@ class GetAgvLoadMapView(APIView):
             map = post_data.get("mapName")
             token = post_data.get("token")
             access_token = AccessToken()
-            if not access_token.isController(token):
+            if not access_token.isAccessible(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
@@ -3876,6 +4008,8 @@ class GetAgvMoveToView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2023.12.21 nyz add end
 
 

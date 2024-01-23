@@ -4,28 +4,30 @@ import struct
 import modbus_tk.modbus_tcp as mt
 import modbus_tk.defines as md
 
+from RobotModule.vehicle.defines import *
 from Utils.logger import LoggerManager
 logger = LoggerManager().getLogger('plc')
 
-
-class PLCErrorType:
-    PLCError_SUCC = 0  # 无错误
-    PLCError_Base = 4000
-    PLCError_CONNECT = PLCError_Base + 1  # 连接错误
-    PLCError_INTERACT = PLCError_Base + 2  # 交互错误
-
-    def __init__(self):
-        pass
-
-
-class PLCError(Exception):
-    def __init__(self, error_type=PLCErrorType.PLCError_SUCC, error_code=0, error_msg=''):
-        self.error_type = error_type
-        self.error_cdoe = error_code
-        self.error_msg = error_msg
-
-    def __str__(self):
-        return "PLCError type{0} code={1} msg={2}".format(self.error_type, self.error_cdoe, self.error_msg)
+# 2023.01.19 nyz update
+# class PLCErrorType:
+#     PLCError_SUCC = 0  # 无错误
+#     PLCError_Base = 4000
+#     PLCError_CONNECT = PLCError_Base + 1  # 连接错误
+#     PLCError_INTERACT = PLCError_Base + 2  # 交互错误
+#
+#     def __init__(self):
+#         pass
+#
+#
+# class VehicleError(Exception):
+#     def __init__(self, error_type=PLCErrorType.PLCError_SUCC, error_code=0, error_msg=''):
+#         self.error_type = error_type
+#         self.error_cdoe = error_code
+#         self.error_msg = error_msg
+#
+#     def __str__(self):
+#         return "VehicleError type{0} code={1} msg={2}".format(self.error_type, self.error_cdoe, self.error_msg)
+# 2023.01.19 nyz update end
 
 
 class PLCClientStatus(object):
@@ -291,7 +293,9 @@ class PLC(object):
     def is_initialized(self):
         return self.__is_initialized
 
-    def initialize(self, ip, port):
+    def initialize(self, address, model=None):
+        ip = address["ip"]
+        port = address["port"]
         try:
             if not self.__is_initialized:
                 self.__master = mt.TcpMaster(ip, port, timeout_in_sec=5.0)
@@ -302,7 +306,7 @@ class PLC(object):
                 self.__is_initialized = True
         except Exception as err:
             self.__is_initialized = False
-            raise PLCError(PLCErrorType.PLCError_CONNECT, 100, "Connect PLC failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_CONNECT, 100, "Connect PLC failed with error: " % str(err))
 
     def finalize(self):
         try:
@@ -313,7 +317,7 @@ class PLC(object):
                 self.__is_initialized = False
         except Exception as err:
             self.__is_initialized = False
-            raise PLCError(PLCErrorType.PLCError_CONNECT, 101, "Disconnect PLC failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_CONNECT, 101, "Disconnect PLC failed with error: " % str(err))
 
     ####################################################################################################################
     # 伺服指令
@@ -330,12 +334,12 @@ class PLC(object):
                 if value[0] == PLCServoAction.COMPLETE:
                     break
                 elif value[0] == PLCServoAction.FAILED:
-                    raise PLCError(PLCErrorType.PLCError_INTERACT, 1000, "Execute servo interact %s failed" % action)
+                    raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1000, "Execute servo interact %s failed" % action)
                 time.sleep(0.1)
-        except PLCError as err:
+        except VehicleError as err:
             raise err
         except Exception as err:
-            raise PLCError(PLCErrorType.PLCError_INTERACT, 1001, "Execute servo interact failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1001, "Execute servo interact failed with error: " % str(err))
 
     @_connected
     def servo_pause(self):
@@ -346,7 +350,7 @@ class PLC(object):
         self.__servo_interact(PLCServoFunction.CONTINUE)
 
     @_connected
-    def servo_reset(self):
+    def vehicle_reset(self):
         cnt = 0
         while True:
             self.__master.execute(1, md.WRITE_SINGLE_COIL, self.SERVO_RESET, output_value=1)
@@ -359,16 +363,17 @@ class PLC(object):
             if cnt > 3:
                 break
 
-    # 2023.04.26 nyz add
+    # 2023.01.19 nyz update
     @_connected
-    def servo_stop(self):
+    def vehicle_stop(self):
+        # def servo_stop(self):
         try:
             self.__master.execute(1, md.WRITE_SINGLE_COIL, self.SERVO_STOP, output_value=1)
             time.sleep(3)
             self.__master.execute(1, md.WRITE_SINGLE_COIL, self.SERVO_STOP, output_value=0)
         except Exception as err:
-            raise PLCError(PLCErrorType.PLCError_INTERACT, 1152, "Execute stop failed with error: " % str(err))
-    # 2023.04.26 nyz add end
+            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1152, "Execute stop failed with error: " % str(err))
+    # 2023.01.19 nyz update end
 
     @_connected
     def servo_enable(self):
@@ -384,7 +389,7 @@ class PLC(object):
             self.__master.execute(1, md.WRITE_MULTIPLE_REGISTERS, self.SERVO_MANUAL_VEL,
                                   output_value=self.write_dint(velocity))
         except Exception as err:
-            raise PLCError(PLCErrorType.PLCError_INTERACT, 1130, "Execute servo forward failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1130, "Execute servo forward failed with error: " % str(err))
 
         self.__servo_interact(PLCServoFunction.FORWARD, block=False)
 
@@ -394,7 +399,7 @@ class PLC(object):
             self.__master.execute(1, md.WRITE_MULTIPLE_REGISTERS, self.SERVO_MANUAL_VEL,
                                   output_value=self.write_dint(velocity))
         except Exception as err:
-            raise PLCError(PLCErrorType.PLCError_INTERACT, 1135, "Execute servo reversal failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1135, "Execute servo reversal failed with error: " % str(err))
 
         self.__servo_interact(PLCServoFunction.REVERSAL, block=False)
 
@@ -403,12 +408,37 @@ class PLC(object):
         self.__servo_interact(PLCServoFunction.DRIVER_RESET)
 
     @_connected
-    def servo_zero(self):
+    def vehicle_home(self):
         self.__servo_interact(PLCServoFunction.ZERO)
 
+    # 2023.01.19 nyz update
+    def is_support_direction_motion(self):
+        """
+            下装是否支持 持续的方向运动
+            :return: False
+        """
+        return False
+
+    def is_value_location(self):
+        """
+            下装点位信息是否是数字型
+            :return: True
+        """
+        return True
+
+    def GetCurLock(self):
+        return {'create_on': '', 'locked': False, 'ret_code': 0}
+
+    def GetBattery(self):
+        return {'auto_charge': False, 'battery_cycle': 0, 'battery_level': 0.0,
+                'battery_temp': 0.0, 'battery_user_data': '', 'charging': False,
+                'create_on': '', 'current': 0.0, 'manual_charge': False,
+                'max_charge_current': 0.0, 'max_charge_voltage': 0.0, 'ret_code': 0, 'voltage': 0.0}
+    # 2023.01.19 nyz update end
+
     @_connected
-    def servo_set_position(self, position, velocity, acceleration):
-        if position != self.read_servo_position():
+    def vehicle_goto_position(self, position, velocity, acceleration):
+        if position != self.get_vehicle_location():
             try:
                 self.__master.execute(1, md.WRITE_MULTIPLE_REGISTERS, self.NEW_SERVO_POSITION,
                                       output_value=self.write_dint(int(position)))
@@ -417,18 +447,19 @@ class PLC(object):
                 # self.__master.execute(1, md.WRITE_MULTIPLE_REGISTERS, self.NEW_SERVO_ACCELERATION,
                 #                       output_value=self.write_dint(int(acceleration)))
             except Exception as err:
-                raise PLCError(PLCErrorType.PLCError_INTERACT, 1150, "Execute servo set position failed with error: " % str(err))
+                raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1150, "Execute servo set position failed with error: " % str(err))
 
             self.__servo_interact(PLCServoFunction.POSITION)
+        return VehicleMoveReturnType.VehicleMove_SUCC_NOT_CLEAR
 
-    @_connected
-    def remote_power_on(self):
-        try:
-            self.__master.execute(1, md.WRITE_SINGLE_COIL, self.REMOTE_POWER_OFF, output_value=0)
-            time.sleep(1)
-            self.__master.execute(1, md.WRITE_SINGLE_COIL, self.REMOTE_POWER_ON, output_value=1)
-        except Exception as err:
-            raise PLCError(PLCErrorType.PLCError_INTERACT, 1151, "Execute remote power on failed with error: " % str(err))
+    # @_connected
+    # def remote_power_on(self):
+    #     try:
+    #         self.__master.execute(1, md.WRITE_SINGLE_COIL, self.REMOTE_POWER_OFF, output_value=0)
+    #         time.sleep(1)
+    #         self.__master.execute(1, md.WRITE_SINGLE_COIL, self.REMOTE_POWER_ON, output_value=1)
+    #     except Exception as err:
+    #         raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1151, "Execute remote power on failed with error: " % str(err))
 
     @_connected
     def remote_power_off(self):
@@ -437,7 +468,7 @@ class PLC(object):
             time.sleep(1)
             self.__master.execute(1, md.WRITE_SINGLE_COIL, self.REMOTE_POWER_OFF, output_value=1)
         except Exception as err:
-            raise PLCError(PLCErrorType.PLCError_INTERACT, 1152, "Execute remote power off failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1152, "Execute remote power off failed with error: " % str(err))
 
     @_connected
     def server_status(self):
@@ -445,7 +476,7 @@ class PLC(object):
             value = self.__master.execute(1, md.READ_HOLDING_REGISTERS, self.SERVER_STATUS, 1)
             return value[0]
         except Exception as err:
-            raise PLCError(PLCErrorType.PLCError_INTERACT, 1160, "Execute get server status failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1160, "Execute get server status failed with error: " % str(err))
 
     @_connected
     def light_curtain_status(self):
@@ -453,7 +484,7 @@ class PLC(object):
             value = self.__master.execute(1, md.READ_HOLDING_REGISTERS, self.LIGHT_CURTAIN_STATUS, 1)
             return value[0]
         except Exception as err:
-            raise PLCError(PLCErrorType.PLCError_INTERACT, 1165, "Execute get light curtain status failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1165, "Execute get light curtain status failed with error: " % str(err))
 
     @_connected
     def servo_status(self):
@@ -461,7 +492,7 @@ class PLC(object):
             value = self.__master.execute(1, md.READ_HOLDING_REGISTERS, self.SERVO_STATUS, 1)
             return value[0]
         except Exception as err:
-            raise PLCError(PLCErrorType.PLCError_INTERACT, 1170, "Execute get servo status failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1170, "Execute get servo status failed with error: " % str(err))
 
     @_connected
     def step_status(self):
@@ -469,14 +500,14 @@ class PLC(object):
             value = self.__master.execute(1, md.READ_HOLDING_REGISTERS, self.STEP_STATUS, 1)
             return value[0]
         except Exception as err:
-            raise PLCError(PLCErrorType.PLCError_INTERACT, 1175, "Execute get step status failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1175, "Execute get step status failed with error: " % str(err))
 
     @_connected
-    def read_servo_position(self):
+    def get_vehicle_location(self):
         try:
             return self.read_dint(self.__master.execute(1, md.READ_HOLDING_REGISTERS, self.SERVO_CURRENT_POSITION, 2))
         except Exception as err:
-            raise PLCError(PLCErrorType.PLCError_INTERACT, 1180, "Execute read servo position failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1180, "Execute read servo position failed with error: " % str(err))
 
     @_connected
     def read_pause(self):
@@ -531,14 +562,14 @@ class PLC(object):
     def read_driver_error_reset(self):
         return self.__listener.get_status(Listener.DRIVER_ERROR_RESET)
 
-    @_connected
-    def read_remote_power_on(self):
-        return self.__master.execute(1, md.READ_COILS, self.ROBOT_POWER_ON_STATUS, 1)
-        # return self.__listener.get_status(Listener.REMOTE_START)
+    # @_connected
+    # def read_remote_power_on(self):
+    #     return self.__master.execute(1, md.READ_COILS, self.ROBOT_POWER_ON_STATUS, 1)
+    #     # return self.__listener.get_status(Listener.REMOTE_START)
 
-    @_connected
-    def read_remote_power_off(self):
-        return self.__listener.get_status(Listener.REMOTE_SHUTDOWN)
+    # @_connected
+    # def read_remote_power_off(self):
+    #     return self.__listener.get_status(Listener.REMOTE_SHUTDOWN)
 
     @_connected
     def read_safety_stop(self):

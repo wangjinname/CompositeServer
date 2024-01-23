@@ -11,12 +11,14 @@ import binascii
 import struct
 from numbers import Number
 
+from RobotModule.vehicle.defines import *
 from .command_map import *
 from .error_map import *
 from .defines import *
 
 from Utils.error import *
 from Utils.logger import LoggerManager
+
 logger = LoggerManager().getLogger('SEER')
 
 
@@ -35,13 +37,17 @@ class SEER(object):
         self.__seer_navi = SEERNavigation()
         self.__seer_control = SEERControl()
         self.__seer_config = SEERConfig()
+        self.__motion_thread = None
+        self.__AgvControl_flg = False
         self.__is_connected = False
+        self.__start_time = time.time()
 
     @property
     def is_connected(self):
         return self.__is_connected
 
-    def initialize(self, ip):
+    def initialize(self, address, model=None):
+        ip = address["ip"]
         if not self.__is_connected:
             self.__seer_status.initialize(ip)
             self.__seer_navi.initialize(ip)
@@ -56,11 +62,28 @@ class SEER(object):
             self.__seer_control.finalize()
             self.__is_connected = False
 
-    def MoveTo(self, dest, wait=True, timeout=0):
-        task_id = str(uuid.uuid1())
-        self.__seer_navi.robot_task_gotarget_fixed_route(dest, "SELF_POSITION", task_id)
-        if wait:
-            self.wait_for_navigation(timeout)
+    # 2023.01.19 nyz update
+    def vehicle_goto_position(self, position, velocity, acceleration, wait=True, timeout=0):
+        cur_lock = self.GetCurLock()
+        if cur_lock["locked"] and cur_lock["type"] != CURRENT_LOCK_RDS_CORE:
+            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, -1, "Execute vehicle goto position failed")
+        if position != self.get_vehicle_location():
+            dest = str(position)
+            task_id = str(uuid.uuid1())
+            self.__seer_navi.robot_task_gotarget_fixed_route(dest, "SELF_POSITION", task_id)
+            if wait:
+                self.wait_for_navigation(timeout)
+            return VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR
+        else:
+            return VehicleMoveReturnType.VehicleMove_SUCC_NOT_CLEAR
+
+    # def MoveTo(self, dest, wait=True, timeout=0):
+    #     task_id = str(uuid.uuid1())
+    #     self.__seer_navi.robot_task_gotarget_fixed_route(dest, "SELF_POSITION", task_id)
+    #     if wait:
+    #         self.wait_for_navigation(timeout)
+
+    # 2023.01.19 nyz update end
 
     def wait_for_navigation(self, timeout=0):
         start = time.monotonic()
@@ -80,6 +103,15 @@ class SEER(object):
                 start = time.monotonic()
             time.sleep(0.5)
 
+    # 2023.01.19 nyz update
+    def vehicle_home(self):
+        if self.GetReloc() != RELOC_STATUS_SUCCESS:
+            error_message = "Vehicle is not relocated."
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
+
+    # 2023.01.19 nyz update end
+
     def Reloc(self, x=None, y=None, angle=None, length=None, home=None):
         self.__seer_control.robot_control_reloc(x, y, angle, length, home)
         while True:
@@ -97,7 +129,7 @@ class SEER(object):
     def ConfirmLoc(self):
         return self.__seer_control.robot_control_confirmloc()
 
-    def GetLocation(self):
+    def get_vehicle_location(self):
         response = self.__seer_status.robot_status_loc()
         return response["current_station"]
 
@@ -105,9 +137,26 @@ class SEER(object):
         response = self.__seer_status.robot_status_reloc()
         return response["reloc_status"]
 
-    def GetEmergency(self):
+    # 2023.01.19 nyz update
+    def is_value_location(self):
+        """
+            下装点位信息是否是数字型
+            :return: False
+        """
+        return False
+
+    def vehicle_stop(self):
+        pass
+
+    def vehicle_reset(self):
+        pass
+
+    # def GetEmergency(self):
+    def read_emergency_stop(self):
         response = self.__seer_status.robot_status_emergency()
         return response["emergency"]
+
+    # 2023.01.19 nyz update end
 
     def GetCurLock(self):
         response = self.__seer_status.robot_status_current_lock()
@@ -131,23 +180,59 @@ class SEER(object):
         return response
 
     # 2024.1.11 nyz update
-    def RobotControlMotion(self, vx=0, vy=0, w=0):
-        if self.__AgvControl_flg:
-            return
-        self.__vx = vx
-        self.__vy = vy
-        self.__w = w
-        self.RobotLock()
-        self.__AgvControl_flg = True
+    def vehicle_direction_motion(self, vx, vy, vw):
         self.__start_time = time.time()
+        while True:
+            if self.__AgvControl_flg:
+                if time.time() - self.__start_time < 1.0:
+                    self.__seer_control.robot_control_motion(vx, vy, vw)
+                    time.sleep(0.2)
+                else:
+                    break
+            else:
+                self.__seer_control.robot_control_stop()
+                break
 
-    def RobotControlStop(self):
+    def vehicle_direction_motion_start(self, vx=0, vy=0, vw=0):
+        try:
+            try:
+                if self.__motion_thread.is_alive():
+                    self.vehicle_direction_motion_stop()
+            except Exception as err:
+                pass
+
+            self.__AgvControl_flg = True
+            self.__motion_thread = threading.Thread(target=self.vehicle_direction_motion, args=(vx, vy, vw,))
+            self.__motion_thread.setDaemon(True)
+            self.__motion_thread.start()
+            return True
+        except Exception as err:
+            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, -1, "AGV Motion Error: " % str(err))
+
+    def vehicle_direction_motion_keep(self):
+        self.__start_time = time.time()
+        return True
+
+    def vehicle_direction_motion_stop(self):
         self.__AgvControl_flg = False
-        return self.__seer_control.robot_control_stop()
+        try:
+            self.__seer_control.robot_control_stop()
+            self.__motion_thread.join()
+            return True
+        except Exception as err:
+            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, -2, "AGV Stop Error: " % str(err))
 
     def RobotLock(self):
         return self.__seer_config.robot_config_lock()
+
+    def is_support_direction_motion(self):
+        """
+            下装是否支持 持续的方向运动
+            :return: True
+        """
+        return True
     # 2024.1.11 nyz update end
+
 
 class SEERStatus(object):
     def __init__(self):
@@ -1059,6 +1144,7 @@ class SEERControl(object):
             - duration: 机器人使用开环速度运动的持续时间, 单位 ms, 0= 一直保持当前开环速度运动, 该参数缺省时，使用参数配置中 ControlMotionDuration 的数值
         :return: https://books.seer-group.com/public/netprotocol/3.3/zh/dev-integration/netprotocol/tcp-ip/control-api/robot-control-motion.html
         """
+        logger.info("robot_control_motion  __netprotocol ：{0}".format(self.__netprotocol))
         if self.__netprotocol is not None:
             msg = dict()
             if vx is not None:
@@ -1610,7 +1696,6 @@ class SEERNavigation(object):
                 return response.msg
         else:
             raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_INIT, "NetProcotol is not initialized when executing robot_task_gotarget_operation_with_waitdi")
-
 
     def robot_task_gotarget_operation_with_setdo(self, id, source_id, task_id, DO):
         """
@@ -2567,6 +2652,7 @@ class SEERConfig(object):
         else:
             raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_INIT, "NetProcotol is not initialized when executing robot_config_saveparams")
 
+
 # TODO
 
 ####################################################################################################################
@@ -2586,7 +2672,7 @@ def HEXS2FLOAT(value, byte_num=4, little=True, reverse=False):
     if reverse:
         raw_value = ""
         for i in range(byte_num, 0, -1):
-            raw_value += value[i*2-2:i*2]
+            raw_value += value[i * 2 - 2:i * 2]
         value = raw_value
 
     if little:
@@ -2601,7 +2687,7 @@ def HEXS2INT(value, byte_num=1, unsigned=True, reverse=False):
     if reverse:
         raw_value = ""
         for i in range(byte_num, 0, -1):
-            raw_value += value[i*2-2:i*2]
+            raw_value += value[i * 2 - 2:i * 2]
         value = raw_value
 
     if unsigned:
@@ -2644,7 +2730,7 @@ def INT2HEXS(value, byte_num=1, unsigned=True, reverse=False):
     if reverse:
         raw_value = ""
         for i in range(byte_num, 0, -1):
-            raw_value += value[i*2-2:i*2]
+            raw_value += value[i * 2 - 2:i * 2]
         value = raw_value
     return value
 
@@ -2761,7 +2847,7 @@ class NetProtocol(threading.Thread):
                                                     continue
                                                 else:
                                                     try:
-                                                        json_frame = json.loads(self.__buffer[self.FRAME_LEN:self.FRAME_LEN+length].decode("utf-8"))
+                                                        json_frame = json.loads(self.__buffer[self.FRAME_LEN:self.FRAME_LEN + length].decode("utf-8"))
                                                     except Exception as err:
                                                         create_on = datetime.datetime.now().isoformat(timespec="milliseconds") + "Z"
                                                         response = IResponse(task.index, CMDMAP[task.cmd]["res"], "", create_on, SEER_JSON_ERROR, "Load JSON error: %s" % repr(err))
@@ -2887,11 +2973,10 @@ if __name__ == "__main__":
     # seer.MoveTo("LM2")
     # seer.MoveTo("LM1")
     # print(seer.GetReloc())
-    # print(seer.GetLocation())
-    print(seer.GetLocation())
+    # print(seer.get_vehicle_location())
+    # print(seer.get_vehicle_location())
     # print(seer.Reloc(x=2.811, y=0.709, angle=-3.1416))
     seer.finalize()
-
 
     # seer_status = SEERStatus("192.168.193.5")
     # seer_status.initialize()
@@ -2902,8 +2987,6 @@ if __name__ == "__main__":
     # print(time.monotonic() - start_)
     # seer_status.finalize()
     # time.sleep(1)
-
-
 
     # net_protocol = SEER()
     # net_protocol.connect("192.168.192.5")

@@ -184,7 +184,10 @@ class Poller(threading.Thread):
 
     def location_check(self, location_check):
         if location_check and self.__interface.vehicle_enable:
-            cur_location = self.__interface.vehicle.GetLocation()
+            # 2023.01.19 nyz update
+            # cur_location = self.__interface.vehicle.GetLocation()
+            cur_location = self.__interface.vehicle.get_vehicle_location()
+            # 2023.01.19 nyz update end
             if self.__location is None:
                 self.__location = cur_location
             else:

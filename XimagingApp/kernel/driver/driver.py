@@ -1,4 +1,5 @@
 import copy
+import datetime
 import json
 import numbers
 import random
@@ -12,6 +13,7 @@ import time
 
 import numpy
 
+from RobotModule.vehicle.defines import VehicleError, VehicleMoveReturnType
 from .listener import StatusListener
 from .cache import Cache
 from .database import Database
@@ -19,11 +21,8 @@ from .coordinator import Coordinator
 from .state import State
 
 from RobotModule.robot import defines as robot_defines
+from RobotModule.vehicle import defines as vehicle_defines
 from RobotModule.gripper import defines as gripper_defines
-
-from RobotModule.vehicle.plc.controller import *
-from RobotModule.vehicle.SEER.netprotocol import *
-from RobotModule.vehicle.omni.controller import *
 
 from ..ext.statelight.statelight import StateLight
 
@@ -101,15 +100,6 @@ class RobotDriver(object):
     # region 属性
     # 设备
     @property
-    def vehicle(self):
-        if self.vehicle_model == "SEER":
-            return self.seer
-        elif "OMNI" in self.vehicle_model:
-            return self.omni
-        else:
-            return self.plc
-
-    @property
     def camera(self):
         if self.camera_model == "Daheng":
             return self.daheng_localize
@@ -130,12 +120,13 @@ class RobotDriver(object):
         self.sql = Mysql()
 
         # 下装移动工具
-        # 仙工
-        self.seer = SEER()
-        # 自研模组
-        self.plc = PLC()
-        # OMNI
-        self.omni = OMNI()
+        self.vehicle = None
+        # # 仙工
+        # self.seer = SEER()
+        # # 自研模组
+        # self.plc = PLC()
+        # # OMNI
+        # self.omni = OMNI()
 
         # 视觉定位
         self.realsense_localize = RealsenseLocalization()
@@ -273,7 +264,7 @@ class RobotDriver(object):
                 raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
         # Modify by sjhuang 20231025 end
 
-        # 下装移动工具
+        # 下装移动工具 动态加载
         self.vehicle_enable = int(self.config_loader.get_config("VEHICLE", "enable"))
         self.vehicle_model = self.config_loader.get_config("VEHICLE", "model")
         self.vehicle_needed_to_locate = int(self.config_loader.get_config("VEHICLE", "needed_to_locate"))
@@ -281,6 +272,30 @@ class RobotDriver(object):
         self.vehicle_vel = float(self.config_loader.get_config("VEHICLE", "vel"))
         self.vehicle_acc = float(self.config_loader.get_config("VEHICLE", "acc"))
         self.vehicle_auto_charge = dict()
+        self.vehicle = None
+        vehicle_module = None
+        if self.vehicle_enable:
+            for module in vehicle_defines.SupportedVehicleModule.Modules:
+                if module == self.vehicle_model.lower():
+                    vehicle_module = module
+            # 检查动态模型加载情况
+            if vehicle_module is None:
+                error_message = "Unrecognized vehicle model: %s" % self.vehicle_model
+                raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+
+            # 动态引入
+            try:
+                package = "RobotModule.vehicle"
+                vehicle = importlib.import_module(".%s" % vehicle_module, package=package)
+                self.vehicle = vehicle.load()
+            except ModuleNotFoundError as err:
+                error_message = "Could not find %s package" % vehicle_module
+                raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+            except Exception as err:
+                error_message = "Load %s package failed with error: %s" \
+                                % (vehicle_module, repr(err))
+                raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+
         if self.config_loader.check_config("VEHICLE", "auto_charge"):
             self.vehicle_auto_charge = ast.literal_eval(self.config_loader.get_config("VEHICLE", "auto_charge"))
 
@@ -390,72 +405,47 @@ class RobotDriver(object):
                 else:
                     logger.info("Initializing in ONLINE mode")
                     # 连接循环
-
                     if self.vehicle_enable:
                         if not self.is_vehicle_connected:
-                            # 连接仙工AGV
-                            if self.vehicle_model == "SEER":
-                                logger.info("Initializing SEER")
-                                try:
-                                    self.vehicle.initialize(self.vehicle_address["ip"])
-                                    logger.info("Connect SEER with address: %s" % str(self.vehicle_address))
-                                    self.is_vehicle_connected = True
-                                except CommError as err:
-                                    logger.warning("Connect SEER %s failed with error: %s"
-                                                   % (self.vehicle_address["ip"], err.message))
-                                    raise err
-                            elif "OMNI" in self.vehicle_model:
-                                logger.info("Initializing {0}".format(self.vehicle_model))
-                                try:
-                                    self.vehicle.initialize(self.vehicle_model, self.vehicle_address)
-                                    self.is_vehicle_connected = True
-                                except CommError as err:
-                                    logger.warning("Connect OMNI %s failed with error: %s"
-                                                   % (self.vehicle_address, err.message))
-                                    raise err
-                            # 连接PLC导轨
-                            else:
-                                logger.info("Initializing PLC Module")
-                                try:
-                                    self.vehicle.initialize(self.vehicle_address["ip"], self.vehicle_address["port"])
-                                    logger.info("Connect PLC Module with address: %s" % str(self.vehicle_address))
-                                    self.is_vehicle_connected = True
-                                except PLCError as err:
-                                    logger.warning("Connect PLC %s:%s failed with error: %s"
-                                                   % (self.vehicle_address["ip"], str(self.vehicle_address["port"]),
-                                                      str(err)))
-                                    raise err
+                            try:
+                                self.vehicle.initialize(self.vehicle_address, self.vehicle_model)
+                                logger.info("Connect vehicle with address: %s" % str(self.vehicle_address))
+                                self.is_vehicle_connected = True
+                            except CommError as err:
+                                logger.warning("Connect vehicle %s failed with error: %s"
+                                               % (self.vehicle_address["ip"], err.message))
+                                raise err
                     else:
                         self.is_vehicle_connected = True
 
                     if not self.is_robot_connected:
                         if self.vehicle_enable and self.is_vehicle_connected:
-                            # 前期准备
-                            if self.vehicle_model == "SEER":
-                                pass
-                            elif "OMNI" in self.vehicle_model:
-                                pass
-                            else:
-                                # PLC模组前期准备
-                                # 等待远程开机
-                                while True:
-                                    try:
-                                        power_on_status = self.vehicle.read_remote_power_on()
-                                        if power_on_status is None:
-                                            time.sleep(3)
-                                            continue
-
-                                        if not power_on_status:
-                                            self.vehicle.remote_power_on()
-                                            logger.info("Wait for power on")
-                                            time.sleep(55)
-                                            continue
-                                        else:
-                                            break
-                                    except Exception as err:
-                                        error_message = "Wait for power on failed with error: %s" % repr(err)
-                                        logger.error(error_message)
-                                        raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
+                            # # 前期准备
+                            # if self.vehicle_model == "SEER":
+                            #     pass
+                            # elif "OMNI" in self.vehicle_model:
+                            #     pass
+                            # else:
+                            #     # PLC模组前期准备
+                            #     # 等待远程开机
+                            #     while True:
+                            #         try:
+                            #             power_on_status = self.vehicle.read_remote_power_on()
+                            #             if power_on_status is None:
+                            #                 time.sleep(3)
+                            #                 continue
+                            #
+                            #             if not power_on_status:
+                            #                 self.vehicle.remote_power_on()
+                            #                 logger.info("Wait for power on")
+                            #                 time.sleep(55)
+                            #                 continue
+                            #             else:
+                            #                 break
+                            #         except Exception as err:
+                            #             error_message = "Wait for power on failed with error: %s" % repr(err)
+                            #             logger.error(error_message)
+                            #             raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
                             # 等待急停打开
                             if self.get_vehicle_emergency():
                                 error_message = "Wait for vehicle emergency stop reset"
@@ -790,65 +780,18 @@ class RobotDriver(object):
         """
         logger.info("Vehicle homing")
         if self.base_mode != OFFLINE and self.vehicle_enable:
-            if self.vehicle_model == "SEER":
-                if self.seer.GetReloc() != RELOC_STATUS_SUCCESS:
-                    error_message = "Vehicle is not relocated."
-                    logger.error(error_message)
-                    raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
-                else:
-                    logger.info("Vehicle is relocated.")
-
-                # logger.info("Vehicle Reloc")
-                # # 判断控制权
-                # need_to_reloc = False
-                # cur_lock = self.vehicle.GetCurLock()
-                # if not cur_lock["locked"]:
-                #     need_to_reloc = True
-                #     logger.info("Vehicle unlocked")
-                # else:
-                #     logger.info("Vehicle current lock, nick_name: %s, ip: %s, port: %s, type: %s"
-                #                 % (cur_lock["nick_name"], cur_lock["ip"],
-                #                    str(cur_lock["port"]), str(cur_lock["type"])))
-                #     if cur_lock["type"] == CURRENT_LOCK_RDS_CORE:
-                #         pass
-                #     else:
-                #         need_to_reloc = True
-                #
-                # if need_to_reloc:
-                #     logger.info("Vehicle need to relocate")
-                #     waypoint_data = self.sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'"
-                #                                        % (self.SAFE_AREA, self.SAFE_POSE))
-                #     if waypoint_data is None:
-                #         error_message = "Can not find waypoint Base in SAFE"
-                #         logger.error(error_message)
-                #         raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
-                #     # 上电位进行重定位
-                #     if self.vehicle.GetReloc() != RELOC_STATUS_SUCCESS:
-                #         logger.info("Vehicle is relocating")
-                #         location = str(waypoint_data["Location"])
-                #         stations = self.vehicle.GetStations()
-                #         station = None
-                #         for s in stations:
-                #             if s["id"] == location:
-                #                 station = s
-                #         if station is None:
-                #             error_message = "Can not find relocating station"
-                #             logger.error(error_message)
-                #             raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
-                #         else:
-                #             self.vehicle.Reloc(x=station["x"], y=station["y"], angle=station["r"])
-                #             # 清除当前定位信息
-                #             self.__clear_cur_location_offset()
-                #     logger.info("Vehicle is relocated")
-            else:
-                # if self.vehicle.read_emergency_stop() != PLCServerStatus.EMERGENCY_STOP:
-                #     if not self.vehicle.read_driver_ready():
-                #         self.vehicle.servo_reset()
-                #     while not self.vehicle.read_driver_enable():
-                #         self.vehicle.servo_enable()
-                #         time.sleep(1)
-
-                self.vehicle.servo_zero()
+            # 2023.01.19 nyz update
+            # if self.vehicle_model == "SEER":
+            #     if self.seer.GetReloc() != RELOC_STATUS_SUCCESS:
+            #         error_message = "Vehicle is not relocated."
+            #         logger.error(error_message)
+            #         raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
+            #     else:
+            #         logger.info("Vehicle is relocated.")
+            # else:
+            #     self.vehicle.servo_zero()
+            self.vehicle.vehicle_home()
+            # 2023.01.19 nyz update end
         else:
             time.sleep(1)
         logger.info("Vehicle homing successfully")
@@ -1217,41 +1160,43 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
         return RotationType.check(area_data["Rotation"])
 
-    def __get_location_area(self):
-        """
-            获取当前位置定位区域
-
-            :return:
-        """
-        if self.vehicle_model == "SEER":
-            location = self.vehicle.GetLocation()
-            location_data = self.sql.fetch_one("SELECT * FROM t_location WHERE Location='%s'" % location)
-            if location_data is None:
-                error_message = "Unable to find location %s" % location
-                logger.error(error_message)
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-            areas = self.__get_areas(AreaType.Location, eoat=self.cache.get_eoat())
-            for area in areas:
-                if location_data["Area"] == area["AreaName"]:
-                    return location_data["Area"]
-            error_message = "Unable to find area %s matching location %s" % (location_data["Area"], location)
-            logger.error(error_message)
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-
-    def __get_location_value(self):
-        """
-            获取当前定位区域定位值
-
-            :return:
-        """
-        if self.vehicle_model == "SEER":
-            location = self.vehicle.GetLocation()
-            location_data = self.sql.fetch_one("SELECT * FROM t_location WHERE Location='%s'" % location)
-            if location_data is None:
-                error_message = "Unable to find location %s" % location
-                logger.error(error_message)
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-            return location_data["Value"]
+    # 2023.01.19 nyz update
+    # def __get_location_area(self):
+    #     """
+    #         获取当前位置定位区域
+    #
+    #         :return:
+    #     """
+    #     if self.vehicle_model == "SEER":
+    #         location = self.vehicle.GetLocation()
+    #         location_data = self.sql.fetch_one("SELECT * FROM t_location WHERE Location='%s'" % location)
+    #         if location_data is None:
+    #             error_message = "Unable to find location %s" % location
+    #             logger.error(error_message)
+    #             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+    #         areas = self.__get_areas(AreaType.Location, eoat=self.cache.get_eoat())
+    #         for area in areas:
+    #             if location_data["Area"] == area["AreaName"]:
+    #                 return location_data["Area"]
+    #         error_message = "Unable to find area %s matching location %s" % (location_data["Area"], location)
+    #         logger.error(error_message)
+    #         raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+    #
+    # def __get_location_value(self):
+    #     """
+    #         获取当前定位区域定位值
+    #
+    #         :return:
+    #     """
+    #     if self.vehicle_model == "SEER":
+    #         location = self.vehicle.GetLocation()
+    #         location_data = self.sql.fetch_one("SELECT * FROM t_location WHERE Location='%s'" % location)
+    #         if location_data is None:
+    #             error_message = "Unable to find location %s" % location
+    #             logger.error(error_message)
+    #             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+    #         return location_data["Value"]
+    # 2023.01.19 nyz update end
 
     def __get_link(self, area):
         """
@@ -1301,10 +1246,13 @@ class RobotDriver(object):
             获取下装移动工具急停状态
         """
         if self.vehicle_enable:
-            if self.vehicle_model == "SEER":
-                return self.vehicle.GetEmergency()
-            else:
-                return self.vehicle.read_emergency_stop()
+            # 2023.01.19 nyz update
+            # if self.vehicle_model == "SEER":
+            #     return self.vehicle.GetEmergency()
+            # else:
+            #     return self.vehicle.read_emergency_stop()
+            # 2023.01.19 nyz update end
+            return self.vehicle.read_emergency_stop()
         else:
             return False
 
@@ -1435,7 +1383,7 @@ class RobotDriver(object):
         next_process_type = ProcessType.Safe
 
         # 2023.11.21 nyz update
-        if (source_type == AreaKind.DYNAMICALLY or target_type == AreaKind.DYNAMICALLY) and self.vehicle_model == "SEER":
+        if source_type == AreaKind.DYNAMICALLY or target_type == AreaKind.DYNAMICALLY:
             location = ""
             area = ""
             if source_type == AreaKind.DYNAMICALLY:
@@ -1495,7 +1443,7 @@ class RobotDriver(object):
                             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                     # 更新定位数据
                     cur_location = self.get_cur_location_offset()
-            # 2023.11.21 nyz update end
+        # 2023.11.21 nyz update end
 
 
         while True:
@@ -2125,7 +2073,9 @@ class RobotDriver(object):
                             row_pos_max[index] = pos2[index] + (pos4[index] - pos2[index]) * row / (area_row - 1)
                         row_ori_min = self.__calc_quaternions(ori1, ori3, row / (area_row - 1))
                         row_ori_max = self.__calc_quaternions(ori2, ori4, row / (area_row - 1))
-                        if self.vehicle_enable:
+                        # 2023.01.19 nyz update
+                        # if self.vehicle_enable:
+                        if self.vehicle.is_value_location():
                             row_location_min = location1 + (location3 - location1) * row / (area_row - 1)
                             row_location_max = location2 + (location4 - location2) * row / (area_row - 1)
                         for col in range(area_col):
@@ -2135,15 +2085,17 @@ class RobotDriver(object):
                                 pos[index] = row_pos_min[index] + \
                                              (row_pos_max[index] - row_pos_min[index]) * col / (area_col - 1)
                             ori = self.__calc_quaternions(row_ori_min, row_ori_max, col / (area_col - 1))
-                            if self.vehicle_enable:
+                            # if self.vehicle_enable:
+                            if self.vehicle.is_value_location():
                                 location = row_location_min + \
                                            (row_location_max - row_location_min) * col / (area_col - 1)
                             else:
+                                location = ""
                                 # 默认数值
-                                if self.vehicle_model == "SEER":
-                                    location = ""
-                                else:
-                                    location = 0.0
+                                # if self.vehicle_model == "SEER":
+                                #     location = ""
+                                # else:
+                                #     location = 0.0
                             preview = ast.literal_eval(way_point1["Joints"])
                             if row < area_row / 2 and col < area_col / 2:
                                 preview = ast.literal_eval(way_point1["Joints"])
@@ -2158,6 +2110,7 @@ class RobotDriver(object):
                             self.sql.commit("UPDATE t_waypoints SET Joints='%s', Pos='%s', Ori='%s', Location='%s' "
                                             "WHERE Area='%s' AND Pose='%s';"
                                             % (calc_waypoint['joint'], pos, ori, location, calc_area, pose))
+                        # 2023.01.19 nyz update end
             # 一列多行
             elif area_row > 1 and area_col == 1:
                 # 生成关键名称
@@ -2189,13 +2142,19 @@ class RobotDriver(object):
                         for index in range(3):
                             pos[index] = pos1[index] + (pos2[index] - pos1[index]) * row / (area_row - 1)
                         ori = self.__calc_quaternions(ori1, ori2, row / (area_row - 1))
-                        if self.vehicle_enable:
+                        # 2023.01.19 nyz update
+                        if self.vehicle.is_value_location():
                             location = location1 + (location2 - location1) * row / (area_row - 1)
                         else:
-                            if self.vehicle_model == "SEER":
-                                location = ""
-                            else:
-                                location = 0.0
+                            location = ""
+                        # if self.vehicle_enable:
+                        #     location = location1 + (location2 - location1) * row / (area_row - 1)
+                        # else:
+                        #     if self.vehicle_model == "SEER":
+                        #         location = ""
+                        #     else:
+                        #         location = 0.0
+                        # 2023.01.19 nyz update end
                         preview = ast.literal_eval(way_point1["Joints"])
                         if row < area_row / 2:
                             preview = ast.literal_eval(way_point1["Joints"])
@@ -2262,22 +2221,32 @@ class RobotDriver(object):
             if self.base_mode != OFFLINE:
                 robot_waypoint = self.robot.get_current_waypoint()
                 value = copy.deepcopy(robot_waypoint)
-                if self.vehicle_model == "SEER":
-                    if self.vehicle_enable:
-                        vehicle_location = self.vehicle.GetLocation()
-                        value['location'] = copy.deepcopy(vehicle_location)
+                # 2023.01.19 nyz update
+                if self.vehicle_enable:
+                    vehicle_location = self.vehicle.get_vehicle_location()
+                    value['location'] = copy.deepcopy(vehicle_location)
+                else:
+                    if self.vehicle.is_value_location():
+                        value['location'] = 0.0
                     else:
                         value['location'] = ""
-                else:
-                    if self.vehicle_enable:
-                        slide_position = self.vehicle.read_servo_position()
-                        value['location'] = copy.deepcopy(slide_position)
-                    else:
-                        value['location'] = 0.0
+                # if self.vehicle_model == "SEER":
+                #     if self.vehicle_enable:
+                #         vehicle_location = self.vehicle.GetLocation()
+                #         value['location'] = copy.deepcopy(vehicle_location)
+                #     else:
+                #         value['location'] = ""
+                # else:
+                #     if self.vehicle_enable:
+                #         slide_position = self.vehicle.read_servo_position()
+                #         value['location'] = copy.deepcopy(slide_position)
+                #     else:
+                #         value['location'] = 0.0
+                # 2023.01.19 nyz update end
         except robot_defines.RobotError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
-        except PLCError as err:
+        except VehicleError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
         except BaseError as err:
@@ -2632,7 +2601,7 @@ class RobotDriver(object):
         """
         try:
             self.__vehicle_home()
-        except PLCError as err:
+        except VehicleError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
@@ -2648,15 +2617,20 @@ class RobotDriver(object):
         """
         try:
             if self.base_mode != OFFLINE and self.vehicle_enable:
-                if self.vehicle_model == "SEER":
-                    self.vehicle.MoveTo(str(position))
-                else:
-                    if acceleration > self.vehicle_acc:
-                        acceleration = self.vehicle_acc
-                    self.vehicle.servo_set_position(position, velocity, acceleration)
+                # 2023.01.19 nyz update
+                if acceleration > self.vehicle_acc:
+                    acceleration = self.vehicle_acc
+                self.vehicle.vehicle_goto_position(position, velocity, acceleration)
+                # if self.vehicle_model == "SEER":
+                #     self.vehicle.MoveTo(str(position))
+                # else:
+                #     if acceleration > self.vehicle_acc:
+                #         acceleration = self.vehicle_acc
+                #     self.vehicle.servo_set_position(position, velocity, acceleration)
+                # 2023.01.19 nyz update end
             else:
                 time.sleep(1)
-        except PLCError as err:
+        except VehicleError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
@@ -2667,7 +2641,8 @@ class RobotDriver(object):
             下装移动工具获取地图列表信息
             :return: 地图列表信息
         """
-        if self.vehicle_model == "SEER":
+        # if self.vehicle_model == "SEER":
+        if not self.vehicle.is_value_location():
             return self.vehicle.get_status_map()
         else:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Illegal vehicle model.")
@@ -2678,7 +2653,8 @@ class RobotDriver(object):
             下装移动工具获取地图信息
             :return: 地图信息
         """
-        if self.vehicle_model == "SEER":
+        # if self.vehicle_model == "SEER":
+        if not self.vehicle.is_value_location():
             return self.vehicle.get_map_data(map)
         else:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Illegal vehicle model.")
@@ -2695,13 +2671,16 @@ class RobotDriver(object):
         """
         try:
             if self.base_mode != OFFLINE and self.vehicle_enable:
-                if self.vehicle_model == "SEER":
-                    pass
-                else:
-                    self.vehicle.servo_stop()
+                # 2023.01.19 nyz update
+                self.vehicle.vehicle_stop()
+                # if self.vehicle_model == "SEER":
+                #     pass
+                # else:
+                #     self.vehicle.servo_stop()
+                # 2023.01.19 nyz update end
             else:
                 time.sleep(1)
-        except PLCError as err:
+        except VehicleError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
@@ -2716,13 +2695,16 @@ class RobotDriver(object):
         """
         try:
             if self.base_mode != OFFLINE and self.vehicle_enable:
-                if self.vehicle_model == "SEER":
-                    pass
-                else:
-                    self.vehicle.servo_reset()
+                # 2023.01.19 nyz update
+                self.vehicle.vehicle_reset()
+                # if self.vehicle_model == "SEER":
+                #     pass
+                # else:
+                #     self.vehicle.servo_reset()
+                # 2023.01.19 nyz update end
             else:
                 time.sleep(1)
-        except PLCError as err:
+        except VehicleError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
@@ -2734,12 +2716,16 @@ class RobotDriver(object):
             :return:
         """
         if self.vehicle_enable:
-            if self.vehicle_model == "SEER":
-                vehicle_location = self.vehicle.GetLocation()
-                return copy.deepcopy(vehicle_location)
-            else:
-                slide_position = self.vehicle.read_servo_position()
-                return copy.deepcopy(slide_position)
+            # 2023.01.19 nyz update
+            vehicle_location = self.vehicle.get_vehicle_location()
+            return copy.deepcopy(vehicle_location)
+            # if self.vehicle_model == "SEER":
+            #     vehicle_location = self.vehicle.GetLocation()
+            #     return copy.deepcopy(vehicle_location)
+            # else:
+            #     slide_position = self.vehicle.read_servo_position()
+            #     return copy.deepcopy(slide_position)
+            # 2023.01.19 nyz update end
         else:
             error_message = "Vehicle is not enable"
             logger.error(error_message)
@@ -2752,11 +2738,15 @@ class RobotDriver(object):
 
             :return:
         """
-        if self.vehicle_model == "SEER":
-            cur_lock = self.vehicle.GetCurLock()
-            return copy.deepcopy(cur_lock)
-        else:
-            return {'create_on': '', 'locked': False, 'ret_code': 0}
+        # 2023.01.19 nyz update
+        cur_lock = self.vehicle.GetCurLock()
+        return copy.deepcopy(cur_lock)
+        # if self.vehicle_model == "SEER":
+        #     cur_lock = self.vehicle.GetCurLock()
+        #     return copy.deepcopy(cur_lock)
+        # else:
+        #     return {'create_on': '', 'locked': False, 'ret_code': 0}
+        # 2023.01.19 nyz update end
 
     @_initialized
     def get_vehicle_battery(self):
@@ -2765,14 +2755,18 @@ class RobotDriver(object):
 
             :return:
         """
-        if self.vehicle_model == "SEER":
-            cur_lock = self.vehicle.GetBattery()
-            return copy.deepcopy(cur_lock)
-        else:
-            return {'auto_charge': False, 'battery_cycle': 0, 'battery_level': 0.0,
-                    'battery_temp': 0.0, 'battery_user_data': '', 'charging': False,
-                    'create_on': '', 'current': 0.0, 'manual_charge': False,
-                    'max_charge_current': 0.0, 'max_charge_voltage': 0.0, 'ret_code': 0, 'voltage': 0.0}
+        # 2023.01.19 nyz update
+        cur_lock = self.vehicle.GetBattery()
+        return copy.deepcopy(cur_lock)
+        # if self.vehicle_model == "SEER":
+        #     cur_lock = self.vehicle.GetBattery()
+        #     return copy.deepcopy(cur_lock)
+        # else:
+        #     return {'auto_charge': False, 'battery_cycle': 0, 'battery_level': 0.0,
+        #             'battery_temp': 0.0, 'battery_user_data': '', 'charging': False,
+        #             'create_on': '', 'current': 0.0, 'manual_charge': False,
+        #             'max_charge_current': 0.0, 'max_charge_voltage': 0.0, 'ret_code': 0, 'voltage': 0.0}
+        # 2023.01.19 nyz update end
 
     @_initialized
     def MoveTo(self, location, vel=None, acc=None):
@@ -2790,15 +2784,24 @@ class RobotDriver(object):
         if acc is None:
             acc = self.vehicle_acc
 
-        if self.vehicle_model == "SEER":
-            if self.vehicle.GetLocation() != location:
-                self.vehicle.MoveTo(location)
-                # 清除定位信息
-                self.__clear_cur_location_offset()
-        else:
-            svel = self.vehicle_vel * vel
-            sacc = self.vehicle_acc * acc
-            return self.vehicle.servo_set_position(location, svel, sacc)
+        # 2023.01.19 nyz update
+        svel = self.vehicle_vel * vel
+        sacc = self.vehicle_acc * acc
+        ret = self.vehicle.vehicle_goto_position(location, svel, sacc)
+        if ret == VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
+            # 清除定位信息
+            self.__clear_cur_location_offset()
+
+        # if self.vehicle_model == "SEER":
+        #     if self.vehicle.GetLocation() != location:
+        #         self.vehicle.MoveTo(location)
+        #         # 清除定位信息
+        #         self.__clear_cur_location_offset()
+        # else:
+        #     svel = self.vehicle_vel * vel
+        #     sacc = self.vehicle_acc * acc
+        #     return self.vehicle.servo_set_position(location, svel, sacc)
+        # 2023.01.19 nyz update end
 
     # endregion
 
@@ -3033,6 +3036,34 @@ class RobotDriver(object):
             return 0
     # 2023.04.11 nyz add end
 
+    # 2023.01.19 nyz update
+    def vehicle_direction_motion(self, vx=0, vy=0, vw=0):
+        """
+            下装持续的方向运动开始
+        """
+        vel_x = vx / 100
+        vel_y = vy / 100
+        vel_w = vw / 100
+        if self.vehicle.is_support_direction_motion():
+            return self.vehicle.vehicle_direction_motion_start(vel_x, vel_y, vel_w)
+        else:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "vehicle not Support direction motion.")
+
+    def vehicle_direction_motion_keep(self):
+        """
+            下装持续的方向运动保持
+        """
+        if self.vehicle.is_support_direction_motion():
+            return self.vehicle.vehicle_direction_motion_keep()
+
+    def vehicle_direction_motion_stop(self):
+        """
+            下装持续的方向运动停止
+        """
+        if self.vehicle.is_support_direction_motion():
+            return self.vehicle.vehicle_direction_motion_stop()
+    # 2023.01.19 nyz update end
+
     @_initialized
     def robot_shutdown(self):
         """
@@ -3198,45 +3229,62 @@ class RobotDriver(object):
 
             :return:
         """
-        # TODO AGV类型的点位推送
-        if self.vehicle_model == "SEER":
-            poses_data = self.sql.fetch_all("SELECT * FROM t_waypoints")
-            areas_data = self.sql.fetch_all("SELECT * FROM t_areas")
-            areas = list()
-            for data in areas_data:
-                poses = list()
-                for pose in poses_data:
-                    if pose["Area"] == data["AreaName"]:
-                        poses.append({"pose": pose["Pose"], "description": pose["Description"]})
-                areas.append({"name": data["AreaName"],
-                              "zone": data["RealName"],
-                              # 2023.12.21 nyz add
-                              "alias": data["Alias"],
-                              # 2023.12.21 nyz add end
-                              "EOAT": data["EOAT"],
-                              "description": data["Description"],
-                              "rotation": data["Rotation"],
-                              "location": "LM%s" % random.randint(1, 99),
-                              "poses": poses})
-            return {"equipment_id": "", "vehicle_id": "57002C000350305034303220",
-                    "vehicle_name": "AMB-138", "group": "138", "areas": areas}
-        else:
-            poses_data = self.sql.fetch_all("SELECT * FROM t_waypoints")
-            areas_data = self.sql.fetch_all("SELECT * FROM t_areas")
-            areas = list()
-            for data in areas_data:
-                poses = list()
-                for pose in poses_data:
-                    if pose["Area"] == data["AreaName"]:
-                        poses.append({"pose": pose["Pose"], "description": pose["Description"]})
-                areas.append({"name": data["AreaName"],
-                              "zone": data["RealName"],
-                              "alias": data["Alias"],
-                              "EOAT": data["EOAT"],
-                              "description": data["Description"],
-                              "rotation": data["Rotation"],
-                              "poses": poses})
-            return {"equipment_id": "", "areas": areas}
+        # 2023.01.19 nyz update
+        poses_data = self.sql.fetch_all("SELECT * FROM t_waypoints")
+        areas_data = self.sql.fetch_all("SELECT * FROM t_areas WHERE AreaType != 'apriltag' ")
+        areas = list()
+        for data in areas_data:
+            poses = list()
+            for pose in poses_data:
+                if pose["Area"] == data["AreaName"]:
+                    poses.append({"pose": pose["Pose"], "description": pose["Description"]})
+            areas.append({"name": data["AreaName"],
+                          "zone": data["RealName"],
+                          "alias": data["Alias"],
+                          "EOAT": data["EOAT"],
+                          "description": data["Description"],
+                          "rotation": data["Rotation"],
+                          "poses": poses})
+        return {"equipment_id": "", "areas": areas}
+        # if self.vehicle_model == "SEER":
+        #     poses_data = self.sql.fetch_all("SELECT * FROM t_waypoints")
+        #     areas_data = self.sql.fetch_all("SELECT * FROM t_areas")
+        #     areas = list()
+        #     for data in areas_data:
+        #         poses = list()
+        #         for pose in poses_data:
+        #             if pose["Area"] == data["AreaName"]:
+        #                 poses.append({"pose": pose["Pose"], "description": pose["Description"]})
+        #         areas.append({"name": data["AreaName"],
+        #                       "zone": data["RealName"],
+        #                       # 2023.12.21 nyz add
+        #                       "alias": data["Alias"],
+        #                       # 2023.12.21 nyz add end
+        #                       "EOAT": data["EOAT"],
+        #                       "description": data["Description"],
+        #                       "rotation": data["Rotation"],
+        #                       "location": "LM%s" % random.randint(1, 99),
+        #                       "poses": poses})
+        #     return {"equipment_id": "", "vehicle_id": "57002C000350305034303220",
+        #             "vehicle_name": "AMB-138", "group": "138", "areas": areas}
+        # else:
+        #     poses_data = self.sql.fetch_all("SELECT * FROM t_waypoints")
+        #     areas_data = self.sql.fetch_all("SELECT * FROM t_areas")
+        #     areas = list()
+        #     for data in areas_data:
+        #         poses = list()
+        #         for pose in poses_data:
+        #             if pose["Area"] == data["AreaName"]:
+        #                 poses.append({"pose": pose["Pose"], "description": pose["Description"]})
+        #         areas.append({"name": data["AreaName"],
+        #                       "zone": data["RealName"],
+        #                       "alias": data["Alias"],
+        #                       "EOAT": data["EOAT"],
+        #                       "description": data["Description"],
+        #                       "rotation": data["Rotation"],
+        #                       "poses": poses})
+        #     return {"equipment_id": "", "areas": areas}
+        # 2023.01.19 nyz update end
 
     # endregion
     # endregion
@@ -3685,10 +3733,13 @@ class RobotDriver(object):
             # 计算
             vehicle_location = None
             if vehicle and self.vehicle_enable:
-                if self.vehicle_model == "SEER":
+                # 2023.01.19 nyz update
+                # if self.vehicle_model == "SEER":
+                if not self.vehicle.is_value_location():
                     vehicle_location = str(position["Location"])
                 else:
                     vehicle_location = float(position["Location"])
+                # 2023.01.19 nyz update end
 
             # 2023.11.21 nyz add
             tag_info = self.__get_area_tag_info(area)
@@ -3740,21 +3791,29 @@ class RobotDriver(object):
                 if "First" not in motion_mode.name:
                     # vehicle
                     if vehicle and self.vehicle_enable:
-                        if self.vehicle_model == "SEER":
-                            cur_lock = self.vehicle.GetCurLock()
-                            vehicle_available = True
-                            if cur_lock["locked"]:
-                                if cur_lock["type"] != CURRENT_LOCK_RDS_CORE:
-                                    vehicle_available = False
-                            if vehicle_available and len(vehicle_location.strip()) > 0:
-                                if self.vehicle.GetLocation() != vehicle_location:
-                                    self.vehicle.MoveTo(vehicle_location)
-                                    # 清除定位信息
-                                    self.__clear_cur_location_offset()
-                        else:
-                            svel = self.vehicle_vel * motion_vel_percent
-                            sacc = self.vehicle_acc * motion_acc_percent
-                            self.vehicle.servo_set_position(vehicle_location, svel, sacc)
+                        # 2023.01.19 nyz update
+                        svel = self.vehicle_vel * motion_vel_percent
+                        sacc = self.vehicle_acc * motion_acc_percent
+                        ret = self.vehicle.vehicle_goto_position(vehicle_location, svel, sacc)
+                        if ret == VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
+                            # 清除定位信息
+                            self.__clear_cur_location_offset()
+                        # if self.vehicle_model == "SEER":
+                        #     cur_lock = self.vehicle.GetCurLock()
+                        #     vehicle_available = True
+                        #     if cur_lock["locked"]:
+                        #         if cur_lock["type"] != CURRENT_LOCK_RDS_CORE:
+                        #             vehicle_available = False
+                        #     if vehicle_available and len(vehicle_location.strip()) > 0:
+                        #         if self.vehicle.GetLocation() != vehicle_location:
+                        #             self.vehicle.MoveTo(vehicle_location)
+                        #             # 清除定位信息
+                        #             self.__clear_cur_location_offset()
+                        # else:
+                        #     svel = self.vehicle_vel * motion_vel_percent
+                        #     sacc = self.vehicle_acc * motion_acc_percent
+                        #     self.vehicle.servo_set_position(vehicle_location, svel, sacc)
+                        # 2023.01.19 nyz update end
 
                     if motion_mode == MotionType.JMove:
                         jvel = self.jvel * motion_vel_percent
@@ -3800,28 +3859,36 @@ class RobotDriver(object):
 
                     # vehicle
                     if vehicle and self.vehicle_enable:
-                        if self.vehicle_model == "SEER":
-                            cur_lock = self.vehicle.GetCurLock()
-                            vehicle_available = True
-                            if cur_lock["locked"]:
-                                if cur_lock["type"] != CURRENT_LOCK_RDS_CORE:
-                                    vehicle_available = False
-                            if vehicle_available and len(vehicle_location.strip()) > 0:
-                                if self.vehicle.GetLocation() != vehicle_location:
-                                    self.vehicle.MoveTo(vehicle_location)
-                                    # 清除定位信息
-                                    self.__clear_cur_location_offset()
-                        else:
-                            svel = self.vehicle_vel * motion_vel_percent
-                            sacc = self.vehicle_acc * motion_acc_percent
-                            self.vehicle.servo_set_position(vehicle_location, svel, sacc)
+                        # 2023.01.19 nyz update
+                        svel = self.vehicle_vel * motion_vel_percent
+                        sacc = self.vehicle_acc * motion_acc_percent
+                        ret = self.vehicle.vehicle_goto_position(vehicle_location, svel, sacc)
+                        if ret == VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
+                            # 清除定位信息
+                            self.__clear_cur_location_offset()
+                        # if self.vehicle_model == "SEER":
+                        #     cur_lock = self.vehicle.GetCurLock()
+                        #     vehicle_available = True
+                        #     if cur_lock["locked"]:
+                        #         if cur_lock["type"] != CURRENT_LOCK_RDS_CORE:
+                        #             vehicle_available = False
+                        #     if vehicle_available and len(vehicle_location.strip()) > 0:
+                        #         if self.vehicle.GetLocation() != vehicle_location:
+                        #             self.vehicle.MoveTo(vehicle_location)
+                        #             # 清除定位信息
+                        #             self.__clear_cur_location_offset()
+                        # else:
+                        #     svel = self.vehicle_vel * motion_vel_percent
+                        #     sacc = self.vehicle_acc * motion_acc_percent
+                        #     self.vehicle.servo_set_position(vehicle_location, svel, sacc)
+                        # 2023.01.19 nyz update end
             else:
                 time.sleep(0.1)
             self.cache.set_pose(area, pose)
         except robot_defines.RobotError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
-        except PLCError as err:
+        except VehicleError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 

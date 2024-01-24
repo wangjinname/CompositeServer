@@ -15,6 +15,7 @@ class ICollision(object):
 
         self.initial = False
         self.identifying = False
+        self.catching = False
 
         self.level = 6
 

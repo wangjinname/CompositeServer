@@ -67,13 +67,16 @@ class SEER(object):
         cur_lock = self.GetCurLock()
         if cur_lock["locked"] and cur_lock["type"] != CURRENT_LOCK_RDS_CORE:
             raise VehicleError(VehicleErrorType.VehicleError_INTERACT, -1, "Execute vehicle goto position failed")
-        if position != self.get_vehicle_location():
-            dest = str(position)
-            task_id = str(uuid.uuid1())
-            self.__seer_navi.robot_task_gotarget_fixed_route(dest, "SELF_POSITION", task_id)
-            if wait:
-                self.wait_for_navigation(timeout)
-            return VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR
+        if len(position.strip()) > 0 and position != 0:
+            if position != self.get_vehicle_location():
+                dest = str(position)
+                task_id = str(uuid.uuid1())
+                self.__seer_navi.robot_task_gotarget_fixed_route(dest, "SELF_POSITION", task_id)
+                if wait:
+                    self.wait_for_navigation(timeout)
+                return VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR
+            else:
+                return VehicleMoveReturnType.VehicleMove_SUCC_NOT_CLEAR
         else:
             return VehicleMoveReturnType.VehicleMove_SUCC_NOT_CLEAR
 
@@ -138,12 +141,12 @@ class SEER(object):
         return response["reloc_status"]
 
     # 2023.01.19 nyz update
-    def is_value_location(self):
+    def get_vehicle_position_type(self):
         """
-            下装点位信息是否是数字型
-            :return: False
+            下装运动定位类型
+            :return: 2D地图型
         """
-        return False
+        return VehiclePositionType.Map2D
 
     def vehicle_stop(self):
         pass

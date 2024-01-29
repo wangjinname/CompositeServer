@@ -12,8 +12,8 @@ import ast
 import time
 
 import numpy
-
-from RobotModule.vehicle.defines import VehicleError, VehicleMoveReturnType
+#
+# from RobotModule.vehicle.defines import VehicleError, VehicleMoveReturnType
 from .listener import StatusListener
 from .cache import Cache
 from .database import Database
@@ -271,7 +271,6 @@ class RobotDriver(object):
         self.vehicle_address = ast.literal_eval(self.config_loader.get_config("VEHICLE", "address"))
         self.vehicle_vel = float(self.config_loader.get_config("VEHICLE", "vel"))
         self.vehicle_acc = float(self.config_loader.get_config("VEHICLE", "acc"))
-        self.vehicle_auto_charge = dict()
         self.vehicle = None
         vehicle_module = None
         if self.vehicle_enable:
@@ -296,6 +295,7 @@ class RobotDriver(object):
                                 % (vehicle_module, repr(err))
                 raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
 
+        self.vehicle_auto_charge = dict()
         if self.config_loader.check_config("VEHICLE", "auto_charge"):
             self.vehicle_auto_charge = ast.literal_eval(self.config_loader.get_config("VEHICLE", "auto_charge"))
 
@@ -411,7 +411,7 @@ class RobotDriver(object):
                                 self.vehicle.initialize(self.vehicle_address, self.vehicle_model)
                                 logger.info("Connect vehicle with address: %s" % str(self.vehicle_address))
                                 self.is_vehicle_connected = True
-                            except CommError as err:
+                            except vehicle_defines.VehicleError as err:
                                 logger.warning("Connect vehicle %s failed with error: %s"
                                                % (self.vehicle_address["ip"], err.message))
                                 raise err
@@ -2075,7 +2075,7 @@ class RobotDriver(object):
                         row_ori_max = self.__calc_quaternions(ori2, ori4, row / (area_row - 1))
                         # 2023.01.19 nyz update
                         # if self.vehicle_enable:
-                        if self.vehicle.is_value_location():
+                        if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.NumberAxis:
                             row_location_min = location1 + (location3 - location1) * row / (area_row - 1)
                             row_location_max = location2 + (location4 - location2) * row / (area_row - 1)
                         for col in range(area_col):
@@ -2086,11 +2086,11 @@ class RobotDriver(object):
                                              (row_pos_max[index] - row_pos_min[index]) * col / (area_col - 1)
                             ori = self.__calc_quaternions(row_ori_min, row_ori_max, col / (area_col - 1))
                             # if self.vehicle_enable:
-                            if self.vehicle.is_value_location():
+                            if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.NumberAxis:
                                 location = row_location_min + \
                                            (row_location_max - row_location_min) * col / (area_col - 1)
                             else:
-                                location = ""
+                                location = location1
                                 # 默认数值
                                 # if self.vehicle_model == "SEER":
                                 #     location = ""
@@ -2143,10 +2143,10 @@ class RobotDriver(object):
                             pos[index] = pos1[index] + (pos2[index] - pos1[index]) * row / (area_row - 1)
                         ori = self.__calc_quaternions(ori1, ori2, row / (area_row - 1))
                         # 2023.01.19 nyz update
-                        if self.vehicle.is_value_location():
+                        if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.NumberAxis:
                             location = location1 + (location2 - location1) * row / (area_row - 1)
                         else:
-                            location = ""
+                            location = location1
                         # if self.vehicle_enable:
                         #     location = location1 + (location2 - location1) * row / (area_row - 1)
                         # else:
@@ -2226,7 +2226,7 @@ class RobotDriver(object):
                     vehicle_location = self.vehicle.get_vehicle_location()
                     value['location'] = copy.deepcopy(vehicle_location)
                 else:
-                    if self.vehicle.is_value_location():
+                    if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.NumberAxis:
                         value['location'] = 0.0
                     else:
                         value['location'] = ""
@@ -2246,7 +2246,7 @@ class RobotDriver(object):
         except robot_defines.RobotError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
-        except VehicleError as err:
+        except vehicle_defines.VehicleError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
         except BaseError as err:
@@ -2320,7 +2320,7 @@ class RobotDriver(object):
     @_initialized
     def align_location(self, area):
         try:
-            r_range = 0.3
+            r_range = 0.8
             p_range = 0.1
             camera_dis = 143
             max_align_times = 6
@@ -2349,9 +2349,9 @@ class RobotDriver(object):
                     sys_now_pos_matrix = numpy.dot(current_pos_matrix, self.camera_mounting_matrix)
                     # xyz偏差矩阵
                     pos_offset_matrix = numpy.array([
-                        [1.0, 0.0, 0.0, -(offset[0] * 0.98) / 1000],
-                        [0.0, 1.0, 0.0, -(offset[1] * 0.98) / 1000],
-                        [0.0, 0.0, 1.0, -(offset[3] * 0.98) / 1000],
+                        [1.0, 0.0, 0.0, -(offset[0] * 0.9) / 1000],
+                        [0.0, 1.0, 0.0, -(offset[1] * 0.9) / 1000],
+                        [0.0, 0.0, 1.0, -(offset[3] * 0.9) / 1000],
                         [0.0, 0.0, 0.0, 1.0]
                     ])
                     # 修正目标矩阵
@@ -2378,7 +2378,7 @@ class RobotDriver(object):
                     print("match range")
                     break
                 print("rotate_loc: %s" % offset)
-                rotate_loc = offset[2] * 0.9
+                rotate_loc = offset[2] * 0.85
                 if abs(rotate_loc) >= 0:
                     # 获取当前位置信息
                     current_pos = self.robot.get_current_waypoint()
@@ -2390,7 +2390,7 @@ class RobotDriver(object):
                     # 眼矩阵(已转图像坐标系)
                     sys_now_pos_matrix = numpy.dot(current_pos_matrix, self.camera_mounting_matrix)
                     # 姿态偏移 (目前只修正rz)
-                    offset_rotate_matrix = numpy.array(OrientationMethod.euler_matrix(0.0, 0.0, -rotate_loc))
+                    offset_rotate_matrix = numpy.array(OrientationMethod.euler_matrix(0.0, 0.0, rotate_loc))
                     # 修正目标矩阵
                     target_matrix = numpy.dot(sys_now_pos_matrix, offset_rotate_matrix)
                     # 转为机器人运动修正矩阵
@@ -2409,93 +2409,6 @@ class RobotDriver(object):
                     print("位置偏移-逆解后姿态: %s" % waypoints)
                     self.robot.move_joint(waypoints["joint"], waypoints["pos"], waypoints["ori"], block=True)
                     time.sleep(0.2)
-                # if abs(offset[2]) < r_range and abs(offset[0]) < p_range and abs(offset[1]) < p_range:
-                #     print("match range")
-                #     break
-                # print("rotate_loc: %s" % offset)
-                # rotate_loc = offset[2]
-                # rotate_loc = rotate_loc * 0.98
-                # if abs(rotate_loc) >= 0:
-                #     # 获取当前位置信息
-                #     current_pos = self.robot.get_current_waypoint()
-                #     current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
-                #     current_pos_matrix[0][3] = current_pos["pos"][0]
-                #     current_pos_matrix[1][3] = current_pos["pos"][1]
-                #     current_pos_matrix[2][3] = current_pos["pos"][2]
-                #     print("姿态偏移-当前姿态: %s" % current_pos_matrix)
-                #     # 姿态偏移
-                #     rotate_matrix = numpy.array(OrientationMethod.euler_matrix(0.0, 0.0, rotate_loc))
-                #     new_current_pos_matrix = numpy.dot(current_pos_matrix, rotate_matrix)
-                #     if abs(rotate_loc) > 10:
-                #         # 计算不同安装角度彩色摄像头偏置对应的旋转量
-                #         camera_dis_matrix = numpy.array([[1.0, 0.0, 0.0, camera_dis],
-                #                                          [0.0, 1.0, 0.0, camera_dis],
-                #                                          [0.0, 0.0, 1.0, 0.0],
-                #                                          [0.0, 0.0, 0.0, 1.0]])
-                #         camera_dis_matrix = numpy.dot(self.camera_mounting_rotation, camera_dis_matrix)
-                #         camera_offset_matrix = numpy.dot(rotate_matrix, camera_dis_matrix)
-                #         new_current_pos_matrix[0][3] = new_current_pos_matrix[0][3] \
-                #             + (camera_offset_matrix[0][3] - camera_dis_matrix[0][3]) / 1000
-                #         new_current_pos_matrix[1][3] = new_current_pos_matrix[1][3] \
-                #             + (camera_offset_matrix[1][3] - camera_dis_matrix[1][3]) / 1000
-                #     new_current_pos_qua = OrientationMethod.quaternion_from_matrix(new_current_pos_matrix)
-                #     new_current_pos = copy.deepcopy(current_pos)
-                #     new_current_pos["ori"] = new_current_pos_qua
-                #     print("new_current_pos: {0}".format(new_current_pos))
-                #     print("new_current_pos_qua: {0}".format(new_current_pos_qua))
-                #     print("姿态偏移-计算后姿态: %s" % new_current_pos)
-                #     waypoints = self.robot.inverse_kin(new_current_pos["joint"],
-                #                                        new_current_pos["pos"],
-                #                                        new_current_pos["ori"])
-                #     print("姿态偏移-逆解后姿态: %s" % waypoints)
-                #     self.robot.move_joint(waypoints["joint"], waypoints["pos"], waypoints["ori"], block=True)
-                #     time.sleep(0.2)
-                #
-                # offset = self.get_location_offset(area)
-                # if abs(offset[2]) < r_range and abs(offset[0]) < p_range and abs(offset[1]) < p_range:
-                #     print("match range")
-                #     break
-                # print("pos_loc: %s" % offset)
-                # if abs(offset[0]) >= 0 or abs(offset[1]) >= 0:
-                #     current_pos = self.robot.get_current_waypoint()
-                #     current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
-                #     current_pos_matrix[0][3] = current_pos["pos"][0]
-                #     current_pos_matrix[1][3] = current_pos["pos"][1]
-                #     current_pos_matrix[2][3] = current_pos["pos"][2]
-                #     print("位置偏移-当前姿态: %s" % current_pos_matrix)
-                #     # 位置偏移
-                #     if abs(offset[3]) < 3.0:
-                #         offset[3] = 0.0
-                #     pos_offset_matrix = numpy.array([[1.0, 0.0, 0.0, offset[0] / 1000],
-                #                                      [0.0, 1.0, 0.0, offset[1] / 1000],
-                #                                      [0.0, 0.0, 1.0, -offset[3] / 1000],
-                #                                      [0.0, 0.0, 0.0, 1.0]])
-                #     pos_offset_matrix = numpy.dot(self.camera_mounting_rotation, pos_offset_matrix)
-                #     target_matrix = numpy.array([[1.0, 0.0, 0.0, pos_offset_matrix[0][3]],
-                #                                  [0.0, 1.0, 0.0, pos_offset_matrix[1][3]],
-                #                                  [0.0, 0.0, 1.0, pos_offset_matrix[2][3]],
-                #                                  [0.0, 0.0, 0.0, 1.0]])
-                #     new_target_matrix = numpy.dot(current_pos_matrix, target_matrix)
-                #     print("位置偏移-位置目标: %s" % new_target_matrix)
-                #     new_target_qua = OrientationMethod.quaternion_from_matrix(new_target_matrix[0:3, 0:3])
-                #     new_target = copy.deepcopy(current_pos)
-                #     new_target["ori"] = new_target_qua
-                #     new_target["pos"] = [new_target_matrix[0][3],
-                #                          new_target_matrix[1][3],
-                #                          new_target_matrix[2][3]]
-                #     print("位置偏移-计算后姿态: %s" % new_target)
-                #     waypoints = self.robot.inverse_kin(new_target["joint"],
-                #                                        new_target["pos"],
-                #                                        new_target["ori"])
-                #     print("位置偏移-逆解后姿态: %s" % waypoints)
-                #     self.robot.move_line(waypoints["joint"], waypoints["pos"], waypoints["ori"])
-                #     time.sleep(0.2)
-                #     offset = self.get_location_offset(area)
-                #     print("pos_loc: %s" % offset)
-                #     if abs(offset[2]) < r_range and abs(offset[0]) < p_range and abs(offset[1]) < p_range:
-                #         print("match range")
-                #         break
-                # 2024.1.11 camera相关偏移配置及计算  nyz update end
         except BaseError as err:
             raise err
         except Exception as err:
@@ -2601,7 +2514,7 @@ class RobotDriver(object):
         """
         try:
             self.__vehicle_home()
-        except VehicleError as err:
+        except vehicle_defines.VehicleError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
@@ -2630,7 +2543,7 @@ class RobotDriver(object):
                 # 2023.01.19 nyz update end
             else:
                 time.sleep(1)
-        except VehicleError as err:
+        except vehicle_defines.VehicleError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
@@ -2642,7 +2555,7 @@ class RobotDriver(object):
             :return: 地图列表信息
         """
         # if self.vehicle_model == "SEER":
-        if not self.vehicle.is_value_location():
+        if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.Map2D:
             return self.vehicle.get_status_map()
         else:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Illegal vehicle model.")
@@ -2654,7 +2567,7 @@ class RobotDriver(object):
             :return: 地图信息
         """
         # if self.vehicle_model == "SEER":
-        if not self.vehicle.is_value_location():
+        if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.Map2D:
             return self.vehicle.get_map_data(map)
         else:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Illegal vehicle model.")
@@ -2680,7 +2593,7 @@ class RobotDriver(object):
                 # 2023.01.19 nyz update end
             else:
                 time.sleep(1)
-        except VehicleError as err:
+        except vehicle_defines.VehicleError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
@@ -2704,7 +2617,7 @@ class RobotDriver(object):
                 # 2023.01.19 nyz update end
             else:
                 time.sleep(1)
-        except VehicleError as err:
+        except vehicle_defines.VehicleError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
@@ -2788,7 +2701,7 @@ class RobotDriver(object):
         svel = self.vehicle_vel * vel
         sacc = self.vehicle_acc * acc
         ret = self.vehicle.vehicle_goto_position(location, svel, sacc)
-        if ret == VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
+        if ret == vehicle_defines.VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
             # 清除定位信息
             self.__clear_cur_location_offset()
 
@@ -3735,7 +3648,7 @@ class RobotDriver(object):
             if vehicle and self.vehicle_enable:
                 # 2023.01.19 nyz update
                 # if self.vehicle_model == "SEER":
-                if not self.vehicle.is_value_location():
+                if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.Map2D:
                     vehicle_location = str(position["Location"])
                 else:
                     vehicle_location = float(position["Location"])
@@ -3795,7 +3708,7 @@ class RobotDriver(object):
                         svel = self.vehicle_vel * motion_vel_percent
                         sacc = self.vehicle_acc * motion_acc_percent
                         ret = self.vehicle.vehicle_goto_position(vehicle_location, svel, sacc)
-                        if ret == VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
+                        if ret == vehicle_defines.VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
                             # 清除定位信息
                             self.__clear_cur_location_offset()
                         # if self.vehicle_model == "SEER":
@@ -3863,7 +3776,7 @@ class RobotDriver(object):
                         svel = self.vehicle_vel * motion_vel_percent
                         sacc = self.vehicle_acc * motion_acc_percent
                         ret = self.vehicle.vehicle_goto_position(vehicle_location, svel, sacc)
-                        if ret == VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
+                        if ret == vehicle_defines.VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
                             # 清除定位信息
                             self.__clear_cur_location_offset()
                         # if self.vehicle_model == "SEER":
@@ -3888,7 +3801,7 @@ class RobotDriver(object):
         except robot_defines.RobotError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
-        except VehicleError as err:
+        except vehicle_defines.VehicleError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 

@@ -55,12 +55,12 @@ class OMNI(object):
         """
         return False
 
-    def is_value_location(self):
+    def get_vehicle_position_type(self):
         """
-            下装点位信息是否是数字型
-            :return: True
+            下装运动定位类型
+            :return: 数轴型
         """
-        return True
+        return VehiclePositionType.NumberAxis
 
     def GetCurLock(self):
         return {'create_on': '', 'locked': False, 'ret_code': 0}

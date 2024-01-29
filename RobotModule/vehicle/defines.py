@@ -13,6 +13,11 @@ class VehicleMoveReturnType:
     VehicleMove_ERROR = -2
 
 
+class VehiclePositionType:
+    Map2D = 0       # 2D地图名称定位的下装
+    NumberAxis = 1  # 数值控制绝对运动的下装
+
+
 class VehicleErrorType:
     VehicleError_SUCC = 0  # 无错误
     VehicleError_Base = 4000

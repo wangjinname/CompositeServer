@@ -29,9 +29,9 @@ class ICANBusMessage(object):
     """
         Base define of Custom CAN Message
     """
-    def __init__(self, uuid=None, message=None):
+    def __init__(self, uid=None, message=None):
         # Unique
-        self.uuid = uuid
+        self.uuid = uid
         # Message Content
         self.message = message
         # Is empty messgae or not
@@ -215,7 +215,6 @@ class CANBusCustom(threading.Thread):
         # Put into send queue
         self.__send_queue.put(message)
         # Check return
-        response = None
         while self.__is_active:
             if transmit_uuid in self.__recv_pool:
                 # Receive and pop data
@@ -233,10 +232,12 @@ class CANBusCustom(threading.Thread):
 
 
 class JodellEPGCAN(object):
-    def __init__(self, bus, config, connections):
+    def __init__(self, bus, config, connections, parameters):
         self.__slave_id = config['id']
         self.__bus = bus
-        if bus is not None:
+        self.__config = config
+        self.__parameters = parameters
+        if connections is not None:
             self.__connection = connections[bus]['bus']
             self.__notifier = connections[bus]['notifier']
         else:
@@ -419,101 +420,4 @@ class JodellEPGCAN(object):
             return response & STATUS_REGISTER_OBJ_UNCATCHED
         except Exception as err:
             error_message = "Failed to get gripper status with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
-
-
-if __name__ == "__main__":
-    # bus = can.interface.Bus(channel="PCAN_USBBUS1", interface='pcan', bitrate=1000000)
-    # # CAN bus notifier
-    # notifier = can.Notifier(bus, [])
-    # jodell = CANBusCustom(0x10, bus, notifier)
-    # jodell.initialize()
-    #
-    # time.sleep(1)
-    #
-    # # framer = ModbusRtuFramer(ClientDecoder())
-    # # request = WriteSingleRegisterRequest(address=0x03E8, value=0x0001, unit=0x09)
-    # # data = framer.buildPacket(request).hex().upper()
-    # # print(jodell.transmit(data, request.calculateRtuFrameSize(data)))
-    #
-    # framer = ModbusRtuFramer(ClientDecoder())
-    # request = ReadInputRegistersRequest(address=ADDRESS_STATUS_REGISTER, count=1, unit=0x09)
-    # data = framer.buildPacket(request).hex().upper()
-    # print(data, request.calculateRtuFrameSize(data))
-    # response = jodell.transmit(data, request.calculateRtuFrameSize(data))
-    # result = HEXS2INT(response[6:10])
-    # print(result)
-    #
-    # time.sleep(1)
-    # jodell.shutdown()
-
-    config = {"id": 0x09, "can_id": 0x10, "channel_name": "PCAN_USBBUS1", "interface": "pcan", "baud_rate": 1000000}
-    jodell = JodellEPGCAN(None, config, None)
-    jodell.initialize()
-    while True:
-        gripper_status = jodell.get_gripper_initialize_status()
-        if gripper_status == CONTROL_REGISTER_ACT_ENABLE:
-            break
-        time.sleep(0.1)
-
-    for i in range(20):
-        jodell.set_gripper_position(POSITION_MIN)
-        time.sleep(0.1)
-        while True:
-            status = jodell.get_gripper_status()
-            if status != STATUS_REGISTER_OBJ_TARGETING:
-                break
-            time.sleep(0.1)
-        jodell.set_gripper_position(POSITION_MAX)
-        time.sleep(0.1)
-        while True:
-            status = jodell.get_gripper_status()
-            if status != STATUS_REGISTER_OBJ_TARGETING:
-                break
-            time.sleep(0.1)
-
-    # series = 0
-    # config = {"id": 0x0A, "port": "COM26", "baudrate": 115200, "bytesize": 8,
-    #           "parity": 'N', "stopbits": 1, "timeout": 3}
-    # dh485 = DH485(series, config, None)
-    # dh485.initialize()
-    # while True:
-    #     gripper_status = dh485.get_gripper_initialize_status()
-    #     rotary_status = dh485.get_rotary_initialize_status()
-    #     if gripper_status == GRIPPER_INITIALIZED and rotary_status == ROTARY_INITIALIZED:
-    #         break
-    #     time.sleep(0.1)
-    #
-    # # dh485.set_gripper_position(0)
-    # # time.sleep(0.1)
-    # # while True:
-    # #     status = dh485.get_gripper_status()
-    # #     if status != GRIPING:
-    # #         break
-    # #
-    # # dh485.set_gripper_position(1000)
-    # # time.sleep(0.1)
-    # # while True:
-    # #     status = dh485.get_gripper_status()
-    # #     if status != GRIPING:
-    # #         break
-    #
-    # dh485.set_rotary_position(3600)
-    # time.sleep(0.1)
-    # while True:
-    #     status = dh485.get_rotary_status()
-    #     if status != ROTARY_RUNNING:
-    #         break
-    #
-    # print(dh485.get_rotary_position())
-    #
-    # dh485.set_rotary_position(-3600)
-    # time.sleep(0.1)
-    # while True:
-    #     status = dh485.get_rotary_status()
-    #     if status != ROTARY_RUNNING:
-    #         break
-    #
-    # print(dh485.get_rotary_position())
-    #
-    # dh485.unload()
+            raise ExecuteError(XIMAGING_ERROR_JODELLEPGCAN_EXEC, error_message)

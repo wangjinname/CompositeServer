@@ -60,6 +60,11 @@ class PdoBase(Mapping):
         for pdo_map in self.map.values():
             pdo_map.save()
 
+    def clear(self):
+        """Clear PDO configuration to node using SDO."""
+        for pdo_map in self.map.values():
+            pdo_map.clear()
+
     def subscribe(self):
         """Register the node's PDOs for reception on the network.
 

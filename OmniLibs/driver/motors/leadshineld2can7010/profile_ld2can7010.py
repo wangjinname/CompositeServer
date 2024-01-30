@@ -139,9 +139,6 @@ class DeviceError(object):
 # /************************************      LeadShine LD2CAN Object Dictionary      **********************************/
 # /********************************************************************************************************************/
 class ODLD2CAN7010(object):
-    # Communication Profile Area
-    # TODO
-
     # Manufacturer Specific Profile Area
     OD_MODEL_FOLLOWING_BANDWIDTH = (0x2000, 0x00)  # 模型跟随带宽（Model-following bandwidth）
     OD_CONTROL_MODE_SETTINGS = (0x2001, 0x00)  # 控制模式设定（Control Mode Settings）

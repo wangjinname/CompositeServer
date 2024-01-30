@@ -116,57 +116,61 @@ class Test(threading.Thread):
     def run(self) -> None:
         time.sleep(10)
         self.testing = True
-
-        Safe_Base = self.interface.ScriptGetPose("SAFE", "Base")
-
-        Point1_Base = self.interface.ScriptGetPose("Point1_01", "Base")
-        Point1_Prepare = self.interface.ScriptGetPose("Point1_01", "Prepare")
-        Point1_On = self.interface.ScriptGetPose("Point1_01", "On")
-
-        Point2_Base = self.interface.ScriptGetPose("Point2_01", "Base")
-        Point2_Prepare = self.interface.ScriptGetPose("Point2_01", "Prepare")
-        Point2_On = self.interface.ScriptGetPose("Point2_01", "On")
-
-        Point3_Base = self.interface.ScriptGetPose("Point3_01", "Base")
-        Point3_Prepare = self.interface.ScriptGetPose("Point3_01", "Prepare")
-        Point3_On = self.interface.ScriptGetPose("Point3_01", "On")
-
         while self.testing:
-            for i in range(10):
-                vel = random.uniform(10.0, 80.0)
-                acc = vel * 1.5
-                joints = [random.uniform(-45.0, 0.0), random.uniform(200.0, 400.0) / 1000,
-                          random.uniform(-45.0, 45.0), random.uniform(-100.0, 100.0), 0.0]
-                joints[4] = -(joints[2] + joints[3])
+            self.interface.Transfer("SwifDrop_01", "固定点_01")
+            self.interface.Transfer("固定点_01", "SwifDrop_01")
 
-                waypoints = {'joint': joints, 'pose': [0.0, 0.0, 0.0, [0.0, 0.0, 0.0, 0.0]]}
-                self.interface.ScriptMove(waypoints, 'JMove', vel, acc)
-                time.sleep(1)
-
-            self.interface.ScriptMove(Safe_Base, 'JMove', 40, 60, True)
-
-            self.interface.ScriptMove(Point1_Base, 'JMove', 40, 60)
-            self.interface.ScriptMove(Point1_Prepare, 'JMove', 40, 60, True)
-            self.interface.ScriptMove(Point1_On, 'JMove', 20, 40, True)
-            time.sleep(2)
-            self.interface.ScriptMove(Point1_Prepare, 'JMove', 40, 60, True)
-            self.interface.ScriptMove(Point1_Base, 'JMove', 40, 60, True)
-
-            self.interface.ScriptMove(Point2_Base, 'JMove', 40, 60)
-            self.interface.ScriptMove(Point2_Prepare, 'JMove', 40, 60, True)
-            self.interface.ScriptMove(Point2_On, 'JMove', 20, 40, True)
-            time.sleep(2)
-            self.interface.ScriptMove(Point2_Prepare, 'JMove', 40, 60, True)
-            self.interface.ScriptMove(Point2_Base, 'JMove', 40, 60, True)
-
-            self.interface.ScriptMove(Point3_Base, 'JMove', 40, 60)
-            self.interface.ScriptMove(Point3_Prepare, 'JMove', 40, 60, True)
-            self.interface.ScriptMove(Point3_On, 'JMove', 1, 10, True)
-            time.sleep(2)
-            self.interface.ScriptMove(Point3_Prepare, 'JMove', 40, 60, True)
-            self.interface.ScriptMove(Point3_Base, 'JMove', 40, 60, True)
-
-            self.interface.ScriptMove(Safe_Base, 'JMove', 20, 20, True)
+        #
+        # Safe_Base = self.interface.ScriptGetPose("SAFE", "Base")
+        #
+        # Point1_Base = self.interface.ScriptGetPose("Point1_01", "Base")
+        # Point1_Prepare = self.interface.ScriptGetPose("Point1_01", "Prepare")
+        # Point1_On = self.interface.ScriptGetPose("Point1_01", "On")
+        #
+        # Point2_Base = self.interface.ScriptGetPose("Point2_01", "Base")
+        # Point2_Prepare = self.interface.ScriptGetPose("Point2_01", "Prepare")
+        # Point2_On = self.interface.ScriptGetPose("Point2_01", "On")
+        #
+        # Point3_Base = self.interface.ScriptGetPose("Point3_01", "Base")
+        # Point3_Prepare = self.interface.ScriptGetPose("Point3_01", "Prepare")
+        # Point3_On = self.interface.ScriptGetPose("Point3_01", "On")
+        #
+        # while self.testing:
+        #     for i in range(10):
+        #         vel = random.uniform(10.0, 80.0)
+        #         acc = vel * 1.5
+        #         joints = [random.uniform(-45.0, 0.0), random.uniform(200.0, 400.0) / 1000,
+        #                   random.uniform(-45.0, 45.0), random.uniform(-100.0, 100.0), 0.0]
+        #         joints[4] = -(joints[2] + joints[3])
+        #
+        #         waypoints = {'joint': joints, 'pose': [0.0, 0.0, 0.0, [0.0, 0.0, 0.0, 0.0]]}
+        #         self.interface.ScriptMove(waypoints, 'JMove', vel, acc)
+        #         time.sleep(1)
+        #
+        #     self.interface.ScriptMove(Safe_Base, 'JMove', 40, 60, True)
+        #
+        #     self.interface.ScriptMove(Point1_Base, 'JMove', 40, 60)
+        #     self.interface.ScriptMove(Point1_Prepare, 'JMove', 40, 60, True)
+        #     self.interface.ScriptMove(Point1_On, 'JMove', 20, 40, True)
+        #     time.sleep(2)
+        #     self.interface.ScriptMove(Point1_Prepare, 'JMove', 40, 60, True)
+        #     self.interface.ScriptMove(Point1_Base, 'JMove', 40, 60, True)
+        #
+        #     self.interface.ScriptMove(Point2_Base, 'JMove', 40, 60)
+        #     self.interface.ScriptMove(Point2_Prepare, 'JMove', 40, 60, True)
+        #     self.interface.ScriptMove(Point2_On, 'JMove', 20, 40, True)
+        #     time.sleep(2)
+        #     self.interface.ScriptMove(Point2_Prepare, 'JMove', 40, 60, True)
+        #     self.interface.ScriptMove(Point2_Base, 'JMove', 40, 60, True)
+        #
+        #     self.interface.ScriptMove(Point3_Base, 'JMove', 40, 60)
+        #     self.interface.ScriptMove(Point3_Prepare, 'JMove', 40, 60, True)
+        #     self.interface.ScriptMove(Point3_On, 'JMove', 1, 10, True)
+        #     time.sleep(2)
+        #     self.interface.ScriptMove(Point3_Prepare, 'JMove', 40, 60, True)
+        #     self.interface.ScriptMove(Point3_Base, 'JMove', 40, 60, True)
+        #
+        #     self.interface.ScriptMove(Safe_Base, 'JMove', 20, 20, True)
 
 
 class Application(object):
@@ -186,7 +190,7 @@ class Application(object):
         # 启动语音模块
         self.__msp = MobileSpeechPlatformInterface()
         self.__msp.initialize(self.__msp_port, self.__msp_baudrate, self.__msp_timeout)
-        self.__msp.build_grammar(bnf="command.bnf")
+        # self.__msp.build_grammar(bnf="command.bnf")
         self.__command_maps = {"中控语音接口有异常": "http_error.wav",
                                "抱歉，我没有听清，请重说一遍": "respeech.wav",
                                "没有找到您想要的": "no_match.wav",
@@ -198,6 +202,7 @@ class Application(object):
                                "生成agv订单失败": "order_failed.wav",
                                "下单成功": "order_succeed.wav"}
 
+        self.t = None
         self.testing = None
 
     def loop(self, interface):
@@ -229,14 +234,22 @@ class Application(object):
             #         result = "测试停止，已经复位"
             #     else:
             #         result = "测试未开始"
-            # if "开始今天的实验" in isr:
-            #     t = threading.Thread(target=self.working, args=(interface,))
-            #     t.start()
-            #     result = "好的"
-            if "请帮我拿一个96孔板" in isr:
-                t = threading.Thread(target=self.working, args=(interface,))
-                t.start()
-                result = "好的，请稍等"
+            if "开始表演" in isr:
+                if self.t is not None:
+                    result = "动作已经开始"
+                else:
+                    self.t = threading.Thread(target=self.working, args=(interface,))
+                    self.t.start()
+                    result = "好的"
+            if "停止表演" in isr:
+                if self.t is not None:
+                    self.testing = False
+                    result = "好的"
+                    self.t.join()
+                    self.t = None
+                else:
+                    result = "动作未开始"
+
         # 语音播报
         print("语音播报")
         print(result)
@@ -251,20 +264,8 @@ class Application(object):
 
     def working(self, interface):
         print("开始")
-        # PCR_01_Base = interface.ScriptGetPose("PCR_01", "Base")
-        # PCR_01_Out = interface.ScriptGetPose("PCR_01", "Out")
-        # PCR_01_Prepare = interface.ScriptGetPose("PCR_01", "Prepare")
-        # PCR_01_On = interface.ScriptGetPose("PCR_01", "On")
-        #
-        # interface.ScriptMove(PCR_01_Base, 'JMove', 40, 60, True)
-        # interface.ScriptMoveTo("LM7", 0, 0)
-        # interface.ScriptMove(PCR_01_Out, 'JMove', 40, 60, True)
-        # interface.ScriptMove(PCR_01_Prepare, 'LMove', 40, 60, True)
-        # interface.ScriptMove(PCR_01_On, 'LMove', 40, 60, True)
-        # time.sleep(2)
-        # interface.ScriptMove(PCR_01_Prepare, 'LMove', 40, 60, True)
-        # interface.ScriptMove(PCR_01_Out, 'LMove', 40, 60, True)
-        # interface.ScriptMove(PCR_01_Base, 'JMove', 40, 60, True)
-        # interface.ScriptMoveTo("LM2", 0, 0)
-        interface.Transfer("HX_Stack02_R1C1D1", "固定点_01")
-        print("结束")
+        wav = self.__msp.qtts("欢迎来到小象智慧水质实验室")
+        while self.testing:
+            self.__msp.playsound(wav)
+            interface.Perform("wave_01")
+            print("结束")

@@ -90,6 +90,9 @@ XIMAGING_ERROR_DH485_ILLPARAM = "EC-25-5001"  # 大寰485抓手参数错误
 XIMAGING_ERROR_JODELLEPGCAN_EXEC = "EC-25-5020"  # 钧舵EPG-CAN抓手执行错误
 XIMAGING_ERROR_JODELLEPGCAN_ILLPARAM = "EC-25-5021"  # 钧舵EPG-CAN抓手参数错误
 
+XIMAGING_ERROR_SIGCAN_EXEC = "EC-25-5040"  # SIGCAN抓手执行错误
+XIMAGING_ERROR_SIGCAN_ILLPARAM = "EC-25-5041"  # SIGCAN抓手参数错误
+
 
 ########################################################################################################################
 class OmniError(Exception):

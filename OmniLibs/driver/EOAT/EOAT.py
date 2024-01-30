@@ -18,6 +18,7 @@ from OmniLibs import logger
 # /********************************************************************************************************************/
 class EOATConfig:
     __CONNECTION = 'CONNECTION'
+    __PARAMETERS = 'PARAMETERS'
     __KINEMATICS = 'KINEMATICS'
     __DYNAMICS = 'DYNAMICS'
 
@@ -38,6 +39,7 @@ class EOATConfig:
         # Parameters
         self.__bus = None
         self.__connections = dict()
+        self.__parameters = dict()
         self.__kinematics = dict()
         self.__dynamics = dict()
 
@@ -50,9 +52,10 @@ class EOATConfig:
 
     def __load_components(self):
         try:
-            config_file = configparser.ConfigParser(strict=True)
+            config_file = configparser.ConfigParser()
             config_file.read(self.__file_path)
             self.__read_connection(config_file)
+            self.__read_parameters(config_file)
             self.__read_kinematics(config_file)
             self.__read_dynamics(config_file)
         except Exception as err:
@@ -72,6 +75,10 @@ class EOATConfig:
         if 'bus' in file[self.__CONNECTION]:
             self.__bus = self.read_parameter(self.__CONNECTION, 'bus', file)
         self.__connections = json.loads(self.read_parameter(self.__CONNECTION, 'connections', file))
+
+    def __read_parameters(self, file):
+        for key in file[self.__CONNECTION]:
+            self.__parameters[key] = file[self.__CONNECTION][key]
 
     def __read_kinematics(self, file):
         x = float(self.read_parameter(self.__KINEMATICS, 'x', file))
@@ -96,6 +103,10 @@ class EOATConfig:
     @property
     def connections(self):
         return self.__connections
+
+    @property
+    def parameters(self):
+        return self.__parameters
 
     @property
     def kinematics(self):
@@ -159,9 +170,10 @@ class EOAT:
             try:
                 package = 'OmniLibs.driver.EOAT.modules'
                 module = importlib.import_module(".%s" % name, package=package)
-                self.__EOAT = module.load(self.__config.bus, self.__config.connections, connections)
+                self.__EOAT = module.load(self.__config.bus, self.__config.connections,
+                                          connections, self.__config.parameters)
             except ModuleNotFoundError as err:
-                error_message = "Could not find %s EOAT package" % name
+                error_message = "Could not find %s EOAT package with error: %s" % (name, repr(err))
                 raise ParamError(XIMAGING_ERROR_EOAT_LOAD, error_message)
             except Exception as err:
                 error_message = "Load %s EOAT package failed with error: %s" % (name, repr(err))

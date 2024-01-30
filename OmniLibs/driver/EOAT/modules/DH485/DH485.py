@@ -18,10 +18,12 @@ from OmniLibs import logger
 # /*******************************************      DH485 module EOAT      ********************************************/
 # /********************************************************************************************************************/
 class DH485:
-    def __init__(self, bus, config, connections):
+    def __init__(self, bus, config, connections, parameters):
         self.__slave_id = config['id']
         self.__bus = bus
-        if bus is not None:
+        self.__config = config
+        self.__parameters = parameters
+        if connections is not None:
             self.__connection = connections[bus]
         else:
             port = config['port']

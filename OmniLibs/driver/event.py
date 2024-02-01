@@ -2,6 +2,7 @@ from OmniLibs.utils.error import *
 
 EVENT_INFO = 0x0000
 EVENT_COLLISION = 0x0001
+EVENT_ESTOP = 0x0002
 EVENT_DISCONNECTED = 0x9999
 
 

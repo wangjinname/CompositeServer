@@ -1165,13 +1165,15 @@ class Motor(MotorBase):
             :return: fault status <integer>
         """
         try:
-            status = {"fault": 0}
+            status = {"fault": 0, "emergency": 0}
             if self.mode == OFFLINE:
                 return status
             else:
                 (index, subindex) = ODZeroErr.OD_ERROR_CODE
                 error_status = self.node.tpdo_value[index]
                 status["fault"] = error_status
+                if error_status == DeviceError.DE_STO_IS_ACTIVATED:
+                    status["emergency"] = 1
                 return status
         except OmniError as err:
             raise err

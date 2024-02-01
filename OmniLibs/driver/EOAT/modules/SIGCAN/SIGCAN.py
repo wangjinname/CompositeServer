@@ -1,8 +1,6 @@
 # Thirdparty
 import os
-import time
 import threading
-from queue import Queue
 
 # Location
 from OmniLibs.driver.EOAT.modules.SIGCAN.defines import *
@@ -175,6 +173,7 @@ class SIGCAN(object):
         self.current_limit = self.__parameters['current_limit']
         self.close_threshold = self.__parameters['close_threshold']
         self.open_threshold = self.__parameters['open_threshold']
+        self.zero_offset = self.__parameters['zero_offset']
         self.trip = self.__parameters['trip']
         # CAN网络节点句柄
         self.__eds_file = os.path.join(os.path.abspath(os.path.dirname(__file__)),
@@ -418,12 +417,11 @@ class SIGCAN(object):
                              % (POSITION_MIN, POSITION_MAX))
 
         try:
-            unit_position = int(round(self.deg_to_enc(position * self.trip / 100)))
+            unit_position = int(round(self.deg_to_enc(self.zero_offset + position * self.trip / 100)))
             unit_velocity = abs(self.deg_to_enc(self.__velocity))
             unit_velocity = self.enc_to_viu(unit_velocity)
             unit_acceleration = abs(self.deg_to_enc(self.__velocity * 2))
             unit_acceleration = self.enc_to_aiu(unit_acceleration)
-            # print(unit_position, unit_velocity, unit_acceleration)
             # Check Power State
             if self.node.state != 'OPERATION ENABLED':
                 self.power_on(set_mode=False)
@@ -506,7 +504,7 @@ class SIGCAN(object):
         """
         try:
             position = self.read_position()
-            return position * 100 / self.trip
+            return (position - self.zero_offset) * 100 / self.trip
         except OmniError as err:
             raise err
         except Exception as err:
@@ -821,7 +819,7 @@ if __name__ == "__main__":
 
     cfg = {"can_id": 0x0A, "channel_name": "PCAN_USBBUS1",
            "interface": "pcan", "baud_rate": 1000000}
-    params = {"version": "2008XX", "trip": 56, "velocity_limit": 120, "current_limit": 1.8,
+    params = {"version": "2008XX", "zero_offset": 2, "trip": 54, "velocity_limit": 120, "current_limit": 1.8,
               "close_threshold": -0.3, "open_threshold": 0.4,
               "transmission_ratio": 131.88, "resolution": 65535, "ts_s": 1, "i_max_ps": 0.01}
     sigcan = SIGCAN(None, cfg, None, params)
@@ -836,7 +834,7 @@ if __name__ == "__main__":
     time.sleep(1)
 
     # sigcan.set_gripper_position(100)
-    timeout = time.monotonic() + 15 * 60 * 60
+    timeout = time.monotonic() + 15 * 60
     cnt = 0
     print("测试开始：%s" % datetime.datetime.now())
     testing = True

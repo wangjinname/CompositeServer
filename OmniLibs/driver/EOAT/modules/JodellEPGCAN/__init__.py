@@ -4,6 +4,6 @@ from .JodellEPGCAN import *
 # /********************************************************************************************************************/
 # /*************************************************      Import      *************************************************/
 # /********************************************************************************************************************/
-def load(bus, config, connections):
-    module = JodellEPGCAN(bus, config, connections)
+def load(bus, config, connections, parameters):
+    module = JodellEPGCAN(bus, config, connections, parameters)
     return module

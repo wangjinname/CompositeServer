@@ -28,7 +28,7 @@ class DH485:
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
-    def initialize(self, mode=ALL_INITIALIZE, enable=ONLINE):
+    def initialize(self, mode=REINITIALIZE, enable=ONLINE):
         """
             Initialize DH gripper, re-calibrate gripper and rotary zero position.
 

@@ -58,7 +58,15 @@ class Context:
                             elif parameter == "torque":
                                 self.context.interface.update_torque(joint_ids)
                             elif parameter == "fault_status":
-                                self.context.interface.update_fault_status(joint_ids)
+                                fault_status = self.context.interface.update_fault_status(joint_ids)
+                                for status in fault_status.values():
+                                    if "emergency" in status.keys():
+                                        if status["emergency"]:
+                                            if self.context.event is None:
+                                                self.context.event = Event(EVENT_ESTOP,
+                                                                           XIMAGING_ERROR_DRIVER_ESTOP,
+                                                                           "Emergency stop")
+                                                self.context.interface.stop()
                             elif parameter == "buffer_status":
                                 self.context.interface.update_buffer_status(joint_ids)
                             elif parameter == "event_status":

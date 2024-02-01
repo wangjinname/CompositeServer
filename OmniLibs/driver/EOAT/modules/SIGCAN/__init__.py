@@ -4,6 +4,6 @@ from .SIGCAN import *
 # /********************************************************************************************************************/
 # /*************************************************      Import      *************************************************/
 # /********************************************************************************************************************/
-def load(bus, config, connections):
-    module = SIGCAN(bus, config, connections)
+def load(bus, config, connections, parameters):
+    module = SIGCAN(bus, config, connections, parameters)
     return module

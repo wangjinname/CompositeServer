@@ -61,13 +61,13 @@ class EOATConfig:
         except Exception as err:
             raise ConfigError(XIMAGING_ERROR_EOAT_CONFIG, "Read base parameters with error: %s" % repr(err))
         except configparser.DuplicateOptionError:
-            error_message = "Two parameters in '%s' have the same name" % file_name
+            error_message = "Two parameters in '%s' have the same name" % self.__file_path
             raise ConfigError(XIMAGING_ERROR_EOAT_CONFIG, error_message)
         except configparser.DuplicateSectionError:
-            error_message = "Two parameter sections in '%s' have the same name" % file_name
+            error_message = "Two parameter sections in '%s' have the same name" % self.__file_path
             raise ConfigError(XIMAGING_ERROR_EOAT_CONFIG, error_message)
         except configparser.MissingSectionHeaderError:
-            error_message = "A section in '%s' is missing" % file_name
+            error_message = "A section in '%s' is missing" % self.__file_path
             raise ConfigError(XIMAGING_ERROR_EOAT_CONFIG, error_message)
         return self
 

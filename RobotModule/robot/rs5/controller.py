@@ -317,7 +317,8 @@ class RS5(object):
         # 清除机械臂错误
         if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
             try:
-                if self.last_error.error_type == RobotEventType.RobotEvent_collision:
+                if self.last_error.error_type == RobotEventType.RobotEvent_collision \
+                        or self.last_error.error_type == RobotEventType.RobotEvent_softEmergency:
                     self.robot.recover()
                 if self.last_error.error_type == RobotEventType.RobotEvent_armCanbusError:
                     # Finalize
@@ -367,6 +368,8 @@ class RS5(object):
             callback_event['type'] = RobotEventType.RobotEvent_collision
         if callback_event['type'] == omni.EVENT_DISCONNECTED:
             callback_event['type'] = RobotEventType.RobotEvent_armCanbusError
+        if callback_event['type'] == omni.EVENT_ESTOP:
+            callback_event['type'] = RobotEventType.RobotEvent_softEmergency
         if callback_event['type'] not in RobotEventType.NoError:
             self.last_error = RobotError(callback_event['type'], callback_event['code'], callback_event['content'])
         else:

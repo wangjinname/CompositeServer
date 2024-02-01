@@ -5,6 +5,16 @@ connections = {"can_id": 10, "channel_name": "PCAN_USBBUS1",
 
 [PARAMETERS]
 version = 2008XX
+zero_offset = 2
+trip = 54
+velocity_limit = 120
+current_limit = 1.8
+close_threshold = -0.3
+open_threshold = 0.4
+transmission_ratio = 131.88
+resolution = 65535
+ts_s = 1
+i_max_ps = 0.01
 
 # unit mm
 trip = 60

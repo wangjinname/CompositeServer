@@ -614,9 +614,8 @@ class DH485:
 
 if __name__ == "__main__":
     series = 0
-    config = {"id": 0x0A, "port": "COM26", "baudrate": 115200, "bytesize": 8,
-              "parity": 'N', "stopbits": 1, "timeout": 3}
-    dh485 = DH485(series, config, None)
+    cfg = {"id": 0x0A, "port": "COM26", "baudrate": 115200, "bytesize": 8, "parity": 'N', "stopbits": 1, "timeout": 3}
+    dh485 = DH485(series, cfg, None, None)
     dh485.initialize()
     while True:
         gripper_status = dh485.get_gripper_initialize_status()

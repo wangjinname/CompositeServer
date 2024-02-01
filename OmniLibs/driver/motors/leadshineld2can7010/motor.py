@@ -1114,6 +1114,8 @@ class Motor(MotorBase):
                 (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
                 error_status = self.node.tpdo_value[index]
                 status["fault"] = error_status
+                if error_status == DeviceError.DE_IO_EMERGENCY_STOP:
+                    status["emergency"] = 1
                 return status
         except OmniError as err:
             raise err

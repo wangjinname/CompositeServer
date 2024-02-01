@@ -173,7 +173,7 @@ class DH485:
                 break
 
             if block:
-                time.sleep(0.1)
+                time.sleep(0.5)
                 while True:
                     status = self.get_gripper_status()
                     if status != GRIPING:
@@ -648,9 +648,9 @@ class DH485:
 
 if __name__ == "__main__":
     series = 0
-    config = {"id": 0x0A, "port": "COM28", "baudrate": 115200, "bytesize": 8,
-              "parity": 'N', "stopbits": 1, "timeout": 3}
-    dh485 = DH485(series, config, None)
+    cfg = {"id": 0x0A, "port": "COM28", "baudrate": 115200, "bytesize": 8,
+           "parity": 'N', "stopbits": 1, "timeout": 3}
+    dh485 = DH485(series, cfg, None)
     dh485.initialize()
     while True:
         gripper_status = dh485.get_gripper_initialize_status()
@@ -674,8 +674,8 @@ if __name__ == "__main__":
     dh485.set_gripper_position(800)
     time.sleep(0.1)
     while True:
-        status = dh485.get_gripper_status()
-        if status != GRIPING:
+        stat = dh485.get_gripper_status()
+        if stat != GRIPING:
             break
 
     # dh485.set_rotary_position(3600)

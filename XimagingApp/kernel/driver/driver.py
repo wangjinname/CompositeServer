@@ -271,6 +271,10 @@ class RobotDriver(object):
         self.vehicle_address = ast.literal_eval(self.config_loader.get_config("VEHICLE", "address"))
         self.vehicle_vel = float(self.config_loader.get_config("VEHICLE", "vel"))
         self.vehicle_acc = float(self.config_loader.get_config("VEHICLE", "acc"))
+        self.vehicle_auto_charge = dict()
+        if self.config_loader.check_config("VEHICLE", "auto_charge"):
+            self.vehicle_auto_charge = ast.literal_eval(self.config_loader.get_config("VEHICLE", "auto_charge"))
+
         self.vehicle = None
         vehicle_module = None
         if self.vehicle_enable:
@@ -294,10 +298,6 @@ class RobotDriver(object):
                 error_message = "Load %s package failed with error: %s" \
                                 % (vehicle_module, repr(err))
                 raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-
-        self.vehicle_auto_charge = dict()
-        if self.config_loader.check_config("VEHICLE", "auto_charge"):
-            self.vehicle_auto_charge = ast.literal_eval(self.config_loader.get_config("VEHICLE", "auto_charge"))
 
         # 摄像头配置
         self.camera_enable = int(self.config_loader.get_config("CAMERA", "enable"))
@@ -2029,8 +2029,8 @@ class RobotDriver(object):
         _type = CalcType.check(calc_type)
         # 无深度板架
         if _type == CalcType.NO_DEEP_HOTEL:
-            # 多列多行
-            if area_row > 1 and area_col > 1:
+            # 多列多层
+            if area_row > 1 and area_col > 1 and area_deep == 1:
                 # 生成关键名称
                 area1 = "%s_R%dC%dD%d" % (area, 1, 1, 1)
                 area2 = "%s_R%dC%dD%d" % (area, 1, area_col, 1)
@@ -2074,10 +2074,10 @@ class RobotDriver(object):
                         row_ori_min = self.__calc_quaternions(ori1, ori3, row / (area_row - 1))
                         row_ori_max = self.__calc_quaternions(ori2, ori4, row / (area_row - 1))
                         # 2023.01.19 nyz update
-                        # if self.vehicle_enable:
-                        if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.NumberAxis:
-                            row_location_min = location1 + (location3 - location1) * row / (area_row - 1)
-                            row_location_max = location2 + (location4 - location2) * row / (area_row - 1)
+                        if self.vehicle_enable:
+                            if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.NumberAxis:
+                                row_location_min = location1 + (location3 - location1) * row / (area_row - 1)
+                                row_location_max = location2 + (location4 - location2) * row / (area_row - 1)
                         for col in range(area_col):
                             # Pos
                             pos = [0.0, 0.0, 0.0]
@@ -2085,17 +2085,17 @@ class RobotDriver(object):
                                 pos[index] = row_pos_min[index] + \
                                              (row_pos_max[index] - row_pos_min[index]) * col / (area_col - 1)
                             ori = self.__calc_quaternions(row_ori_min, row_ori_max, col / (area_col - 1))
-                            # if self.vehicle_enable:
-                            if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.NumberAxis:
-                                location = row_location_min + \
-                                           (row_location_max - row_location_min) * col / (area_col - 1)
-                            else:
-                                location = location1
-                                # 默认数值
-                                # if self.vehicle_model == "SEER":
-                                #     location = ""
-                                # else:
-                                #     location = 0.0
+                            if self.vehicle_enable:
+                                if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.NumberAxis:
+                                    location = row_location_min + \
+                                               (row_location_max - row_location_min) * col / (area_col - 1)
+                                else:
+                                    location = location1
+                                    # 默认数值
+                                    # if self.vehicle_model == "SEER":
+                                    #     location = ""
+                                    # else:
+                                    #     location = 0.0
                             preview = ast.literal_eval(way_point1["Joints"])
                             if row < area_row / 2 and col < area_col / 2:
                                 preview = ast.literal_eval(way_point1["Joints"])
@@ -2105,14 +2105,15 @@ class RobotDriver(object):
                                 preview = ast.literal_eval(way_point3["Joints"])
                             elif row >= area_row / 2 and col >= area_col / 2:
                                 preview = ast.literal_eval(way_point4["Joints"])
+                            print(pose, pos, ori)
                             calc_waypoint = self.robot.inverse_kin(preview, pos, ori)
                             calc_area = "%s_R%dC%dD%d" % (area, row + 1, col + 1, 1)
                             self.sql.commit("UPDATE t_waypoints SET Joints='%s', Pos='%s', Ori='%s', Location='%s' "
                                             "WHERE Area='%s' AND Pose='%s';"
                                             % (calc_waypoint['joint'], pos, ori, location, calc_area, pose))
                         # 2023.01.19 nyz update end
-            # 一列多行
-            elif area_row > 1 and area_col == 1:
+            # 一列多层
+            elif area_row > 1 and area_col == 1 and area_deep == 1:
                 # 生成关键名称
                 area1 = "%s_R%dC%dD%d" % (area, 1, 1, 1)
                 area2 = "%s_R%dC%dD%d" % (area, area_row, 1, 1)
@@ -2143,10 +2144,11 @@ class RobotDriver(object):
                             pos[index] = pos1[index] + (pos2[index] - pos1[index]) * row / (area_row - 1)
                         ori = self.__calc_quaternions(ori1, ori2, row / (area_row - 1))
                         # 2023.01.19 nyz update
-                        if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.NumberAxis:
-                            location = location1 + (location2 - location1) * row / (area_row - 1)
-                        else:
-                            location = location1
+                        if self.vehicle_enable:
+                            if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.NumberAxis:
+                                location = location1 + (location2 - location1) * row / (area_row - 1)
+                            else:
+                                location = location1
                         # if self.vehicle_enable:
                         #     location = location1 + (location2 - location1) * row / (area_row - 1)
                         # else:
@@ -2165,42 +2167,154 @@ class RobotDriver(object):
                         self.sql.commit("UPDATE t_waypoints SET Joints='%s', Pos='%s', Ori='%s', Location='%s' "
                                         "WHERE Area='%s' AND Pose='%s';"
                                         % (calc_waypoint['joint'], pos, ori, location, calc_area, pose))
-            # 一行多列
-            elif area_row == 1 and area_col > 1:
+            # 多列一层
+            elif area_row == 1 and area_col > 1 and area_deep == 1:
                 pass
+                # TODO
+            # 多行多列
+            elif area_row == 1 and area_col > 1 and area_deep > 1:
+                # 生成关键名称
+                area1 = "%s_R%dC%dD%d" % (area, 1, 1, 1)
+                area2 = "%s_R%dC%dD%d" % (area, 1, 1, area_deep)
+                area3 = "%s_R%dC%dD%d" % (area, 1, area_col, 1)
+                area4 = "%s_R%dC%dD%d" % (area, 1, area_col, area_deep)
+                key_areas = [area1, area2, area3, area4]
+                key_poses = self.__get_key_poses(key_areas, areas, poses)
+                for pose in key_poses.keys():
+                    way_point1 = key_poses[pose][area1]
+                    way_point2 = key_poses[pose][area2]
+                    way_point3 = key_poses[pose][area3]
+                    way_point4 = key_poses[pose][area4]
+                    # Joints
+                    # Pos
+                    pos1 = copy.deepcopy(ast.literal_eval(way_point1["Pos"]))
+                    pos2 = copy.deepcopy(ast.literal_eval(way_point2["Pos"]))
+                    pos3 = copy.deepcopy(ast.literal_eval(way_point3["Pos"]))
+                    pos4 = copy.deepcopy(ast.literal_eval(way_point4["Pos"]))
+                    # Ori
+                    ori1 = copy.deepcopy(ast.literal_eval(way_point1["Ori"]))
+                    ori2 = copy.deepcopy(ast.literal_eval(way_point2["Ori"]))
+                    ori3 = copy.deepcopy(ast.literal_eval(way_point3["Ori"]))
+                    ori4 = copy.deepcopy(ast.literal_eval(way_point4["Ori"]))
+                    # Vehicle
+                    location1 = copy.deepcopy(ast.literal_eval(way_point1["Location"]))
+                    location2 = copy.deepcopy(ast.literal_eval(way_point2["Location"]))
+                    location3 = copy.deepcopy(ast.literal_eval(way_point3["Location"]))
+                    location4 = copy.deepcopy(ast.literal_eval(way_point4["Location"]))
+                    # 计算
+                    pos = None
+                    ori = None
+                    location = None
+                    col_location_min = None
+                    col_location_max = None
+                    for col in range(area_col):
+                        col_pos_min = [0.0, 0.0, 0.0]
+                        col_pos_max = [0.0, 0.0, 0.0]
+                        for index in range(3):
+                            col_pos_min[index] = pos1[index] + (pos3[index] - pos1[index]) * col / (area_col - 1)
+                            col_pos_max[index] = pos2[index] + (pos4[index] - pos2[index]) * col / (area_col - 1)
+                        col_ori_min = self.__calc_quaternions(ori1, ori3, col / (area_col - 1))
+                        col_ori_max = self.__calc_quaternions(ori2, ori4, col / (area_col - 1))
+                        # 2023.01.19 nyz update
+                        if self.vehicle_enable:
+                            if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.NumberAxis:
+                                col_location_min = location1 + (location3 - location1) * col / (area_col - 1)
+                                col_location_max = location2 + (location4 - location2) * col / (area_col - 1)
+                        for deep in range(area_deep):
+                            # Pos
+                            pos = [0.0, 0.0, 0.0]
+                            for index in range(3):
+                                pos[index] = col_pos_min[index] + \
+                                             (col_pos_max[index] - col_pos_min[index]) * deep / (area_deep - 1)
+                            ori = self.__calc_quaternions(col_ori_min, col_ori_max, deep / (area_deep - 1))
+                            if self.vehicle_enable:
+                                if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.NumberAxis:
+                                    location = col_location_min + \
+                                               (col_location_max - col_location_min) * deep / (area_deep - 1)
+                                else:
+                                    location = location1
+                                    # 默认数值
+                                    # if self.vehicle_model == "SEER":
+                                    #     location = ""
+                                    # else:
+                                    #     location = 0.0
+                            preview = ast.literal_eval(way_point1["Joints"])
+                            if col < area_col / 2 and deep < area_deep / 2:
+                                preview = ast.literal_eval(way_point1["Joints"])
+                            elif col < area_col / 2 and deep >= area_deep / 2:
+                                preview = ast.literal_eval(way_point2["Joints"])
+                            elif col >= area_col / 2 and deep < area_deep / 2:
+                                preview = ast.literal_eval(way_point3["Joints"])
+                            elif col >= area_col / 2 and deep >= area_deep / 2:
+                                preview = ast.literal_eval(way_point4["Joints"])
+                            print(pose, pos, ori)
+                            calc_waypoint = self.robot.inverse_kin(preview, pos, ori)
+                            calc_area = "%s_R%dC%dD%d" % (area, 1, col + 1, deep + 1)
+                            self.sql.commit("UPDATE t_waypoints SET Joints='%s', Pos='%s', Ori='%s', Location='%s' "
+                                            "WHERE Area='%s' AND Pose='%s';"
+                                            % (calc_waypoint['joint'], pos, ori, location, calc_area, pose))
+                        # 2023.01.19 nyz update end
+            # 一行多列
+            elif area_row == 1 and area_col > 1 and area_deep == 1:
+                # 生成关键名称
+                area1 = "%s_R%dC%dD%d" % (area, 1, 1, 1)
+                area2 = "%s_R%dC%dD%d" % (area, 1, area_col, 1)
+                key_areas = [area1, area2]
+                key_poses = self.__get_key_poses(key_areas, areas, poses)
+                # 计算
+                pos = None
+                ori = None
+                location = None
+                col_location_min = None
+                col_location_max = None
+                for pose in key_poses.keys():
+                    way_point1 = key_poses[pose][area1]
+                    way_point2 = key_poses[pose][area2]
+                    # Joints
+                    # Pos
+                    pos1 = copy.deepcopy(ast.literal_eval(way_point1["Pos"]))
+                    pos2 = copy.deepcopy(ast.literal_eval(way_point2["Pos"]))
+                    # Ori
+                    ori1 = copy.deepcopy(ast.literal_eval(way_point1["Ori"]))
+                    ori2 = copy.deepcopy(ast.literal_eval(way_point2["Ori"]))
+                    # Vehicle
+                    location1 = copy.deepcopy(ast.literal_eval(way_point1["Location"]))
+                    location2 = copy.deepcopy(ast.literal_eval(way_point2["Location"]))
+                    for col in range(area_col):
+                        pos = [0.0, 0.0, 0.0]
+                        for index in range(3):
+                            pos[index] = pos1[index] + (pos2[index] - pos1[index]) * col / (area_col - 1)
+                        ori = self.__calc_quaternions(ori1, ori2, col / (area_col - 1))
+                        # 2023.01.19 nyz update
+                        if self.vehicle_enable:
+                            if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.NumberAxis:
+                                location = location1 + (location2 - location1) * col / (area_col - 1)
+                            else:
+                                location = location1
+                        # if self.vehicle_enable:
+                        #     location = location1 + (location2 - location1) * col / (area_col - 1)
+                        # else:
+                        #     if self.vehicle_model == "SEER":
+                        #         location = ""
+                        #     else:
+                        #         location = 0.0
+                        # 2023.01.19 nyz update end
+                        preview = ast.literal_eval(way_point1["Joints"])
+                        if col < area_col / 2:
+                            preview = ast.literal_eval(way_point1["Joints"])
+                        elif col >= area_col / 2:
+                            preview = ast.literal_eval(way_point2["Joints"])
+                        calc_waypoint = self.robot.inverse_kin(preview, pos, ori)
+                        calc_area = "%s_R%dC%dD%d" % (area, 1, col + 1, 1)
+                        self.sql.commit("UPDATE t_waypoints SET Joints='%s', Pos='%s', Ori='%s', Location='%s' "
+                                        "WHERE Area='%s' AND Pose='%s';"
+                                        % (calc_waypoint['joint'], pos, ori, location, calc_area, pose))
+            # 多行一列
+            elif area_row == 1 and area_col == 1 and area_deep > 1:
+                pass
+                # TODO
             else:
                 error_message = "Area %s is not support" % area
-                logger.error(error_message)
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-        # 有深度板架
-        elif _type == CalcType.DEEP_HOTEL:
-            area1 = "%s@R%dC%dD%d" % (area, 1, 1, 1)
-            area2 = "%s@R%dC%dD%d" % (area, 1, area_col, 1)
-            area3 = "%s@R%dC%dD%d" % (area, area_row, 1, 1)
-            area4 = "%s@R%dC%dD%d" % (area, area_row, area_col, 1)
-            area5 = "%s@R%dC%dD%d" % (area, 1, 1, area_deep)
-            area6 = "%s@R%dC%dD%d" % (area, 1, area_col, area_deep)
-            area7 = "%s@R%dC%dD%d" % (area, area_row, 1, area_deep)
-            area8 = "%s@R%dC%dD%d" % (area, area_row, area_col, area_deep)
-            key_areas = [area1, area2, area3, area4, area5, area6, area7, area8]
-            key_poses = self.__get_key_poses(key_areas, areas, poses)
-            # TODO
-        # 旋转板架
-        elif _type == CalcType.ROTATION_HOTEL:
-            if area_row > 1 and area_col == 1:
-                area1 = "%s@R%dC%dD%d" % (area, 1, 1, 1)
-                area2 = "%s@R%dC%dD%d" % (area, area_row, 1, 1)
-                key_areas = [area1, area2]
-                key_poses = self.__get_key_poses(key_areas, areas, poses)
-                # TODO
-            elif area_col > 1 and area_row == 1:
-                area1 = "%s@R%dC%dD%d" % (area, 1, 1, 1)
-                area2 = "%s@R%dC%dD%d" % (area, 1, area_col, 1)
-                key_areas = [area1, area2]
-                key_poses = self.__get_key_poses(key_areas, areas, poses)
-                # TODO
-            else:
-                error_message = "Area %s is not support. wrong row or col" % area
                 logger.error(error_message)
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
         else:
@@ -2226,10 +2340,7 @@ class RobotDriver(object):
                     vehicle_location = self.vehicle.get_vehicle_location()
                     value['location'] = copy.deepcopy(vehicle_location)
                 else:
-                    if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.NumberAxis:
-                        value['location'] = 0.0
-                    else:
-                        value['location'] = ""
+                    value['location'] = None
                 # if self.vehicle_model == "SEER":
                 #     if self.vehicle_enable:
                 #         vehicle_location = self.vehicle.GetLocation()
@@ -2554,11 +2665,18 @@ class RobotDriver(object):
             下装移动工具获取地图列表信息
             :return: 地图列表信息
         """
-        # if self.vehicle_model == "SEER":
-        if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.Map2D:
-            return self.vehicle.get_status_map()
-        else:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Illegal vehicle model.")
+        try:
+            if self.base_mode != OFFLINE and self.vehicle_enable:
+                # if self.vehicle_model == "SEER":
+                if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.Map2D:
+                    return self.vehicle.get_status_map()
+                else:
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Illegal vehicle model.")
+            else:
+                time.sleep(1)
+        except vehicle_defines.VehicleError as err:
+            logger.error(str(err))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
     @_initialized
     def getAgvMap(self, map):
@@ -2566,11 +2684,18 @@ class RobotDriver(object):
             下装移动工具获取地图信息
             :return: 地图信息
         """
-        # if self.vehicle_model == "SEER":
-        if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.Map2D:
-            return self.vehicle.get_map_data(map)
-        else:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Illegal vehicle model.")
+        try:
+            if self.base_mode != OFFLINE and self.vehicle_enable:
+                # if self.vehicle_model == "SEER":
+                if self.vehicle.get_vehicle_position_type() == vehicle_defines.VehiclePositionType.Map2D:
+                    return self.vehicle.get_map_data(map)
+                else:
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Illegal vehicle model.")
+            else:
+                time.sleep(1)
+        except vehicle_defines.VehicleError as err:
+            logger.error(str(err))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
     # 2023.12.21 nyz add end
 
@@ -2651,15 +2776,22 @@ class RobotDriver(object):
 
             :return:
         """
-        # 2023.01.19 nyz update
-        cur_lock = self.vehicle.GetCurLock()
-        return copy.deepcopy(cur_lock)
-        # if self.vehicle_model == "SEER":
-        #     cur_lock = self.vehicle.GetCurLock()
-        #     return copy.deepcopy(cur_lock)
-        # else:
-        #     return {'create_on': '', 'locked': False, 'ret_code': 0}
-        # 2023.01.19 nyz update end
+        try:
+            if self.base_mode != OFFLINE and self.vehicle_enable:
+                # 2023.01.19 nyz update
+                cur_lock = self.vehicle.GetCurLock()
+                return copy.deepcopy(cur_lock)
+                # if self.vehicle_model == "SEER":
+                #     cur_lock = self.vehicle.GetCurLock()
+                #     return copy.deepcopy(cur_lock)
+                # else:
+                #     return {'create_on': '', 'locked': False, 'ret_code': 0}
+                # 2023.01.19 nyz update end
+            else:
+                time.sleep(1)
+        except vehicle_defines.VehicleError as err:
+            logger.error(str(err))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
     @_initialized
     def get_vehicle_battery(self):
@@ -2668,18 +2800,25 @@ class RobotDriver(object):
 
             :return:
         """
-        # 2023.01.19 nyz update
-        cur_lock = self.vehicle.GetBattery()
-        return copy.deepcopy(cur_lock)
-        # if self.vehicle_model == "SEER":
-        #     cur_lock = self.vehicle.GetBattery()
-        #     return copy.deepcopy(cur_lock)
-        # else:
-        #     return {'auto_charge': False, 'battery_cycle': 0, 'battery_level': 0.0,
-        #             'battery_temp': 0.0, 'battery_user_data': '', 'charging': False,
-        #             'create_on': '', 'current': 0.0, 'manual_charge': False,
-        #             'max_charge_current': 0.0, 'max_charge_voltage': 0.0, 'ret_code': 0, 'voltage': 0.0}
-        # 2023.01.19 nyz update end
+        try:
+            if self.base_mode != OFFLINE and self.vehicle_enable:
+                # 2023.01.19 nyz update
+                cur_lock = self.vehicle.GetBattery()
+                return copy.deepcopy(cur_lock)
+                # if self.vehicle_model == "SEER":
+                #     cur_lock = self.vehicle.GetBattery()
+                #     return copy.deepcopy(cur_lock)
+                # else:
+                #     return {'auto_charge': False, 'battery_cycle': 0, 'battery_level': 0.0,
+                #             'battery_temp': 0.0, 'battery_user_data': '', 'charging': False,
+                #             'create_on': '', 'current': 0.0, 'manual_charge': False,
+                #             'max_charge_current': 0.0, 'max_charge_voltage': 0.0, 'ret_code': 0, 'voltage': 0.0}
+                # 2023.01.19 nyz update end
+            else:
+                time.sleep(1)
+        except vehicle_defines.VehicleError as err:
+            logger.error(str(err))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
     @_initialized
     def MoveTo(self, location, vel=None, acc=None):
@@ -2691,30 +2830,37 @@ class RobotDriver(object):
             :param acc: 移动加速度
             :return:
         """
-        if vel is None:
-            vel = self.vehicle_vel
+        try:
+            if self.base_mode != OFFLINE and self.vehicle_enable:
+                if vel is None:
+                    vel = self.vehicle_vel
 
-        if acc is None:
-            acc = self.vehicle_acc
+                if acc is None:
+                    acc = self.vehicle_acc
 
-        # 2023.01.19 nyz update
-        svel = self.vehicle_vel * vel
-        sacc = self.vehicle_acc * acc
-        ret = self.vehicle.vehicle_goto_position(location, svel, sacc)
-        if ret == vehicle_defines.VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
-            # 清除定位信息
-            self.__clear_cur_location_offset()
+                # 2023.01.19 nyz update
+                svel = self.vehicle_vel * vel
+                sacc = self.vehicle_acc * acc
+                ret = self.vehicle.vehicle_goto_position(location, svel, sacc)
+                if ret == vehicle_defines.VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
+                    # 清除定位信息
+                    self.__clear_cur_location_offset()
 
-        # if self.vehicle_model == "SEER":
-        #     if self.vehicle.GetLocation() != location:
-        #         self.vehicle.MoveTo(location)
-        #         # 清除定位信息
-        #         self.__clear_cur_location_offset()
-        # else:
-        #     svel = self.vehicle_vel * vel
-        #     sacc = self.vehicle_acc * acc
-        #     return self.vehicle.servo_set_position(location, svel, sacc)
-        # 2023.01.19 nyz update end
+                # if self.vehicle_model == "SEER":
+                #     if self.vehicle.GetLocation() != location:
+                #         self.vehicle.MoveTo(location)
+                #         # 清除定位信息
+                #         self.__clear_cur_location_offset()
+                # else:
+                #     svel = self.vehicle_vel * vel
+                #     sacc = self.vehicle_acc * acc
+                #     return self.vehicle.servo_set_position(location, svel, sacc)
+                # 2023.01.19 nyz update end
+            else:
+                time.sleep(1)
+        except vehicle_defines.VehicleError as err:
+            logger.error(str(err))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
     # endregion
 

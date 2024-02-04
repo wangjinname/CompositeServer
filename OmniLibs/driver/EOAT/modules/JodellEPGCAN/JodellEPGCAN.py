@@ -382,7 +382,7 @@ class JodellEPGCAN(object):
             request = ReadInputRegistersRequest(address=ADDRESS_STATUS_REGISTER, count=1, unit=self.__slave_id)
             data = self.__framer.buildPacket(request).hex().upper()
             response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            response = HEXS2INT(response[6:10])
+            response = HEXS2INT(response[6:10], byte_num=2, unsigned=False)
             return response
         except Exception as err:
             error_message = "Failed to get gripper initialize status with error: %s" % str(err)
@@ -399,7 +399,7 @@ class JodellEPGCAN(object):
                                                 count=1, unit=self.__slave_id)
             data = self.__framer.buildPacket(request).hex().upper()
             response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            response = HEXS2INT(response[6:10])
+            response = HEXS2INT(response[6:10], byte_num=2, unsigned=False)
             return response >> 8
         except Exception as err:
             error_message = "Failed to get gripper position with error: %s" % str(err)
@@ -416,7 +416,7 @@ class JodellEPGCAN(object):
             request = ReadInputRegistersRequest(address=ADDRESS_STATUS_REGISTER, count=1, unit=self.__slave_id)
             data = self.__framer.buildPacket(request).hex().upper()
             response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            response = HEXS2INT(response[6:10])
+            response = HEXS2INT(response[6:10], byte_num=2, unsigned=False)
             return response & STATUS_REGISTER_OBJ_UNCATCHED
         except Exception as err:
             error_message = "Failed to get gripper status with error: %s" % str(err)

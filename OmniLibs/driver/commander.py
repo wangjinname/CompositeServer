@@ -1658,7 +1658,7 @@ class Commander:
                     if self.__error_list[-1] - self.__error_list[0] > DISCONNECT_TIME:
                         error_message = "Connection has lost for over %d seconds" % DISCONNECT_TIME
                         logger.error(error_message)
-                        self.context.event = Event(EVENT_COLLISION, XIMAGING_ERROR_DRIVER_COMM, error_message)
+                        self.context.event = Event(EVENT_DISCONNECTED, XIMAGING_ERROR_DRIVER_COMM, error_message)
                         self.shutdown()
                         raise KeyboardInterrupt(error_message)
                 else:

@@ -7,14 +7,14 @@ import copy
 import math
 from pymodbus.framer.rtu_framer import ModbusRtuFramer
 from pymodbus.factory import ClientDecoder
-from pymodbus.register_read_message import ReadInputRegistersRequest
+from pymodbus.register_read_message import ReadHoldingRegistersRequest, ReadHoldingRegistersResponse
 from pymodbus.register_write_message import WriteSingleRegisterRequest
 
 # Location
 from OmniLibs.driver.EOAT.modules.DHCAN.defines import *
 
 # Utils
-from OmniLibs.utils.tools import HEXS2INT, write_int
+from OmniLibs.utils.tools import HEXS2INT, write_int, read_int
 from OmniLibs.utils.error import *
 from OmniLibs import logger
 
@@ -272,8 +272,7 @@ class DHCAN:
             value = write_int(mode, 8)
             request = WriteSingleRegisterRequest(address=ADDRESS_INITIALIZE, value=value, unit=self.__slave_id)
             data = self.__framer.buildPacket(request).hex().upper()
-            response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            print(response)
+            self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
         except Exception as err:
             error_message = "Failed to initialize with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
@@ -333,7 +332,8 @@ class DHCAN:
 
         try:
             value = write_int(position, 16)
-            request = WriteSingleRegisterRequest(address=ADDRESS_SET_GRIPPER_POSITION, value=value, unit=self.__slave_id)
+            request = WriteSingleRegisterRequest(address=ADDRESS_SET_GRIPPER_POSITION,
+                                                 value=value, unit=self.__slave_id)
             data = self.__framer.buildPacket(request).hex().upper()
             self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
         except Exception as err:
@@ -356,7 +356,8 @@ class DHCAN:
 
         try:
             value = write_int(velocity, 8)
-            request = WriteSingleRegisterRequest(address=ADDRESS_SET_GRIPPER_VELOCITY, value=value, unit=self.__slave_id)
+            request = WriteSingleRegisterRequest(address=ADDRESS_SET_GRIPPER_VELOCITY,
+                                                 value=value, unit=self.__slave_id)
             data = self.__framer.buildPacket(request).hex().upper()
             self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
         except Exception as err:
@@ -542,11 +543,11 @@ class DHCAN:
             :return: Initialize status
         """
         try:
-            request = ReadHoldingRegistersResponse(address=ADDRESS_GET_GRIPPER_INITIALIZE_STATUS,
-                                                   count=1, unit=self.__slave_id)
+            request = ReadHoldingRegistersRequest(address=ADDRESS_GET_GRIPPER_INITIALIZE_STATUS,
+                                                  count=1, unit=self.__slave_id)
             data = self.__framer.buildPacket(request).hex().upper()
             response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            return HEXS2INT(response[6:10])
+            return HEXS2INT(response[6:10], byte_num=2, unsigned=False)
         except Exception as err:
             error_message = "Failed to get gripper initialize status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
@@ -558,11 +559,11 @@ class DHCAN:
             :return: Gripper position (0‰-1000‰)
         """
         try:
-            request = ReadHoldingRegistersResponse(address=ADDRESS_GET_GRIPPER_POSITION,
-                                                   count=1, unit=self.__slave_id)
+            request = ReadHoldingRegistersRequest(address=ADDRESS_GET_GRIPPER_POSITION,
+                                                  count=1, unit=self.__slave_id)
             data = self.__framer.buildPacket(request).hex().upper()
             response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            return HEXS2INT(response[6:10])
+            return HEXS2INT(response[6:10], byte_num=2, unsigned=False)
         except Exception as err:
             error_message = "Failed to get gripper position with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
@@ -575,11 +576,11 @@ class DHCAN:
             :return: Gripper status
         """
         try:
-            request = ReadHoldingRegistersResponse(address=ADDRESS_GET_GRIPPER_STATUS,
-                                                   count=1, unit=self.__slave_id)
+            request = ReadHoldingRegistersRequest(address=ADDRESS_GET_GRIPPER_STATUS,
+                                                  count=1, unit=self.__slave_id)
             data = self.__framer.buildPacket(request).hex().upper()
             response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            return HEXS2INT(response[6:10])
+            return HEXS2INT(response[6:10], byte_num=2, unsigned=False)
         except Exception as err:
             error_message = "Failed to get gripper status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
@@ -595,17 +596,17 @@ class DHCAN:
         """
         try:
             # Get positon low
-            request = ReadHoldingRegistersResponse(address=ADDRESS_GET_ROTARY_POSITION_LOW,
-                                                   count=1, unit=self.__slave_id)
+            request = ReadHoldingRegistersRequest(address=ADDRESS_GET_ROTARY_POSITION_LOW,
+                                                  count=1, unit=self.__slave_id)
             data = self.__framer.buildPacket(request).hex().upper()
             response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            position_base = HEXS2INT(response[6:10])
+            position_base = HEXS2INT(response[6:10], byte_num=2, unsigned=False)
             # Get positon high
-            request = ReadHoldingRegistersResponse(address=ADDRESS_GET_ROTARY_POSITION_HIGH,
-                                                   count=1, unit=self.__slave_id)
+            request = ReadHoldingRegistersRequest(address=ADDRESS_GET_ROTARY_POSITION_HIGH,
+                                                  count=1, unit=self.__slave_id)
             data = self.__framer.buildPacket(request).hex().upper()
             response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            position_count = HEXS2INT(response[6:10])
+            position_count = HEXS2INT(response[6:10], byte_num=2, unsigned=False)
             return position_base + position_count * 32768
         except Exception as err:
             error_message = "Failed to get rotary position with error: %s" % str(err)
@@ -618,11 +619,11 @@ class DHCAN:
             :return: Error status
         """
         try:
-            request = ReadHoldingRegistersResponse(address=ADDRESS_GET_ERROR_STATUS,
-                                                   count=1, unit=self.__slave_id)
+            request = ReadHoldingRegistersRequest(address=ADDRESS_GET_ERROR_STATUS,
+                                                  count=1, unit=self.__slave_id)
             data = self.__framer.buildPacket(request).hex().upper()
             response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            return HEXS2INT(response[6:10])
+            return HEXS2INT(response[6:10], byte_num=2, unsigned=False)
         except Exception as err:
             error_message = "Failed to get error status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
@@ -634,11 +635,11 @@ class DHCAN:
             :return: Rotary initialize status
         """
         try:
-            request = ReadHoldingRegistersResponse(address=ADDRESS_GET_ROTARY_INITIALIZE_STATUS,
-                                                   count=1, unit=self.__slave_id)
+            request = ReadHoldingRegistersRequest(address=ADDRESS_GET_ROTARY_INITIALIZE_STATUS,
+                                                  count=1, unit=self.__slave_id)
             data = self.__framer.buildPacket(request).hex().upper()
             response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            return HEXS2INT(response[6:10])
+            return HEXS2INT(response[6:10], byte_num=2, unsigned=False)
         except Exception as err:
             error_message = "Failed to get rotary initialize status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
@@ -650,11 +651,11 @@ class DHCAN:
             :return: Rotary status
         """
         try:
-            request = ReadHoldingRegistersResponse(address=ADDRESS_GET_ROTARY_STATUS,
-                                                   count=1, unit=self.__slave_id)
+            request = ReadHoldingRegistersRequest(address=ADDRESS_GET_ROTARY_STATUS,
+                                                  count=1, unit=self.__slave_id)
             data = self.__framer.buildPacket(request).hex().upper()
             response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            return HEXS2INT(response[6:10])
+            return HEXS2INT(response[6:10], byte_num=2, unsigned=False)
         except Exception as err:
             error_message = "Failed to get rotary status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
@@ -668,11 +669,45 @@ if __name__ == "__main__":
     params = None
     dhcan = DHCAN(None, cfg, None, params)
     dhcan.initialize()
+    while True:
+        gripper_status = dhcan.get_gripper_initialize_status()
+        rotary_status = dhcan.get_rotary_initialize_status()
+        if gripper_status == GRIPPER_INITIALIZED and rotary_status == ROTARY_INITIALIZED:
+            break
+        time.sleep(0.1)
+
+    dhcan.set_gripper_position(0)
+    time.sleep(0.1)
+    while True:
+        status = dhcan.get_gripper_status()
+        if status != GRIPING:
+            break
+    print(dhcan.get_gripper_position())
+
+    dhcan.set_gripper_position(1000)
+    time.sleep(0.1)
+    while True:
+        status = dhcan.get_gripper_status()
+        if status != GRIPING:
+            break
+    print(dhcan.get_gripper_position())
+
+    # dhcan.set_rotary_position(3600)
+    # time.sleep(0.1)
     # while True:
-    #     gripper_status = dhcan.get_gripper_initialize_status()
-    #     rotary_status = dhcan.get_rotary_initialize_status()
-    #     if gripper_status == GRIPPER_INITIALIZED and rotary_status == ROTARY_INITIALIZED:
+    #     status = dhcan.get_rotary_status()
+    #     if status != ROTARY_RUNNING:
     #         break
-    #     time.sleep(0.1)
-    time.sleep(15)
+    #
+    # print(dhcan.get_rotary_position())
+    #
+    # dhcan.set_rotary_position(-3600)
+    # time.sleep(0.1)
+    # while True:
+    #     status = dhcan.get_rotary_status()
+    #     if status != ROTARY_RUNNING:
+    #         break
+    #
+    # print(dhcan.get_rotary_position())
+    time.sleep(1)
     dhcan.unload()

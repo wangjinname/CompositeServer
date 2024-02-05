@@ -20,7 +20,7 @@ from SitePackages.canopen import Network
 # /********************************************************************************************************************/
 class TorqueController(threading.Thread):
     # Filter Counts
-    COUNTS = 5
+    COUNTS = 3
 
     # Status
     STEADY = 0x00
@@ -67,11 +67,13 @@ class TorqueController(threading.Thread):
                                 self.__filter.pop(0)
                             average = sum(self.__filter) / len(self.__filter)
                             if average < lower:
+                                print(self.__filter)
                                 self.__status = self.CLOSE_PEAK
                                 self.__parent.stop()
                                 # self.__parent.power_on()
                                 self.__filter.clear()
                             if average > upper:
+                                print(self.__filter)
                                 self.__status = self.OPEN_PEAK
                                 self.__parent.stop()
                                 # self.__parent.power_on()
@@ -83,7 +85,8 @@ class TorqueController(threading.Thread):
                             if len(self.__filter) > self.COUNTS:
                                 self.__filter.pop(0)
                             average = sum(self.__filter) / len(self.__filter)
-                            if average > lower * 0.2:
+                            if average > lower * 0.4:
+                                print(self.__filter)
                                 self.__status = self.FALLING_PEAK
                                 self.__detect = False
                         elif self.__status == self.OPEN_PEAK:
@@ -92,7 +95,8 @@ class TorqueController(threading.Thread):
                             if len(self.__filter) > self.COUNTS:
                                 self.__filter.pop(0)
                             average = sum(self.__filter) / len(self.__filter)
-                            if average < upper * 0.2:
+                            if average < upper * 0.4:
+                                print(self.__filter)
                                 self.__status = self.FALLING_PEAK
                                 self.__detect = False
                         else:
@@ -446,7 +450,7 @@ class SIGCAN(object):
                 (mask, bits) = StateSModule.SW_MASK['MOTION COMPLETED']
                 if statusword & mask == 0x00:
                     break
-                if time.monotonic() - start > 0.2:
+                if time.monotonic() - start > 2.0:
                     break
                 time.sleep(0.001)
             # Start torque controller
@@ -820,7 +824,7 @@ if __name__ == "__main__":
     cfg = {"can_id": 0x0A, "channel_name": "PCAN_USBBUS1",
            "interface": "pcan", "baud_rate": 1000000}
     params = {"version": "2008XX", "zero_offset": 2, "trip": 54, "velocity_limit": 120, "current_limit": 1.8,
-              "close_threshold": -0.3, "open_threshold": 0.4,
+              "close_threshold": -0.15, "open_threshold": 0.4,
               "transmission_ratio": 131.88, "resolution": 65535, "ts_s": 1, "i_max_ps": 0.01}
     sigcan = SIGCAN(None, cfg, None, params)
     sigcan.initialize()
@@ -850,7 +854,7 @@ if __name__ == "__main__":
                 if status == STATUS_CLOSE_CATCHED:
                     raise Exception("Close catched")
                 time.sleep(0.05)
-            # time.sleep(1)
+            # time.sleep(5)
             sigcan.set_gripper_position(0)
             while True:
                 status = sigcan.get_gripper_status()
@@ -861,7 +865,7 @@ if __name__ == "__main__":
                 if status == STATUS_CLOSE_CATCHED:
                     raise Exception("Close catched")
                 time.sleep(0.05)
-            # time.sleep(1)
+            # time.sleep(5)
             sigcan.set_gripper_position(50)
             while True:
                 status = sigcan.get_gripper_status()
@@ -872,7 +876,7 @@ if __name__ == "__main__":
                 if status == STATUS_CLOSE_CATCHED:
                     raise Exception("Close catched")
                 time.sleep(0.05)
-            # time.sleep(1)
+            # time.sleep(5)
             print("测试%s次，完成时间：%s" % (cnt, datetime.datetime.now()))
             cnt += 1
             if time.monotonic() > timeout:
@@ -890,5 +894,9 @@ if __name__ == "__main__":
                         break
                     if msg == "s":
                         print(sigcan.get_gripper_status())
+                    if 'p' in msg:
+                        value = msg.replace('p', '')
+                        value = int(value)
+                        sigcan.set_gripper_position(value)
     time.sleep(1)
     sigcan.unload()

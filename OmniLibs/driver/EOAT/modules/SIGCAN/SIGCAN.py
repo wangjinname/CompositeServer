@@ -895,8 +895,8 @@ if __name__ == "__main__":
                     if msg == "s":
                         print(sigcan.get_gripper_status())
                     if 'p' in msg:
-                        value = msg.replace('p', '')
-                        value = int(value)
-                        sigcan.set_gripper_position(value)
+                        v = msg.replace('p', '')
+                        v = int(v)
+                        sigcan.set_gripper_position(v)
     time.sleep(1)
     sigcan.unload()

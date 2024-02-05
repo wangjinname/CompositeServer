@@ -1,3 +1,4 @@
+import os
 import warnings
 from ctypes import *
 import logging
@@ -57,11 +58,12 @@ TIMING_DICT = {
 
 try:
     if platform.system() == "Windows":
-        CANalystII = WinDLL("./ControlCAN.dll")
+        CANalystII = WinDLL(os.path.join(os.path.abspath(os.path.dirname(__file__)), "canalystii", "ControlCAN.dll"))
     else:
-        CANalystII = CDLL("./libcontrolcan.so")
+        CANalystII = CDLL(os.path.join(os.path.abspath(os.path.dirname(__file__)), "canalystii", "libcontrolcan.so"))
     logger.info("Loaded CANalystII library")
 except OSError as e:
+    print(str(e))
     CANalystII = None
     logger.info("Cannot load CANalystII library")
 

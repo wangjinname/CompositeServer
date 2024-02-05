@@ -1,7 +1,8 @@
 # Thirdparty
-import os
 import time
-from math import pi
+import threading
+import queue
+import copy
 
 # Location
 from OmniLibs.driver.motors.leadshinecl2c485.defines import *
@@ -9,7 +10,7 @@ from OmniLibs.driver.motors.leadshinecl2c485.defines import *
 # Utils
 from OmniLibs.driver.motors.motor import MotorBase
 from OmniLibs.driver.motors.defines import *
-from OmniLibs.utils.tools import write_dint, read_hex_dint, read_dint
+from OmniLibs.utils.tools import write_dint, read_dint
 
 from OmniLibs.utils.error import *
 
@@ -19,6 +20,156 @@ from OmniLibs import logger
 # /********************************************************************************************************************/
 # /****************************************      Motor LeadShine CL2C 485     *****************************************/
 # /********************************************************************************************************************/
+class IModbusMessage(object):
+    """
+        Base define of Modbus Message
+    """
+    def __init__(self, uuid=None, message=None):
+        # Unique
+        self.uuid = uuid
+        # Message Content
+        self.message = message
+        # Is empty messgae or not
+        self.empty = False
+        if self.uuid is None and self.message is None:
+            self.empty = True
+
+
+class ModbusQueuer(threading.Thread):
+    """
+        Thread of Modbus command queue
+    """
+    # Max Transmit count
+    MAX_COUNT = 65536
+
+    def __init__(self, axis_id, connection):
+        threading.Thread.__init__(self)
+        self.setDaemon(True)
+        # Slave id
+        self.__axis_id = axis_id
+        # Connection handle
+        self.__connection = connection
+        # Transmit queue
+        self.__send_queue = queue.Queue()
+        self.__recv_pool = dict()
+        # Flag
+        self.__is_active = False
+        # uuid count
+        self.__count = 0
+
+    # ///////////////////////////////////////////////////////////
+    # Main function declarations
+    # ///////////////////////////////////////////////////////////
+    def run(self) -> None:
+        """
+            Main loop
+
+            :return:
+        """
+        self.__is_active = True
+        while self.__is_active:
+            # Get message from queue
+            msg = self.__send_queue.get()
+            # Check data valid
+            if msg.empty:
+                self.__is_active = False
+                break
+            else:
+                try:
+                    # Split Message
+                    cmd = msg.message["cmd"]
+                    # Read Holding Registers
+                    if cmd == "read_holding_registers":
+                        address = msg.message["address"]
+                        count = msg.message["count"]
+                        response = self.__connection.read_holding_registers(address=address, count=count,
+                                                                            unit=self.__axis_id)
+                        if response.isError():
+                            raise Exception(response.message)
+                        self.__recv_pool[msg.uuid] = response
+                    # Write Register
+                    elif cmd == "write_register":
+                        address = msg.message["address"]
+                        value = msg.message["value"]
+                        response = self.__connection.write_register(address=address, value=value,
+                                                                    unit=self.__axis_id)
+                        if response.isError():
+                            raise Exception(response.message)
+                        self.__recv_pool[msg.uuid] = response
+                    # Write Registers
+                    elif cmd == "write_registers":
+                        address = msg.message["address"]
+                        values = msg.message["values"]
+                        response = self.__connection.write_registers(address=address, values=values,
+                                                                     unit=self.__axis_id)
+                        if response.isError():
+                            raise Exception(response.message)
+                        self.__recv_pool[msg.uuid] = response
+                    else:
+                        raise Exception("Unknown Modbus command")
+                    time.sleep(0.005)
+                except Exception as err:
+                    self.__recv_pool[msg.uuid] = err
+
+    def initialize(self):
+        """
+            Initialize Modbus queuer.
+            Start thread.
+
+            :return:
+        """
+        # Start thread
+        self.start()
+
+    def shutdown(self):
+        """
+            Finalize Modbus queuer.
+            Clear queue.
+
+            :return:
+        """
+        # Clear transmit queue and pool
+        self.__send_queue.empty()
+        self.__recv_pool.clear()
+        # Stop thread
+        empty_msg = IModbusMessage()
+        self.__send_queue.put(empty_msg)
+        # Wait for Thread stopping
+        self.join()
+
+    def transmit(self, message):
+        """
+            Transmit message.
+            Write or read value base Modbus message.
+
+            :param message: Modbus message
+
+            :return: Response message
+        """
+        # Generate CAN bus message
+        transmit_uuid = self.get_uuid()
+        transmit_msg = IModbusMessage(transmit_uuid, message)
+        # Put into send queue
+        self.__send_queue.put(transmit_msg)
+        # Check return
+        while self.__is_active:
+            if transmit_uuid in self.__recv_pool:
+                # Receive and pop data
+                recv = copy.deepcopy(self.__recv_pool[transmit_uuid])
+                self.__recv_pool.pop(transmit_uuid)
+                # Receive data is Exception
+                if isinstance(recv, Exception):
+                    raise recv
+                else:
+                    return recv
+            time.sleep(0.005)
+
+    def get_uuid(self):
+        self.__count += 1
+        self.__count %= self.MAX_COUNT
+        return self.__count
+
+
 class Motor(MotorBase):
     MAX_PVT_COUNT = 0x08  # 0-7 matching PR Path 0-7
 
@@ -28,6 +179,8 @@ class Motor(MotorBase):
         self.axis_id = self.config.get('id')
         # PVT related variables, 0-7 matching PR Path 0-7
         self.point_count = 0
+        # Modbus queuer
+        self.mq = ModbusQueuer(self.axis_id, self.connection)
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
@@ -42,6 +195,8 @@ class Motor(MotorBase):
         if self.mode == OFFLINE:
             self.enabled = True
             return
+        # Initialized Modbus queuer
+        self.mq.initialize()
         # 上使能
         self.power_on()
         self.enabled = True
@@ -52,6 +207,9 @@ class Motor(MotorBase):
 
             :return:
         """
+        # Finalze Modbus Queuer
+        self.mq.shutdown()
+        # Shutdown motor
         self.shutdown()
 
     def power_on(self, set_mode=True):
@@ -73,25 +231,15 @@ class Motor(MotorBase):
             logger.warning(self.message_filter("in fault status, Error register: %s" % str(status)))
             # 复位错误
             self.reset_fault_status()
+
         # 读取使能状态
         status = self.__read_running_status()
         if not status & STATUS_ENABLE:
             # 使能电机
             try:
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=BASE_REGISTER_FORCED_ENABLE,
-                                                              value=FORCED_ENABLE, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Power on motor, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
-                time.sleep(0.5)
+                message = {"cmd": "write_register", "address": BASE_REGISTER_FORCED_ENABLE, "value": FORCED_ENABLE}
+                self.mq.transmit(message)
+                time.sleep(0.1)
                 start_power_on_time = time.monotonic()
                 while True:
                     if time.monotonic() - start_power_on_time > 3:
@@ -123,20 +271,9 @@ class Motor(MotorBase):
         if status & STATUS_ENABLE:
             # 失能电机
             try:
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=BASE_REGISTER_FORCED_ENABLE,
-                                                              value=NO_FORCED_ENABLE, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Power off motor, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
-                time.sleep(0.5)
+                message = {"cmd": "write_register", "address": BASE_REGISTER_FORCED_ENABLE, "value": NO_FORCED_ENABLE}
+                self.mq.transmit(message)
+                time.sleep(0.1)
                 start_power_off_time = time.monotonic()
                 while True:
                     if time.monotonic() - start_power_off_time > 3:
@@ -193,19 +330,8 @@ class Motor(MotorBase):
             return
         try:
             # 急停
-            attempt = 0
-            while True:
-                response = self.connection.write_register(address=PR_TRIGGER_REGISTER,
-                                                          value=TRIGGER_ESTOP, unit=self.axis_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Stop motor, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
+            message = {"cmd": "write_register", "address": PR_TRIGGER_REGISTER, "value": TRIGGER_ESTOP}
+            self.mq.transmit(message)
         except Exception as err:
             error_message = self.message_filter("failed to stop motor with error: %s" % str(err))
             logger.error(error_message)
@@ -251,19 +377,8 @@ class Motor(MotorBase):
 
         try:
             # 设置高速
-            attempt = 0
-            while True:
-                response = self.connection.write_register(address=PR_HOMING_FIRST_VELOCITY,
-                                                          value=abs(unit_velocity2), unit=self.axis_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Set high velocity, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
+            message = {"cmd": "write_register", "address": PR_HOMING_FIRST_VELOCITY, "value": abs(unit_velocity2)}
+            self.mq.transmit(message)
         except Exception as err:
             error_message = self.message_filter("failed to set high velocity with error: %s" % str(err))
             logger.error(error_message)
@@ -271,19 +386,8 @@ class Motor(MotorBase):
 
         try:
             # 设置低速
-            attempt = 0
-            while True:
-                response = self.connection.write_register(address=PR_HOMING_SECOND_VELOCITY,
-                                                          value=abs(unit_velocity1), unit=self.axis_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Set low velocity, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
+            message = {"cmd": "write_register", "address": PR_HOMING_SECOND_VELOCITY, "value": abs(unit_velocity1)}
+            self.mq.transmit(message)
         except Exception as err:
             error_message = self.message_filter("failed to set low velocity with error: %s" % str(err))
             logger.error(error_message)
@@ -291,20 +395,9 @@ class Motor(MotorBase):
 
         try:
             # 设置位置
-            attempt = 0
-            while True:
-                response = self.connection.write_registers(address=PR_HOMING_ZERO_POSITION_H,
-                                                           values=write_dint(unit_position, reverse=True),
-                                                           unit=self.axis_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Set zero position, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
+            message = {"cmd": "write_registers", "address": PR_HOMING_ZERO_POSITION_H,
+                       "values": write_dint(unit_position, reverse=True)}
+            self.mq.transmit(message)
         except Exception as err:
             error_message = self.message_filter("failed to set zero position with error: %s" % str(err))
             logger.error(error_message)
@@ -318,24 +411,13 @@ class Motor(MotorBase):
             homing_zero = 0 << 5
             homing_z = 0 << 8
             mode = 0
-            mode = mode | homing_direction
-            mode = mode | homing_is_rest
-            mode = mode | homing_mode
-            mode = mode | homing_zero
-            mode = mode | homing_z
-            attempt = 0
-            while True:
-                response = self.connection.write_register(address=PR_HOMING_MODE,
-                                                          value=mode, unit=self.axis_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Set set homing, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
+            mode |= homing_direction
+            mode |= homing_is_rest
+            mode |= homing_mode
+            mode |= homing_zero
+            mode |= homing_z
+            message = {"cmd": "write_register", "address": PR_HOMING_MODE, "value": mode}
+            self.mq.transmit(message)
         except Exception as err:
             error_message = self.message_filter("failed to set set homing mode with error: %s" % str(err))
             logger.error(error_message)
@@ -343,25 +425,14 @@ class Motor(MotorBase):
 
         try:
             # 触发运动
-            attempt = 0
-            while True:
-                response = self.connection.write_register(address=PR_TRIGGER_REGISTER,
-                                                          value=TRIGGER_HOMING, unit=self.axis_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Set motion trigger, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
+            message = {"cmd": "write_register", "address": PR_TRIGGER_REGISTER, "value": TRIGGER_HOMING}
+            self.mq.transmit(message)
         except Exception as err:
             error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
             logger.error(error_message)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-        time.sleep(0.5)
+        time.sleep(0.2)
         while True:
             running_status = self.__read_running_status()
             if not running_status & STATUS_RUNNING and running_status & STATUS_HOMING_COMPELETE:
@@ -420,20 +491,9 @@ class Motor(MotorBase):
             unit_acceleration = abs(self.enc_to_aiu(unit_acceleration))
             try:
                 # 设置位置控制
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=PR_PATH0_MOTION_MODE,
-                                                              value=MOTION_MODE_TYPE_POSITION,
-                                                              unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set position control mode, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_register", "address": PR_PATH0_MOTION_MODE,
+                           "value": MOTION_MODE_TYPE_POSITION}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set position control mode with error: %s" % str(err))
                 logger.error(error_message)
@@ -441,20 +501,9 @@ class Motor(MotorBase):
 
             try:
                 # 设置位置
-                attempt = 0
-                while True:
-                    response = self.connection.write_registers(address=PR_PATH0_POSITION_H,
-                                                               values=write_dint(unit_position, reverse=True),
-                                                               unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set position, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_registers", "address": PR_PATH0_POSITION_H,
+                           "values": write_dint(unit_position, reverse=True)}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set position with error: %s" % str(err))
                 logger.error(error_message)
@@ -462,19 +511,9 @@ class Motor(MotorBase):
 
             try:
                 # 设置速度
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=PR_PATH0_VELOCITY,
-                                                              value=unit_velocity, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set velocity, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_register", "address": PR_PATH0_VELOCITY,
+                           "value": unit_velocity}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
                 logger.error(error_message)
@@ -482,19 +521,9 @@ class Motor(MotorBase):
 
             try:
                 # 设置加速度
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=PR_PATH0_ACCELERATION,
-                                                              value=unit_acceleration, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set acceleration, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_register", "address": PR_PATH0_ACCELERATION,
+                           "value": unit_acceleration}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
                 logger.error(error_message)
@@ -502,19 +531,9 @@ class Motor(MotorBase):
 
             try:
                 # 设置减速度
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=PR_PATH0_DECELERATION,
-                                                              value=unit_acceleration, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set deceleration, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_register", "address": PR_PATH0_DECELERATION,
+                           "value": unit_acceleration}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
                 logger.error(error_message)
@@ -529,19 +548,9 @@ class Motor(MotorBase):
         if self.mode != OFFLINE:
             try:
                 # Trigger Path 0 motion
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=PR_TRIGGER_REGISTER,
-                                                              value=TRIGGER_PATH0, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set motion trigger, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_register", "address": PR_TRIGGER_REGISTER,
+                           "value": TRIGGER_PATH0}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
                 logger.error(error_message)
@@ -587,20 +596,9 @@ class Motor(MotorBase):
         else:
             try:
                 # 设置速度模式
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=PR_PATH0_MOTION_MODE,
-                                                              value=MOTION_MODE_TYPE_VELOCITY,
-                                                              unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set velocity control mode, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_register", "address": PR_PATH0_MOTION_MODE,
+                           "value": MOTION_MODE_TYPE_VELOCITY}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set velocity control mode with error: %s" % str(err))
                 logger.error(error_message)
@@ -608,19 +606,9 @@ class Motor(MotorBase):
 
             try:
                 # 设置速度
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=PR_PATH0_VELOCITY,
-                                                              value=unit_velocity, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set velocity, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_register", "address": PR_PATH0_VELOCITY,
+                           "value": unit_velocity}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
                 logger.error(error_message)
@@ -628,19 +616,9 @@ class Motor(MotorBase):
 
             try:
                 # 设置加速度
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=PR_PATH0_ACCELERATION,
-                                                              value=unit_acceleration, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set acceleration, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_register", "address": PR_PATH0_ACCELERATION,
+                           "value": unit_acceleration}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
                 logger.error(error_message)
@@ -648,19 +626,9 @@ class Motor(MotorBase):
 
             try:
                 # 设置减速度
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=PR_PATH0_DECELERATION,
-                                                              value=unit_acceleration, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set deceleration, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_register", "address": PR_PATH0_DECELERATION,
+                           "value": unit_acceleration}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
                 logger.error(error_message)
@@ -668,19 +636,9 @@ class Motor(MotorBase):
 
             try:
                 # 触发运动
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=PR_TRIGGER_REGISTER,
-                                                              value=TRIGGER_PATH0, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set motion trigger, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_register", "address": PR_TRIGGER_REGISTER,
+                           "value": TRIGGER_PATH0}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
                 logger.error(error_message)
@@ -743,24 +701,15 @@ class Motor(MotorBase):
         else:
             try:
                 # 清除错误
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=CONTROL_WORD_RESET_CURRENT_ERROR,
-                                                              value=FORCED_ENABLE, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Clear error, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_register", "address": CONTROL_WORD_RESET_CURRENT_ERROR,
+                           "value": FORCED_ENABLE}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to clear error with error: %s" % str(err))
                 logger.error(error_message)
                 raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
+            time.sleep(2)
             # 重新检查驱动器错误
             self.__check_error_status()
 
@@ -776,19 +725,9 @@ class Motor(MotorBase):
         else:
             try:
                 # Trigger Path 0 motion
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=PR_TRIGGER_REGISTER,
-                                                              value=TRIGGER_PATH0, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set motion trigger, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_register", "address": PR_TRIGGER_REGISTER,
+                           "value": TRIGGER_PATH0}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
                 logger.error(error_message)
@@ -820,11 +759,12 @@ class Motor(MotorBase):
             self.motion_mode = MOTION_IP
         else:
             # Unit transform
-            unit_initial_position = int(round(self.deg_to_enc(initial_position + self.config.get('mechanical_offset'))))
+            # unit_initial_position = int(round(self.deg_to_enc(initial_position +
+            #                                                   self.config.get('mechanical_offset'))))
             unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
             unit_velocity = self.deg_to_enc(velocity)
             unit_velocity = abs(self.enc_to_viu(unit_velocity))
-            unit_duration = self.sec_to_tiu(duration)
+            # unit_duration = self.sec_to_tiu(duration)
             self.set_buffer_status(0)
             for i in range(self.MAX_PVT_COUNT):
                 try:
@@ -841,20 +781,9 @@ class Motor(MotorBase):
                     # Path Jump
                     motion_mde |= ((i + 1) << 8) % self.MAX_PVT_COUNT
                     motion_mde |= MOTION_MODE_JUMP
-                    attempt = 0
-                    while True:
-                        response = self.connection.write_register(address=PR_PATH0_MOTION_MODE + i * 8,
-                                                                  value=motion_mde,
-                                                                  unit=self.axis_id)
-                        if response.isError():
-                            if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                                time.sleep(0.01)
-                                attempt += 1
-                                logger.warning("Set position control mode, %s attempt" % attempt)
-                                continue
-                            else:
-                                raise Exception(response.message)
-                        break
+                    message = {"cmd": "write_register", "address": PR_PATH0_MOTION_MODE + i * 8,
+                               "value": motion_mde}
+                    self.mq.transmit(message)
                 except Exception as err:
                     error_message = self.message_filter("failed to set position control mode with error: %s" % str(err))
                     logger.error(error_message)
@@ -862,20 +791,9 @@ class Motor(MotorBase):
 
                 try:
                     # Set path target position
-                    attempt = 0
-                    while True:
-                        response = self.connection.write_registers(address=PR_PATH0_POSITION_H + i * 8,
-                                                                   values=write_dint(unit_position, reverse=True),
-                                                                   unit=self.axis_id)
-                        if response.isError():
-                            if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                                time.sleep(0.01)
-                                attempt += 1
-                                logger.warning("Set position, %s attempt" % attempt)
-                                continue
-                            else:
-                                raise Exception(response.message)
-                        break
+                    message = {"cmd": "write_registers", "address": PR_PATH0_POSITION_H + i * 8,
+                               "values": write_dint(unit_position, reverse=True)}
+                    self.mq.transmit(message)
                 except Exception as err:
                     error_message = self.message_filter("failed to set position with error: %s" % str(err))
                     logger.error(error_message)
@@ -883,19 +801,9 @@ class Motor(MotorBase):
 
                 try:
                     # Set velocity
-                    attempt = 0
-                    while True:
-                        response = self.connection.write_register(address=PR_PATH0_VELOCITY + i * 8,
-                                                                  value=unit_velocity, unit=self.axis_id)
-                        if response.isError():
-                            if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                                time.sleep(0.01)
-                                attempt += 1
-                                logger.warning("Set velocity, %s attempt" % attempt)
-                                continue
-                            else:
-                                raise Exception(response.message)
-                        break
+                    message = {"cmd": "write_register", "address": PR_PATH0_VELOCITY + i * 8,
+                               "value": unit_velocity}
+                    self.mq.transmit(message)
                 except Exception as err:
                     error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
                     logger.error(error_message)
@@ -903,19 +811,9 @@ class Motor(MotorBase):
 
                 try:
                     # Set acceleration
-                    attempt = 0
-                    while True:
-                        response = self.connection.write_register(address=PR_PATH0_ACCELERATION + i * 8,
-                                                                  value=unit_velocity * 1.5, unit=self.axis_id)
-                        if response.isError():
-                            if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                                time.sleep(0.01)
-                                attempt += 1
-                                logger.warning("Set acceleration, %s attempt" % attempt)
-                                continue
-                            else:
-                                raise Exception(response.message)
-                        break
+                    message = {"cmd": "write_register", "address": PR_PATH0_ACCELERATION + i * 8,
+                               "value": unit_velocity * 1.5}
+                    self.mq.transmit(message)
                 except Exception as err:
                     error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
                     logger.error(error_message)
@@ -923,19 +821,9 @@ class Motor(MotorBase):
 
                 try:
                     # Set deceleration
-                    attempt = 0
-                    while True:
-                        response = self.connection.write_register(address=PR_PATH0_DECELERATION + i * 8,
-                                                                  value=unit_velocity * 1.5, unit=self.axis_id)
-                        if response.isError():
-                            if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                                time.sleep(0.01)
-                                attempt += 1
-                                logger.warning("Set deceleration, %s attempt" % attempt)
-                                continue
-                            else:
-                                raise Exception(response.message)
-                        break
+                    message = {"cmd": "write_register", "address": PR_PATH0_DECELERATION + i * 8,
+                               "value": unit_velocity * 1.5}
+                    self.mq.transmit(message)
                 except Exception as err:
                     error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
                     logger.error(error_message)
@@ -943,19 +831,9 @@ class Motor(MotorBase):
 
                 try:
                     # Set delay time, no delay
-                    attempt = 0
-                    while True:
-                        response = self.connection.write_register(address=PR_PATH0_DELAY + i * 8,
-                                                                  value=0, unit=self.axis_id)
-                        if response.isError():
-                            if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                                time.sleep(0.01)
-                                attempt += 1
-                                logger.warning("Set delay, %s attempt" % attempt)
-                                continue
-                            else:
-                                raise Exception(response.message)
-                        break
+                    message = {"cmd": "write_register", "address": PR_PATH0_DELAY + i * 8,
+                               "value": 0}
+                    self.mq.transmit(message)
                 except Exception as err:
                     error_message = self.message_filter("failed to set delay with error: %s" % str(err))
                     logger.error(error_message)
@@ -995,7 +873,7 @@ class Motor(MotorBase):
             unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
             unit_velocity = self.deg_to_enc(velocity)
             unit_velocity = abs(self.enc_to_viu(unit_velocity))
-            unit_duration = self.sec_to_tiu(duration)
+            # unit_duration = self.sec_to_tiu(duration)
 
             if last:
                 try:
@@ -1011,20 +889,9 @@ class Motor(MotorBase):
                     motion_mde |= MOTION_MODE_ABSOLUTE
                     # Path Jump
                     motion_mde |= MOTION_MODE_NO_JUMP
-                    attempt = 0
-                    while True:
-                        response = self.connection.write_register(address=PR_PATH0_MOTION_MODE + self.point_count * 8,
-                                                                  value=motion_mde,
-                                                                  unit=self.axis_id)
-                        if response.isError():
-                            if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                                time.sleep(0.01)
-                                attempt += 1
-                                logger.warning("Set position control mode, %s attempt" % attempt)
-                                continue
-                            else:
-                                raise Exception(response.message)
-                        break
+                    message = {"cmd": "write_register", "address": PR_PATH0_MOTION_MODE + self.point_count * 8,
+                               "value": motion_mde}
+                    self.mq.transmit(message)
                 except Exception as err:
                     error_message = self.message_filter("failed to set position control mode with error: %s" % str(err))
                     logger.error(error_message)
@@ -1032,20 +899,9 @@ class Motor(MotorBase):
 
             try:
                 # Set path target position
-                attempt = 0
-                while True:
-                    response = self.connection.write_registers(address=PR_PATH0_POSITION_H + self.point_count * 8,
-                                                               values=write_dint(unit_position, reverse=True),
-                                                               unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set position, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_registers", "address": PR_PATH0_POSITION_H + self.point_count * 8,
+                           "values": write_dint(unit_position, reverse=True)}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set position with error: %s" % str(err))
                 logger.error(error_message)
@@ -1053,19 +909,9 @@ class Motor(MotorBase):
 
             try:
                 # Set velocity
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=PR_PATH0_VELOCITY + self.point_count * 8,
-                                                              value=unit_velocity, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set velocity, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_register", "address": PR_PATH0_VELOCITY + self.point_count * 8,
+                           "value": unit_velocity}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
                 logger.error(error_message)
@@ -1073,19 +919,9 @@ class Motor(MotorBase):
 
             try:
                 # Set acceleration
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=PR_PATH0_ACCELERATION + self.point_count * 8,
-                                                              value=unit_velocity * 1.5, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set acceleration, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_register", "address": PR_PATH0_ACCELERATION + self.point_count * 8,
+                           "value": unit_velocity * 1.5}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
                 logger.error(error_message)
@@ -1093,19 +929,9 @@ class Motor(MotorBase):
 
             try:
                 # Set deceleration
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=PR_PATH0_DECELERATION + self.point_count * 8,
-                                                              value=unit_velocity * 1.5, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set deceleration, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_register", "address": PR_PATH0_DECELERATION + self.point_count * 8,
+                           "value": unit_velocity * 1.5}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
                 logger.error(error_message)
@@ -1135,22 +961,12 @@ class Motor(MotorBase):
             unit_position = int(round(self.deg_to_enc(position)))
             self.simulator.set_position(unit_position)
         else:
-            unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
+            # unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
             try:
                 # 设置当前位置为零位
-                attempt = 0
-                while True:
-                    response = self.connection.write_register(address=PR_TRIGGER_REGISTER,
-                                                              value=TRIGGER_MANUAL_HOMING, unit=self.axis_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set position to zero, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
+                message = {"cmd": "write_register", "address": PR_TRIGGER_REGISTER,
+                           "value": TRIGGER_MANUAL_HOMING}
+                self.mq.transmit(message)
             except Exception as err:
                 error_message = self.message_filter("failed to set position to zero with error: %s" % str(err))
                 logger.error(error_message)
@@ -1193,19 +1009,17 @@ class Motor(MotorBase):
     # Reading function declarations
     # ///////////////////////////////////////////////////////////
     def read_input(self):
-        IO_input = 0
+        io_input = 0
         if self.mode == OFFLINE:
-            return IO_input
+            return io_input
         else:
             try:
                 # 读取输入
-                response = self.connection.read_holding_registers(address=BASE_REGISTER_INPUT_IO_STATUS,
-                                                                  count=1, unit=self.axis_id)
-                if response.isError():
-                    raise Exception(response.message)
+                message = {"cmd": "read_holding_registers", "address": BASE_REGISTER_INPUT_IO_STATUS, "count": 1}
+                response = self.mq.transmit(message)
                 return response.registers[0]
             except Exception as err:
-                error_message = self.error_message_filter("failed to read input with error: %s" % str(err))
+                error_message = self.message_filter("failed to read input with error: %s" % str(err))
                 logger.error(error_message)
                 raise CommError(XIMAGING_ERROR_DRIVER_COMM, error_message)
 
@@ -1223,10 +1037,8 @@ class Motor(MotorBase):
             return position
         else:
             try:
-                response = self.connection.read_holding_registers(address=PR_FUNCTION_MOTOR_POSITION_H,
-                                                                  count=2, unit=self.axis_id)
-                if response.isError():
-                    raise Exception(response.message)
+                message = {"cmd": "read_holding_registers", "address": PR_FUNCTION_MOTOR_POSITION_H, "count": 2}
+                response = self.mq.transmit(message)
                 position = read_dint(response.registers, reverse=True)
                 position = self.enc_to_deg(position) - self.config.get('mechanical_offset')
                 return position
@@ -1276,15 +1088,13 @@ class Motor(MotorBase):
 
             :return: Buffer status <integer>
         """
-        if self._mode == OFFLINE:
+        if self.mode == OFFLINE:
             return self.simulator.get_buffer_status()
         else:
             try:
                 # Read current path number
-                response = self.connection.read_holding_registers(address=PR_TRIGGER_REGISTER,
-                                                                  count=1, unit=self.axis_id)
-                if response.isError():
-                    raise Exception(response.message)
+                message = {"cmd": "read_holding_registers", "address": PR_TRIGGER_REGISTER, "count": 1}
+                response = self.mq.transmit(message)
                 # Calc offset
                 if response.registers[0] & 0x100 > 0:
                     number = response.registers[0] & 0x0F
@@ -1311,10 +1121,8 @@ class Motor(MotorBase):
 
     def __read_running_status(self):
         try:
-            response = self.connection.read_holding_registers(address=STATUS_REGISTER_RUNNING_STATUS,
-                                                              count=1, unit=self.axis_id)
-            if response.isError():
-                raise Exception(response.message)
+            message = {"cmd": "read_holding_registers", "address": STATUS_REGISTER_RUNNING_STATUS, "count": 1}
+            response = self.mq.transmit(message)
             return response.registers[0]
         except Exception as err:
             error_message = self.message_filter("failed to read running status with error: %s" % str(err))
@@ -1323,10 +1131,8 @@ class Motor(MotorBase):
 
     def __read_error_status(self):
         try:
-            response = self.connection.read_holding_registers(address=ERROR_REGISTER,
-                                                              count=1, unit=self.axis_id)
-            if response.isError():
-                raise Exception(response.message)
+            message = {"cmd": "read_holding_registers", "address": ERROR_REGISTER, "count": 1}
+            response = self.mq.transmit(message)
             return response.registers[0]
         except Exception as err:
             error_message = self.message_filter("failed to read error status with error: %s" % repr(err))

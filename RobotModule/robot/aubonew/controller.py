@@ -234,6 +234,17 @@ class Auboi5RobotNew:
         if "COM" in self.config.keys():
             tool_dynamics["position"] = self.config["COM"]
 
+        # update by nyz 2024.2.1
+        if self.rshd == -1:
+            libpyauboi5.initialize()
+            self.rshd = libpyauboi5.create_context()
+
+        if not self.connected:
+            ret = self.connect()
+            if ret != RobotErrorType.RobotError_SUCC:
+                raise Exception("Robot connect error. Please check the RobotControlBox and network, then try again later.")
+        # update by nyz 2024.2.1 end
+
         self.check_event()
         # 设置工具端电源为24V
         self.set_tool_power_type(RobotToolPowerType.OUT_24V)
@@ -332,10 +343,18 @@ class Auboi5RobotNew:
         if event['type'] == RobotEventType.RobotEvent_exitSoftEmergency:
             self.is_estop = False
 
+        # update by nyz 2024.2.1
+        if (event['type'] == 2600 and "power off" in event['content']) or event['code'] == 10007 or \
+                event['code'] == 10003 or ("no socket link" in event['content']):
+            print("disconnect")
+            self.disconnect()
+        # update by nyz 2024.2.1 end
+
         if event['type'] not in RobotEventType.NoError:
             self.last_error = RobotError(event['type'], event['code'], event['content'])
         else:
             self.last_event = RobotEvent(event['type'], event['code'], event['content'])
+
         # 外部回调
         if callable(self.callback):
             self.callback(event)
@@ -1078,7 +1097,7 @@ class RotateProcess:
             return False
 
         user_coord = {
-            'coord_type': RobotCoordType.Robot_End_Coordinate,
+            'coord_type': RobotCoordType.Tool_Coordinate,
             'calibrate_method': 0,
             'calibrate_points': {
                 "point1": (0.0, 0.0, 0.0, 0.0, 0.0, 0.0),

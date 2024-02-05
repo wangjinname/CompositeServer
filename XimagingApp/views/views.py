@@ -3699,7 +3699,7 @@ class GetCameraJpgView(APIView):
 
             # fao = FAO()
             fao.getCameraJpg()
-            data['jpg'] = "camera/camera.jpg"
+            data['jpg'] = "temp_file/camera.jpg"
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -3954,8 +3954,13 @@ class GetAgvLoadMapView(APIView):
                 return Response(response.dict)
 
             # fao = FAO()
-            data['maps'] = fao.getAgvMap(map)
+            # update by nyz 2024.2.2 downloadmap
+            # data['maps'] = fao.getAgvMap(map)
+            # response.Success(data=data)
+            fao.getAgvMap(map)
+            data['maps'] = "temp_file/map.txt"
             response.Success(data=data)
+            # update by nyz 2024.2.2 downloadmap end
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
             response.Failure(err.message_code, err.message_text, data)

@@ -253,5 +253,5 @@ urlpatterns = [
 
     # 2023.11.21 nyz add
     # TODO re_path报错
-    re_path(r'camera/(?P<path>.*)$', serve, {'document_root': DATA_PATH}),
+    re_path(r'temp_file/(?P<path>.*)$', serve, {'document_root': DATA_PATH}),
 ]

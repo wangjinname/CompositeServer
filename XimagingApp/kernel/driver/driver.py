@@ -420,33 +420,6 @@ class RobotDriver(object):
 
                     if not self.is_robot_connected:
                         if self.vehicle_enable and self.is_vehicle_connected:
-                            # # 前期准备
-                            # if self.vehicle_model == "SEER":
-                            #     pass
-                            # elif "OMNI" in self.vehicle_model:
-                            #     pass
-                            # else:
-                            #     # PLC模组前期准备
-                            #     # 等待远程开机
-                            #     while True:
-                            #         try:
-                            #             power_on_status = self.vehicle.read_remote_power_on()
-                            #             if power_on_status is None:
-                            #                 time.sleep(3)
-                            #                 continue
-                            #
-                            #             if not power_on_status:
-                            #                 self.vehicle.remote_power_on()
-                            #                 logger.info("Wait for power on")
-                            #                 time.sleep(55)
-                            #                 continue
-                            #             else:
-                            #                 break
-                            #         except Exception as err:
-                            #             error_message = "Wait for power on failed with error: %s" % repr(err)
-                            #             logger.error(error_message)
-                            #             raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
-                            # 等待急停打开
                             if self.get_vehicle_emergency():
                                 error_message = "Wait for vehicle emergency stop reset"
                                 logger.warning(error_message)
@@ -1965,7 +1938,6 @@ class RobotDriver(object):
             logger.error(error_message)
             raise ExecuteError(XIMAGING_ERROR_PARAMS, error_message)
         # 重置机器人错误事件
-        self.events.clear()
         self.robot.reset_event()
         # 重新加载机器人
         self.is_robot_startup = False
@@ -1981,6 +1953,7 @@ class RobotDriver(object):
                 self.cache.set_process_id(0)
                 self.cache.set_eoat("DEFAULT")
         # Add by sjhuang 20240105
+        self.events.clear()
         self.state.Recover()
 
     # region 示教

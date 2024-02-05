@@ -1,3 +1,4 @@
+import os
 import time
 import socket
 import threading
@@ -12,6 +13,7 @@ import struct
 from numbers import Number
 
 from RobotModule.vehicle.defines import *
+from resources import DATA_PATH
 from .command_map import *
 from .error_map import *
 from .defines import *
@@ -178,9 +180,11 @@ class SEER(object):
         return response
 
     def get_map_data(self, map):
-        print("get_map_data map:{0}".format(map))
         response = self.__seer_config.robot_config_downloadmap(map)
-        return response
+        # update by nyz 2024.2.2 download map
+        with open(os.path.join(DATA_PATH, 'map.txt'), 'w') as file:
+            file.write(str(response).replace("False", "0").replace("True", "1"))
+        # update by nyz 2024.2.2 download map end
 
     # 2024.1.11 nyz update
     def vehicle_direction_motion(self, vx, vy, vw):
@@ -2188,8 +2192,9 @@ class SEERConfig(object):
                 raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'map_name' must be type of str or None")
             msg["map_name"] = map_name
             msg = json.dumps(msg) if msg else ""
+            logger.info("robot_config_downloadmap")
             response = self.__netprotocol.interact(4011, msg)
-            print("robot_config_downloadmap3 response:{0}".format(response))
+            logger.info("robot_config_downloadmap ok")
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
             else:

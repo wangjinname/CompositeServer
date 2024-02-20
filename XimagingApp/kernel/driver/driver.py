@@ -32,6 +32,7 @@ from ..peripherals.Ximaging.peripheral import Peripheral
 from ..peripherals.DHMEC485.DH485 import *
 from ..peripherals.Realsense.realsense_localization import RealsenseLocalization
 from ..peripherals.Daheng.daheng_localization import DahengLocalization
+from ..statesmanager import StatesManager
 
 from ..utils.defines import *
 from ..utils.configureloader import ConfigureLoader
@@ -115,6 +116,10 @@ class RobotDriver(object):
         self.events = dict()
         # 配置
         self.config_loader = ConfigureLoader("config.ini")
+
+        # update by nyz 2024.2.6 state manager
+        self.__states_manager = StatesManager()
+        # update by nyz 2024.2.6 state manager end
 
         # 数据库
         self.sql = Mysql()
@@ -1133,44 +1138,6 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
         return RotationType.check(area_data["Rotation"])
 
-    # 2023.01.19 nyz update
-    # def __get_location_area(self):
-    #     """
-    #         获取当前位置定位区域
-    #
-    #         :return:
-    #     """
-    #     if self.vehicle_model == "SEER":
-    #         location = self.vehicle.GetLocation()
-    #         location_data = self.sql.fetch_one("SELECT * FROM t_location WHERE Location='%s'" % location)
-    #         if location_data is None:
-    #             error_message = "Unable to find location %s" % location
-    #             logger.error(error_message)
-    #             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-    #         areas = self.__get_areas(AreaType.Location, eoat=self.cache.get_eoat())
-    #         for area in areas:
-    #             if location_data["Area"] == area["AreaName"]:
-    #                 return location_data["Area"]
-    #         error_message = "Unable to find area %s matching location %s" % (location_data["Area"], location)
-    #         logger.error(error_message)
-    #         raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-    #
-    # def __get_location_value(self):
-    #     """
-    #         获取当前定位区域定位值
-    #
-    #         :return:
-    #     """
-    #     if self.vehicle_model == "SEER":
-    #         location = self.vehicle.GetLocation()
-    #         location_data = self.sql.fetch_one("SELECT * FROM t_location WHERE Location='%s'" % location)
-    #         if location_data is None:
-    #             error_message = "Unable to find location %s" % location
-    #             logger.error(error_message)
-    #             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-    #         return location_data["Value"]
-    # 2023.01.19 nyz update end
-
     def __get_link(self, area):
         """
             获取捷径
@@ -1562,6 +1529,7 @@ class RobotDriver(object):
     # 2023.11.21 nyz add end
 
     # 2023.07.06 nyz add
+    @_initialized
     def uncover(self, uncoverArea, storeLidArea, consumable, wait=0):
         """
             机器人开盖
@@ -1576,6 +1544,7 @@ class RobotDriver(object):
         self.transfer(uncoverArea, storeLidArea, None, None, consumable=consumable, wait=wait,
                       cover_type=CoverType.Uncover, covered=0)
 
+    @_initialized
     def cover(self, storeLidArea, coverArea, consumable, wait=0):
         """
             机器人关盖
@@ -5033,3 +5002,15 @@ class RobotDriver(object):
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Get Coordinate failed with error: %s" % repr(err))
     # endregion
+
+    # update by nyz 2024.2.6 state manager
+    def set_robot_states(self, states):
+        try:
+            self.__states_manager.set_robot_states(states)
+            return True
+        except Exception as err:
+            return False
+
+    def read_robot_states(self):
+        return self.__states_manager.read_robot_states()
+    # update by nyz 2024.2.6 state manager end

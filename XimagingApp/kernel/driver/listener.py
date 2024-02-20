@@ -6,7 +6,7 @@ from XimagingApp.views.utils.accesstoken import AccessToken
 from ..utils.defines import PoseModelType
 
 from Utils.error import BaseError
-from Utils.defines import INITIALIZED
+from Utils.defines import *
 from Utils.logger import LoggerManager
 logger = LoggerManager().getLogger('listener')
 
@@ -203,18 +203,30 @@ class Poller(threading.Thread):
             if self.__access_token.Controller is None:
                 if not charging:
                     if battery_level < charge_params["charge_need"]:
-                        self.__interface.MoveTo(charge_params['charge_point'])
+                        # update by nyz 2024.2.6 state manager
+                        if self.__interface.read_robot_states() == EQUIP_STATUS_READY:
+                            self.__interface.MoveTo(charge_params['charge_point'])
+                        # update by nyz 2024.2.6 state manager end
                     elif battery_level < charge_params['charge_only']:
                         self.__interface.is_available = False
-                        self.__interface.MoveTo(charge_params['charge_point'])
+                        if self.__interface.read_robot_states() == EQUIP_STATUS_READY:
+                            self.__interface.MoveTo(charge_params['charge_point'])
+                            self.__interface.set_robot_states(EQUIP_STATUS_BUSY)
                     else:
                         self.__interface.is_available = True
+                        self.__interface.set_robot_states(EQUIP_STATUS_READY)
                 else:
                     if battery_level > charge_params['charged_full']:
                         self.__interface.MoveTo(charge_params['park_point'])
                         self.__interface.is_available = True
+                        if self.__interface.read_robot_states() == EQUIP_STATUS_BUSY:
+                            self.__interface.set_robot_states(EQUIP_STATUS_READY)
                     elif battery_level > charge_params['charged_ok']:
+                        # update by nyz 2024.2.6 state manager
+                        if self.__interface.read_robot_states() == EQUIP_STATUS_BUSY:
+                            self.__interface.set_robot_states(EQUIP_STATUS_READY)
                         self.__interface.is_available = True
+                        # update by nyz 2024.2.6 state manager end
 
     def shutdown(self):
         self.__is_active = False

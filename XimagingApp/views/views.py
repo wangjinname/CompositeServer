@@ -657,6 +657,7 @@ class AuthorityLooseView(APIView):
             access_token = AccessToken()
             result = access_token.loose(token)
             data["result"] = int(result)
+            fao.Loose()
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))

@@ -2,6 +2,7 @@ import json
 import time
 import threading
 
+from .statesmanager import StatesManager
 from .utils.defines import *
 from .driver.driver import RobotDriver
 from .ext.script.script_exec import ScriptExec
@@ -35,19 +36,30 @@ class FAOSingleton(type):
         return cls._instances[cls]
 
 
+# update by nyz 2024.2.6 state manager
+states_manager = StatesManager()
+# update by nyz 2024.2.6 state manager end
+
+
 def _checking_equip_status(func):
     """
         设备状态变更修饰器
     """
+
     def _wrapped_func(*args, **kwargs):
         _self = args[0]
         if "equip_status" not in kwargs:
             _equip_status = None
         else:
             _equip_status = kwargs["equip_status"]
+
         if _equip_status is not None:
+            states_manager.set_robot_states(EQUIP_STATUS_BUSY)
             _self.equip_status = EQUIP_STATUS_BUSY
             _equip_status(_self.equip_status)
+        else:
+            states_manager.set_robot_states(EQUIP_STATUS_TEACHING_BUSY)
+
         try:
             ans = func(*args, **kwargs)
             return ans
@@ -56,6 +68,12 @@ def _checking_equip_status(func):
         except Exception as err:
             raise FAOError(XIMAGING_ERROR_UNKNOWN, "'%s' raise an unexpected error: %s" % (func.__name__, repr(err)),
                            TS_IGNORE_OR_RETRY_OR_ABORT)
+        finally:
+            if _equip_status is not None:
+                states_manager.set_robot_states(EQUIP_STATUS_READY)
+            else:
+                states_manager.set_robot_states(EQUIP_STATUS_TEACHING_READY)
+
     return _wrapped_func
 
 
@@ -86,9 +104,9 @@ class FAO(metaclass=FAOSingleton):
         self.__app_manager.initialize()
         self.__app_manager.start()
 
-########################################################################################################################
-#                                                  Biosen                                                              #
-########################################################################################################################
+    ########################################################################################################################
+    #                                                  Biosen                                                              #
+    ########################################################################################################################
     def status_recover(self):
         pass
 
@@ -124,8 +142,8 @@ class FAO(metaclass=FAOSingleton):
                     {
                         "name": "homed",
                         "value": "0",
-                        "type": "int",                      # 参数类型:"int/string"
-                        "selected": 0,                      # 0:非必填 1:必填
+                        "type": "int",  # 参数类型:"int/string"
+                        "selected": 0,  # 0:非必填 1:必填
                         "description": "是否到全局安全位"
                     },
                     {
@@ -489,9 +507,12 @@ class FAO(metaclass=FAOSingleton):
         if equip_status is not None:
             equip_status(self.__equip_status)
 
-    @_checking_equip_status
     def ResetRobot(self, recover, clear, response=None, equip_status=None):
         self.__driver.reset_event(recover, clear)
+
+    def Loose(self, response=None, equip_status=None):
+        states_manager.set_robot_states(EQUIP_STATUS_READY)
+        self.__equip_status = EQUIP_STATUS_READY
 
     @_checking_equip_status
     def Home(self, response=None, equip_status=None):
@@ -587,12 +608,14 @@ class FAO(metaclass=FAOSingleton):
 
     def getCameraOffset(self, response=None, equip_status=None):
         return self.__driver.get_camera_offset()
+
     # 2023.11.21 nyz add end
 
     # 2023.04.26 nyz add
     @_checking_equip_status
     def VehicleStop(self, response=None, equip_status=None):
         self.__driver.vehicle_stop()
+
     # 2023.04.26 nyz add end
 
     # 2023.07.06 nyz add
@@ -621,7 +644,6 @@ class FAO(metaclass=FAOSingleton):
     def getAgvMapList(self, response=None, equip_status=None):
         return self.__driver.getAgvMapList()
 
-
     @_checking_equip_status
     def getAgvMap(self, map, response=None, equip_status=None):
         return self.__driver.getAgvMap(map)
@@ -635,6 +657,7 @@ class FAO(metaclass=FAOSingleton):
 
     def vehicle_direction_motion_stop(self):
         return self.__driver.vehicle_direction_motion_stop()
+
     # 2023.12.21 nyz add end
 
     ####################################################################################################################
@@ -668,11 +691,9 @@ class FAO(metaclass=FAOSingleton):
     def RobotControlSetMotion(self, waypoint, motion, vel, acc, response=None, equip_status=None):
         return self.__driver.setMotion(waypoint, motion, vel, acc)
 
-    @_checking_equip_status
     def RobotControlKeepMotionAlive(self, response=None, equip_status=None):
         return self.__driver.keepMotion()
 
-    @_checking_equip_status
     def RobotControlStopMotion(self, response=None, equip_status=None):
         return self.__driver.stopMotion()
 
@@ -680,11 +701,9 @@ class FAO(metaclass=FAOSingleton):
     def RobotControlSetPoseTuning(self, directions, vel, acc, response=None, equip_status=None):
         return self.__driver.setPoseTuning(directions, vel, acc)
 
-    @_checking_equip_status
     def RobotControlKeepPoseTuningAlive(self, response=None, equip_status=None):
         return self.__driver.keepPoseTuning()
 
-    @_checking_equip_status
     def RobotControlStopPoseTuning(self, response=None, equip_status=None):
         return self.__driver.stopPoseTuning()
 
@@ -692,13 +711,12 @@ class FAO(metaclass=FAOSingleton):
     def RobotControlSetJointsTuning(self, directions, vel, acc, response=None, equip_status=None):
         return self.__driver.setJointsTuning(directions, vel, acc)
 
-    @_checking_equip_status
     def RobotControlKeepJointsTuningAlive(self, response=None, equip_status=None):
         return self.__driver.keepJointsTuningAlive()
 
-    @_checking_equip_status
     def RobotControlStopJointsTuning(self, response=None, equip_status=None):
         return self.__driver.stopJointsTuningAlive()
+
     # 2023.04.11 nyz add end
 
     @_checking_equip_status
@@ -737,6 +755,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def MoveCameraToRobotOffset(self, vel, acc, response=None, equip_status=None):
         return self.__driver.move_camera_to_robot_offset(vel, acc)
+
     # 2024.1.11 camera相关偏移配置及计算  nyz update end
     # endregion
 
@@ -768,6 +787,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def ConfigurationGetActionDeviceConfiguration(self, response=None, equip_status=None):
         return self.__driver.GetActionDeviceConfiguration()
+
     # endregion
 
     ####################################################################################################################
@@ -902,6 +922,7 @@ class FAO(metaclass=FAOSingleton):
 
     def DatabaseDeleteConsumableData(self, cid, unsqueezeresponse=None, equip_status=None):
         return self.__driver.database.DeleteConsumable(cid)
+
     # endregion
 
     ####################################################################################################################
@@ -973,6 +994,7 @@ class FAO(metaclass=FAOSingleton):
     def GetScriptStatus(self, response=None, equip_status=None):
         script_exec = ScriptExec()
         return script_exec.GetStatus()
+
     # endregion
 
     ####################################################################################################################
@@ -1031,6 +1053,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def ScriptCalcPoseBaseLocation(self, current_pos, base_pos, target_pos):
         return self.__driver.calc_pose_base_location(current_pos, base_pos, target_pos)
+
     # Add by sjhuang 20230920 end
 
     @_checking_equip_status
@@ -1064,6 +1087,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def ScriptGetConsumable(self, consumable, response=None, equip_status=None):
         return self.__driver.get_consumable(consumable)
+
     # endregion
 
     ####################################################################################################################
@@ -1109,6 +1133,7 @@ class FAO(metaclass=FAOSingleton):
             return self.__app_manager.emit_signal(name, func, args)
         except Exception as err:
             raise AppError(XIMAGING_ERROR_APP_EXEC, repr(err))
+
     # 2023.10.16 sjhuang end
 
     ####################################################################################################################

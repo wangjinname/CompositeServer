@@ -493,7 +493,7 @@ class JakaRobot(object):
         """
         rotation_matrix = OrientationMethod.quaternion_matrix(ori)
         euler = OrientationMethod.euler_from_matrix(rotation_matrix)
-        position_new = (pos[0]*1000, pos[1]*1000, pos[2]*1000, euler[0], euler[1], euler[2])
+        position_new = (pos[0]*1000, pos[1]*1000, pos[2]*1000, math.radians(euler[0]), math.radians(euler[1]), math.radians(euler[2]))
         ret = self.robot.kine_inverse(joints, position_new)
         if ret[0] == 0:
             ik = {"joint": ret[1], "pos": pos, "ori": ori}

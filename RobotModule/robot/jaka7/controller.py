@@ -513,7 +513,7 @@ class JakaRobot7(object):
         j6 = joints[0:6]
         rotation_matrix = OrientationMethod.quaternion_matrix(ori)
         euler = OrientationMethod.euler_from_matrix(rotation_matrix)
-        position_new = (pos[0]*1000, pos[1]*1000, pos[2]*1000, euler[0], euler[1], euler[2])
+        position_new = (pos[0]*1000, pos[1]*1000, pos[2]*1000, math.radians(euler[0]), math.radians(euler[1]), math.radians(euler[2]))
         ret = self.robot.kine_inverse(j6, position_new)
         if ret[0] == 0:
             j7 = list(ret[1])
@@ -570,11 +570,10 @@ class JakaRobot7(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        j6 = joints[0:6]
         if move_type == "MoveL":
-            logger.info("teach_motion_start moveL j6:{0}  pos:{1}  ori:{2}".format(j6, pos, ori))
+            logger.info("teach_motion_start moveL joints:{0}  pos:{1}  ori:{2}".format(joints, pos, ori))
             self.move_state = True
-            self.move_line(j6, pos, ori, block=False)
+            self.move_line(joints, pos, ori, block=False)
         elif move_type == "MoveJ":
             self.move_state = True
             self.move_joint(joints, pos, ori, block=False)
@@ -618,13 +617,13 @@ class JakaRobot7(object):
         """
         ret = self.robot.get_joint_position()
         joints = list(ret[1])
-        ret = self.robot.kine_forward(joints)
-        rpy = [ret[1][3], ret[1][4], ret[1][5]]
+        kf_ret = self.robot.kine_forward(joints)
+        rpy = [kf_ret[1][3], kf_ret[1][4], kf_ret[1][5]]
         rotation_matrix = OrientationMethod.euler_matrix(math.degrees(rpy[0]), math.degrees(rpy[1]), math.degrees(rpy[2]))
         ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
         j7 = self.omni.get_joints(self.omni.get_joint_ids())
         joints.append(math.radians(j7[0]))
-        return {'joint': joints, 'pos': [ret[1][0]/1000, ret[1][1]/1000, ret[1][2]/1000], 'ori': ori}
+        return {'joint': joints, 'pos': [kf_ret[1][0]/1000, kf_ret[1][1]/1000, kf_ret[1][2]/1000], 'ori': ori}
 
     def get_robot_state(self):
         """

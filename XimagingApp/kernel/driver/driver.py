@@ -3487,22 +3487,28 @@ class RobotDriver(object):
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
         # 非安全回位流程
         else:
-            # 当前区域与目标区域不匹配
-            if self.cache.get_area() != area:
+            if self.cache.get_area() != area or self.cache.get_process_type() != process_type:
                 # 从目标区域的最小值开始，第一个流程点
                 process_id = min(list(processes.keys()))
                 logger.info(str(processes[process_id]))
                 return processes[process_id]
-            # 当前区域与目标区域匹配，但流程不匹配
-            elif self.cache.get_area() == area and self.cache.get_process_type() != process_type:
-                # 查找目标区域流程中匹配动作的第一个位置开始执行
-                target_processes = dict()
-                for process in processes:
-                    if self.cache.get_pose() == processes[process].pose:
-                        target_processes[processes[process].process_id] = processes[process]
-                min_process_id = min(list(target_processes.keys()))
-                logger.info(str(target_processes[min_process_id]))
-                return target_processes[min_process_id]
+            # # 当前区域与目标区域不匹配
+            # if self.cache.get_area() != area:
+            #     # 从目标区域的最小值开始，第一个流程点
+            #     process_id = min(list(processes.keys()))
+            #     logger.info(str(processes[process_id]))
+            #     return processes[process_id]
+            # # 当前区域与目标区域匹配，但流程不匹配
+            # elif self.cache.get_area() == area and self.cache.get_process_type() != process_type:
+            #     # 查找目标区域流程中匹配动作的第一个位置开始执行
+            #     target_processes = dict()
+            #     for process in processes:
+            #         if self.cache.get_pose() == processes[process].pose:
+            #             target_processes[processes[process].process_id] = processes[process]
+            #     print("min bug log 2; area = {0}; process_type = {1}".format(area, process_type))
+            #     min_process_id = min(list(target_processes.keys()))
+            #     logger.info(str(target_processes[min_process_id]))
+            #     return target_processes[min_process_id]
             # 根据process_id执行
             else:
                 pid = self.cache.get_process_id()

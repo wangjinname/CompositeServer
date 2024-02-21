@@ -38,18 +38,7 @@ class CustomSchema(AutoSchema):
 
                 if yaml_doc:
                     _desc = yaml_doc.get('desc', '')
-                    _ret = ''
-                    returns = yaml_doc.get('ret', [])
-                    if returns is not None:
-                        for i in returns:
-                            _ret_name = i.get('name')
-                            _ret_desc = i.get('desc')
-                            _ret_type = i.get('type', 'string')
-                            _ret += '\n  - name: ' + str(_ret_name) + \
-                                    '\n    desc: ' + str(_ret_desc) + \
-                                    '\n    type: ' + str(_ret_type)
-
-                    _method_desc = str(_desc) + '\n\n' + 'return: ' + str(_ret) + '\n\n' + 'parameters: '
+                    _method_desc = str(_desc) + '\n\n' + 'parameters: '
                     params = yaml_doc.get('input', [])
                     if params is not None:
                         for i in params:
@@ -60,7 +49,8 @@ class CustomSchema(AutoSchema):
                             _location = i.get('location', 'form')
                             _method_desc += '\n  - name: ' + str(_name) + \
                                             '\n    desc: ' + str(_desc) + \
-                                            '\n    type: ' + str(_type)
+                                            '\n    type: ' + str(_type) + \
+                                            '\n    required: ' + str(_required)
                             field = coreapi.Field(
                                 name=_name,
                                 location=_location,
@@ -69,6 +59,19 @@ class CustomSchema(AutoSchema):
                                 type=_type
                             )
                             fields.append(field)
+
+                    _ret = ''
+                    returns = yaml_doc.get('ret', [])
+                    if returns is not None:
+                        for i in returns:
+                            _ret_name = i.get('name')
+                            _ret_desc = i.get('desc')
+                            _ret_type = i.get('type', 'string')
+                            _ret += '\n  - name: ' + str(_ret_name) + \
+                                    '\n    desc: ' + str(_ret_desc) + \
+                                    '\n    type: ' + str(_ret_type)
+                    if _ret:
+                        _method_desc += '\n\n' + 'return: ' + str(_ret)
                 else:
                     fields += self.get_serializer_fields(path, method)
         except Exception as err:

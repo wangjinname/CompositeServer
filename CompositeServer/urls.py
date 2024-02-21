@@ -85,12 +85,12 @@ urlpatterns = [
     # 2023.04.24 nyz add
     path('robotControl/shutdown/', RobotControlShutdown.as_view()),
     # 2023.06.13 nyz add
-    path('robotControl/separateAdjustPoseLevel/', RobotControlSeparateAdjustPoseLevel.as_view()),
-    path('robotControl/integratedAdjustPoseLevel/', RobotControlIntegratedAdjustPoseLevel.as_view()),
-    path('robotControl/getNowRxRy/', RobotControlGetNowRxRy.as_view()),
-    path('robotControl/setRelativeZero/', RobotControlSetRelativeZero.as_view()),
-    path('robotControl/setAbsoluteZero/', RobotControlSetAbsoluteZero.as_view()),
-    path('robotControl/robotToRxRyZero/', RobotControlToRxRyZero.as_view()),
+    # path('robotControl/separateAdjustPoseLevel/', RobotControlSeparateAdjustPoseLevel.as_view()),
+    # path('robotControl/integratedAdjustPoseLevel/', RobotControlIntegratedAdjustPoseLevel.as_view()),
+    # path('robotControl/getNowRxRy/', RobotControlGetNowRxRy.as_view()),
+    # path('robotControl/setRelativeZero/', RobotControlSetRelativeZero.as_view()),
+    # path('robotControl/setAbsoluteZero/', RobotControlSetAbsoluteZero.as_view()),
+    # path('robotControl/robotToRxRyZero/', RobotControlToRxRyZero.as_view()),
     # 2023.12.11 sjhuang add
     path('robotControl/setRobotCoordinateByName/', RobotControlSetRobotCoordinateByNameView.as_view()),
     # 2024.1.11 camera相关偏移配置及计算  nyz update
@@ -247,9 +247,9 @@ urlpatterns = [
     path('app/emitSignal/', AppEmitSignalView.as_view()),
 
     # 2023.02.14 sjhunag add
-    path('monitor/', WebSocketMonitor),
-    path('logger/', WebSocketLogger),
-    path('event/', WebSocketEvent),
+    path('monitor/', websocket_monitor),
+    path('logger/', websocket_logger),
+    path('event/', websocket_event),
 
     # 2023.11.21 nyz add
     # TODO re_path报错

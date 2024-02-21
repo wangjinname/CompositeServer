@@ -4755,6 +4755,7 @@ class RobotDriver(object):
                 logger.error(error_message)
                 raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
             joint_steps = to_robot_joint(steps, self.robot_config["axis_type"])
+            # TODO 单位转换有问题
             joints = [joint_steps[i] + robot_joints[i] for i in range(0, len(robot_joints))]
             # 设置关节最大加速度
             self.robot.set_joint_vel(jvel)

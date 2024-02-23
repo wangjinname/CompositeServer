@@ -12,7 +12,7 @@ acceleration_limit      = 250
 kinematics_flip         = 0
 kinematics_offset       = 0.0
 
-dynamics_m              = 965.8
+dynamics_m              = 0.9658
 dynamics_com            = [0.0, 0.0, 0.0]
 dynamics_i              = [[0.0012507, 0.0, 0.0006008], [0.0, 0.012948, 0.0], [0.0006008, 0.0, 0.013686]]
 dynamics_jm             = 0.0

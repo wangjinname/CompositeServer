@@ -61,7 +61,7 @@ class Gripper(object):
                     break
                 time.sleep(0.01)
         except omni.OmniError as err:
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
 
     def finalize(self):
         """
@@ -72,7 +72,7 @@ class Gripper(object):
         try:
             pass
         except omni.OmniError as err:
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
 
     def set_gripper_force(self, force):
         """
@@ -85,7 +85,7 @@ class Gripper(object):
         try:
             self.robot.emit_EOAT_signal("set_gripper_force", args={"force": force})
         except omni.OmniError as err:
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
 
     def set_gripper_position(self, position, block=True):
         """
@@ -107,7 +107,7 @@ class Gripper(object):
                         break
                     time.sleep(0.01)
         except omni.OmniError as err:
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
 
     def set_gripper_velocity(self, velocity):
         """
@@ -118,9 +118,9 @@ class Gripper(object):
             :return:
         """
         try:
-            self.robot.emit_EOAT_signal("set_gripper_velocity", args={"velocity": position})
+            self.robot.emit_EOAT_signal("set_gripper_velocity", args={"velocity": velocity})
         except omni.OmniError as err:
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
 
     # ///////////////////////////////////////////////////////////
     # Reading function declarations
@@ -134,7 +134,7 @@ class Gripper(object):
         try:
             return self.robot.emit_EOAT_signal("get_gripper_initialize_status", args={})
         except omni.OmniError as err:
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
 
     def get_gripper_position(self):
         """
@@ -145,7 +145,7 @@ class Gripper(object):
         try:
             return self.robot.emit_EOAT_signal("get_gripper_position", args={})
         except omni.OmniError as err:
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
 
     def get_gripper_status(self):
         """
@@ -163,7 +163,7 @@ class Gripper(object):
             else:
                 return gripper_defines.STATUS_GRIP_NO_CATCH
         except omni.OmniError as err:
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
 
 
 # /********************************************************************************************************************/
@@ -529,8 +529,11 @@ class RS5(object):
         try:
             matrix = OrientationMethod.quaternion_matrix(ori)
             euler = OrientationMethod.euler_from_matrix(matrix)
-            self.robot.move_endpos([axis * 1000 for axis in pos],
-                                   euler, self.linear_velocity, self.linear_acceleration, block)
+            # self.robot.move_endpos([axis * 1000 for axis in pos],
+            #                        euler, self.linear_velocity, self.linear_acceleration, block)
+            self.robot.movel([axis * 1000 for axis in pos],
+                             euler, self.linear_velocity, self.linear_acceleration, block)
+
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
             self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)

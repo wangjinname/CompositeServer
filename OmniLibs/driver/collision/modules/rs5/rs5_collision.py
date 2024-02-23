@@ -89,7 +89,7 @@ class RS5Collision(ICollision):
 
             if self.identifying:
                 if self.catching:
-                    for key in torque.keys():
+                    for key in current.keys():
                         if current[key] > self.identify_upper[key]:
                             self.identify_upper[key] = current[key]
                         if current[key] < self.identify_lower[key]:
@@ -111,18 +111,18 @@ class RS5Collision(ICollision):
                                     print(timestamp, velocity, torque)
                                     return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
                         if str(aid) == "3":
-                            if torque[aid] - self.init_torque[aid] > 11000 + 60 * abs(velocity[aid]) \
-                                    or torque[aid] - self.init_torque[aid] < -(11000 + 60 * abs(velocity[aid])):
+                            if torque[aid] - self.init_current[aid] > 11000 + 60 * abs(velocity[aid]) \
+                                    or torque[aid] - self.init_current[aid] < -(11000 + 60 * abs(velocity[aid])):
                                 print(timestamp, velocity, torque)
                                 return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
                         if str(aid) == "4":
-                            if torque[aid] - self.init_torque[aid] > 8000 + 50 * abs(velocity[aid]) \
-                                    or torque[aid] - self.init_torque[aid] < -(8000 + 50 * abs(velocity[aid])):
+                            if torque[aid] - self.init_current[aid] > 8000 + 50 * abs(velocity[aid]) \
+                                    or torque[aid] - self.init_current[aid] < -(8000 + 50 * abs(velocity[aid])):
                                 print(timestamp, velocity, torque)
                                 return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
                         if str(aid) == "5":
-                            if torque[aid] - self.init_torque[aid] > 5500 \
-                                    or torque[aid] - self.init_torque[aid] < -5500:
+                            if torque[aid] - self.init_current[aid] > 5500 \
+                                    or torque[aid] - self.init_current[aid] < -5500:
                                 print(timestamp, velocity, torque)
                                 return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
             else:
@@ -233,8 +233,8 @@ class RS5Collision(ICollision):
                         vel = dict()
                         acc = dict()
                         joints = dict()
-                        vel[aid] = random.uniform(velocity_limit[aid] * 0.5, velocity_limit[aid])
-                        acc[aid] = random.uniform(acceleration_limit[aid] * 0.5, acceleration_limit[aid])
+                        vel[aid] = random.uniform(velocity_limit[aid] * 0.9, velocity_limit[aid])
+                        acc[aid] = random.uniform(acceleration_limit[aid] * 0.9, acceleration_limit[aid])
                         if aid == '5':
                             joints[aid] = random.uniform(-130, 130)
                         else:

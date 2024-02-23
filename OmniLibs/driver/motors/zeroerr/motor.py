@@ -1232,6 +1232,8 @@ class Motor(MotorBase):
             if self.node.op_mode != 'PROFILED POSITION':
                 self.node.state = 'SWITCH ON DISABLED'
                 time.sleep(0.3)
+                # Stop rpdo
+                self.node.rpdo[1].stop()
                 # Write PDO configuration from node
                 self.node.rpdo.read()
                 # Re-map RxPDO1
@@ -1269,6 +1271,8 @@ class Motor(MotorBase):
                 # The target velocity takes effect once the drive is switched to OPERATION ENABLED state
                 self.node.state = 'SWITCH ON DISABLED'
                 time.sleep(0.3)
+                # Stop rpdo
+                self.node.rpdo[1].stop()
                 # Write PDO configuration from node
                 self.node.rpdo.read()
                 # Re-map RxPDO1
@@ -1302,6 +1306,8 @@ class Motor(MotorBase):
                 # The target torque takes effect once the drive is switched to OPERATION ENABLED state
                 self.node.state = 'SWITCH ON DISABLED'
                 time.sleep(0.3)
+                # Stop rpdo
+                self.node.rpdo[1].stop()
                 # Write PDO configuration from node
                 self.node.rpdo.read()
                 # Re-map RxPDO1

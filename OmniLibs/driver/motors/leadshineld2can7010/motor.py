@@ -1182,7 +1182,7 @@ class Motor(MotorBase):
                 self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
                 # Switch operation mode in the PROFILED POSITION mode
                 self.node.op_mode = 'PROFILED POSITION'
-                self.motion_mode = MOTION_PP
+            self.motion_mode = MOTION_PP
         if mode == MOTION_PV:
             if self.node.op_mode != 'PROFILED VELOCITY':
                 # Make sure switching in the SWITCH ON DISABLED state
@@ -1195,7 +1195,7 @@ class Motor(MotorBase):
                 self.node.sdo[index].raw = 0
                 # Switch operation mode in the PROFILED VELOCITY mode
                 self.node.op_mode = 'PROFILED VELOCITY'
-                self.motion_mode = MOTION_PV
+            self.motion_mode = MOTION_PV
         if mode == MOTION_PT:
             if self.node.op_mode != 'PROFILED TORQUE':
                 # # Make sure switching in the SWITCH ON DISABLED state
@@ -1208,7 +1208,7 @@ class Motor(MotorBase):
                 # self.node.sdo[index].raw = 0
                 # Switch operation mode in the PROFILED TORQUE mode
                 self.node.op_mode = 'PROFILED TORQUE'
-                self.motion_mode = MOTION_PT
+            self.motion_mode = MOTION_PT
 
     # ///////////////////////////////////////////////////////////
     # Unit function declarations

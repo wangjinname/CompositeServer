@@ -514,6 +514,7 @@ class Map(object):
         if self._task is not None:
             self._task.stop()
             self._task = None
+        self.period = None
 
     def update(self) -> None:
         """Update periodic message with new data."""

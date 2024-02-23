@@ -1,19 +1,13 @@
 # Thirdparty
 import copy
-import math
-import numpy
 import time
-import os
 
 # Location
 from ..defines import *
 from ..iteaching import ITeaching
 
 # Utils
-from OmniLibs.utils.error import *
 from OmniLibs.utils.unit import *
-
-from resources import HOME_PATH
 
 
 # /********************************************************************************************************************/
@@ -69,6 +63,8 @@ class RS5Teaching(ITeaching):
             if "identification" in arguments.keys():
                 identification = arguments["identification"]
                 if CheckTypes.is_dictionary(identification):
+                    if "ratio" in identification.keys():
+                        self.ratio = identification["ratio"]
                     if "lower_ratio" in identification.keys():
                         self.lower_ratio = identification["lower_ratio"]
                     if "upper_ratio" in identification.keys():
@@ -285,9 +281,16 @@ class RS5Teaching(ITeaching):
 
             for aid in joint_ids:
                 if aid == '2':
-                    ratio = self.identify_steady_torque[aid] / rne[aid]
-                    lower = (self.identify_lower_torque[aid] / self.identify_steady_torque[aid]) * ratio
-                    upper = (self.identify_upper_torque[aid] / self.identify_steady_torque[aid]) * ratio
+                    if abs(rne[aid]) > 1e-6:
+                        ratio = self.identify_steady_torque[aid] / rne[aid]
+                    else:
+                        ratio = 0.0
+                    if abs(self.identify_steady_torque[aid]) > 1e-6:
+                        lower = (self.identify_lower_torque[aid] / self.identify_steady_torque[aid]) * ratio
+                        upper = (self.identify_upper_torque[aid] / self.identify_steady_torque[aid]) * ratio
+                    else:
+                        lower = 0.0
+                        upper = 0.0
                     self.ratio[aid] = ratio
                     self.lower_ratio[aid] = lower
                     self.upper_ratio[aid] = upper
@@ -298,6 +301,7 @@ class RS5Teaching(ITeaching):
                 self.lower_torque[aid] = self.identify_lower_torque[aid] * 1.5
                 self.upper_torque[aid] = self.identify_upper_torque[aid] * 1.5
             identification = {
+                'ratio': self.ratio,
                 'lower_ratio': self.lower_ratio,
                 'upper_ratio': self.upper_ratio,
                 'lower_torque': self.lower_torque,

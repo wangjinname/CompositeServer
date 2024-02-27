@@ -569,6 +569,87 @@ class Motor(MotorBase):
             logger.error(error_message)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
+    def calibrate(self):
+        """
+            Motor Homing
+
+            :return:
+        """
+        calibration_mode = self.config.get('calibration_mode')
+        # calibration_direction = self.config.get('calibration_direction')
+        # calibration_factor = self.config.get('calibration_factor')
+        calibration_vel1 = self.config.get('calibration_vel1')
+        calibration_vel2 = self.config.get('calibration_vel2')
+
+        velocity_limit_in_deg = self.config.get('velocity_limit')
+        if calibration_vel1 is None:
+            calibration_vel1 = self.config.get('velocity_in_deg')
+        else:
+            if calibration_vel1 > velocity_limit_in_deg:
+                error_message = self.message_filter("velocity out of range")
+                logger.error(error_message)
+                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+        if calibration_vel2 is None:
+            calibration_vel2 = self.config.get('velocity_in_deg')
+        else:
+            if calibration_vel2 > velocity_limit_in_deg:
+                error_message = self.message_filter("velocity out of range")
+                logger.error(error_message)
+                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
+
+        if self.mode == OFFLINE:
+            return
+
+        # unit_position = int(round(self.deg_to_enc(calibration_factor)))
+        unit_velocity1 = abs(self.deg_to_enc(calibration_vel1))
+        unit_velocity1 = self.enc_to_viu(unit_velocity1)
+        unit_velocity2 = abs(self.deg_to_enc(calibration_vel2))
+        unit_velocity2 = self.enc_to_viu(unit_velocity2)
+        # Change Operation mode
+        self.set_op_mode(MOTION_HOMING)
+        # Check Power State
+        if self.node.state != 'OPERATION ENABLED':
+            self.power_on(set_mode=False)
+        # Clear Command Trigger
+        self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED
+        # Set Homing high speed
+        (index, subindex) = ODLD2CAN7010.OD_HOMING_HIGH_VELOCITY
+        self.node.sdo[index][subindex].raw = unit_velocity2
+        # Set Homing low speed
+        (index, subindex) = ODLD2CAN7010.OD_HOMING_LOW_VELOCITY
+        self.node.sdo[index][subindex].raw = unit_velocity1
+        # Set Homing acceleration
+        (index, subindex) = ODLD2CAN7010.OD_HOMING_ACCELERATION
+        self.node.sdo[index].raw = int(unit_velocity1 * 1.5)
+        # Set Homing mode
+        (index, subindex) = ODLD2CAN7010.OD_HOMING_METHOD
+        self.node.sdo[index].raw = calibration_mode
+        # Set to homing mode
+        self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED | StateLD2CAN7010.CW_HOMING_START
+        time.sleep(0.01)
+        self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED
+        time.sleep(0.01)
+        # Start homing
+        self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED | StateLD2CAN7010.CW_HOMING_START
+        time.sleep(0.01)
+        # Wait for MOTION COMPLETE reset
+        start = time.monotonic()
+        while True:
+            statusword = self.node.check_statusword()
+            (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
+            if statusword & mask == 0x00:
+                break
+            if time.monotonic() - start > 0.1:
+                break
+            time.sleep(0.01)
+        # Wait for MOTION COMPLETE
+        while True:
+            event_status = self.read("read_event_status")
+            if event_status:
+                break
+            time.sleep(0.1)
+
     def run_position_trapezoidal(self, position, velocity, acceleration):
         """
             Profile Position Mode.
@@ -976,13 +1057,13 @@ class Motor(MotorBase):
             :return : IO signal state
         """
         try:
-            IO_input = 0
+            io_input = 0
             if self.mode == OFFLINE:
-                return IO_input
+                return io_input
             else:
                 (index, subindex) = ODLD2CAN7010.OD_DIGITAL_INPUTS
-                IO_input = self.node.sdo[index].raw >> 16
-                return IO_input
+                io_input = self.node.sdo[index].raw >> 16
+                return io_input
         except OmniError as err:
             raise err
         except Exception as err:
@@ -1209,6 +1290,14 @@ class Motor(MotorBase):
                 # Switch operation mode in the PROFILED TORQUE mode
                 self.node.op_mode = 'PROFILED TORQUE'
             self.motion_mode = MOTION_PT
+        if mode == MOTION_HOMING:
+            # Operation mode not match
+            if self.node.op_mode != 'HOMING':
+                # Make sure switching in the OPERATION ENABLED state
+                self.node.state = 'OPERATION ENABLED'
+                # Switch operation mode in the HOMING mode
+                self.node.op_mode = 'HOMING'
+            self.motion_mode = MOTION_HOMING
 
     # ///////////////////////////////////////////////////////////
     # Unit function declarations

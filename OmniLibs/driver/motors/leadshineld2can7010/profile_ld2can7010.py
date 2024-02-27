@@ -21,6 +21,47 @@ from SitePackages.canopen.sdo import SdoCommunicationError
 from OmniLibs import logger
 
 
+# Report by Homing Method(0x6098)
+class HomingMethod(object):
+    HomingMethod_01 = 0x01  # 零点为负限位触发信号
+    HomingMethod_02 = 0x02  # 零点为正限位触发信号
+    HomingMethod_03 = 0x03  # 见文档
+    HomingMethod_04 = 0x04  # 见文档
+    HomingMethod_05 = 0x05  # 见文档
+    HomingMethod_06 = 0x06  # 见文档
+    HomingMethod_07 = 0x07  # 见文档
+    HomingMethod_08 = 0x08  # 见文档
+    HomingMethod_09 = 0x09  # 见文档
+    HomingMethod_10 = 0x0A  # 见文档
+    HomingMethod_11 = 0x0B  # 见文档
+    HomingMethod_12 = 0x0C  # 见文档
+    HomingMethod_13 = 0x0D  # 见文档
+    HomingMethod_14 = 0x0E  # 见文档
+    HomingMethod_15 = 0x0F  # 预留
+    HomingMethod_16 = 0x10  # 预留
+    HomingMethod_17 = 0x11  # 见文档
+    HomingMethod_18 = 0x12  # 见文档
+    HomingMethod_19 = 0x13  # 见文档
+    HomingMethod_20 = 0x14  # 预留
+    HomingMethod_21 = 0x15  # 见文档
+    HomingMethod_22 = 0x16  # 见文档
+    HomingMethod_23 = 0x17  # 见文档
+    HomingMethod_24 = 0x18  # 见文档
+    HomingMethod_25 = 0x19  # 见文档
+    HomingMethod_26 = 0x1A  # 见文档
+    HomingMethod_27 = 0x1B  # 见文档
+    HomingMethod_28 = 0x1C  # 见文档
+    HomingMethod_29 = 0x1D  # 见文档
+    HomingMethod_30 = 0x1E  # 见文档
+    HomingMethod_31 = 0x1F  # 预留
+    HomingMethod_32 = 0x20  # 预留
+    HomingMethod_33 = 0x21  # 见文档
+    HomingMethod_34 = 0x22  # 见文档
+    HomingMethod_35 = 0x23  # 零点为当前位置
+    HomingMethod_36 = 0x24  # 零点为当前位置
+    HomingMethod_37 = 0x25  # 零点为当前位置
+
+
 # Report by Quick stop(0x605A)
 class OptionQuickStop(object):
     # Switch off driver without deceleration ramp;
@@ -105,7 +146,7 @@ class DeviceError(object):
     DE_CONTROL_CIRCUIT_VOLTAGE_TOO_HIGH = 0x3206  # 控制电压过高（Control circuit voltage too high）
     DE_DC_BUS_VOLTAGE_TOO_HIGH = 0x3211  # 直流母线电压过高（DC bus voltage too high）
     DE_DC_BUS_VOLTAGE_TOO_LOW = 0x3221  # 直流母线电压过低（DC bus voltage too low）
-    DE_MAIN_POWER_SUPPLY_DISCONNECTED = 0x3221  # 主电源断线（Main power supply disconnected）
+    DE_MAIN_POWER_SUPPLY_DISCONNECTED = 0x3222  # 主电源断线（Main power supply disconnected）
     DE_TEMPERATURE_BASE_SAMPLING_ERROR = 0x4201  # 温度基准采样错误（Temperature base sampling error）
     DE_OVER_TEMPERATURE = 0x4210  # 驱动器温度过高（Drive over-temperature）
     # 不支持操作模式下驱动器使能（Servo unable to enable under current mode）
@@ -133,6 +174,71 @@ class DeviceError(object):
     DE_FIRMWARE_INVALID = 0x6203  # 固件无效/失效（Firmware invalid）
     DE_IO_INPUT_CONFIGURATION_REPEATED = 0x6321  # 输入IO参数重复（I/O input configuration repeated）
     DE_IO_INPUT_PARAMETER_OUT_OF_RANGE = 0x6322  # 输入IO参数超过范围（I/O input parameter out of range）
+    DE_IO_OUTPUT_PARAMETER_OUT_OF_RANGE = 0x6323  # 输入IO参数超过范围（I/O output parameter out of range）
+    DE_FPGA_WRITE_PARAMETER_ERROR = 0x6329  # FPGA写参数错误（FPGA write parameter error）
+    DE_WRONG_MOTOR_MODEL = 0x7122  # 电机型号错误（Wrong motor model）
+    DE_ENCODER_DISCONNECTION = 0x7321  # 编码器断线（Encoder disconnection）
+    DE_ENCODER_COMMUNICATION_ERROR = 0x7321  # 编码器通讯错误（Encoder communication error）
+    DE_ENCODER_INITIAL_POSITION_ERROR = 0x7323  # 编码器初始位置错误（Encoder initial position error）
+    DE_ENCODER_DATA_ERROR = 0x7324  # 编码器数据错误（Encoder data error）
+    DE_ENCODER_DATA_LOADING_ERROR1 = 0x7325  # 编码器数据加载错误1（Encoder data loading error1）
+    DE_ENCODER_DATA_LOADING_ERROR2 = 0x7326  # 编码器数据加载错误2（Encoder data loading error2）
+    DE_ENCODER_DATA_LOADING_ERROR3 = 0x7327  # 编码器数据加载错误3（Encoder data loading error3）
+    DE_ENCODER_DATA_LOADING_ERROR4 = 0x7328  # 编码器数据加载错误4（Encoder data loading error4）
+    DE_LIMIT_ALARM = 0x7329  # 限位报警,限位功能选择为报警时有效（Limit Alarm）
+    DE_BLEEDER_OVERLOAD = 0x7701  # 泄放过载（Bleeder overload）
+    DE_BLEEDER_RESISTOR_FAULT = 0x7702  # 泄放电阻故障（Bleeder resistor fault）
+    DE_CAN_OVERLOAD_ALARM = 0x8110  # CAN超载报警（CAN overload alarm）
+    DE_PASSIVE_ERROR = 0x8120  # 被动错误（Passive error）
+    DE_SYNC_TIMED_OUT = 0x8130  # 心跳/节点保护超时（Sync timed out）
+    DE_OFFLINE_RECOVERY = 0x8140  # 掉线恢复（Offline recovery）
+    DE_OFFLINE = 0x8141  # 掉线恢复（Offline）
+    DE_ID_CONFLICT = 0x8150  # ID冲突（ID conflict）
+    DE_COMMUNICATION_UNKNOWN_ERROR = 0x8150  # 通讯未知错误（Communication unknown error）
+    DE_PDO_MAPPING_NOT_EXIST = 0x8207  # PDO映射的对象不存在（PDO mapping not exist）
+    DE_PDO_MAPPING_LENGTH_ERROR = 0x8208  # PDO映射的对象长度错误（PDO mapping length error）
+    DE_PDO_TIMEOUT_DUE_TO_LENGTH_ERROR = 0x8210  # 由于长度错误PDO未处理/处理超时（PDO timeout due to length error）
+    DE_TPDO_TIMEOUT_DUE_TO_LENGTH_ERROR = 0x8211  # 由于长度错误TPDO未处理/处理超时（TPDO timeout due to length error）
+    DE_RPDO_TIMEOUT_DUE_TO_LENGTH_ERROR = 0x8212  # 由于长度错误RPDO未处理/处理超时（RPDO timeout due to length error）
+    DE_BOOT_NOT_SUPPORTED = 0x8213  # BOOT不支持（BOOT not supported）
+    DE_INVALID_BOOT_MODE_CONFIGURATION = 0x8215  # BOOT模式配置无效（Invalid BOOT mode configuration）
+    DE_INVALID_PREOP_CONFIGURATION = 0x8216  # Preop无效配置（Invalid Preop configuration）
+    DE_INVALID_SM_CONFIGURATION = 0x8217  # 无效SM配置（Invalid SM configuration）
+    DE_SM_WATCHDOG_TIMEOUT = 0x821B  # SM看门狗超时（SM watchdog timeout）
+    DE_INVALID_SM_TYPE = 0x821C  # 无效SM类型（Invalid SM type）
+    DE_INVALID_OUTPUT_CONFIGURATION = 0x821D  # 无效输出配置（Invalid output configuration）
+    DE_INVALID_INPUT_CONFIGURATION = 0x821E  # 无效输入配置（Invalid input configuration）
+    DE_INVALID_WATCHDOG_CONFIGURATION = 0x821F  # 无效看门狗配置（Invalid watchdog configuration）
+    DE_PDO_LENGTH_EXCEEDS_THE_LIMIT = 0x8220  # PDO长度越界（PDO length exceeds the limit）
+    DE_INVALID_TPDO_MAPPING = 0x8224  # TPDO映射无效（TPDO mapping is invalid）
+    DE_INVALID_RPDO_MAPPING = 0x8225  # RPDO映射无效（RPDO mapping is invalid）
+    DE_INCONSISTENT_CONFIGURATION = 0x8226  # 配置不一致（Inconsistent configuration）
+    DE_OVERLOAD1 = 0x8310  # 过载1（Overload1）
+    DE_OVERLOAD2 = 0x8311  # 过载2（Overload2）
+    DE_TORQUE_OUT_OF_RANGE = 0x8305  # 转矩越界（Torque out of range）
+    DE_EXCESSIVE_VIBRATION_ALARM = 0x8401  # 振动过大报警（Excessive vibration alarm）
+    DE_OVERSPEED = 0x8402  # 超速（Overspeed）
+    DE_SPEED_OUT_OF_CONTROL = 0x8403  # 速度失控（Speed out of control）
+    DE_GEAR_RATIO_ERROR = 0x8503  # 电子齿轮比错误（Gear ratio error）
+    DE_POSITION_LOOP_OUT_OF_TOLERANCE = 0x8611  # 电子齿轮比错误（Position loop out of tolerance）
+    DE_POSITION_TRACKING_ERROR = 0x8610  # 位置跟踪错误（Position tracking error）
+    DE_EXCESSIVE_POSITION_INCREMENT = 0x8612  # 位置增量过大（Excessive position increment）
+    DE_SYNC_LOSS_ERROR = 0x871A  # 同步丢失错误（Sync loss error）
+    DE_FREE_RUNNING_MODE_UNSUPPORTED = 0x8727  # 不支持自由运行模式（Free-running mode unsupported）
+    DE_SYNC_MODE_UNSUPPORTED = 0x8728  # 不支持同步模式（Sync mode unsupported）
+    DE_FATAL_SYNCHRONIZATION_ERROR = 0x872C  # 致命同步错误（Fatal synchronization error）
+    DE_NO_SYNCHRONIZATION_ERROR = 0x872D  # 无同步错误（No synchronization error）
+    DE_SYNCHRONIZATION_CYCLE_TOO_SMALL = 0x872E  # 无同步错误（Synchronization cycle too small）
+    DE_INVALID_DC_CONFIGURATION = 0x8730  # 无效的DC配置（Invalid DC configuration）
+    DE_DC_PLL_ERROR = 0x8732  # DC PLL错误（DC PLL error）
+    DE_DC_SYNCHRONIZATION_IO_ERROR = 0x8733  # DC同步IO错误（DC synchronization IO error）
+    DE_DC_SYNCHRONIZATION_TIMEOUT = 0x8734  # DC同步超时（DC synchronization timeout）
+    DE_DC_CYCLE_INVALID = 0x8735  # DC周期无效（DC cycle invalid）
+    DE_SYNC0_CYCLE_INVALID = 0x8736  # Sync0周期无效（Sync0 cycle invalid）
+    DE_SYNC1_CYCLE_INVALID = 0x8737  # Sync1周期无效（Sync1 cycle invalid）
+    DE_EXCESSIVE_LOSS_OF_SM2 = 0x873A  # SM2丢失过多（Excessive loss of SM2）
+    DE_EXCESSIVE_LOSS_OF_SYNC0 = 0x873B  # Sync0丢失过多（Excessive loss of Sync0）
+    DE_DC_ERROR_TOO_LARGE = 0x873C  # DC误差过大（DC error too large）
 
 
 # /********************************************************************************************************************/
@@ -387,7 +493,8 @@ class ODLD2CAN7010(object):
     # OD_VELOCITY_FACTOR1 = (0x6095, 0x00)  # 速度系数 1（Velocity factor 1）
     # OD_ACCELERATION_FACTOR = (0x6097, 0x00)  # 加速度因子（Acceleration factor）
     OD_HOMING_METHOD = (0x6098, 0x00)  # 回零方式（Homing method）
-    OD_HOMING_VELOCITY = (0x6099, 0x00)  # 回零速度（Homing velocity）
+    OD_HOMING_HIGH_VELOCITY = (0x6099, 0x01)  # 回零高速（Homing high velocity）
+    OD_HOMING_LOW_VELOCITY = (0x6099, 0x02)  # 回零低速（Homing low velocity）
     OD_HOMING_ACCELERATION = (0x609A, 0x00)  # 回零加速度（Homing acceleration）
     OD_POSITION_OFFSET = (0x60B0, 0x00)  # 位置偏移值（Position offset） 位置前馈
     OD_VELOCITY_OFFSET = (0x60B1, 0x00)  # 速度偏移值（Velocity offset） 速度前馈（受6080限制）
@@ -443,11 +550,11 @@ class StateLD2CAN7010(object):
     # PP             | new set-point | change set immediately | absolute/relative | reserverd | reserved | reserved
     # PV             | reserverd     | reserverd              | reserverd         | reserverd | reserved | reserved
     # PT             | reserverd     | reserverd              | reserverd         | reserverd | reserved | reserved
-    # HM             |                                      not support
+    # HM             | homing start  |
     # IP             |                                      not support
-    # CSP            | reserverd     | reserverd              | reserverd         | reserverd | reserved | reserved
-    # CSV            | reserverd     | reserverd              | reserverd         | reserverd | reserved | reserved
-    # CST            | reserverd     | reserverd              | reserverd         | reserverd | reserved | reserved
+    # CSP            |                                      not support
+    # CSV            |                                      not support
+    # CST            |                                      not support
 
     CW_OPERATION_ENABLED = 0x000F  # Valid Bit0~3
     CW_SHUTDOWN = 0x0006  # Valid Bit1 and Bit2
@@ -462,11 +569,13 @@ class StateLD2CAN7010(object):
     CW_PP_NEW_SET_POINT = 0x0010  # New set-point in PP operation mode
     CW_PP_CHANGE_SET_IMMEDIATELY = 0x0020  # Change set immediately in PP operation mode
     CW_PP_RELATIVE = 0x0040  # Relative mode in PP operation mode, default Absolute mode
-    CW_PP_HALT = 0x100  # Stop movement with halt option code
+    CW_PP_HALT = 0x0100  # Stop movement with halt option code
     # Profile Velocity Mode
-    CW_PV_HALT = 0x100  # Motion is stopped, driver decelerates
+    CW_PV_HALT = 0x0100  # Motion is stopped, driver decelerates
     # Profile Velocity Mode
-    CW_PT_HALT = 0x100  # Motion is stopped, driver decelerates
+    CW_PT_HALT = 0x0100  # Motion is stopped, driver decelerates
+    # Homing Mode
+    CW_HOMING_START = 0x0010  # Motion is stopped, driver decelerates
 
     CW_CODE_COMMANDS = {
         CW_SWITCH_ON_DISABLED: 'SWITCH ON DISABLED',

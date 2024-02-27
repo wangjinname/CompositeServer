@@ -284,29 +284,29 @@ class Motor(MotorBase):
             time.sleep(0.1)
             return
 
-        # 读取使能状态
-        status = self.__read_running_status()
-        if status & STATUS_RUN:
-            # 失能电机
-            try:
-                message = {"cmd": "write_register", "address": SIMULATED_IO, "value": 0}
-                self.mq.transmit(message)
-                time.sleep(0.1)
-                start_power_off_time = time.monotonic()
-                while True:
-                    if time.monotonic() - start_power_off_time > 3:
-                        error_message = self.message_filter("Power off motor timed out")
-                        logger.error(error_message)
-                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                    # 读取使能状态
-                    status = self.__read_running_status()
-                    if not status & STATUS_RUN:
-                        break
-                    time.sleep(0.1)
-            except Exception as err:
-                error_message = self.message_filter("failed to power off motor with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        # # 读取使能状态
+        # status = self.__read_running_status()
+        # if status & STATUS_RUN:
+        #     # 失能电机
+        #     try:
+        #         message = {"cmd": "write_register", "address": SIMULATED_IO, "value": 0}
+        #         self.mq.transmit(message)
+        #         time.sleep(0.1)
+        #         start_power_off_time = time.monotonic()
+        #         while True:
+        #             if time.monotonic() - start_power_off_time > 3:
+        #                 error_message = self.message_filter("Power off motor timed out")
+        #                 logger.error(error_message)
+        #                 raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        #             # 读取使能状态
+        #             status = self.__read_running_status()
+        #             if not status & STATUS_RUN:
+        #                 break
+        #             time.sleep(0.1)
+        #     except Exception as err:
+        #         error_message = self.message_filter("failed to power off motor with error: %s" % str(err))
+        #         logger.error(error_message)
+        #         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
     # ///////////////////////////////////////////////////////////
     # Torque control function declarations

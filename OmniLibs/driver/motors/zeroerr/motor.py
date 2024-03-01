@@ -480,6 +480,7 @@ class Motor(MotorBase):
         """
         try:
             if self.mode == OFFLINE:
+                self.motion_mode = MOTION_PT
                 return
             else:
                 # Change Operation mode
@@ -643,6 +644,7 @@ class Motor(MotorBase):
                 unit_acceleration = abs(self.deg_to_enc(acceleration))
                 unit_acceleration = self.enc_to_aiu(unit_acceleration)
                 self.simulator.move_absolute(unit_position, unit_velocity, unit_acceleration)
+                self.motion_mode = MOTION_PP
             else:
                 unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
                 unit_velocity = abs(self.deg_to_enc(velocity))
@@ -753,6 +755,7 @@ class Motor(MotorBase):
             unit_acceleration = self.enc_to_aiu(unit_acceleration)
             if self.mode == OFFLINE:
                 self.simulator.move_velocity(unit_velocity, unit_acceleration)
+                self.motion_mode = MOTION_PV
             else:
                 # Change Operation mode
                 self.set_op_mode(MOTION_PV)
@@ -1034,13 +1037,13 @@ class Motor(MotorBase):
             :return : IO signal state
         """
         try:
-            IO_input = 0
+            io_input = 0
             if self.mode == OFFLINE:
-                return IO_input
+                return io_input
             else:
                 (index, subindex) = ODZeroErr.OD_DIGITAL_INPUTS
-                IO_input = self.node.sdo[index].raw >> 16
-                return IO_input
+                io_input = self.node.sdo[index].raw >> 16
+                return io_input
         except OmniError as err:
             raise err
         except Exception as err:

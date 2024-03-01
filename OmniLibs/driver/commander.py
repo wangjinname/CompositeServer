@@ -1,5 +1,6 @@
 # Thirdparty
 import copy
+import datetime
 import os
 import importlib
 import threading
@@ -142,6 +143,7 @@ class PVTMotion(threading.Thread):
         return value > 0
 
     def run(self) -> None:
+        start = time.monotonic()
         # Set Flag
         self.__actived = True
         try:
@@ -168,23 +170,26 @@ class PVTMotion(threading.Thread):
             self.__commander.append_command(set(joint_ids), 'set_up_pvt_motion', function_arguments, sync=False)
             self.__cindex += 1
             # Add primary nodes, until queue is full
-            start = time.monotonic()
-            while self.__actived:
-                # Get buffer status directly
-                # buffer_status = {}
-                # for aid in set(joint_ids):
-                #     # self.__commander.joints[aid].check_unrequested_messages()
-                #     buffer_status[aid] = self.__commander.joints[aid].read_buffer_status()
-                # # Check buffer status, check queue is full or not
-                # if not self.check_buffer(joint_ids, buffer_status, PVT_BUFFER_FULL, 0):
-                #     break
-                # Update PVT point to motor
+            # while self.__actived:
+            #     # # Get buffer status directly
+            #     # buffer_status = {}
+            #     # for aid in set(joint_ids):
+            #     #     # self.__commander.joints[aid].check_unrequested_messages()
+            #     #     buffer_status[aid] = self.__commander.joints[aid].read_buffer_status()
+            #     # # Check buffer status, check queue is full or not
+            #     # if not self.check_buffer(joint_ids, buffer_status, PVT_BUFFER_FULL, 0):
+            #     #     break
+            #     # Update PVT point to motor
+            #     if not self.update(joint_ids):
+            #         break
+            #     time.sleep(0.001)
+            for i in range(PVT_BUFFER_SIZE_DEFAULT):
                 if not self.update(joint_ids):
                     break
-                time.sleep(0.001)
-            print(time.monotonic() - start)
+                # time.sleep(0.001)
             # Update PVT Motion
             self.__commander.append_command(set(joint_ids), 'update_motion', sync=False)
+            print("update_motion: %s" % datetime.datetime.now())
             self.__running = True
             while self.__actived:
                 # Wait for chance to update PVT point
@@ -208,7 +213,7 @@ class PVTMotion(threading.Thread):
                     # All of buffer is full
                     if self.check_buffer(joint_ids, buffer_status, PVT_BUFFER_FULL, 1):
                         pass
-                        # Synchronization
+                        # # Synchronization
                         # index = list()
                         # for aid in joint_ids:
                         #     index.append(buffer_status[aid] & MAX_PVT_COUNT)
@@ -226,7 +231,7 @@ class PVTMotion(threading.Thread):
                     break
                 # Update PVT point to motor
                 self.update(joint_ids)
-                time.sleep(0.001)
+                time.sleep(0.0001)
             self.__running = False
         except OmniError as err:
             self.__err = err
@@ -482,8 +487,8 @@ class Commander:
                                                            self.__mode, self.__resource)
                 except ModuleNotFoundError as err:
                     raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT,
-                                      "Failed in loading Joint[%s] with unknown version %s"
-                                      % (str(aid), repr(version)))
+                                      "Failed in loading Joint[%s] with unknown version %s: %s"
+                                      % (str(aid), repr(version), repr(err)))
                 new_ids.append(str(aid))
                 logger.info('Joint %d(%s) is ready' % (aid, joint))
             except ConfigError as err:
@@ -762,7 +767,7 @@ class Commander:
             if version == TECHNOSOFT:
                 lower_angle_limit = self.__joints[str(aid)].config.get('lower_angle_limit')
                 upper_angle_limit = self.__joints[str(aid)].config.get('upper_angle_limit')
-                calibration_mode = self.__joints[str(aid)].config.get('calibration_mode')
+                # calibration_mode = self.__joints[str(aid)].config.get('calibration_mode')
                 calibration_direction = self.__joints[str(aid)].config.get('calibration_direction')
                 calibration_bit = self.__joints[str(aid)].config.get('calibration_bit')
                 calibration_factor = self.__joints[str(aid)].config.get('calibration_factor')
@@ -1436,7 +1441,7 @@ class Commander:
             try:
                 params[aid] = self.__joints[aid].config.get(params_name)
             except Exception as e:
-                error_message = "Params '%s' could not find in Joint %s\'s config" % (params_name, aid)
+                error_message = "Params '%s' could not find in Joint %s\'s config: %s" % (params_name, aid, repr(e))
                 logger.error(error_message)
                 raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
         return params

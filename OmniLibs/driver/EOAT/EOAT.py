@@ -32,6 +32,15 @@ class EOATConfig:
             raise Exception(error_message)
         return config_file[config_type][config_parameter]
 
+    @staticmethod
+    def check_parameter(config_type, config_parameter, config_file):
+        if config_type not in config_file:
+            return False
+        if config_parameter is not None:
+            if config_parameter not in config_file[config_type]:
+                return False
+        return True
+
     def __init__(self, name):
         # Module name and path
         self.__name = name
@@ -77,8 +86,9 @@ class EOATConfig:
         self.__connections = json.loads(self.read_parameter(self.__CONNECTION, 'connections', file))
 
     def __read_parameters(self, file):
-        for key in file[self.__CONNECTION]:
-            self.__parameters[key] = file[self.__CONNECTION][key]
+        if self.check_parameter(self.__PARAMETERS, None, file):
+            for key in file[self.__PARAMETERS]:
+                self.__parameters[key] = file[self.__PARAMETERS][key]
 
     def __read_kinematics(self, file):
         x = float(self.read_parameter(self.__KINEMATICS, 'x', file))

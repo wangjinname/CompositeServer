@@ -1539,6 +1539,7 @@ class Driver:
 
         try:
             max_count = len(points)
+            print(max_count)
             self.__commander.create_pvt_motion()
             # Add All points into PVT Motion queue
             for cnt in range(max_count):

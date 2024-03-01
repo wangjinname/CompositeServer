@@ -180,6 +180,12 @@ class RobotDriver(object):
         self.lacc = float(self.config_loader.get_config("ROBOT", "lacc"))
         self.robot_config["lacc"] = self.lacc
         # Modify by sjhuang 20230919 end
+        # Modify by sjhuang 20240301
+        self.inborn_gripper = None
+        if self.config_loader.check_config("ROBOT", "inborn_gripper"):
+            self.inborn_gripper = self.config_loader.get_config("ROBOT", "inborn_gripper")
+        self.robot_config["inborn_gripper"] = self.inborn_gripper
+        # Modify by sjhuang 20240301 end
         # endregion
 
         # 机械臂
@@ -199,7 +205,7 @@ class RobotDriver(object):
             module = importlib.import_module(".%s" % model, package=package)
             self.robot = module.load(self.robot_config)
         except ModuleNotFoundError as err:
-            error_message = "Could not find %s package" % model
+            error_message = "Could not find %s package: %s" % (model, repr(err))
             raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
         except Exception as err:
             error_message = "Load %s package failed with error: %s" \
@@ -229,6 +235,11 @@ class RobotDriver(object):
         self.grip_position = ast.literal_eval(self.config_loader.get_config("GRIPPER", "position"))
         self.grip_upper = ast.literal_eval(self.config_loader.get_config("GRIPPER", "upper"))
         self.grip_lower = ast.literal_eval(self.config_loader.get_config("GRIPPER", "lower"))
+        # Modify by sjhuang 20240301
+        self.grip_velocity = None
+        if self.config_loader.check_config("GRIPPER", "velocity"):
+            self.grip_velocity = self.config_loader.get_config("GRIPPER", "velocity")
+        # Modify by sjhuang 20240301 end
 
         # 末端工具配置
         # Modify by sjhuang 20231025
@@ -253,7 +264,7 @@ class RobotDriver(object):
                         module = importlib.import_module(".%s" % model, package=package)
                         self.grip = module.load(self.grip_address)
                     except ModuleNotFoundError as err:
-                        error_message = "Could not find %s package" % model
+                        error_message = "Could not find %s package: %s" % (model, repr(err))
                         raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
                     except Exception as err:
                         error_message = "Load %s package failed with error: %s" \
@@ -297,7 +308,7 @@ class RobotDriver(object):
                 vehicle = importlib.import_module(".%s" % vehicle_module, package=package)
                 self.vehicle = vehicle.load()
             except ModuleNotFoundError as err:
-                error_message = "Could not find %s package" % vehicle_module
+                error_message = "Could not find %s package: %s" % (vehicle_module, repr(err))
                 raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
             except Exception as err:
                 error_message = "Load %s package failed with error: %s" \
@@ -604,6 +615,8 @@ class RobotDriver(object):
             if self.grip_enable:
                 self.grip.initialize()
                 self.grip.set_gripper_force(self.grip_force)
+                if self.grip_velocity is not None:
+                    self.grip.set_gripper_velocity(self.grip_velocity)
                 self.__gripper_action(GripperActionType.Open, value=None)
             logger.info("EOAT startup successfully")
         except Exception as err:

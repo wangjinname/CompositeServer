@@ -48,7 +48,8 @@ com = (0.0, 0.0, 0.0) _# 机械臂末端重心，单位m_
 jvel = 2.0 _# 机械臂关节运动速度，单位rad/s_  
 jacc = 2.0 _# 机械臂关节运动速度，单位rad/s2_  
 lvel = 1.0 _# 机械臂末端运动速度，单位m/s_  
-lacc = 1.0 _# 机械臂末端运动速度，单位m/s_
+lacc = 1.0 _# 机械臂末端运动速度，单位m/s_  
+inborn_gripper = JodellEPGCAN _# 机械臂原生抓手，该字段可为空_  
 
 [VEHICLE] _# 下装移动机构设置_  
 enable = 0 _# 下装工具是否使能_  
@@ -89,6 +90,8 @@ model = DH485 _# 抓手型号_
 address = {'id': 10, 'port': '/dev/ttyGrip', 'baudrate': 115200,
 'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': 3} _# 抓手连接参数_  
 force = 20 _# 抓手初始抓握力_  
+force_induction = 0 _# 抓手力控检测使能_  
+velocity = 100 _# 抓手速度，该字段可为空_  
 position = {'HOpen': 1000, 'HClose': 550, 'VOpen': 1000, 'VClose': 0} _# 横竖抓握位置_  
 
 [ROTARY] _# 转板位相关设置_  

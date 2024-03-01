@@ -502,8 +502,8 @@ class Motor(MotorBase):
             unit_velocity = abs(self.enc_to_viu(unit_velocity))
             unit_acceleration = self.deg_to_enc(acceleration)
             unit_acceleration = abs(self.enc_to_aiu(unit_acceleration))
-
             self.simulator.move_absolute(unit_position, unit_velocity, unit_acceleration)
+            self.motion_mode = MOTION_PP
         else:
             unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
             unit_velocity = self.deg_to_enc(velocity)
@@ -615,6 +615,7 @@ class Motor(MotorBase):
 
         if self.mode == OFFLINE:
             self.simulator.move_velocity(unit_velocity, unit_acceleration)
+            self.motion_mode = MOTION_PV
         else:
             try:
                 # 设置速度模式

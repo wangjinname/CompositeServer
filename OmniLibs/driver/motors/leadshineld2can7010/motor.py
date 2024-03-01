@@ -470,6 +470,7 @@ class Motor(MotorBase):
         """
         try:
             if self.mode == OFFLINE:
+                self.motion_mode = MOTION_PT
                 return
             else:
                 # Set torque slope
@@ -599,6 +600,7 @@ class Motor(MotorBase):
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
 
         if self.mode == OFFLINE:
+            self.motion_mode = MOTION_HOMING
             return
 
         # unit_position = int(round(self.deg_to_enc(calibration_factor)))
@@ -690,8 +692,8 @@ class Motor(MotorBase):
                 unit_velocity = self.enc_to_viu(unit_velocity)
                 unit_acceleration = abs(self.deg_to_enc(acceleration))
                 unit_acceleration = self.enc_to_aiu(unit_acceleration)
-
                 self.simulator.move_absolute(unit_position, unit_velocity, unit_acceleration)
+                self.motion_mode = MOTION_PP
             else:
                 unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
                 unit_velocity = abs(self.deg_to_enc(velocity))
@@ -788,6 +790,7 @@ class Motor(MotorBase):
             unit_acceleration = self.enc_to_aiu(unit_acceleration)
             if self.mode == OFFLINE:
                 self.simulator.move_velocity(unit_velocity, unit_acceleration)
+                self.motion_mode = MOTION_PV
             else:
                 # Change Operation mode
                 self.set_op_mode(MOTION_PV)

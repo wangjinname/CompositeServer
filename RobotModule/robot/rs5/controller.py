@@ -78,7 +78,7 @@ class Gripper(object):
         """
             Set gripper force, gripper will stop until force match this value in motion.
 
-            :param force: Force value (1-255)
+            :param force: Force value
 
             :return:
         """
@@ -92,7 +92,7 @@ class Gripper(object):
             Set gripper position,
             transform to actual position base actual position range.
 
-            :param position: Position value (0-255)
+            :param position: Position value
             :param block: Is blocked motion
 
             :return:
@@ -113,7 +113,7 @@ class Gripper(object):
         """
             Set gripper velocity, gripper will move base this velocity.
 
-            :param velocity: Velocity value (1-255)
+            :param velocity: Velocity value
 
             :return:
         """
@@ -140,7 +140,7 @@ class Gripper(object):
         """
             Get gripper position.
 
-            :return: Gripper position (0-255)
+            :return: Gripper position
         """
         try:
             return self.robot.emit_EOAT_signal("get_gripper_position", args={})
@@ -253,7 +253,9 @@ class RS5(object):
                 robot_parameters = self.config["parameters"]
             if self.robot.isInitialized != omni.INITIALIZED:
                 self.robot.load("RS5", mode=robot_mode, parameters=robot_parameters)
-                self.grip.load(self.robot, 'JodellEPGCAN')
+                if 'inborn_gripper' in self.config.keys():
+                    inborn_gripper = self.config["inborn_gripper"]
+                    self.grip.load(self.robot, inborn_gripper)
             self.connected = True
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
@@ -332,7 +334,9 @@ class RS5(object):
                         robot_parameters = self.config["parameters"]
                     if self.robot.isInitialized != omni.INITIALIZED:
                         self.robot.load("RS5", mode=robot_mode, parameters=robot_parameters)
-                        self.grip.load(self.robot, 'JodellEPGCAN')
+                        if 'inborn_gripper' in self.config.keys():
+                            inborn_gripper = self.config["inborn_gripper"]
+                            self.grip.load(self.robot, inborn_gripper)
             except omni.OmniError as err:
                 print("reset_event: %s" % repr(err))
                 # self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
@@ -529,11 +533,10 @@ class RS5(object):
         try:
             matrix = OrientationMethod.quaternion_matrix(ori)
             euler = OrientationMethod.euler_from_matrix(matrix)
-            # self.robot.move_endpos([axis * 1000 for axis in pos],
-            #                        euler, self.linear_velocity, self.linear_acceleration, block)
-            self.robot.movel([axis * 1000 for axis in pos],
-                             euler, self.linear_velocity, self.linear_acceleration, block)
-
+            self.robot.move_endpos([axis * 1000 for axis in pos],
+                                   euler, self.linear_velocity, self.linear_acceleration, block)
+            # self.robot.movel([axis * 1000 for axis in pos],
+            #                  euler, self.linear_velocity, self.linear_acceleration, block)
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
             self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)

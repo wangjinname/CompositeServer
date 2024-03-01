@@ -209,6 +209,7 @@ class Motor(MotorBase):
         """
         try:
             if self.mode == OFFLINE:
+                self.motion_mode = MOTION_PT
                 return
             else:
                 # Operation mode not match
@@ -356,6 +357,7 @@ class Motor(MotorBase):
                 unit_acceleration = abs(self.deg_to_enc(acceleration))
                 unit_acceleration = self.enc_to_aiu(unit_acceleration)
                 self.simulator.move_absolute(unit_position, unit_velocity, unit_acceleration)
+                self.motion_mode = MOTION_PP
             else:
                 unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
                 unit_velocity = abs(self.deg_to_enc(velocity))
@@ -452,6 +454,7 @@ class Motor(MotorBase):
             unit_acceleration = self.enc_to_aiu(unit_acceleration)
             if self.mode == OFFLINE:
                 self.simulator.move_velocity(unit_velocity, unit_acceleration)
+                self.motion_mode = MOTION_PV
             else:
                 # Operation mode not match
                 if self.motion_mode != MOTION_PV:
@@ -715,12 +718,12 @@ class Motor(MotorBase):
             :return : IO signal state
         """
         try:
-            IO_input = 0
+            io_input = 0
             if self.mode == OFFLINE:
-                return IO_input
+                return io_input
             else:
-                IO_input = self.bus.transmit(OD.OD_DIGITAL_INPUT)
-                return IO_input
+                io_input = self.bus.transmit(OD.OD_DIGITAL_INPUT)
+                return io_input
         except OmniError as err:
             raise err
         except Exception as err:

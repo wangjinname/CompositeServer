@@ -672,7 +672,8 @@ class MotorBase(threading.Thread):
         # 运动控制事件
         self.motion_event = MOTION_NONE
         # 仿真模拟器
-        self.simulator = Simulator(self)
+        if self.mode == OFFLINE:
+            self.simulator = Simulator(self)
 
     # ///////////////////////////////////////////////////////////
     # Format error message function declarations
@@ -709,7 +710,8 @@ class MotorBase(threading.Thread):
         while self.enabled:
             self.execute()
             time.sleep(0.001)
-        self.simulator.finalize()
+        if self.mode == OFFLINE:
+            self.simulator.finalize()
 
     def prepare_for_execute(self):
         """
@@ -778,8 +780,9 @@ class MotorBase(threading.Thread):
         """
         self.enabled = False
         self.request.empty()
-        if self.simulator.active:
-            self.simulator.finalize()
+        if self.mode == OFFLINE:
+            if self.simulator.active:
+                self.simulator.finalize()
 
     # Virtual Function
     def power_on(self, set_mode=True):

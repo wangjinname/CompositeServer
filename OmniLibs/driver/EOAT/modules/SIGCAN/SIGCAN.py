@@ -157,6 +157,7 @@ class SIGCAN(object):
         if connections is not None:
             self.__connection = connections[bus]['bus']
             self.__notifier = connections[bus]['notifier']
+            self.__canopen = connections[bus]['canopen']
         else:
             channel = config['channel_name']
             interface = config['interface']
@@ -166,19 +167,23 @@ class SIGCAN(object):
             self.__notifier = can.Notifier(self.__connection, [])
             time.sleep(0.5)
             # Initialize CANOpen
-            self.canopen = Network(self.__connection, self.__notifier)
-            self.canopen.connect()
-            self.canopen.check()
+            self.__canopen = Network(self.__connection, self.__notifier)
+            self.__canopen.connect()
+            self.__canopen.check()
             # Transmit SYNC every 50 ms
-            self.canopen.sync.start(self.SYNC_DUTATION)
+            self.__canopen.sync.start(self.SYNC_DUTATION)
         self.__can_id = config['can_id']
         # 获取配置
-        self.velocity_limit = self.__parameters['velocity_limit']
-        self.current_limit = self.__parameters['current_limit']
-        self.close_threshold = self.__parameters['close_threshold']
-        self.open_threshold = self.__parameters['open_threshold']
-        self.zero_offset = self.__parameters['zero_offset']
-        self.trip = self.__parameters['trip']
+        self.velocity_limit = float(self.__parameters['velocity_limit'])
+        self.current_limit = float(self.__parameters['current_limit'])
+        self.close_threshold = float(self.__parameters['close_threshold'])
+        self.open_threshold = float(self.__parameters['open_threshold'])
+        self.zero_offset = float(self.__parameters['zero_offset'])
+        self.trip = float(self.__parameters['trip'])
+        self.transmission_ratio = float(self.__parameters['transmission_ratio'])
+        self.resolution = float(self.__parameters['resolution'])
+        self.i_max_ps = float(self.__parameters['i_max_ps'])
+        self.ts_s = float(self.__parameters['ts_s'])
         # CAN网络节点句柄
         self.__eds_file = os.path.join(os.path.abspath(os.path.dirname(__file__)),
                                        "DBL_SModule_CANOPEN_%s.eds" % self.__parameters['version'])
@@ -203,7 +208,7 @@ class SIGCAN(object):
         try:
             if not self.__initialized:
                 # region Initialize CAN-Open node
-                self.canopen.add_node(self.node)
+                self.__canopen.add_node(self.node)
 
                 # Reset NMT communication node
                 self.node.nmt.state = 'RESET COMMUNICATION'
@@ -240,7 +245,7 @@ class SIGCAN(object):
                 self.node.tpdo[1].add_variable(index)
                 (index, subindex) = ODSModule.OD_ERROR_CODE
                 self.node.tpdo[1].add_variable(index)
-                # self.node.tpdo[1].trans_type = 1
+                # self.node.tpdo[1].trans_type = 0
                 # self.node.tpdo[1].event_timer = self.SYNC_DUTATION
                 self.node.tpdo[1].enabled = True
                 # Re-map TxPDO2
@@ -421,6 +426,7 @@ class SIGCAN(object):
                              % (POSITION_MIN, POSITION_MAX))
 
         try:
+            current_position = self.get_gripper_position()
             unit_position = int(round(self.deg_to_enc(self.zero_offset + position * self.trip / 100)))
             unit_velocity = abs(self.deg_to_enc(self.__velocity))
             unit_velocity = self.enc_to_viu(unit_velocity)
@@ -443,16 +449,17 @@ class SIGCAN(object):
             # Motion start (Set new point and Immediate update)
             self.node.controlword = StateSModule.CW_OPERATION_ENABLED \
                 | StateSModule.CW_PP_NEW_SET_POINT
-            # Wait for MOTION COMPLETE reset
-            start = time.monotonic()
-            while True:
-                statusword = self.node.check_statusword()
-                (mask, bits) = StateSModule.SW_MASK['MOTION COMPLETED']
-                if statusword & mask == 0x00:
-                    break
-                if time.monotonic() - start > 2.0:
-                    break
-                time.sleep(0.001)
+            if abs(current_position - position) > 0.1:
+                # Wait for MOTION COMPLETE reset
+                start = time.monotonic()
+                while True:
+                    statusword = self.node.check_statusword()
+                    (mask, bits) = StateSModule.SW_MASK['MOTION COMPLETED']
+                    if statusword & mask == 0x00:
+                        break
+                    if time.monotonic() - start > 2.0:
+                        break
+                    time.sleep(0.01)
             # Start torque controller
             self.__torque_controller.start_detect(self.__torque)
             if block:
@@ -673,7 +680,7 @@ class SIGCAN(object):
         except OmniError as err:
             raise err
         except Exception as err:
-            error_message = "Read velocity failed with error: %s" % repr(err)
+            error_message = "Read Position failed with error: %s" % repr(err)
             logger.error(error_message)
             raise CommError(XIMAGING_ERROR_SIGCAN_EXEC, error_message)
 
@@ -726,7 +733,7 @@ class SIGCAN(object):
 
             :return : The value after convert
         """
-        value = self.deg_to_enc(value * 6 / 10 / self.__parameters['transmission_ratio'])  # 0.1 rpm to °/s
+        value = self.deg_to_enc(value * 6 / 10 / self.transmission_ratio)  # 0.1 rpm to °/s
         return int(value)
 
     def enc_to_viu(self, value):
@@ -738,7 +745,7 @@ class SIGCAN(object):
 
             :return : The value after convert
         """
-        value = self.__parameters['transmission_ratio'] * 10 * self.enc_to_deg(value) / 6      # °/s to 0.1 rpm
+        value = self.transmission_ratio * 10 * self.enc_to_deg(value) / 6      # °/s to 0.1 rpm
         if 0 < abs(value) < 1:
             value = 1 * value / abs(value)
         return int(value)
@@ -765,7 +772,7 @@ class SIGCAN(object):
 
             :return : The value after convert
         """
-        value /= 1 / self.__parameters['i_max_ps']
+        value /= 1 / self.i_max_ps
         return value
 
     def amp_to_ciu(self, value):
@@ -776,7 +783,7 @@ class SIGCAN(object):
 
             :return : The value after convert
         """
-        value *= 1 / self.__parameters['i_max_ps']
+        value *= 1 / self.i_max_ps
         return int(value)
 
     # Time unit conversion
@@ -788,7 +795,7 @@ class SIGCAN(object):
 
             :return : The value after convert
         """
-        return value / self.__parameters['ts_s']
+        return value / self.ts_s
 
     # Position unit conversion
     def deg_to_enc(self, value):
@@ -799,7 +806,7 @@ class SIGCAN(object):
 
             :return : The value after convert
         """
-        value *= self.__parameters['transmission_ratio'] * self.__parameters['resolution'] / 360.0
+        value *= self.transmission_ratio * self.resolution / 360.0
         return int(value)
 
     def enc_to_deg(self, value):
@@ -814,89 +821,6 @@ class SIGCAN(object):
         # 判断补码情况
         if value > 0 and value & 0x80000000 > 0:
             value -= 0xFFFFFFFF
-        value /= self.__parameters['transmission_ratio'] * self.__parameters['resolution'] / 360.0
+        value /= self.transmission_ratio * self.resolution / 360.0
         return value
 
-
-if __name__ == "__main__":
-    import datetime
-
-    cfg = {"can_id": 0x0A, "channel_name": "PCAN_USBBUS1",
-           "interface": "pcan", "baud_rate": 1000000}
-    params = {"version": "2008XX", "zero_offset": 2, "trip": 54, "velocity_limit": 120, "current_limit": 1.8,
-              "close_threshold": -0.15, "open_threshold": 0.4,
-              "transmission_ratio": 131.88, "resolution": 65535, "ts_s": 1, "i_max_ps": 0.01}
-    sigcan = SIGCAN(None, cfg, None, params)
-    sigcan.initialize()
-    while True:
-        init_status = sigcan.get_gripper_initialize_status()
-        print(init_status)
-        if init_status == STATUS_INITIALIZED:
-            break
-        time.sleep(0.1)
-    sigcan.set_gripper_force(1)
-    time.sleep(1)
-
-    # sigcan.set_gripper_position(100)
-    timeout = time.monotonic() + 15 * 60
-    cnt = 0
-    print("测试开始：%s" % datetime.datetime.now())
-    testing = True
-    while testing:
-        try:
-            sigcan.set_gripper_position(100)
-            while True:
-                status = sigcan.get_gripper_status()
-                if status == STATUS_UNCATCHED:
-                    break
-                if status == STATUS_OPEN_CATCHED:
-                    raise Exception("Open catched")
-                if status == STATUS_CLOSE_CATCHED:
-                    raise Exception("Close catched")
-                time.sleep(0.05)
-            # time.sleep(5)
-            sigcan.set_gripper_position(0)
-            while True:
-                status = sigcan.get_gripper_status()
-                if status == STATUS_UNCATCHED:
-                    break
-                if status == STATUS_OPEN_CATCHED:
-                    raise Exception("Open catched")
-                if status == STATUS_CLOSE_CATCHED:
-                    raise Exception("Close catched")
-                time.sleep(0.05)
-            # time.sleep(5)
-            sigcan.set_gripper_position(50)
-            while True:
-                status = sigcan.get_gripper_status()
-                if status == STATUS_UNCATCHED:
-                    break
-                if status == STATUS_OPEN_CATCHED:
-                    raise Exception("Open catched")
-                if status == STATUS_CLOSE_CATCHED:
-                    raise Exception("Close catched")
-                time.sleep(0.05)
-            # time.sleep(5)
-            print("测试%s次，完成时间：%s" % (cnt, datetime.datetime.now()))
-            cnt += 1
-            if time.monotonic() > timeout:
-                print("测试结束，完成时间：%s" % datetime.datetime.now())
-                break
-        except Exception as e:
-            if "catched" in str(e):
-                print(str(e))
-                while True:
-                    msg = input()
-                    if msg == "e":
-                        testing = False
-                        break
-                    if msg == "r":
-                        break
-                    if msg == "s":
-                        print(sigcan.get_gripper_status())
-                    if 'p' in msg:
-                        v = msg.replace('p', '')
-                        v = int(v)
-                        sigcan.set_gripper_position(v)
-    time.sleep(1)
-    sigcan.unload()

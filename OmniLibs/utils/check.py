@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 import numpy
 from numbers import Number
 

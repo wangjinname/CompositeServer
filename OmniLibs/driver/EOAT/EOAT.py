@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Thirdparty
 import configparser
 import os

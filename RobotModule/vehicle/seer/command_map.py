@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 CMDMAP = {
     1000: {"res": 11000, "description": "查询机器人信息"},
     1002: {"res": 11002, "description": "查询机器人的运行状态信息(如运行时间、里程等)"},

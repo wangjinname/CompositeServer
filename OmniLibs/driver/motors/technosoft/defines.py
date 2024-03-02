@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 import ctypes
 
 LPCSTR = ctypes.c_char_p

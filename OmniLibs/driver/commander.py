@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Thirdparty
 import copy
 import datetime
@@ -143,7 +144,6 @@ class PVTMotion(threading.Thread):
         return value > 0
 
     def run(self) -> None:
-        start = time.monotonic()
         # Set Flag
         self.__actived = True
         try:
@@ -189,49 +189,45 @@ class PVTMotion(threading.Thread):
                 # time.sleep(0.001)
             # Update PVT Motion
             self.__commander.append_command(set(joint_ids), 'update_motion', sync=False)
-            print("update_motion: %s" % datetime.datetime.now())
             self.__running = True
             while self.__actived:
                 # Wait for chance to update PVT point
-                while self.__actived:
-                    # Get buffer status directly
-                    buffer_status = {}
-                    for aid in set(joint_ids):
-                        self.__commander.joints[aid].check_unrequested_messages()
-                        buffer_status[aid] = self.__commander.joints[aid].read_buffer_status()
-                    # One of buffer is empty
-                    if not self.check_buffer(joint_ids, buffer_status, PVT_BUFFER_EMPTY, 0):
-                        if not self.__pvt_points.empty():
-                            logger.warning("PVT motion ran out of points")
-                            self.__err = AssertError(XIMAGING_ERROR_DRIVER_EXECUTE, "PVT motion ran out of points")
-                            break
-                        else:
-                            logger.warning("PVT motion cache is empty")
-                            # self.__err = AssertError(XIMAGING_ERROR_DRIVER_EXECUTE, "PVT motion cache is empty")
-                            self.__actived = False
-                            break
-                    # All of buffer is full
-                    if self.check_buffer(joint_ids, buffer_status, PVT_BUFFER_FULL, 1):
-                        pass
-                        # # Synchronization
-                        # index = list()
-                        # for aid in joint_ids:
-                        #     index.append(buffer_status[aid] & MAX_PVT_COUNT)
-                        # count = min(index)
-                        # cur = self.__cindex % (MAX_PVT_COUNT + 1)
-                        # offset = cur - count
-                        # if offset < 0:
-                        #     offset = offset + MAX_PVT_COUNT + 1
-                        # self.__cindex -= offset
-                    else:
-                        break
+                # Get buffer status directly
+                buffer_status = {}
+                for aid in set(joint_ids):
+                    self.__commander.joints[aid].check_unrequested_messages()
+                    buffer_status[aid] = self.__commander.joints[aid].read_buffer_status()
+                # All of buffer is full
+                if self.check_buffer(joint_ids, buffer_status, PVT_BUFFER_FULL, 1):
+                    # # Synchronization
+                    # index = list()
+                    # for aid in joint_ids:
+                    #     index.append(buffer_status[aid] & MAX_PVT_COUNT)
+                    # count = min(index)
+                    # cur = self.__cindex % (MAX_PVT_COUNT + 1)
+                    # offset = cur - count
+                    # if offset < 0:
+                    #     offset = offset + MAX_PVT_COUNT + 1
+                    # self.__cindex -= offset
                     time.sleep(0.001)
+                    continue
+                # One of buffer is empty
+                if not self.check_buffer(joint_ids, buffer_status, PVT_BUFFER_EMPTY, 0):
+                    if not self.__pvt_points.empty():
+                        logger.warning("PVT motion ran out of points")
+                        self.__err = AssertError(XIMAGING_ERROR_DRIVER_EXECUTE, "PVT motion ran out of points")
+                        break
+                    else:
+                        logger.warning("PVT motion cache is empty")
+                        # self.__err = AssertError(XIMAGING_ERROR_DRIVER_EXECUTE, "PVT motion cache is empty")
+                        self.__actived = False
+                        break
                 # Check PVT Motion
                 if not self.__actived or self.__err is not None:
                     break
                 # Update PVT point to motor
                 self.update(joint_ids)
-                time.sleep(0.0001)
+                time.sleep(0.001)
             self.__running = False
         except OmniError as err:
             self.__err = err

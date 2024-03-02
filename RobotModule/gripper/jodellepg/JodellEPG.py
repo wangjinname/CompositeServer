@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Thirdparty
 import math
 import time
@@ -158,56 +159,60 @@ class JodellEPG(object):
                              % (POSITION_MIN, POSITION_MAX))
 
         try:
-            attempt = 0
-            while True:
-                value = self.__velocity | (self.__torque << 8)
-                response = self.__connection.write_register(address=ADDRESS_VELOCITY_AND_TORQUE_REGISTER,
-                                                            value=value, unit=self.__slave_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Set gripper position, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
+            current_position = self.get_gripper_position()
+            if current_position != position:
+                attempt = 0
+                while True:
+                    value = self.__velocity | (self.__torque << 8)
+                    response = self.__connection.write_register(address=ADDRESS_VELOCITY_AND_TORQUE_REGISTER,
+                                                                value=value, unit=self.__slave_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set gripper position, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
 
-            attempt = 0
-            while True:
-                value = abs(position - POSITION_MAX) << 8
-                response = self.__connection.write_register(address=ADDRESS_POSITION_REGISTER,
-                                                            value=value, unit=self.__slave_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Set gripper position, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
+                attempt = 0
+                while True:
+                    value = abs(position - POSITION_MAX) << 8
+                    response = self.__connection.write_register(address=ADDRESS_POSITION_REGISTER,
+                                                                value=value, unit=self.__slave_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set gripper position, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
 
-            attempt = 0
-            while True:
-                value = CONTROL_REGISTER_ACT_ENABLE | CONTROL_REGISTER_GTO_TARGET
-                response = self.__connection.write_register(address=ADDRESS_CONTROL_REGISTER,
-                                                            value=value, unit=self.__slave_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Set gripper position, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
+                attempt = 0
+                while True:
+                    value = CONTROL_REGISTER_ACT_ENABLE | CONTROL_REGISTER_GTO_TARGET
+                    response = self.__connection.write_register(address=ADDRESS_CONTROL_REGISTER,
+                                                                value=value, unit=self.__slave_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set gripper position, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+
+                # Make sure motion started
+                time.sleep(0.2)
         except Exception as err:
             error_message = "Failed to set gripper position with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)
 
         if block:
-            time.sleep(0.05)
             while True:
                 status = self.get_gripper_status()
                 if status != STATUS_GRIPING:

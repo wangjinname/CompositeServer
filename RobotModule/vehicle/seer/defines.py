@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # 定位状态
 RELOC_STATUS_FAILED = 0x00
 RELOC_STATUS_SUCCESS = 0x01

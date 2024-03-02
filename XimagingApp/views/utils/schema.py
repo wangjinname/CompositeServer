@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 import yaml
 import coreapi
 from urllib.parse import urljoin

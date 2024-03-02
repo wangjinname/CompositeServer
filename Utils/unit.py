@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Thirdparty
 import numpy
 from scipy.spatial.transform import Rotation

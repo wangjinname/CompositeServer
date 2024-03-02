@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Location
 from OmniLibs.driver.motors.defines import RD_POSITION, RD_CURRENT, RD_VELOCITY, \
     RI_FAULT_STATUS, RI_BUFFER_STATUS, RI_EVENT_STATUS, RI_IO_SIGNAL

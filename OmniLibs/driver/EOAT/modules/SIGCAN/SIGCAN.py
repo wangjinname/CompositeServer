@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Thirdparty
 import os
 import threading
@@ -823,4 +824,3 @@ class SIGCAN(object):
             value -= 0xFFFFFFFF
         value /= self.transmission_ratio * self.resolution / 360.0
         return value
-

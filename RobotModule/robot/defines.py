@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # TODO 动态加载支持的机器人模组
 class SupportedModule:
     ABB = "abb"
@@ -62,7 +63,7 @@ class RobotEventType:
     RobotEvent_alreadySuspended = 47  # 机械臂暂停
     RobotEvent_alreadyStopped = 48  # 机械臂停止
     RobotEvent_alreadyRunning = 49  # 机械臂运行
-    RobotEvent_MoveEnterStopState = 1300 #运动进入到stop阶段
+    RobotEvent_MoveEnterStopState = 1300  # 运动进入到stop阶段
     RobotEvent_CollisionLevelChange = 3001  # 运动进入到stop阶段
     RobotEvent_None = 999999
 

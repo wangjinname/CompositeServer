@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # 指令脉冲数范围
 PULSE_COUNT_MIN = 200                   # 指令脉冲数最小值
 PULSE_COUNT_MAX = 51200                 # 指令脉冲数最大值

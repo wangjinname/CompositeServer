@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 import json
 from enum import Enum
 from Utils.error import *

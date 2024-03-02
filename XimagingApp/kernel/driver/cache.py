@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 from ..utils.defines import *
 
 from Utils.error import *

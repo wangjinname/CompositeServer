@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Utils
 from Utils.logger import LoggerManager
 

@@ -1,8 +1,8 @@
+# -*- coding: utf-8 -*-
 # Thirdparty
 import math
 import time
 import numpy
-from enum import Enum
 
 # Location
 from RobotModule.gripper import defines as gripper_defines
@@ -31,7 +31,10 @@ class RobotInfo:
 # /*******************************************      RS5 Robot Controller      *****************************************/
 # /********************************************************************************************************************/
 class Gripper(object):
+    SUPPORTED = ["DH485", "DHCAN", "JodellEPGCAN", "SIGCAN"]
+
     def __init__(self):
+        self.EOAT = None
         self.robot = None
 
     def load(self, robot, EOAT):
@@ -41,6 +44,9 @@ class Gripper(object):
             :param robot: Robot handle
             :param EOAT: End of arm tool
         """
+        self.EOAT = EOAT
+        if self.EOAT not in self.SUPPORTED:
+            raise RobotError(RobotErrorType.RobotError_Base, error_msg="Unsupported inborn gripper")
         self.robot = robot
         self.robot.load_EOAT(EOAT)
 
@@ -57,8 +63,12 @@ class Gripper(object):
             self.robot.emit_EOAT_signal("initialize", args={})
             while True:
                 gripper_status = self.robot.emit_EOAT_signal("get_gripper_initialize_status", args={})
-                if gripper_status & 0x01 == 0x01 and gripper_status & 0x30 == 0x30:
-                    break
+                if self.EOAT == "JodellEPGCAN":
+                    if gripper_status & 0x01 == 0x01 and gripper_status & 0x30 == 0x30:
+                        break
+                else:
+                    if gripper_status == 0x01:
+                        break
                 time.sleep(0.01)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
@@ -70,7 +80,7 @@ class Gripper(object):
             :return:
         """
         try:
-            pass
+            self.robot.unload_EOAT()
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
 
@@ -98,8 +108,10 @@ class Gripper(object):
             :return:
         """
         try:
+            current_position = self.robot.emit_EOAT_signal("get_gripper_position", args={})
             self.robot.emit_EOAT_signal("set_gripper_position", args={"position": position})
-            time.sleep(0.05)
+            if current_position != position:
+                time.sleep(0.2)
             if block:
                 while True:
                     status = self.robot.emit_EOAT_signal("get_gripper_status", args={})
@@ -156,12 +168,31 @@ class Gripper(object):
         """
         try:
             status = self.robot.emit_EOAT_signal("get_gripper_status", args={})
-            if status == 0x00:
-                return gripper_defines.STATUS_GRIPING
-            elif status == 0x40 or status == 0x80:
-                return gripper_defines.STATUS_GRIP_CATCH
+            if self.EOAT == "JodellEPGCAN":
+                if status == 0x00:
+                    return gripper_defines.STATUS_GRIPING
+                elif status == 0x40 or status == 0x80:
+                    return gripper_defines.STATUS_GRIP_CATCH
+                else:
+                    return gripper_defines.STATUS_GRIP_NO_CATCH
+            elif self.EOAT == "SIGCAN":
+                if status == 0x00:
+                    return gripper_defines.STATUS_GRIPING
+                elif status == 0x01 or status == 0x02:
+                    return gripper_defines.STATUS_GRIP_CATCH
+                elif status == 0x04:
+                    return gripper_defines.STATUS_GRIP_FALL
+                else:
+                    return gripper_defines.STATUS_GRIP_NO_CATCH
             else:
-                return gripper_defines.STATUS_GRIP_NO_CATCH
+                if status == 0x00:
+                    return gripper_defines.STATUS_GRIPING
+                elif status == 0x02:
+                    return gripper_defines.STATUS_GRIP_CATCH
+                elif status == 0x03:
+                    return gripper_defines.STATUS_GRIP_FALL
+                else:
+                    return gripper_defines.STATUS_GRIP_NO_CATCH
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
 

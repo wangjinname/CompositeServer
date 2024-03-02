@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 import time
 from ..utils.configureloader import ConfigureLoader
 from Utils.defines import *

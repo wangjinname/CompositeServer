@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 from .DH485 import *
 
 

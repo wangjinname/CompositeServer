@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 import math
 
 EPS = 1e-6

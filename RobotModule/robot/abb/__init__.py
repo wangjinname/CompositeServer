@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 from .controller import *
 
 
@@ -6,7 +7,7 @@ from .controller import *
 # /********************************************************************************************************************/
 def load(config):
     robot = ABBRobot(config)
-    if Auboi5Robot.initialize() != RobotErrorType.RobotError_SUCC:
+    if robot.initialize() != RobotErrorType.RobotError_SUCC:
         error_message = "Robot RSHD init failed"
         raise Exception(error_message)
     return robot

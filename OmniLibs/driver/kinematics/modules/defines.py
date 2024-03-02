@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Hand type defined
 KINEMATIC_HANDTYPE_FREE = 0
 KINEMATIC_HANDTYPE_LEFT = 1

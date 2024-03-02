@@ -1,10 +1,10 @@
+# -*- coding: utf-8 -*-
 # Thirdparty
 import time
 import threading
 import queue
 import uuid
 import copy
-import math
 from pymodbus.framer.rtu_framer import ModbusRtuFramer
 from pymodbus.factory import ClientDecoder
 from pymodbus.register_read_message import ReadInputRegistersRequest

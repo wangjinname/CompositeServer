@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 SEER_NO_ERROR = 0
 SEER_REQ_UNAVAILABLE = 40000 # 请求不可用
 SEER_PARAM_MISSING = 40001 # 必要的请求参数缺失

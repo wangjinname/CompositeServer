@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 import time
 import OmniLibs.driver.driver as omni
 from RobotModule.vehicle.defines import *

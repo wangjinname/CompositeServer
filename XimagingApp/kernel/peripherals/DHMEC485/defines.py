@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Max command attempt
 MAX_ATTEMPT = 3
 

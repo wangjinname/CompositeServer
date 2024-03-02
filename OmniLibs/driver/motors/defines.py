@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Constants used for communication type
 CAN = "CAN"
 MODBUS = "Modbus"

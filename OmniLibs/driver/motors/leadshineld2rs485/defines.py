@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # 错误代码
 ERROR_FPGA_COMMUNICATION_ERROR = 0x0090                             # 与 FPGA 通讯错误
 ERROR_FPGA_COMMUNICATION_ERROR1 = 0x0091                            # 与 FPGA 通讯错误

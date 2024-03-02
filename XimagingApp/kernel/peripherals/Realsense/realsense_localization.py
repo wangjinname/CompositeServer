@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 import pyrealsense2 as rs
 import numpy
 import math

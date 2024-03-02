@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Position range
 POSITION_MAX = 0x64
 POSITION_MIN = 0x00

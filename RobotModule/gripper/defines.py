@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # TODO 动态加载支持的抓手模组
 class SpecialModule:
     INBORN = "inborn"

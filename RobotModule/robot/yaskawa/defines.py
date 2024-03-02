@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # 坐标系定义
 COORDINATE_BASE = 0
 COORDINATE_ROBOT = 1

@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 from OmniLibs.utils.error import *
 
 EVENT_INFO = 0x0000

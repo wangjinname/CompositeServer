@@ -1,2 +1,3 @@
+# -*- coding: utf-8 -*-
 from OmniLibs.driver.context import JUDGE_ACTION_NONE, JUDGE_ACTION_COLLISION, \
     JUDGE_ACTION_STOP, JUDGE_ACTION_HALT, JUDGE_ACTION_RECOVER

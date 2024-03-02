@@ -150,8 +150,6 @@ class InitializationFinalizeView(APIView):
         desc: |
             机器人反初始化，接口阻塞，直到反初始化指令结束。
 
-        ret:
-
         input:
           - name: token
             desc: 接口令牌
@@ -3907,7 +3905,7 @@ class GetAgvLoadMapView(APIView):
 
         input:
           - name: mapName
-            desc: 接口令牌
+            desc: 地图名称
             type: string
             required: true
             location: form
@@ -5961,12 +5959,12 @@ class ScriptResetRobotView(APIView):
 
         input:
           - name: recover
-            desc: 接口令牌
+            desc: 是否自动回当前区域安全位，1-自动回位，0-不自动回位。非特殊情况设置为 0-不自动回安全位
             type: integer
             required: true
             location: form
           - name: clear
-            desc: 接口令牌
+            desc: 是否清除当前信息记录，1-清除，0-不清除。非特殊情况设置为 1-清除
             type: integer
             required: true
             location: form
@@ -6412,14 +6410,14 @@ class AccessResetRobotView(APIView):
 
         input:
           - name: recover
-            desc: 接口令牌
+            desc: 是否自动回当前区域安全位，1-自动回位，0-不自动回位。非特殊情况设置为 0-不自动回安全位
             type: integer
-            required: false
+            required: true
             location: form
           - name: clear
-            desc: 接口令牌
+            desc: 是否清除当前信息记录，1-清除，0-不清除。非特殊情况设置为 1-清除
             type: integer
-            required: false
+            required: true
             location: form
           - name: token
             desc: 接口令牌

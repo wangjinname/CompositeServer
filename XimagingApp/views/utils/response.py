@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Base Web Response
 class XimagingRes(object):
     def __init__(self):

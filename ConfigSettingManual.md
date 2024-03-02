@@ -85,7 +85,7 @@ offset = {'x': -0.125, 'y': -0.033, 'z': 0} _# 相机镜头中心相对于机械
 rotate = {'rx': 0, 'ry': 0, 'rz': -90} _# 相机安装方向相对于机械臂末端坐标系的欧拉角,xyz顺序_
 
 [GRIP] _# 抓手相关设置_  
-enable = 1 _# 抓手是否使能_
+enable = 1 _# 抓手是否使能_  
 model = DH485 _# 抓手型号_  
 address = {'id': 10, 'port': '/dev/ttyGrip', 'baudrate': 115200,
 'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': 3} _# 抓手连接参数_  

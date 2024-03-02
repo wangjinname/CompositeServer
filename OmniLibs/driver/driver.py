@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Thirdparty
 import configparser
 import copy
@@ -1340,6 +1341,7 @@ class Driver:
                     % (joint_ids, joints, velocity, acceleration))
 
         try:
+            start = time.monotonic()
             jmove = Trajectory("joints")
             jmove.load({"joint_ids": self.get_joint_ids()})
             current = self.get_joints(self.get_joint_ids())
@@ -1363,6 +1365,7 @@ class Driver:
                     pvts.append([p, v, PVT_DUTATION])
                 if not info.success:
                     break
+            print("Move J trajectory calc: %s" % (time.monotonic() - start))
             self.move_process(pvts, block)
         except OmniError as e:
             logger.error(e.message_text)
@@ -1423,6 +1426,7 @@ class Driver:
                     % (point.tolist(), euler.degree(), velocity, acceleration))
 
         try:
+            start = time.monotonic()
             lmove = Trajectory("polygon")
             lmove.load()
             joint_ids = self.get_joint_ids()
@@ -1474,6 +1478,7 @@ class Driver:
                     last_point = pvts[-1].copy()
                 if not info.success:
                     break
+            print("Move L trajectory calc: %s" % (time.monotonic() - start))
             self.move_process(pvts, block)
         except OmniError as e:
             logger.error(e.message_text)
@@ -1539,7 +1544,6 @@ class Driver:
 
         try:
             max_count = len(points)
-            print(max_count)
             self.__commander.create_pvt_motion()
             # Add All points into PVT Motion queue
             for cnt in range(max_count):

@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Default Gravity
 GRAVITY = [0.0, 0.0, -9.8]
 

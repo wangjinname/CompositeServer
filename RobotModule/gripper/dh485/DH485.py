@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Thirdparty
 import math
 import time
@@ -158,22 +159,26 @@ class DH485:
             raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'position' param is out of range")
 
         try:
-            attempt = 0
-            while True:
-                response = self.__connection.write_register(address=ADDRESS_SET_GRIPPER_POSITION,
-                                                            value=write_int(position, 16), unit=self.__slave_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Set gripper position, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
+            current_position = self.get_gripper_position()
+            if current_position != position:
+                attempt = 0
+                while True:
+                    response = self.__connection.write_register(address=ADDRESS_SET_GRIPPER_POSITION,
+                                                                value=write_int(position, 16), unit=self.__slave_id)
+                    if response.isError():
+                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning("Set gripper position, %s attempt" % attempt)
+                            continue
+                        else:
+                            raise Exception(response.message)
+                    break
+
+                # Make sure motion started
+                time.sleep(0.5)
 
             if block:
-                time.sleep(0.5)
                 while True:
                     status = self.get_gripper_status()
                     if status != GRIPING:

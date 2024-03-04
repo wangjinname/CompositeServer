@@ -14,7 +14,7 @@ from .utils.response import XimagingRes
 from .utils.schema import CustomSchema
 from .utils.accesstoken import AccessToken
 from .utils.network import Network
-# from .utils.version import *
+from .utils.version import *
 
 from BiosenServer.biosen_server import BiosenServer, BiosenDebug
 from XimagingApp.kernel.FAO import FAO
@@ -50,6 +50,37 @@ if not biosen_debug.isAlive:
 #     location: path / query(for get) / form(for post) / body
 #
 # ...
+########################################################################################################################
+#                                                 Version                                                              #
+########################################################################################################################
+class VersionBackendView(APIView):
+    schema = CustomSchema()
+
+    def get(self, request):
+        """
+        ---
+        desc: |
+            后台版本信息。
+
+        ret:
+          - name: version
+            desc: 后台版本信息
+            type: string
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            data['version'] = XIMAGING_SERVICE_VERSION
+            response.Success(data=data)
+        except BaseError as err:
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
 ########################################################################################################################
 #                                              Initialization                                                          #
 ########################################################################################################################

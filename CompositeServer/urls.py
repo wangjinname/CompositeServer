@@ -38,6 +38,10 @@ urlpatterns = [
 
     # # API urls
     ######################################################################
+    # 2024.03.04 sjhunag add
+    path('version/backend/', VersionBackendView.as_view()),
+
+    ######################################################################
     # 2023.01.19 add
     path('authority/generate/', AuthorityGenerateView.as_view()),
     path('authority/consume/', AuthorityConsumeView.as_view()),

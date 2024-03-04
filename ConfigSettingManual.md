@@ -160,11 +160,30 @@ baudrate = 115200 _# 扫码器波特率_
 timeout = 3 _# 扫码通讯超时时间_  
 scan_timeout = 3 _# 读码超时时间_  
 
-
-# Biosen Server Config
-
-
 [STATELIGHT] _# 状态灯设置_  
 address = {"id": 1, "port": "/dev/ttyLight", "baudrate": 9600, 
 "bytesize": 8, "parity": "N", "stopbits": 1, "timeout": 0.5} _# 状态灯连接信息_  
 
+# Pyarmor-webui Config
+
+## pyarmor server
+
+pyarmor-webui -p 9088 -7  
+
+## pyarmor nginx
+server{  
+  listen            9000;  
+  server_name       localhost;  
+  index             index.php index.html index.htm;  
+
+  location / {  
+    proxy_pass       http://127.0.0.1:9088;  
+    proxy_set_header Host $proxy_host;  
+    proxy_set_header X-Real-IP $remote_addr;  
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;  
+  }  
+}  
+
+## static files dir
+
+/usr/local/lib/python3.6/dist-packages/pyarmor/webui/static  

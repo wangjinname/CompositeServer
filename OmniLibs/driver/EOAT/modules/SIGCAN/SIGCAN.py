@@ -63,6 +63,7 @@ class TorqueController(threading.Thread):
                     if not motion_status:
                         if self.__status == self.STEADY:
                             current = self.__parent.read_current()
+                            print("Current: %s" % current)
                             self.__filter.append(current)
                             if len(self.__filter) > self.COUNTS:
                                 self.__filter.pop(0)

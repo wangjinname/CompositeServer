@@ -1,13 +1,12 @@
 # -*- coding: utf-8 -*-
 # Thirdparty
 import copy
-import datetime
 import os
 import importlib
 import threading
 import time
 import math
-import serial
+import datetime
 
 from pymodbus.client.sync import ModbusSerialClient as ModbusClient
 from queue import Queue
@@ -184,11 +183,11 @@ class PVTMotion(threading.Thread):
             #         break
             #     time.sleep(0.001)
             for i in range(PVT_BUFFER_SIZE_DEFAULT):
-                if not self.update(joint_ids):
-                    break
-                # time.sleep(0.001)
+                self.update(joint_ids)
+                time.sleep(0.01)
             # Update PVT Motion
             self.__commander.append_command(set(joint_ids), 'update_motion', sync=False)
+            print("Update Motion: %s, cnt: %s" % (datetime.datetime.now(), self.__ncount))
             self.__running = True
             while self.__actived:
                 # Wait for chance to update PVT point
@@ -1701,8 +1700,8 @@ class Commander:
             Add a pvt point to the pvt motion.
 
             :param position: Final position of motor in degrees [degree].
-            :param duration: Time the motor takes to get to the final position in seconds [s].
             :param velocity: Final velocity at final position in degrees per second [degree/s].
+            :param duration: Time the motor takes to get to the final position in seconds [s].
             :param last: Is last PVT point or not.
 
             :return:

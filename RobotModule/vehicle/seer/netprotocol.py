@@ -69,7 +69,14 @@ class SEER(object):
     def vehicle_goto_position(self, position, velocity, acceleration, wait=True, timeout=0):
         cur_lock = self.GetCurLock()
         if cur_lock["locked"] and cur_lock["type"] != CURRENT_LOCK_RDS_CORE:
-            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, -1, "Execute vehicle goto position failed")
+            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, -1, "No control, Please obtain control by RoboshopPro.")
+        if cur_lock["locked"] and cur_lock["type"] == CURRENT_LOCK_RDS_CORE:
+            # check position
+            if position != self.get_vehicle_location():
+                raise VehicleError(VehicleErrorType.VehicleError_INTERACT, -1, "vehicle position error, please check the AGV RDS.")
+            else:
+                return True
+
         if len(position.strip()) > 0 and position != 0:
             if position != self.get_vehicle_location():
                 dest = str(position)
@@ -77,11 +84,14 @@ class SEER(object):
                 self.__seer_navi.robot_task_gotarget_fixed_route(dest, "SELF_POSITION", task_id)
                 if wait:
                     self.wait_for_navigation(timeout)
-                return VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR
+                # return VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR
+                return True
             else:
-                return VehicleMoveReturnType.VehicleMove_SUCC_NOT_CLEAR
+                # return VehicleMoveReturnType.VehicleMove_SUCC_NOT_CLEAR
+                return True
         else:
-            return VehicleMoveReturnType.VehicleMove_SUCC_NOT_CLEAR
+            # return VehicleMoveReturnType.VehicleMove_SUCC_NOT_CLEAR
+            return True
 
     # def MoveTo(self, dest, wait=True, timeout=0):
     #     task_id = str(uuid.uuid1())

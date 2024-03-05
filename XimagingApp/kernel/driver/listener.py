@@ -4,7 +4,7 @@ import threading
 
 from XimagingApp.views.utils.accesstoken import AccessToken
 
-from ..utils.defines import PoseModelType
+from ..utils.defines import PoseModelType, GripStatus
 
 from Utils.error import BaseError
 from Utils.defines import *
@@ -197,37 +197,37 @@ class Poller(threading.Thread):
                     self.__interface.clear_cur_location_offset()
 
     def auto_charge(self, auto_charge, charge_params):
-        if auto_charge and self.__interface.vehicle_enable:
+        if auto_charge and self.__interface.vehicle_enable and \
+                (self.__interface.read_robot_status() != EQUIP_STATUS_TEACHING_READY and self.__interface.read_robot_status() != EQUIP_STATUS_TEACHING_BUSY):
             cur_battery = self.__interface.vehicle.GetBattery()
             battery_level = cur_battery['battery_level'] * 100
             charging = cur_battery['charging']
             if self.__access_token.Controller is None:
+                # update by nyz 2024.2.22 state manager
                 if not charging:
                     if battery_level < charge_params["charge_need"]:
-                        # update by nyz 2024.2.6 state manager
-                        if self.__interface.read_robot_states() == EQUIP_STATUS_READY:
+                        if self.__interface.read_robot_status() == EQUIP_STATUS_READY and self.__interface.cache.get_grip() == GripStatus.Empty:
+                            self.__interface.set_robot_status(EQUIP_STATUS_BUSY)
                             self.__interface.MoveTo(charge_params['charge_point'])
-                        # update by nyz 2024.2.6 state manager end
+                            self.__interface.set_robot_status(EQUIP_STATUS_READY)
                     elif battery_level < charge_params['charge_only']:
                         self.__interface.is_available = False
-                        if self.__interface.read_robot_states() == EQUIP_STATUS_READY:
+                        if self.__interface.read_robot_status() == EQUIP_STATUS_READY and self.__interface.cache.get_grip() == GripStatus.Empty:
+                            self.__interface.set_robot_status(EQUIP_STATUS_BUSY)
                             self.__interface.MoveTo(charge_params['charge_point'])
-                            self.__interface.set_robot_states(EQUIP_STATUS_BUSY)
                     else:
                         self.__interface.is_available = True
-                        self.__interface.set_robot_states(EQUIP_STATUS_READY)
                 else:
                     if battery_level > charge_params['charged_full']:
                         self.__interface.MoveTo(charge_params['park_point'])
                         self.__interface.is_available = True
-                        if self.__interface.read_robot_states() == EQUIP_STATUS_BUSY:
-                            self.__interface.set_robot_states(EQUIP_STATUS_READY)
+                        if self.__interface.read_robot_status() == EQUIP_STATUS_BUSY:
+                            self.__interface.set_robot_status(EQUIP_STATUS_READY)
                     elif battery_level > charge_params['charged_ok']:
-                        # update by nyz 2024.2.6 state manager
-                        if self.__interface.read_robot_states() == EQUIP_STATUS_BUSY:
-                            self.__interface.set_robot_states(EQUIP_STATUS_READY)
+                        if self.__interface.read_robot_status() == EQUIP_STATUS_BUSY:
+                            self.__interface.set_robot_status(EQUIP_STATUS_READY)
                         self.__interface.is_available = True
-                        # update by nyz 2024.2.6 state manager end
+                # update by nyz 2024.2.22 state manager end
 
     def shutdown(self):
         self.__is_active = False

@@ -7,11 +7,11 @@ class SupportedVehicleModule:
     Modules = [PLC, SEER, OMNI]
 
 
-class VehicleMoveReturnType:
-    VehicleMove_SUCC_NOT_CLEAR = 0  # MOVE成功，无需清除缓存
-    VehicleMove_SUCC_NEED_CLEAR = 1  # MOVE成功，需要清除缓存
-    VehicleMove_ERROR_LOCKED = -1
-    VehicleMove_ERROR = -2
+# class VehicleMoveReturnType:
+#     VehicleMove_SUCC_NOT_CLEAR = 0  # MOVE成功，无需清除缓存
+#     VehicleMove_SUCC_NEED_CLEAR = 1  # MOVE成功，需要清除缓存
+#     VehicleMove_ERROR_LOCKED = -1
+#     VehicleMove_ERROR = -2
 
 
 class VehiclePositionType:

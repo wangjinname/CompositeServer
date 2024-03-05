@@ -60,7 +60,7 @@ class JakaRobot(object):
         # Robot handle
         self.robot = None
         # Motion related
-        self.joint_speed = 1.0      # rad/s
+        self.joint_speed = 0.1      # rad/s
         self.linear_speed = 100.0      # mm/s
         # Rotate related
         self.rotate = self
@@ -159,6 +159,11 @@ class JakaRobot(object):
         if "COM" in self.config.keys():
             tool_dynamics["position"] = self.config["COM"]
 
+        try:
+            JakaRobot.power_off()
+            time.sleep(1.0)
+        except Exception as err:
+            pass
         # 上电
         logger.info("jaka_power_on")
         ret = self.robot.power_on()
@@ -212,6 +217,9 @@ class JakaRobot(object):
         """
         if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
             self.last_error = RobotError()
+        # update by nyz 2024.1.10
+        self.robot.clear_error()
+        # update end by nyz 2024.1.10
 
     # ///////////////////////////////////////////////////////////
     # Callback function declarations

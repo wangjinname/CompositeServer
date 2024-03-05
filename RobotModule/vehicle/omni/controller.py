@@ -94,7 +94,8 @@ class OMNI(object):
             self.__driver.move_joints([1], position, velocity, acceleration, True)
         else:
             pass
-        return VehicleMoveReturnType.VehicleMove_SUCC_NOT_CLEAR
+        # return VehicleMoveReturnType.VehicleMove_SUCC_NOT_CLEAR
+        return True
 
     # 2023.01.19 nyz update
     def vehicle_stop(self):

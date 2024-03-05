@@ -1114,7 +1114,7 @@ class RotateProcess:
             return False
 
         user_coord = {
-            'coord_type': RobotCoordType.Robot_End_Coordinate,
+            'coord_type': RobotCoordType.Tool_Coordinate,
             'calibrate_method': 0,
             'calibrate_points': {
                 "point1": (0.0, 0.0, 0.0, 0.0, 0.0, 0.0),

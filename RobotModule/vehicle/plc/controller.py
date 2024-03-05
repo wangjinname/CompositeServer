@@ -451,7 +451,8 @@ class PLC(object):
                 raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1150, "Execute servo set position failed with error: " % str(err))
 
             self.__servo_interact(PLCServoFunction.POSITION)
-        return VehicleMoveReturnType.VehicleMove_SUCC_NOT_CLEAR
+        # return VehicleMoveReturnType.VehicleMove_SUCC_NOT_CLEAR
+        return True
 
     # @_connected
     # def remote_power_on(self):

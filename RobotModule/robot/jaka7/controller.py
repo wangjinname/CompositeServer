@@ -63,7 +63,7 @@ class JakaRobot7(object):
         # Robot handle
         self.robot = None
         # Motion related
-        self.joint_speed = 1.0      # rad/s
+        self.joint_speed = 0.1      # rad/s
         self.linear_speed = 100.0      # mm/s
         # Rotate related
         self.rotate = self
@@ -131,7 +131,7 @@ class JakaRobot7(object):
         logger.info("jaka_login")
         # 上电7轴
         # self.omni.initialize("OMNI_ROTATE", self.config["joint7"])
-        self.omni.load("ROTATE", omni.ONLINE, parameters={self.config["joint7"][0]['motor']: self.config["joint7"][0]['parameters']})
+        # self.omni.load("ROTATE", omni.ONLINE, parameters={self.config["joint7"][0]['motor']: self.config["joint7"][0]['parameters']})
 
         logger.info("omni_login")
         ret = self.robot.login()
@@ -169,6 +169,11 @@ class JakaRobot7(object):
         if "COM" in self.config.keys():
             tool_dynamics["position"] = self.config["COM"]
 
+        try:
+            JakaRobot7.power_off()
+            time.sleep(1.0)
+        except Exception as err:
+            pass
         # 上电
         logger.info("jaka_power_on")
         ret = self.robot.power_on()
@@ -194,6 +199,10 @@ class JakaRobot7(object):
         if ret[0] != 0:
             logger.info("设置机器人负载 error, code = {0}".format(ret[0]))
             self.raise_error(RobotErrorType.RobotError_Base, ret[0], "设置机器人负载 error")
+        # 上电7轴
+        print("jaka7 robot_startup omni: {0}".format(self.omni))
+        self.omni.load("ROTATE", omni.ONLINE, parameters={self.config["joint7"][0]['motor']: self.config["joint7"][0]['parameters']})
+
         return RobotErrorType.RobotError_SUCC
 
     def robot_shutdown(self):
@@ -223,8 +232,9 @@ class JakaRobot7(object):
         if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
             self.last_error = RobotError()
         # update by nyz 2024.1.10
+        self.robot.clear_error()
         self.omni.finalize()
-        self.omni.load("ROTATE", omni.ONLINE, parameters={self.config["joint7"][0]['motor']: self.config["joint7"][0]['parameters']})
+        # self.omni.load("ROTATE", omni.ONLINE, parameters={self.config["joint7"][0]['motor']: self.config["joint7"][0]['parameters']})
         # update end by nyz 2024.1.10
 
     # ///////////////////////////////////////////////////////////
@@ -429,6 +439,7 @@ class JakaRobot7(object):
                 time.sleep(0.1)
                 robot_status = self.robot.get_robot_status()
                 if robot_status[0] == 0 and robot_status[1][1] == 1:
+                    self.omni.wait_for_joints(self.omni.get_joint_ids())
                     return RobotErrorType.RobotError_SUCC
                 elif robot_status[1][0] != 0:
                     logger.info("move_joint error! get_robot_status error code: {0}".format(robot_status[1][0]))
@@ -451,6 +462,12 @@ class JakaRobot7(object):
             失败返回: 其他
         """
         j6 = joints[0:6]
+        j7 = math.degrees(joints[6])
+        if math.degrees(self.joint_speed) > 25.0:
+            joint7_speed = 25.0
+        else:
+            joint7_speed = math.degrees(self.joint_speed)
+        self.omni.move_joints(self.omni.get_joint_ids(), j7, joint7_speed, joint7_speed * 0.5, True)
         result = self.robot.kine_forward(j6)
         pose = result[1]
         move_ret = self.robot.linear_move(pose, 0, False, self.linear_speed)

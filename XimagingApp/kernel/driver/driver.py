@@ -33,7 +33,7 @@ from ..peripherals.Ximaging.peripheral import Peripheral
 from ..peripherals.DHMEC485.DH485 import *
 from ..peripherals.Realsense.realsense_localization import RealsenseLocalization
 from ..peripherals.Daheng.daheng_localization import DahengLocalization
-from ..statesmanager import StatesManager
+from ..statesmanager import StatusManager
 
 from ..utils.defines import *
 from ..utils.configureloader import ConfigureLoader
@@ -119,7 +119,7 @@ class RobotDriver(object):
         self.config_loader = ConfigureLoader("config.ini")
 
         # update by nyz 2024.2.6 state manager
-        self.__states_manager = StatesManager()
+        self.__status_manager = StatusManager()
         # update by nyz 2024.2.6 state manager end
 
         # 数据库
@@ -1318,7 +1318,10 @@ class RobotDriver(object):
         # endregion
 
         self.__link_check()  # 检查捷径状态，在捷径流程中无法安全回位，衔接后续流程
-        self.__grip_status_check()  # 抓手状态检查，不在抓取物体状态才可执行
+        # update by nyz 2024.2.22 state manager
+        # TODO： 防止掉板
+        # self.__grip_status_check()  # 抓手状态检查，不在抓取物体状态才可执行
+        # update by nyz 2024.2.22 state manager end
 
         origin = self.__get_area_rotation(source)
         rotation = self.__get_area_rotation(target)
@@ -1601,7 +1604,10 @@ class RobotDriver(object):
 
         rotation = self.__get_area_rotation(target)  # 获取目标区域板位方向
         if target_process_type == ProcessType.Pick:
-            self.__grip_status_check()  # 抓手状态检查，不在抓取物体状态才可执行
+            # update by nyz 2024.2.22 state manager
+            # TODO： 防止掉板
+            # self.__grip_status_check()  # 抓手状态检查，不在抓取物体状态才可执行
+            # update by nyz 2024.2.22 state manager end
             # 抓取目标板位为旋转板位，则旋转板位方向为当前板位方向
             if target == SpecialArea.ROTATION.name:
                 rotation = self.cache.get_rotation()
@@ -2438,7 +2444,7 @@ class RobotDriver(object):
                                                        new_target["ori"])
                     print("位置偏移-逆解后姿态: %s" % waypoints)
                     self.robot.move_line(waypoints["joint"], waypoints["pos"], waypoints["ori"])
-                    time.sleep(0.2)
+                    time.sleep(1)
                 # 再修正rz偏移
                 offset = self.get_location_offset(area)
                 if abs(offset[2]) < r_range and abs(offset[0]) < p_range and abs(offset[1]) < p_range:
@@ -2475,7 +2481,7 @@ class RobotDriver(object):
                                                        new_target["ori"])
                     print("位置偏移-逆解后姿态: %s" % waypoints)
                     self.robot.move_joint(waypoints["joint"], waypoints["pos"], waypoints["ori"], block=True)
-                    time.sleep(0.2)
+                    time.sleep(1)
         except BaseError as err:
             raise err
         except Exception as err:
@@ -2502,9 +2508,10 @@ class RobotDriver(object):
             target_pos_matrix[2][3] = target_pos["pos"][2]
 
             # 计算偏差矩阵
-            transfer_matrix = numpy.dot(numpy.linalg.inv(base_pos_matrix), target_pos_matrix)
+            transfer_matrix = numpy.dot(numpy.linalg.inv(base_pos_matrix), current_pos_matrix)
             # 计算目标位置矩阵
-            calc_target_pos_matrix = numpy.dot(current_pos_matrix, transfer_matrix)
+            calc_target_pos_matrix = numpy.dot(target_pos_matrix, transfer_matrix)
+
             # 转换四元数
             calc_target_pos_qua = OrientationMethod.quaternion_from_matrix(calc_target_pos_matrix[0:3, 0:3])
             # 构建路点
@@ -2517,6 +2524,7 @@ class RobotDriver(object):
             calc_target_pos = self.robot.inverse_kin(calc_target_pos["joint"],
                                                      calc_target_pos["pos"],
                                                      calc_target_pos["ori"])
+
             return calc_target_pos
         except BaseError as err:
             raise err
@@ -2798,9 +2806,9 @@ class RobotDriver(object):
                 svel = self.vehicle_vel * vel
                 sacc = self.vehicle_acc * acc
                 ret = self.vehicle.vehicle_goto_position(location, svel, sacc)
-                if ret == vehicle_defines.VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
-                    # 清除定位信息
-                    self.__clear_cur_location_offset()
+                # if ret == vehicle_defines.VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
+                #     # 清除定位信息
+                #     self.__clear_cur_location_offset()
 
                 # if self.vehicle_model == "SEER":
                 #     if self.vehicle.GetLocation() != location:
@@ -2950,8 +2958,8 @@ class RobotDriver(object):
                     jacc = self.jacc * motion_acc_percent
                     self.motionStartMoveJ(robot_joints, robot_pos, robot_ori, jvel, jacc)
                 elif motion_mode == MotionType.LMove:
-                    now_wp = self.robot.get_current_waypoint()
-                    waypoint_kin = self.robot.inverse_kin(now_wp['joint'],
+                    # now_wp = self.robot.get_current_waypoint()
+                    waypoint_kin = self.robot.inverse_kin(waypoint['joint'],
                                                           waypoint['pos'], waypoint['ori'])
                     lvel = self.lvel * motion_vel_percent
                     lacc = self.lacc * motion_acc_percent
@@ -3816,9 +3824,10 @@ class RobotDriver(object):
                         svel = self.vehicle_vel * motion_vel_percent
                         sacc = self.vehicle_acc * motion_acc_percent
                         ret = self.vehicle.vehicle_goto_position(vehicle_location, svel, sacc)
-                        if ret == vehicle_defines.VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
-                            # 清除定位信息
-                            self.__clear_cur_location_offset()
+                        # if ret == vehicle_defines.VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
+                        #     # 清除定位信息
+                        #     self.__clear_cur_location_offset()
+
                         # if self.vehicle_model == "SEER":
                         #     cur_lock = self.vehicle.GetCurLock()
                         #     vehicle_available = True
@@ -3884,9 +3893,10 @@ class RobotDriver(object):
                         svel = self.vehicle_vel * motion_vel_percent
                         sacc = self.vehicle_acc * motion_acc_percent
                         ret = self.vehicle.vehicle_goto_position(vehicle_location, svel, sacc)
-                        if ret == vehicle_defines.VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
-                            # 清除定位信息
-                            self.__clear_cur_location_offset()
+                        # if ret == vehicle_defines.VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
+                        #     # 清除定位信息
+                        #     self.__clear_cur_location_offset()
+
                         # if self.vehicle_model == "SEER":
                         #     cur_lock = self.vehicle.GetCurLock()
                         #     vehicle_available = True
@@ -5025,13 +5035,13 @@ class RobotDriver(object):
     # endregion
 
     # update by nyz 2024.2.6 state manager
-    def set_robot_states(self, states):
+    def set_robot_status(self, states):
         try:
-            self.__states_manager.set_robot_states(states)
+            self.__status_manager.set_robot_status(states)
             return True
         except Exception as err:
             return False
 
-    def read_robot_states(self):
-        return self.__states_manager.read_robot_states()
+    def read_robot_status(self):
+        return self.__status_manager.read_robot_status()
     # update by nyz 2024.2.6 state manager end

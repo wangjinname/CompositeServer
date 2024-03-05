@@ -3,7 +3,7 @@ import json
 import time
 import threading
 
-from .statesmanager import StatesManager
+from .statesmanager import StatusManager
 from .utils.defines import *
 from .driver.driver import RobotDriver
 from .ext.script.script_exec import ScriptExec
@@ -38,7 +38,7 @@ class FAOSingleton(type):
 
 
 # update by nyz 2024.2.6 state manager
-states_manager = StatesManager()
+status_manager = StatusManager()
 # update by nyz 2024.2.6 state manager end
 
 
@@ -55,11 +55,11 @@ def _checking_equip_status(func):
             _equip_status = kwargs["equip_status"]
 
         if _equip_status is not None:
-            states_manager.set_robot_states(EQUIP_STATUS_BUSY)
+            status_manager.set_robot_status(EQUIP_STATUS_BUSY)
             _self.equip_status = EQUIP_STATUS_BUSY
             _equip_status(_self.equip_status)
         else:
-            states_manager.set_robot_states(EQUIP_STATUS_TEACHING_BUSY)
+            status_manager.set_robot_status(EQUIP_STATUS_TEACHING_BUSY)
 
         try:
             ans = func(*args, **kwargs)
@@ -71,9 +71,9 @@ def _checking_equip_status(func):
                            TS_IGNORE_OR_RETRY_OR_ABORT)
         finally:
             if _equip_status is not None:
-                states_manager.set_robot_states(EQUIP_STATUS_READY)
+                status_manager.set_robot_status(EQUIP_STATUS_READY)
             else:
-                states_manager.set_robot_states(EQUIP_STATUS_TEACHING_READY)
+                status_manager.set_robot_status(EQUIP_STATUS_TEACHING_READY)
 
     return _wrapped_func
 
@@ -133,7 +133,6 @@ class FAO(metaclass=FAOSingleton):
         self.__workflow_id = wid
 
     # 2023.07.21 nyz add
-    @_checking_equip_status
     def GetMethods(self, response=None, equip_status=None):
         return {"methods": [
             {
@@ -501,6 +500,14 @@ class FAO(metaclass=FAOSingleton):
     def finalize(self):
         self.__driver.finalize()
 
+    # update by nyz 2024.2.22 state manager
+    def set_states(self, states):
+        status_manager.set_robot_status(states)
+
+    def get_status_txt(self):
+        return status_manager.get_status_txt()
+    # update by nyz 2024.2.22 state manager end
+
     def Reset(self, response=None, equip_status=None):
         # 防止状态刷新异常
         time.sleep(0.5)
@@ -512,7 +519,7 @@ class FAO(metaclass=FAOSingleton):
         self.__driver.reset_event(recover, clear)
 
     def Loose(self, response=None, equip_status=None):
-        states_manager.set_robot_states(EQUIP_STATUS_READY)
+        status_manager.set_robot_status(EQUIP_STATUS_READY)
         self.__equip_status = EQUIP_STATUS_READY
 
     @_checking_equip_status
@@ -630,7 +637,6 @@ class FAO(metaclass=FAOSingleton):
 
     # 2023.07.06 nyz end
 
-    @_checking_equip_status
     def TrySyncAreas(self, response=None, equip_status=None):
         areas = self.__driver.sync_areas()
         if response is not None:
@@ -641,11 +647,9 @@ class FAO(metaclass=FAOSingleton):
             return areas
 
     # 2023.12.21 nyz add
-    @_checking_equip_status
     def getAgvMapList(self, response=None, equip_status=None):
         return self.__driver.getAgvMapList()
 
-    @_checking_equip_status
     def getAgvMap(self, map, response=None, equip_status=None):
         return self.__driver.getAgvMap(map)
 
@@ -765,27 +769,22 @@ class FAO(metaclass=FAOSingleton):
     ####################################################################################################################
     # region 配置
     # 2023.01.30 sjhunag add
-    @_checking_equip_status
     def ConfigurationGetConfigurations(self, detail, response=None, equip_status=None):
         return self.__driver.GetConfiguration(detail)
 
     # 2023.02.21 sjhunag add
-    @_checking_equip_status
     def ConfigurationSetConfigurations(self, config, response=None, equip_status=None):
         return self.__driver.SetConfiguration(config)
 
     # 2023.02.21 sjhunag add
-    @_checking_equip_status
     def ConfigurationGetRobotConfigurations(self, detail, response=None, equip_status=None):
         return self.__driver.GetRobotConfiguration(detail)
 
     # 2023.02.21 sjhunag add
-    @_checking_equip_status
     def ConfigurationSetRobotConfigurations(self, config, response=None, equip_status=None):
         return self.__driver.SetRobotConfiguration(config)
 
     # 2023.02.21 sjhunag add
-    @_checking_equip_status
     def ConfigurationGetActionDeviceConfiguration(self, response=None, equip_status=None):
         return self.__driver.GetActionDeviceConfiguration()
 
@@ -796,12 +795,10 @@ class FAO(metaclass=FAOSingleton):
     ####################################################################################################################
     # region 数据库
     # 2023.02.09 sjhunag add
-    @_checking_equip_status
     def DatabaseFindAreas(self, name, description, rotation, response=None, equip_status=None):
         return self.__driver.database.FindAreas(name, description, rotation)
 
     # 2023.02.15 nyz add
-    @_checking_equip_status
     def DatabaseGetEOATs(self, response=None, equip_status=None):
         return self.__driver.database.GetEOATs()
 
@@ -817,32 +814,26 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.database.DeleteArea(deleName)
 
     # 2023.02.22 nyz add
-    @_checking_equip_status
     def DatabaseGetAreasProcess(self, areaName, processType, response=None, equip_status=None):
         return self.__driver.database.GetAreasProcess(areaName, processType)
 
     # 2023.03.07 nyz add
-    @_checking_equip_status
     def DatabaseGetLinksProcess(self, link, response=None, equip_status=None):
         return self.__driver.database.GetLinksProcess(link)
 
     # 2023.03.07 nyz add
-    @_checking_equip_status
     def DatabaseGetAllLinkPose(self, response=None, equip_status=None):
         return self.__driver.database.DatabaseGetAllLinkPose()
 
     # 2023.02.22 nyz add
-    @_checking_equip_status
     def DatabaseGetWaypoints(self, areaName, Pose, response=None, equip_status=None):
         return self.__driver.database.GetWaypoints(areaName, Pose)
 
     # 2023.02.23 nyz add
-    @_checking_equip_status
     def DatabaseGetCacheAreaPose(self, response=None, equip_status=None):
         return self.__driver.database.GetCacheAreaPose()
 
     # 2023.02.23 nyz add
-    @_checking_equip_status
     def DatabaseGetCurrentWaypoint(self, response=None, equip_status=None):
         return self.__driver.database.GetCurrentWaypoint()
 
@@ -852,7 +843,6 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.database.StackContinuation()
 
     # 2023.02.25 nyz add
-    @_checking_equip_status
     def DatabaseGetRealNameList(self, response=None, equip_status=None):
         return self.__driver.database.GetRealNameList()
 
@@ -861,6 +851,7 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.database.GetLogData(startDate, endDate, level)
 
     # 2023.02.27 nyz add
+    @_checking_equip_status
     def DatabaseNewArea(self, nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ, area_type, tag_area,
                         atype, response=None, equip_status=None):
         return self.__driver.database.CreateNewArea(nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ,
@@ -870,10 +861,12 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.database.get_all_tag_area()
 
     # 2023.03.01 nyz add
+    @_checking_equip_status
     def DatabaseUpdateProcess(self, areaName, processType, processList, response=None, equip_status=None):
         return self.__driver.database.updateProcess(areaName, processType, processList)
 
     # 2023.03.02 nyz add
+    @_checking_equip_status
     def DatabaseSaveWaypoint(self, areaName, Pose, waypoint, response=None, equip_status=None):
         return self.__driver.database.SaveWaypoint(areaName, Pose, waypoint)
 
@@ -886,6 +879,7 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.database.GetAreaPose(area_name)
 
     # 2023.03.08 nyz add
+    @_checking_equip_status
     def DatabaseSaveNewLink(self, linkName, areaFrom, areaTo, poseFrom, poseTo, response=None, equip_status=None):
         return self.__driver.database.SaveNewLink(linkName, areaFrom, areaTo, poseFrom, poseTo)
 
@@ -894,6 +888,7 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.database.DeleteLink(linkName)
 
     # 2023.03.11 nyz add
+    @_checking_equip_status
     def DatabaseUpdateLinkProcess(self, link, processList, response=None, equip_status=None):
         return self.__driver.database.UpdateLinkProcess(link, processList)
 
@@ -905,6 +900,7 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseGetConsumableData(self, response=None, equip_status=None):
         return self.__driver.database.GetConsumableData()
 
+    @_checking_equip_status
     def DatabaseSaveConsumableData(self, cid, consumable_type, name, wells, offset_inside_z,
                                    offset_uncover_z, offset_lid_bottom, offset_bottom,
                                    offset_covered, cover_squeexe, squeeze, unsqueeze,
@@ -913,6 +909,7 @@ class FAO(metaclass=FAOSingleton):
                                                      offset_uncover_z, offset_lid_bottom, offset_bottom,
                                                      offset_covered, cover_squeexe, squeeze, unsqueeze)
 
+    @_checking_equip_status
     def DatabaseUpdateConsumableData(self, cid, consumable_type, name, wells, offset_inside_z,
                                      offset_uncover_z, offset_lid_bottom, offset_bottom,
                                      offset_covered, cover_squeexe, squeeze, unsqueeze,
@@ -921,6 +918,7 @@ class FAO(metaclass=FAOSingleton):
                                                        offset_uncover_z, offset_lid_bottom, offset_bottom,
                                                        offset_covered, cover_squeexe, squeeze, unsqueeze)
 
+    @_checking_equip_status
     def DatabaseDeleteConsumableData(self, cid, unsqueezeresponse=None, equip_status=None):
         return self.__driver.database.DeleteConsumable(cid)
 
@@ -981,17 +979,14 @@ class FAO(metaclass=FAOSingleton):
         script_exec = ScriptExec()
         script_exec.project.script.delete(name)
 
-    @_checking_equip_status
     def GetScript(self, name, response=None, equip_status=None):
         script_exec = ScriptExec()
         return script_exec.project.script.get(name)
 
-    @_checking_equip_status
     def GetScriptList(self, response=None, equip_status=None):
         script_exec = ScriptExec()
         return script_exec.project.script.list()
 
-    @_checking_equip_status
     def GetScriptStatus(self, response=None, equip_status=None):
         script_exec = ScriptExec()
         return script_exec.GetStatus()
@@ -1010,7 +1005,6 @@ class FAO(metaclass=FAOSingleton):
     def ScriptPeripheralAction(self, peripheral, action, value, response=None, equip_status=None):
         return self.__driver.peripheral_action(peripheral, action, value)
 
-    @_checking_equip_status
     def ScriptGetCurLocation(self, response=None, equip_status=None):
         return self.__driver.get_vehicle_location()
 
@@ -1018,7 +1012,6 @@ class FAO(metaclass=FAOSingleton):
     def ScriptGetCurLock(self, response=None, equip_status=None):
         return self.__driver.get_vehicle_Lock()
 
-    @_checking_equip_status
     def ScriptGetBattery(self, response=None, equip_status=None):
         return self.__driver.get_vehicle_battery()
 
@@ -1116,15 +1109,12 @@ class FAO(metaclass=FAOSingleton):
         except Exception as err:
             raise AppError(XIMAGING_ERROR_APP_EXEC, repr(err))
 
-    @_checking_equip_status
     def AppState(self, name, response=None, equip_status=None):
         return self.__app_manager.get_app_state(name)
 
-    @_checking_equip_status
     def AppError(self, name, response=None, equip_status=None):
         return self.__app_manager.get_app_error(name)
 
-    @_checking_equip_status
     def AppGetList(self, response=None, equip_status=None):
         return self.__app_manager.app_names
 

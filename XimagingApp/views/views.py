@@ -555,6 +555,10 @@ class AuthorityGenerateView(APIView):
                 forced = 0
             access_token = AccessToken()
             token = access_token.generate(forced=forced)
+            # update by nyz 2024.2.22 state manager
+            if access_token.isController(token):
+                fao.set_states(EQUIP_STATUS_TEACHING_READY)
+            # update by nyz 2024.2.22 state manager end
             data["token"] = token
             response.Success(data=data)
         except BaseError as err:
@@ -6770,6 +6774,10 @@ def websocket_monitor(request):
                 time.sleep(2)
             else:
                 data["waypoint"] = pose
+            # update by nyz 2024.2.6 state manager
+            data["status"] = fao.\
+                get_status_txt()
+            # update by nyz 2024.2.6 state manager end
             uwsgi.websocket_send(json.dumps(data))
             time.sleep(0.1)
     except Exception as err:

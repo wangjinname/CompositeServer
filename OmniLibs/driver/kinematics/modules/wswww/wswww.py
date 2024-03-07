@@ -95,10 +95,10 @@ class WSWWW(IKinematics):
             joint4 = math.atan2(s2, c2) - th4
             joint2 = pz - d1 - d2 - d3 - d4 - d5
             joint5 = math.atan2(ny, nx) - joint3 - math.atan2(s2, c2) - th5
-            if joint5 < -math.pi:
-                joint5 += math.pi * 2
-            if joint5 > math.pi:
-                joint5 -= math.pi * 2
+            # if joint5 < -math.pi:
+            #     joint5 += math.pi * 2
+            # if joint5 > math.pi:
+            #     joint5 -= math.pi * 2
             solutions.append([math.degrees(self.adjust(joint1)), joint2, math.degrees(self.adjust(joint3)),
                               math.degrees(self.adjust(joint4)), math.degrees(self.adjust(joint5))])
         # Select best solution

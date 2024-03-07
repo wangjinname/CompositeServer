@@ -1,11 +1,10 @@
 # -*- coding: utf-8 -*-
 # Thirdparty
-import math
-import numpy
+import time
 
 # Location
 from ..defines import *
-from ..itrajectory import ITrajectory, TrajectoryInfo, TrajectoryPVT
+from ..itrajectory import ITrajectory, TrajectoryInfo
 
 # Utils
 from OmniLibs.utils.error import *
@@ -30,6 +29,10 @@ class LineT(object):
         self.dacc = 0.0
         self.dnorm = 0.0
         self.maxv = 0.0
+
+    @property
+    def t(self):
+        return self.tacc + self.tnorm + self.tdec
 
 
 class Polygon(ITrajectory):
@@ -135,6 +138,8 @@ class Polygon(ITrajectory):
             self.section.append(lt)
             dp = self.vertices[(i + 1) % len(self.vertices)].point - self.vertices[i].point
             self.gradient.append(dp.equalize())
+            if lt.t < self.delta_t:
+                raise ParamError(XIMAGING_ERROR_TRAJECTORY_ILLPARAM, "Key trajectory point is too close")
 
     def add(self, poses, velocity):
         """
@@ -179,7 +184,7 @@ class Polygon(ITrajectory):
 
         if self.cindex >= self.size:
             self.loop += 1
-            self.cindex = self.cindex % self.size
+            self.cindex %= self.size
 
         info.depart_point = self.cindex
         info.aimed_point = (self.cindex + 1) % len(self.vertices)
@@ -196,7 +201,7 @@ class Polygon(ITrajectory):
             info.success = False
             return None, info
         p1 = self.vertices[self.cindex].point
-        p2 = self.vertices[(self.cindex + 1) % len(self.vertices)].point
+        # p2 = self.vertices[(self.cindex + 1) % len(self.vertices)].point
 
         point = self.gradient[self.cindex] * self.cd + p1
         euler = self.vertices[0].euler

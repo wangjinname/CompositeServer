@@ -1,28 +1,19 @@
 # -*- coding: utf-8 -*-
 # Thirdparty
-import configparser
-import copy
-import os
-import time
-import json
 import ast
 
 # Location
-from OmniLibs import OMNILIBS_COMPO_PATH, OMNILIBS_ROBOT_CONFIG_PATH, OMNILIBS_EOAT_CONFIG_PATH
-from OmniLibs.driver.event import *
 from OmniLibs.driver.commander import *
 from OmniLibs.driver.context import MotionStatus
 from OmniLibs.driver.kinematics.kinematics import *
 from OmniLibs.driver.dynamics.dynamics import *
 from OmniLibs.driver.EOAT.EOAT import *
-from OmniLibs.driver.extensions.statelight.statelight import StateLight, RED, GREEN, BLUE
+from OmniLibs.driver.extensions.statelight.statelight import StateLight
 from OmniLibs.driver.trajectory.trajectory import Trajectory
 from OmniLibs.driver.collision.collision import Collision
 from OmniLibs.driver.teaching.teaching import Teaching
 
 # Utils
-from OmniLibs.utils.error import *
-from OmniLibs.utils.check import CheckTypes
 from OmniLibs.utils.unit import *
 from OmniLibs import logger
 
@@ -1341,7 +1332,6 @@ class Driver:
                     % (joint_ids, joints, velocity, acceleration))
 
         try:
-            start = time.monotonic()
             jmove = Trajectory("joints")
             jmove.load({"joint_ids": self.get_joint_ids()})
             current = self.get_joints(self.get_joint_ids())
@@ -1353,9 +1343,15 @@ class Driver:
                         target_joints[i] = joints[j]
             points = [current, target_joints]
             jmove.set(points, velocity, acceleration, PVT_DUTATION, 1, False)
-            pvts = []
+
+            pvts = list()
+            last_flag = list()
+            send_count = 0
             while True:
                 pvt, info = jmove.get()
+                if not info.success:
+                    last_flag[-1] = True
+                    break
                 if pvt is not None:
                     p = list()
                     v = list()
@@ -1363,10 +1359,29 @@ class Driver:
                         p.append(pvt[i].position)
                         v.append(pvt[i].velocity)
                     pvts.append([p, v, PVT_DUTATION])
-                if not info.success:
-                    break
-            print("Move J trajectory calc: %s" % (time.monotonic() - start))
-            self.move_process(pvts, block)
+                    last_flag.append(False)
+                    if send_count == 0:
+                        # Create PVT
+                        self.__commander.create_pvt_motion()
+                    # Set PVT Points
+                    position = dict(zip(joint_ids, pvts[send_count][0]))
+                    velocity = dict(zip(joint_ids, pvts[send_count][1]))
+                    duration = pvts[send_count][2]
+                    self.__commander.add_point_to_pvt_motion(position, velocity, duration, last_flag[send_count])
+                    send_count += 1
+                time.sleep(0.001)
+            max_count = len(pvts)
+            for cnt in range(send_count, max_count):
+                # Set PVT Points
+                position = dict(zip(joint_ids, pvts[cnt][0]))
+                velocity = dict(zip(joint_ids, pvts[cnt][1]))
+                duration = pvts[cnt][2]
+                self.__commander.add_point_to_pvt_motion(position, velocity, duration, last_flag[cnt])
+                time.sleep(0.001)
+            self.__commander.wait_for_pvt_motion_start()
+            if block:
+                # Wait for motion stopping
+                self.__commander.wait_for_motors(joint_ids)
         except OmniError as e:
             logger.error(e.message_text)
             raise e
@@ -1426,10 +1441,10 @@ class Driver:
                     % (point.tolist(), euler.degree(), velocity, acceleration))
 
         try:
-            start = time.monotonic()
             lmove = Trajectory("polygon")
             lmove.load()
             joint_ids = self.get_joint_ids()
+            joint_size = len(joint_ids)
             current_joints = self.get_joints(joint_ids)
             target_joints = self.__kinematics.inverse(point, euler, current_joints)
             joints = [current_joints, target_joints]
@@ -1443,43 +1458,66 @@ class Driver:
             second_last_point = None
             last_point = None
             initial_position = None
+            last_flag = list()
+            send_count = 0
             while True:
                 line, info = lmove.get()
+                if not info.success:
+                    last_flag[-1] = True
+                    break
                 if line is not None:
-                    if info.rate_section < lastproc:
-                        lastproc = 0
-                    predict = [previews[index]
-                               + (joints[info.aimed_point][index] - previews[index])
-                               * ((info.rate_section - lastproc) / (1 - lastproc))
-                               for index in range(len(joint_ids))]
-                    lastproc = info.rate_section
-                    pt, eu = self.__kinematics.forward(predict)
-                    inv = self.__kinematics.inverse(line[0], eu, previews)
-                    previews = inv
+                    # if info.rate_section < lastproc:
+                    #     lastproc = 0
+                    # predict = [previews[index]
+                    #            + (joints[info.aimed_point][index] - previews[index])
+                    #            * ((info.rate_section - lastproc) / (1 - lastproc))
+                    #            for index in range(joint_size)]
+                    # lastproc = info.rate_section
+                    # pt, eu = self.__kinematics.forward(predict)
+                    inv = self.__kinematics.inverse(line[0], euler, previews)
+                    # previews = inv
                     if not initial_position:
                         initial_position = inv
                     pvts.append([inv, None, PVT_DUTATION])
+                    last_flag.append(False)
                     this_velocity = []
                     if len(pvts) > 2:
-                        for i in range(len(joint_ids)):
+                        for i in range(joint_size):
                             current_velocity = (pvts[-1][0][i] - second_last_point[0][i]) \
                                                / (last_point[2] + pvts[-1][2])
                             this_velocity.append(current_velocity)
                         pvts[-2][1] = this_velocity
-                        pvts[-1][1] = [0] * len(joint_ids)
+                        pvts[-1][1] = [0] * joint_size
+                        # Set PVT Points
+                        position = dict(zip(joint_ids, pvts[send_count][0]))
+                        velocity = dict(zip(joint_ids, pvts[send_count][1]))
+                        duration = pvts[send_count][2]
+                        self.__commander.add_point_to_pvt_motion(position, velocity, duration, last_flag[send_count])
+                        send_count += 1
                     elif len(pvts) == 2:
-                        for i in range(len(joint_ids)):
+                        for i in range(joint_size):
                             current_velocity = (pvts[1][0][i] - initial_position[i]) / (pvts[0][2] + pvts[1][2])
                             this_velocity.append(current_velocity)
                         pvts[-2][1] = this_velocity
-                        pvts[-1][1] = [0] * len(joint_ids)
+                        pvts[-1][1] = [0] * joint_size
+                        # Create PVT
+                        self.__commander.create_pvt_motion()
                     if len(pvts) > 1:
                         second_last_point = pvts[-2].copy()
                     last_point = pvts[-1].copy()
-                if not info.success:
-                    break
-            print("Move L trajectory calc: %s" % (time.monotonic() - start))
-            self.move_process(pvts, block)
+                time.sleep(0.001)
+            max_count = len(pvts)
+            for cnt in range(send_count, max_count):
+                # Set PVT Points
+                position = dict(zip(joint_ids, pvts[cnt][0]))
+                velocity = dict(zip(joint_ids, pvts[cnt][1]))
+                duration = pvts[cnt][2]
+                self.__commander.add_point_to_pvt_motion(position, velocity, duration, last_flag[cnt])
+                time.sleep(0.001)
+            self.__commander.wait_for_pvt_motion_start()
+            if block:
+                # Wait for motion stopping
+                self.__commander.wait_for_motors(joint_ids)
         except OmniError as e:
             logger.error(e.message_text)
             raise e
@@ -1560,7 +1598,6 @@ class Driver:
             if block:
                 # Wait for motion stopping
                 self.__commander.wait_for_motors(joint_ids)
-            logger.info("PVT motion is finished")
         except OmniError as e:
             logger.error(e.message_text)
             raise e

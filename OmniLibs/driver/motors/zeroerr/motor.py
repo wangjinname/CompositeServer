@@ -81,9 +81,7 @@ class PVT(threading.Thread):
                         self.motor.node.controlword = StateZeroErr.CW_OPERATION_ENABLED \
                             | StateZeroErr.CW_PP_NEW_SET_POINT
                         # Wait for sync
-                        while not self.motor.canopen.sync.wait_for_reception():
-                            logger.debug(self.motor.message_filter("Synchronization miss with CANOpen's sync"))
-                            time.sleep(0.001)
+                        self.motor.canopen.sync.wait_for_reception()
                         if self.motor.node.state == "FAULT":
                             self.stop()
                         # if self.queue_size >= self.buffer_size:

@@ -6,10 +6,11 @@ class SupportedModule:
     AUBONEW = "aubonew"
     EPSON = "epson"
     JAKA = "jaka"
+    RS4 = "rs4"
     RS5 = "rs5"
     JAKA7 = "jaka7"
 
-    Modules = [ABB, AUBO, AUBONEW, EPSON, JAKA, RS5, JAKA7]
+    Modules = [ABB, AUBO, AUBONEW, EPSON, JAKA, RS4, RS5, JAKA7]
 
 
 class RobotEventType:

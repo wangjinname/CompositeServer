@@ -1,0 +1,43 @@
+[DETAIL]
+name                    = RS4-M3
+id                      = 4
+motor                   = eRob70H100I-FHM-18CT
+type                    = REVOLUTE
+
+lower_angle_limit       = -179.9
+upper_angle_limit       = 179.9
+velocity_limit          = 180
+acceleration_limit      = 250
+
+kinematics_flip         = 0
+kinematics_offset       = 0.0
+
+dynamics_m              = 0.9658
+dynamics_com            = [0.0, 0.0, 0.0]
+dynamics_i              = [[0.0012507, 0.0, 0.0006008], [0.0, 0.012948, 0.0], [0.0006008, 0.0, 0.013686]]
+dynamics_jm             = 0.0
+dynamics_b              = 0.2
+dynamics_tc             = [0, 0]
+
+motion_complete_limit   = 0.1
+motion_complete_ratio   = 1.5
+control_error_time      = 3
+
+mounting_direction      = -1
+mechanical_stop         = 1
+mechanical_offset       = -177.6667
+
+host_callback_mode      = 1
+
+calibration_mode        = 0
+calibration_direction   = -1
+calibration_bit         = 3
+calibration_factor      = 0.0
+calibration_isrest      = 0
+calibration_rest        = 0.0
+calibration_vel1        = 15.0
+calibration_acc1        = 30.0
+calibration_vel2        = 5.0
+calibration_acc2        = 30.0
+calibration_vel_rest    = 80.0
+calibration_acc_rest    = 120.0

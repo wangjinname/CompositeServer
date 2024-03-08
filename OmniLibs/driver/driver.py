@@ -1962,14 +1962,14 @@ class Driver:
         # Check EOAT module exist
         eoat_path = os.path.normpath(os.path.join(OMNILIBS_EOAT_CONFIG_PATH, name))
         if not os.path.exists(eoat_path):
-            error_message = "EOAT does not exist."
+            error_message = "EOAT does not exist"
             err = ParamError(XIMAGING_ERROR_PARAMS, error_message)
             logger.error(err.message)
             raise err
         # Check EOAT module config file exist
         eoat_params_path = os.path.join(eoat_path, 'parameters')
         if not os.path.exists(eoat_params_path):
-            error_message = "EOAT's parameters does not exist."
+            error_message = "EOAT's parameters does not exist"
             err = ParamError(XIMAGING_ERROR_PARAMS, error_message)
             logger.error(err.message)
             raise err

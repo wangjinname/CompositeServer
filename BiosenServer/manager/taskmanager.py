@@ -643,6 +643,7 @@ class TaskManager(threading.Thread):
         while self.__running:
             # 获取任务
             task = self.__tasks.get()
+            logger.info("Get task: %s" % task.message_id)
             # 空任务，关闭执行器
             if task.empty:
                 self.__block_executor.clear()
@@ -722,6 +723,7 @@ class Executor(threading.Thread):
         self.__running = True
         while self.__running:
             task = self.__tasks_queue.get()
+            logger.info("Get non block task: %s" % task.message_id)
             if not task.empty:
                 task.execute()
                 time.sleep(0.001)
@@ -781,6 +783,7 @@ class BlockExecutor(threading.Thread):
         self.__running = True
         while self.__running:
             task = self.__tasks_queue.get()
+            logger.info("Get block task: %s" % task.message_id)
             if not task.empty:
                 task.execute()
                 time.sleep(0.001)

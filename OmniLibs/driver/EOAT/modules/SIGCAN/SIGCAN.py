@@ -4,6 +4,8 @@ import os
 import threading
 
 # Location
+import time
+
 from OmniLibs.driver.EOAT.modules.SIGCAN.defines import *
 from OmniLibs.driver.EOAT.modules.SIGCAN.profile_smodule import *
 
@@ -15,13 +17,15 @@ from OmniLibs import logger
 from SitePackages import can
 from SitePackages.canopen import Network
 
+from resources import HOME_PATH
+
 
 # /********************************************************************************************************************/
 # /*********************************************      Motor SModule      **********************************************/
 # /********************************************************************************************************************/
 class TorqueController(threading.Thread):
     # Filter Counts
-    COUNTS = 3
+    COUNTS = 10
 
     # Status
     STEADY = 0x00
@@ -29,26 +33,32 @@ class TorqueController(threading.Thread):
     CLOSE_PEAK = 0x02
     FALLING_PEAK = 0x03
 
-    def __init__(self, parent, current_limit, open_threshold, close_threshold):
+    def __init__(self, parent, current_limit, open_loss, open_threshold, close_loss, close_threshold):
         threading.Thread.__init__(self)
         self.setDaemon(True)
         # Parent
         self.__parent = parent
         # Limit
         self.__current_limit = current_limit
+        self.__open_loss = open_loss
         self.__open_threshold = open_threshold
+        self.__close_loss = close_loss
         self.__close_threshold = close_threshold
         # Status
         self.__status = self.STEADY
-        self.__target_torque = TORQUE_MAX
+        self.__target_torque = TORQUE_MAX / TORQUE_MAX
         # Average filter
         self.__filter = list()
+        self.__avg = list()
         # Flag
         self.__detect = False
         self.__actived = False
 
+        self.txt_file = open(os.path.join(HOME_PATH, "SIGCAN.txt"), "w")
+
     def run(self) -> None:
         self.__actived = True
+        timestamp = 0
         while self.__actived:
             (index, subindex) = ODSModule.OD_ERROR_CODE
             error_code = self.__parent.node.tpdo_value[index]
@@ -63,23 +73,31 @@ class TorqueController(threading.Thread):
                     if not motion_status:
                         if self.__status == self.STEADY:
                             current = self.__parent.read_current()
-                            print("Current: %s" % current)
                             self.__filter.append(current)
                             if len(self.__filter) > self.COUNTS:
                                 self.__filter.pop(0)
                             average = sum(self.__filter) / len(self.__filter)
-                            if average < lower:
-                                print(self.__filter)
-                                self.__status = self.CLOSE_PEAK
-                                self.__parent.stop()
-                                # self.__parent.power_on()
-                                self.__filter.clear()
-                            if average > upper:
-                                print(self.__filter)
-                                self.__status = self.OPEN_PEAK
-                                self.__parent.stop()
-                                # self.__parent.power_on()
-                                self.__filter.clear()
+                            self.__avg.append(average)
+                            cnt = len(self.__avg)
+                            if cnt > self.COUNTS:
+                                loss = self.__avg[-1] - self.__avg[-self.COUNTS]
+                                if loss < self.__close_loss:
+                                    self.__status = self.CLOSE_PEAK
+                                    self.__parent.stop()
+                                    # self.__parent.power_on()
+                                    self.__filter.clear()
+                                    self.__avg.clear()
+                                    continue
+                                if loss > self.__open_loss:
+                                    self.__status = self.OPEN_PEAK
+                                    self.__parent.stop()
+                                    # self.__parent.power_on()
+                                    self.__filter.clear()
+                                    self.__avg.clear()
+                                    continue
+                            timestamp += 1
+                            print("Current: %s, %s, %s" % (timestamp, current, average))
+                            self.txt_file.write("%s|%s|%s\n" % (timestamp, current, average))
                     else:
                         if self.__status == self.CLOSE_PEAK:
                             current = self.__parent.read_current()
@@ -91,6 +109,9 @@ class TorqueController(threading.Thread):
                                 print(self.__filter)
                                 self.__status = self.FALLING_PEAK
                                 self.__detect = False
+                            timestamp += 1
+                            print("Current: %s, %s, %s" % (timestamp, current, average))
+                            self.txt_file.write("%s|%s|%s\n" % (timestamp, current, average))
                         elif self.__status == self.OPEN_PEAK:
                             current = self.__parent.read_current()
                             self.__filter.append(current)
@@ -101,11 +122,20 @@ class TorqueController(threading.Thread):
                                 print(self.__filter)
                                 self.__status = self.FALLING_PEAK
                                 self.__detect = False
+                            timestamp += 1
+                            print("Current: %s, %s, %s" % (timestamp, current, average))
+                            self.txt_file.write("%s|%s|%s\n" % (timestamp, current, average))
                         else:
+                            self.__filter.clear()
+                            self.__avg.clear()
                             self.__detect = False
                 time.sleep(0.01)
             else:
                 time.sleep(0.5)
+
+    def clear(self):
+        self.__filter.clear()
+        self.__avg.clear()
 
     def start_detect(self, torque):
         """
@@ -116,6 +146,7 @@ class TorqueController(threading.Thread):
         self.__target_torque = torque
         self.__status = self.STEADY
         self.__detect = True
+        self.clear()
 
     def stop_detect(self):
         """
@@ -178,7 +209,9 @@ class SIGCAN(object):
         # 获取配置
         self.velocity_limit = float(self.__parameters['velocity_limit'])
         self.current_limit = float(self.__parameters['current_limit'])
+        self.close_loss = float(self.__parameters['close_loss'])
         self.close_threshold = float(self.__parameters['close_threshold'])
+        self.open_loss = float(self.__parameters['open_loss'])
         self.open_threshold = float(self.__parameters['open_threshold'])
         self.zero_offset = float(self.__parameters['zero_offset'])
         self.trip = float(self.__parameters['trip'])
@@ -252,7 +285,7 @@ class SIGCAN(object):
                 self.node.tpdo[1].enabled = True
                 # Re-map TxPDO2
                 self.node.tpdo[2].cob_id = 0x280 + self.__can_id
-                (index, subindex) = ODSModule.OD_ACTUAL_VELOCITY
+                (index, subindex) = ODSModule.OD_ACTUAL_POSITION_VALUE
                 self.node.tpdo[2].add_variable(index)
                 (index, subindex) = ODSModule.OD_MOTOR_ACTUAL_CUEENT
                 self.node.tpdo[2].add_variable(index)
@@ -297,8 +330,8 @@ class SIGCAN(object):
                 if self.__torque_controller is None:
                     self.__torque_controller = TorqueController(self,
                                                                 self.current_limit,
-                                                                self.open_threshold,
-                                                                self.close_threshold)
+                                                                self.open_loss, self.open_threshold,
+                                                                self.close_loss, self.close_threshold)
                     self.__torque_controller.start()
                 # Initialize
                 if mode == ALL_INITIALIZE:
@@ -432,7 +465,7 @@ class SIGCAN(object):
             unit_position = int(round(self.deg_to_enc(self.zero_offset + position * self.trip / 100)))
             unit_velocity = abs(self.deg_to_enc(self.__velocity))
             unit_velocity = self.enc_to_viu(unit_velocity)
-            unit_acceleration = abs(self.deg_to_enc(self.__velocity * 2))
+            unit_acceleration = abs(self.deg_to_enc(self.velocity_limit))
             unit_acceleration = self.enc_to_aiu(unit_acceleration)
             # Check Power State
             if self.node.state != 'OPERATION ENABLED':
@@ -490,7 +523,9 @@ class SIGCAN(object):
             raise ParamError(XIMAGING_ERROR_SIGCAN_ILLPARAM, "'velocity' param must be in range [%s: %s]"
                              % (VELOCITY_MIN, VELOCITY_MAX))
 
-        self.__velocity = velocity * self.velocity_limit / 100
+        ratio = 0.4
+        self.__velocity = self.velocity_limit * (ratio + velocity * (1 - ratio) / 100)
+        # self.__velocity = velocity * self.velocity_limit / 100
 
     # ///////////////////////////////////////////////////////////
     # Reading function declarations
@@ -591,6 +626,9 @@ class SIGCAN(object):
                 self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
                 # Switch operation mode in the PROFILED POSITION mode
                 self.node.op_mode = 'PROFILED POSITION'
+            # Avoid fake Operation Enable state
+            time.sleep(0.05)
+            self.node.check_statusword()
             # Power on
             self.node.state = 'OPERATION ENABLED'
             logger.info("Power on, current statusword: %s" % self.node.statusword)
@@ -675,8 +713,10 @@ class SIGCAN(object):
             :return: Position
         """
         try:
+            # (index, subindex) = ODSModule.OD_ACTUAL_POSITION_VALUE
+            # position = self.node.sdo[index].raw
             (index, subindex) = ODSModule.OD_ACTUAL_POSITION_VALUE
-            position = self.node.sdo[index].raw
+            position = self.node.tpdo_value[index]
             position = self.enc_to_deg(position)
             return position
         except OmniError as err:
@@ -693,8 +733,10 @@ class SIGCAN(object):
             :return : Velocity
         """
         try:
+            # (index, subindex) = ODSModule.OD_ACTUAL_VELOCITY
+            # velocity = self.node.tpdo_value[index]
             (index, subindex) = ODSModule.OD_ACTUAL_VELOCITY
-            velocity = self.node.tpdo_value[index]
+            velocity = self.node.sdo[index].raw
             velocity = self.viu_to_enc(velocity)
             velocity = self.enc_to_deg(velocity)
             return velocity

@@ -1278,6 +1278,11 @@ class RobotDriver(object):
                 else:
                     break
 
+    # 2023.03.07 nyz add
+    def calc_vertical_axis_rotation_vertical(self, rz, startWP_matrix):
+        pass
+    # 2023.03.07 nyz add end
+
     @_initialized
     def transfer(self, source, target, vel=None, acc=None, consumable=None, wait=0, cover_type=CoverType.Normal,
                  covered=0):
@@ -2524,7 +2529,9 @@ class RobotDriver(object):
             calc_target_pos = self.robot.inverse_kin(calc_target_pos["joint"],
                                                      calc_target_pos["pos"],
                                                      calc_target_pos["ori"])
-
+            if calc_target_pos is None:
+                logger.error("calc_pose_base_location_robot 逆解算失败：joint={0} pos={1} ori={2}".format(calc_target_pos["joint"], calc_target_pos["pos"], calc_target_pos["ori"]))
+                raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, "calc_pose_base_location_robot 逆解算失败")
             return calc_target_pos
         except BaseError as err:
             raise err
@@ -3772,7 +3779,7 @@ class RobotDriver(object):
 
             # 2023.11.21 nyz add
             tag_info = self.__get_area_tag_info(area)
-            if tag_info["AreaType"] == AreaKind.DYNAMICALLY:
+            if tag_info["AreaType"] == AreaKind.DYNAMICALLY and is_offset:
                 cur_location_offset = self.get_cur_location_offset()["LocationOffset"]["{0}".format(tag_info["TagArea"])]
                 base_pos = self.__get_tag_waypoints(tag_info["TagArea"])
                 # 格式转换

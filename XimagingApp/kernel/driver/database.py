@@ -67,7 +67,7 @@ class Database(object):
 
             :return 当前所有的 AreaType = 'apriltag' 区域信息
         """
-        return self.__driver.sql.fetch_all("SELECT AreaId, AreaName, Description FROM t_areas WHERE AreaType = 'apriltag'")
+        return self.__driver.sql.fetch_all("SELECT AreaId, AreaName, AreaType, Description FROM t_areas WHERE AreaType != 'fixed' and AreaType != 'dynamically' and AreaType != 'dyrotation'")
 
 
     # 2023.02.25 nyz add
@@ -718,16 +718,17 @@ class Database(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported forward type")
 
         logger.info("CreateNewArea area_kind={0}, name={1}".format(area_kind, AreaKind.APRILTAG))
-        if (area_kind != AreaKind.APRILTAG and area_kind != AreaKind.FIXED and area_kind != AreaKind.DYNAMICALLY):
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported area type, type must in (fixed; dynamically; apriltag)")
+        if (area_kind != AreaKind.APRILTAG and area_kind != AreaKind.ROTATIONTAG and area_kind != AreaKind.FIXED and
+                area_kind != AreaKind.DYNAMICALLY and area_kind != AreaKind.DYROTATION):
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported area type, type must in (fixed; dynamically; apriltag; rotationtag; dyrotation)")
 
-        if (areaType == 'tagArea' and area_kind != AreaKind.APRILTAG):
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "tagArea's area_type must be 'apriltag'")
+        if (areaType == 'tagArea' and (area_kind != AreaKind.APRILTAG and area_kind != AreaKind.ROTATIONTAG)):
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "tagArea's area_type must be 'apriltag' or rotationtag")
 
         if (area_kind == AreaKind.DYNAMICALLY and len(tag_area.strip()) < 1):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "area_type:dynamically, tag_area cannot be empty")
 
-        if area_kind == 'tagArea' or area_kind == 'fixed':
+        if area_kind == 'tagArea' or area_kind == 'fixed' or area_kind == 'rotationtag':
             tag_area = ""
 
         try:
@@ -789,61 +790,61 @@ class Database(object):
                 prdid_pk = 0
                 # Pick--Base
                 sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Base', 'JMove', actionOpen, 0,
-                    self.checkGraspValue(areaType, 0), self.getIsOffsetValue("Base", areaType))
+                    self.checkGraspValue(areaType, 0), self.getIsOffsetValue("Base", areaType, area_kind))
                 sqlTxtList.append(sqltxt)
                 prdid_pk = prdid_pk + 1
                 # Pick--Turn
                 if "Turn" in pose:
                     sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Turn', 'JMove', actionOpen,
-                        0, self.checkGraspValue(areaType, 0), self.getIsOffsetValue("Turn", areaType))
+                        0, self.checkGraspValue(areaType, 0), self.getIsOffsetValue("Turn", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Pick--Out
                 if "Out" in pose:
                     sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Out', 'LMove', actionOpen,
-                        0, self.checkGraspValue(areaType, 0), self.getIsOffsetValue("Out", areaType))
+                        0, self.checkGraspValue(areaType, 0), self.getIsOffsetValue("Out", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Pick--Prepare
                 if "Prepare" in pose:
                     sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Prepare', 'LMove', actionOpen,
-                        0, self.checkGraspValue(areaType, 0), self.getIsOffsetValue("Prepare", areaType))
+                        0, self.checkGraspValue(areaType, 0), self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Pick--On
                 if "On" in pose:
                     sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'On', 'LMove',
-                        actionClose, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("On", areaType))
+                        actionClose, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("On", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Pick--OnPick
                 elif "OnPick" in pose:
                     sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'OnPick', 'LMove',
-                        actionClose, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("OnPick", areaType))
+                        actionClose, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("OnPick", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Pick--Prepare2
                 if "Prepare" in pose:
                     sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                        actionClose, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("Prepare", areaType))
+                        actionClose, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Pick--Out2
                 if "Out" in pose:
                     sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Out', 'LMove',
-                        actionClose, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("Out", areaType))
+                        actionClose, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("Out", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Pick--Turn2
                 if "Turn" in pose:
                     sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
-                        actionClose, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("Turn", areaType))
+                        actionClose, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("Turn", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Pick--Base2
                 sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Base',
                          ('JMove' if "Turn" in pose else 'LMove'), actionClose, 1, self.checkGraspValue(areaType, 1),
-                         self.getIsOffsetValue("Base", areaType))
+                         self.getIsOffsetValue("Base", areaType, area_kind))
                 sqlTxtList.append(sqltxt)
                 # endregion
 
@@ -852,69 +853,69 @@ class Database(object):
                 # Place--Base
                 sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Base', 'JMove',
                                                  actionClose, 0, self.checkGraspValue(areaType, 1),
-                                                 self.getIsOffsetValue("Base", areaType))
+                                                 self.getIsOffsetValue("Base", areaType, area_kind))
                 sqlTxtList.append(sqltxt)
                 prdid_pk = prdid_pk + 1
                 # Place--Turn
                 if "Turn" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Turn', 'JMove',
                                                      actionClose, 0, self.checkGraspValue(areaType, 1),
-                                                     self.getIsOffsetValue("Turn", areaType))
+                                                     self.getIsOffsetValue("Turn", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Place--Out
                 if "Out" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Out', 'LMove',
                                                      actionClose, 0, self.checkGraspValue(areaType, 1),
-                                                     self.getIsOffsetValue("Out", areaType))
+                                                     self.getIsOffsetValue("Out", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Place--Prepare
                 if "Prepare" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
                                                      actionClose, 0, self.checkGraspValue(areaType, 1),
-                                                     self.getIsOffsetValue("Prepare", areaType))
+                                                     self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Place--On
                 if "On" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'On', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
-                                                     self.getIsOffsetValue("On", areaType))
+                                                     self.getIsOffsetValue("On", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Place--OnPlace
                 elif "OnPlace" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'OnPlace', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
-                                                     self.getIsOffsetValue("OnPlace", areaType))
+                                                     self.getIsOffsetValue("OnPlace", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Place--Prepare2
                 if "Prepare" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
-                                                     self.getIsOffsetValue("Prepare", areaType))
+                                                     self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Place--Out2
                 if "Out" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Out', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
-                                                     self.getIsOffsetValue("Out", areaType))
+                                                     self.getIsOffsetValue("Out", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Place--Turn2
                 if "Turn" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
-                                                     self.getIsOffsetValue("Turn", areaType))
+                                                     self.getIsOffsetValue("Turn", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Place--Base2
                 sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Base', ('JMove' if "Turn" in pose else 'LMove'),
                                                  actionOpen, 1, self.checkGraspValue(areaType, 0),
-                                                 self.getIsOffsetValue("Base", areaType))
+                                                 self.getIsOffsetValue("Base", areaType, area_kind))
                 sqlTxtList.append(sqltxt)
                 # endregion
 
@@ -924,75 +925,75 @@ class Database(object):
                     prdid_pk = 0
                     # Work--ROTATION--Base
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', 'JMove',
-                                                     actionClose, 0, 1, self.getIsOffsetValue("Base", areaType))
+                                                     actionClose, 0, 1, self.getIsOffsetValue("Base", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                     # Work--ROTATION--Turn
                     if "Turn" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'JMove',
-                                                         actionClose, 0, 1, self.getIsOffsetValue("Turn", areaType))
+                                                         actionClose, 0, 1, self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--ROTATION--Out
                     if "Out" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
-                                                         actionClose, 0, 1, self.getIsOffsetValue("Turn", areaType))
+                                                         actionClose, 0, 1, self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--ROTATION--Prepare
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                                                     actionClose, 0, 1, self.getIsOffsetValue("Prepare", areaType))
+                                                     actionClose, 0, 1, self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                     # Work--ROTATION--On
                     if "On" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'On', 'LMove',
-                                                         actionOpen, 0, 1, self.getIsOffsetValue("On", areaType))
+                                                         actionOpen, 0, 1, self.getIsOffsetValue("On", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--ROTATION--OnPlace
                     elif "OnPlace" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'OnPlace', 'LMove',
-                                                         actionOpen, 0, 1, self.getIsOffsetValue("OnPlace", areaType))
+                                                         actionOpen, 0, 1, self.getIsOffsetValue("OnPlace", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--ROTATION--Prepare2
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                                                     "Rotary,Rotation,", 0, 1, self.getIsOffsetValue("Prepare", areaType))
+                                                     "Rotary,Rotation,", 0, 1, self.getIsOffsetValue("Prepare", areaType, area_kind, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                     # Work--ROTATION--On2
                     if "On" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'On', 'LMove',
-                                                         actionClose, 0, 1, self.getIsOffsetValue("On", areaType))
+                                                         actionClose, 0, 1, self.getIsOffsetValue("On", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--ROTATION--OnPick
                     elif "OnPick" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'OnPick', 'LMove',
-                                                         actionClose, 0, 1, self.getIsOffsetValue("OnPick", areaType))
+                                                         actionClose, 0, 1, self.getIsOffsetValue("OnPick", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--ROTATION--Prepare3
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                                                     actionClose, 0, 1, self.getIsOffsetValue("Prepare", areaType))
+                                                     actionClose, 0, 1, self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                     # Work--ROTATION--Out2
                     if "Out" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Out', 'LMove',
-                                                         actionClose, 0, 1, self.getIsOffsetValue("Out", areaType))
+                                                         actionClose, 0, 1, self.getIsOffsetValue("Out", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--ROTATION--Turn2
                     if "Turn" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
-                                                         actionClose, 0, 1, self.getIsOffsetValue("Turn", areaType))
+                                                         actionClose, 0, 1, self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--ROTATION--Base2
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', ('JMove' if "Turn" in pose else 'LMove'),
-                                                     actionClose, 1, 1, self.getIsOffsetValue("Base", areaType))
+                                                     actionClose, 1, 1, self.getIsOffsetValue("Base", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     # endregion
                 elif areaType == "Scan":
@@ -1001,74 +1002,74 @@ class Database(object):
                     # Work--Scan--Base
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', 'JMove',
                                                      actionClose, 0, self.checkGraspValue(areaType, 1),
-                                                     self.getIsOffsetValue("Base", areaType))
+                                                     self.getIsOffsetValue("Base", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                     # Work--Scan--Turn
                     if "Turn" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'JMove',
                                                          actionClose, 0, self.checkGraspValue(areaType, 1),
-                                                         self.getIsOffsetValue("Turn", areaType))
+                                                         self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--Scan--Out
                     if "Out" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
                                                          actionClose, 0, self.checkGraspValue(areaType, 1),
-                                                         self.getIsOffsetValue("Turn", areaType))
+                                                         self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--Scan--Prepare
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
                                                      "Scanner,Scan,", 0, self.checkGraspValue(areaType, 1),
-                                                     self.getIsOffsetValue("Prepare", areaType))
+                                                     self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                     # Work--Scan--On
                     if "On" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'On', 'LMove',
                                                          "Scanner,GetScan,", 0, self.checkGraspValue(areaType, 1),
-                                                         self.getIsOffsetValue("On", areaType))
+                                                         self.getIsOffsetValue("On", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--Scan--OnPick
                     elif "OnPick" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'OnPick', 'LMove',
                                                          "Scanner,GetScan,", 0, self.checkGraspValue(areaType, 1),
-                                                         self.getIsOffsetValue("OnPick", areaType))
+                                                         self.getIsOffsetValue("OnPick", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--Scan--OnPlace
                     elif "OnPlace" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'OnPlace', 'LMove',
                                                          "Scanner,GetScan,", 0, self.checkGraspValue(areaType, 1),
-                                                         self.getIsOffsetValue("OnPlace", areaType))
+                                                         self.getIsOffsetValue("OnPlace", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--Scan--Prepare2
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
                                                      actionClose, 0, self.checkGraspValue(areaType, 1),
-                                                     self.getIsOffsetValue("Prepare", areaType))
+                                                     self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                     # Work--Scan--Out2
                     if "Out" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Out', 'LMove',
                                                          actionClose, 0, self.checkGraspValue(areaType, 1),
-                                                         self.getIsOffsetValue("Out", areaType))
+                                                         self.getIsOffsetValue("Out", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--Scan--Turn2
                     if "Turn" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
                                                          actionClose, 0, self.checkGraspValue(areaType, 1),
-                                                         self.getIsOffsetValue("Turn", areaType))
+                                                         self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--Scan--Base2
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', ('JMove' if "Turn" in pose else 'LMove'),
                                                      actionClose, 1, self.checkGraspValue(areaType, 1),
-                                                     self.getIsOffsetValue("Base", areaType))
+                                                     self.getIsOffsetValue("Base", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     # endregion
                 elif areaType == "tagArea":
@@ -1130,7 +1131,7 @@ class Database(object):
                     prdid_pk = 0
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', 'JMove',
                                                      actionOpen, 1, self.checkGraspValue(areaType, 0),
-                                                     self.getIsOffsetValue("Base", areaType))
+                                                     self.getIsOffsetValue("Base", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                 # endregion
 
@@ -1140,40 +1141,40 @@ class Database(object):
                 if "On" in pose:
                     sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'On', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
-                                                     self.getIsOffsetValue("On", areaType), 3, 10)
+                                                     self.getIsOffsetValue("On", areaType, area_kind), 3, 10)
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Safe--OnPlace
                 elif "OnPlace" in pose:
                     sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'OnPlace', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
-                                                     self.getIsOffsetValue("OnPlace", areaType), 3, 10)
+                                                     self.getIsOffsetValue("OnPlace", areaType, area_kind), 3, 10)
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Safe--Prepare
                 sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
                                                  actionOpen, 0, self.checkGraspValue(areaType, 0),
-                                                 self.getIsOffsetValue("Prepare", areaType), 3, 10)
+                                                 self.getIsOffsetValue("Prepare", areaType, area_kind), 3, 10)
                 sqlTxtList.append(sqltxt)
                 prdid_pk = prdid_pk + 1
                 # Safe--Out
                 if "Out" in pose:
                     sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Out', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
-                                                     self.getIsOffsetValue("Out", areaType), 3, 10)
+                                                     self.getIsOffsetValue("Out", areaType, area_kind), 3, 10)
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Safe--Turn
                 if "Turn" in pose:
                     sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
-                                                     self.getIsOffsetValue("Turn", areaType), 3, 10)
+                                                     self.getIsOffsetValue("Turn", areaType, area_kind), 3, 10)
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Safe--Base
                 sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Base', ('JMove' if "Turn" in pose else 'LMove'),
                                                  actionOpen, 1, self.checkGraspValue(areaType, 0),
-                                                 self.getIsOffsetValue("Base", areaType), 3, 10)
+                                                 self.getIsOffsetValue("Base", areaType, area_kind), 3, 10)
                 sqlTxtList.append(sqltxt)
                 # endregion
                 # endregion
@@ -1262,13 +1263,15 @@ class Database(object):
 
     # 2023.02.27 nyz add
     @staticmethod
-    def getIsOffsetValue(poses, type):
+    def getIsOffsetValue(poses, type, area_kind):
         """
             DatabaseNewArea方法专用：设置t_process表中IsOffset的默认值
 
             :param poses:区域pose
             :param type:区域类型
         """
+        if area_kind == "rotationtag" or area_kind == "apriltag":
+            return 0
         if "SWITCH" == type:
             return 0
         else:

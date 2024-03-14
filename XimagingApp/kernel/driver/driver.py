@@ -107,6 +107,7 @@ class RobotDriver(object):
             return self.daheng_localize
         else:
             return self.realsense_localize
+
     # endregion
 
     ####################################################################################################################
@@ -236,6 +237,19 @@ class RobotDriver(object):
         self.grip_position = ast.literal_eval(self.config_loader.get_config("GRIPPER", "position"))
         self.grip_upper = ast.literal_eval(self.config_loader.get_config("GRIPPER", "upper"))
         self.grip_lower = ast.literal_eval(self.config_loader.get_config("GRIPPER", "lower"))
+        grip_offset = None
+        if self.config_loader.check_config("GRIPPER", "offset"):
+            grip_offset = ast.literal_eval(self.config_loader.get_config("GRIPPER", "offset"))
+        grip_rotate = None
+        if self.config_loader.check_config("GRIPPER", "rotate"):
+            grip_rotate = ast.literal_eval(self.config_loader.get_config("GRIPPER", "rotate"))
+        self.grip_mounting_matrix = None
+        if grip_offset != None and grip_rotate != None:
+            grip_rotate_matrix = OrientationMethod.euler_matrix(grip_rotate["rx"], grip_rotate["ry"], grip_rotate["rz"])
+            grip_offset_matrix = [[1, 0, 0, grip_offset["x"]], [0, 1, 0, grip_offset["y"]], [0, 0, 1, grip_offset["z"]], [0, 0, 0, 1]]
+            self.grip_mounting_matrix = numpy.dot(grip_rotate_matrix, grip_offset_matrix)
+            print("grip_mounting_matrix : {0}".format(self.grip_mounting_matrix))
+
         # Modify by sjhuang 20240301
         self.grip_velocity = None
         if self.config_loader.check_config("GRIPPER", "velocity"):
@@ -744,6 +758,7 @@ class RobotDriver(object):
         if self.camera_model == "Daheng":
             if self.camera.is_connected:
                 self.camera.finalize()
+
     # endregion
 
     def __robot_to_safe(self):
@@ -827,6 +842,7 @@ class RobotDriver(object):
             raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
         else:
             return areas[0]["AreaType"]
+
     # 2023.11.21 nyz add end
 
     def __area_check(self, area, exclude=None):
@@ -1279,8 +1295,18 @@ class RobotDriver(object):
                     break
 
     # 2023.03.07 nyz add
-    def calc_vertical_axis_rotation_vertical(self, rz, startWP_matrix):
-        pass
+    def __is_dynamically_area(self, area_type):
+        if area_type == AreaKind.DYNAMICALLY or area_type == AreaKind.DYROTATION:
+            return True
+        else:
+            return False
+
+    def __is_tag_area(self, area_type):
+        if area_type == AreaKind.APRILTAG or area_type == AreaKind.ROTATIONTAG:
+            return True
+        else:
+            return False
+
     # 2023.03.07 nyz add end
 
     @_initialized
@@ -1304,8 +1330,8 @@ class RobotDriver(object):
         # 2023.11.21 nyz add
         source_type = self.get_area_type(source)
         target_type = self.get_area_type(target)
-        if source_type == AreaKind.APRILTAG or target_type == AreaKind.APRILTAG:
-            error_message = "Can not transfer area type apriltag"
+        if self.__is_tag_area(source_type) or self.__is_tag_area(target_type):
+            error_message = "Can not transfer area type apriltag/rotationtag"
             logger.error(error_message)
             raise ExecuteError(XIMAGING_ERROR_PARAMS, error_message)
         # 2023.11.21 nyz add end
@@ -1345,16 +1371,23 @@ class RobotDriver(object):
         next_process_type = ProcessType.Safe
 
         # 2023.11.21 nyz update
-        if source_type == AreaKind.DYNAMICALLY or target_type == AreaKind.DYNAMICALLY:
+        if self.__is_dynamically_area(source_type) or self.__is_dynamically_area(target_type):
             location = ""
             area = ""
-            if source_type == AreaKind.DYNAMICALLY:
+            if self.__is_dynamically_area(source_type):
                 location = self.__get_area_location(source)
                 area = source
-            elif target_type == AreaKind.DYNAMICALLY:
+            elif self.__is_dynamically_area(target_type):
                 location = self.__get_area_location(target)
                 area = target
+
+            tag_type = self.sql.fetch_one("SELECT AreaType FROM t_areas WHERE AreaName = '{0}'".format(area))
+            print("tag_type {0}".format(tag_type["AreaType"]))
+            if tag_type["AreaType"] == AreaKind.DYROTATION:
+                self.clear_cur_location_offset()
+
             cur_location = self.get_cur_location_offset()
+
             if cur_location["Location"] == "" or (cur_location["Location"] != location):
                 area_tag = self.__get_tag_area_by_area(area)
                 self.__exec_process(area_tag, ProcessType.Work, vel=vel, acc=acc, consumable=consumable,
@@ -1406,7 +1439,6 @@ class RobotDriver(object):
                     # 更新定位数据
                     cur_location = self.get_cur_location_offset()
         # 2023.11.21 nyz update end
-
 
         while True:
             # 循环检查
@@ -1548,6 +1580,7 @@ class RobotDriver(object):
     def __get_tag_waypoints(self, tag_area):
         wp = self.sql.fetch_one("SELECT Joints, Pos, Ori FROM t_waypoints WHERE Area = '{0}' AND Pose = 'On'".format(tag_area))
         return wp
+
     # 2023.11.21 nyz add end
 
     # 2023.07.06 nyz add
@@ -2344,7 +2377,18 @@ class RobotDriver(object):
             :return:
         """
         if self.camera_model == "Realsense" or self.camera_model == "Daheng":
-            return self.camera.calibrate(location)
+            ret = self.camera.calibrate(location)
+            tag_type = self.sql.fetch_one("SELECT AreaType FROM t_areas WHERE AreaName='%s';" % location)
+            if tag_type["AreaType"] == "rotationtag":
+                current_pos = self.robot.get_current_waypoint()
+                current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
+                current_pos_matrix[0][3] = current_pos["pos"][0]
+                current_pos_matrix[1][3] = current_pos["pos"][1]
+                current_pos_matrix[2][3] = current_pos["pos"][2]
+                rotation_center_matrix = numpy.dot(current_pos_matrix, self.camera_mounting_matrix)
+                ext = [rotation_center_matrix[0][3], rotation_center_matrix[1][3]]
+                self.sql.commit("UPDATE t_location SET Extension='%s' WHERE Area = '%s';" % (str(ext), location))
+            return ret
         else:
             error_message = "Unsupported camera type"
             logger.error(error_message)
@@ -2394,6 +2438,17 @@ class RobotDriver(object):
             :return:
         """
         self.__clear_cur_location_offset()
+
+    @_initialized
+    def angle_difference(self, area):
+        try:
+            time.sleep(0.5)
+            offset = self.get_location_offset(area)
+            return offset[2]
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, repr(err))
 
     @_initialized
     def align_location(self, area):
@@ -2537,7 +2592,6 @@ class RobotDriver(object):
             raise err
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, repr(err))
-
 
     @_initialized
     def calc_pose_base_location(self, current_pos, base_pos, target_pos):
@@ -3064,6 +3118,7 @@ class RobotDriver(object):
             return -angle
         else:
             return 0
+
     # 2023.04.11 nyz add end
 
     # 2023.01.19 nyz update
@@ -3092,6 +3147,7 @@ class RobotDriver(object):
         """
         if self.vehicle.is_support_direction_motion():
             return self.vehicle.vehicle_direction_motion_stop()
+
     # 2023.01.19 nyz update end
 
     @_initialized
@@ -3787,12 +3843,33 @@ class RobotDriver(object):
                 base_pos_robot = {'joint': ast.literal_eval(base_pos["Joints"]), 'pos': ast.literal_eval(base_pos["Pos"]), 'ori': ast.literal_eval(base_pos["Ori"])}
                 position_robot = {'joint': ast.literal_eval(position["Joints"]), 'pos': ast.literal_eval(position["Pos"]), 'ori': ast.literal_eval(position["Ori"])}
                 position = self.calc_pose_base_location_robot(cur_location_offset_robot, base_pos_robot, position_robot)
-                logger.info("calc_pose_base_location after position: {0}".format(position))
                 robot_joints = position["joint"]
                 robot_pos = position["pos"]
                 robot_ori = position["ori"]
+            elif tag_info["AreaType"] == AreaKind.DYROTATION and is_offset:
+                # 角度旋转偏差
+                cur_angle_offset = self.get_cur_location_offset()["LocationOffset"]["{0}".format(tag_info["TagArea"])]
+                print("角度旋转偏差: {0}".format(cur_angle_offset))
+                # 旋转中心坐标
+                location_data = self.sql.fetch_one("SELECT Extension FROM t_location WHERE Area='%s';" % tag_info["TagArea"])
+                start_wp = dict()
+                start_wp['joints'] = eval(position["Joints"])
+                start_wp['pos'] = eval(position["Pos"])
+                start_wp['ori'] = eval(position["Ori"])
+                offset_z = 0
+                if offset_grip != 0.0:
+                    offset_z = offset_grip / 1000
+                robot_new_wp = self.__calc_rotation_pos(eval(location_data["Extension"]), cur_angle_offset, start_wp, offset_z)
+                print("计算后的位姿：{0}".format(robot_new_wp))
+                # 逆解算
+                calc_new_pos = self.robot.inverse_kin(ast.literal_eval(position["Joints"]),
+                                                         robot_new_wp["pos"],
+                                                         robot_new_wp["ori"])
+                robot_joints = calc_new_pos["joint"]
+                robot_pos = calc_new_pos["pos"]
+                robot_ori = calc_new_pos["ori"]
             else:
-            # 2023.11.21 nyz add end
+                # 2023.11.21 nyz add end
                 robot_joints = ast.literal_eval(position["Joints"])
                 robot_pos = ast.literal_eval(position["Pos"])
                 robot_ori = ast.literal_eval(position["Ori"])
@@ -3802,15 +3879,18 @@ class RobotDriver(object):
                 if self.base_mode != OFFLINE:
                     if is_offset:
                         if offset_grip != 0.0:
-                            robot_pos[2] = robot_pos[2] + offset_grip / 1000
-                            inverse = self.robot.inverse_kin(robot_joints, robot_pos, robot_ori)
-                            if inverse is None:
-                                error_message = "Can not inverse waypoint %s in %s" % (pose, area)
-                                logger.error(error_message)
-                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-                            else:
-                                robot_joints = inverse['joint']
-                                self.cache.set_offset_z(offset)
+                            if tag_info["AreaType"] != AreaKind.DYROTATION:
+                                robot_pos[2] = robot_pos[2] + offset_grip / 1000
+                                inverse = self.robot.inverse_kin(robot_joints, robot_pos, robot_ori)
+                                if inverse is None:
+                                    error_message = "Can not inverse waypoint %s in %s" % (pose, area)
+                                    logger.error(error_message)
+                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+                                else:
+                                    robot_joints = inverse['joint']
+                                    self.cache.set_offset_z(offset)
+                            else:   # AreaKind.DYROTATION 手动离心机的offset_grip偏移在__calc_rotation_pos中计算
+                                pass
                     else:
                         self.cache.set_offset_z(offset)
                 else:
@@ -3831,26 +3911,6 @@ class RobotDriver(object):
                         svel = self.vehicle_vel * motion_vel_percent
                         sacc = self.vehicle_acc * motion_acc_percent
                         ret = self.vehicle.vehicle_goto_position(vehicle_location, svel, sacc)
-                        # if ret == vehicle_defines.VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
-                        #     # 清除定位信息
-                        #     self.__clear_cur_location_offset()
-
-                        # if self.vehicle_model == "SEER":
-                        #     cur_lock = self.vehicle.GetCurLock()
-                        #     vehicle_available = True
-                        #     if cur_lock["locked"]:
-                        #         if cur_lock["type"] != CURRENT_LOCK_RDS_CORE:
-                        #             vehicle_available = False
-                        #     if vehicle_available and len(vehicle_location.strip()) > 0:
-                        #         if self.vehicle.GetLocation() != vehicle_location:
-                        #             self.vehicle.MoveTo(vehicle_location)
-                        #             # 清除定位信息
-                        #             self.__clear_cur_location_offset()
-                        # else:
-                        #     svel = self.vehicle_vel * motion_vel_percent
-                        #     sacc = self.vehicle_acc * motion_acc_percent
-                        #     self.vehicle.servo_set_position(vehicle_location, svel, sacc)
-                        # 2023.01.19 nyz update end
 
                     if motion_mode == MotionType.JMove:
                         jvel = self.jvel * motion_vel_percent
@@ -3900,26 +3960,6 @@ class RobotDriver(object):
                         svel = self.vehicle_vel * motion_vel_percent
                         sacc = self.vehicle_acc * motion_acc_percent
                         ret = self.vehicle.vehicle_goto_position(vehicle_location, svel, sacc)
-                        # if ret == vehicle_defines.VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
-                        #     # 清除定位信息
-                        #     self.__clear_cur_location_offset()
-
-                        # if self.vehicle_model == "SEER":
-                        #     cur_lock = self.vehicle.GetCurLock()
-                        #     vehicle_available = True
-                        #     if cur_lock["locked"]:
-                        #         if cur_lock["type"] != CURRENT_LOCK_RDS_CORE:
-                        #             vehicle_available = False
-                        #     if vehicle_available and len(vehicle_location.strip()) > 0:
-                        #         if self.vehicle.GetLocation() != vehicle_location:
-                        #             self.vehicle.MoveTo(vehicle_location)
-                        #             # 清除定位信息
-                        #             self.__clear_cur_location_offset()
-                        # else:
-                        #     svel = self.vehicle_vel * motion_vel_percent
-                        #     sacc = self.vehicle_acc * motion_acc_percent
-                        #     self.vehicle.servo_set_position(vehicle_location, svel, sacc)
-                        # 2023.01.19 nyz update end
             else:
                 time.sleep(0.1)
             self.cache.set_pose(area, pose)
@@ -3929,6 +3969,48 @@ class RobotDriver(object):
         except vehicle_defines.VehicleError as err:
             logger.error(str(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
+
+    # 中心垂直旋转计算
+    def __calc_rotation_pos(self, center_xy, angle, startWP, offset_z):
+        if self.grip_mounting_matrix is None:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "grip_mounting_matrix is none!")
+
+        centerWP = {'pos': [center_xy[0], center_xy[1], startWP["pos"][2]],
+                    'ori': [0, 0.9550613401625684, -0.29640822614576495, 0]}
+        rotation_rz = OrientationMethod.euler_matrix(0, 0, angle)
+        # 起始变换矩阵
+        startWP_matrix = numpy.array(OrientationMethod.quaternion_matrix(startWP['ori']))
+        startWP_matrix[0][3] = startWP['pos'][0]
+        startWP_matrix[1][3] = startWP['pos'][1]
+        startWP_matrix[2][3] = startWP['pos'][2]
+        # 工具安装后末端矩阵
+        end_matrix = numpy.dot(startWP_matrix, self.grip_mounting_matrix)
+        # 机器人末端位姿 to 旋转轴中心垂直位姿
+        centerWP['pos'][2] = end_matrix[2][3]
+        center_euler = OrientationMethod.euler_from_matrix(OrientationMethod.quaternion_matrix(centerWP['ori']))
+        start_euler = OrientationMethod.euler_from_matrix(end_matrix[0:3, 0:3])
+        center_euler[2] = start_euler[2]
+        center_matrix = OrientationMethod.euler_matrix(center_euler[0], center_euler[1], center_euler[2])
+        center_matrix[0][3] = centerWP['pos'][0]
+        center_matrix[1][3] = centerWP['pos'][1]
+        center_matrix[2][3] = centerWP['pos'][2]
+        azEnd_2_center_right = numpy.dot(numpy.linalg.pinv(end_matrix), center_matrix)  # azEnd_2_center_right
+        end_matrix = numpy.dot(end_matrix, azEnd_2_center_right)
+        # offset_z
+        if offset_z != 0:
+            # 垂直旋转离心机场景下 机械臂末端Z轴方向都是和基座标的Z轴反向的 所以简单操作 取负值
+            offset_z_matrix = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, -offset_z], [0, 0, 0, 1]]
+            end_matrix = numpy.dot(end_matrix, offset_z_matrix)
+        # 旋转
+        end_matrix = numpy.dot(end_matrix, rotation_rz)
+        # 转后机器人位姿解算
+        az_center_matrix = numpy.dot(self.grip_mounting_matrix, azEnd_2_center_right)
+        robot_new_matrix = numpy.dot(end_matrix, numpy.linalg.pinv(az_center_matrix))
+        robot_new_wp = dict()
+        robot_new_wp["ori"] = OrientationMethod.quaternion_from_matrix(robot_new_matrix[0:3, 0:3])
+        robot_new_wp["pos"] = [robot_new_matrix[0][3], robot_new_matrix[1][3], robot_new_matrix[2][3]]
+        print("__calc_rotation_pos robot_new_wp : {0}".format(robot_new_wp))
+        return robot_new_wp
 
     def __action(self, action, set_value=None, grasp=0, access=False):
         """
@@ -4180,10 +4262,16 @@ class RobotDriver(object):
     # 2023.11.21 nyz add
     def __peripheral_camera_action(self, action_type, area):
         if action_type == CameraActionType.PoseCorrect:
-            self.align_location(area)
-            current_pose = self.get_current_pose()
-            self.set_cur_location_offset(self.__get_area_location(area), area, current_pose)
-            offset = self.get_cur_location_offset()
+            tag_type = self.sql.fetch_one("SELECT AreaType FROM t_areas WHERE AreaName = '{0}'".format(area))
+            if tag_type["AreaType"] == AreaKind.APRILTAG:
+                self.align_location(area)
+                current_pose = self.get_current_pose()
+                self.set_cur_location_offset(self.__get_area_location(area), area, current_pose)
+                offset = self.get_cur_location_offset()
+            elif tag_type["AreaType"] == AreaKind.ROTATIONTAG:
+                angle = self.angle_difference(area)
+                self.set_cur_location_offset(self.__get_area_location(area), area, angle)
+
     # 2023.11.21 nyz add end
 
     def __peripheral_rotation(self, peripheral, action_type, value):
@@ -4486,7 +4574,7 @@ class RobotDriver(object):
         """
         return {"IsLocating": self.cache.get_is_locating(),
                 "Location": self.cache.get_location(),
-                "LocationOffset": json.loads(self.cache.get_location_offset())}
+                "LocationOffset": json.loads(self.cache.get_location_offset()), }
 
     def __set_cur_location_offset(self, location, name, location_offset):
         """
@@ -4858,6 +4946,7 @@ class RobotDriver(object):
 
     def get_camera_offset(self):
         return self.camera.get_location()
+
     # 2023.11.21 nyz add end
 
     # 2024.1.11 camera相关偏移配置及计算  nyz update
@@ -4899,6 +4988,8 @@ class RobotDriver(object):
             waypoints = self.robot.inverse_kin(new_target["joint"],
                                                new_target["pos"],
                                                new_target["ori"])
+            if waypoints is None:
+                return False
             print("位置偏移-逆解后姿态: %s" % waypoints)
             lvel = self.lvel * (vel / 100)
             lacc = self.lacc * (acc / 100)
@@ -4906,8 +4997,8 @@ class RobotDriver(object):
             self.robot.set_line_acc(lacc)
             self.robot.move_line(waypoints["joint"], waypoints["pos"], waypoints["ori"])
             return True
-    # 2024.1.11 camera相关偏移配置及计算  nyz update end
 
+    # 2024.1.11 camera相关偏移配置及计算  nyz update end
 
     # 2023.06.13 nyz add 倾角传感器相关
     # @_initialized
@@ -4997,6 +5088,7 @@ class RobotDriver(object):
             waypoint = {'joint': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'ori': [0.0, 0.0, 0.0, 0.0],
                         'pos': [0.0, 0.0, 0.0]}
         return robot2normal(waypoint, self.robot_config["axis_type"], model=model)
+
     # endregion
     # Modify by sjhuang 20230920 end
 
@@ -5039,6 +5131,7 @@ class RobotDriver(object):
             raise err
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Get Coordinate failed with error: %s" % repr(err))
+
     # endregion
 
     # update by nyz 2024.2.6 state manager

@@ -67,6 +67,9 @@ class SEER(object):
 
     # 2023.01.19 nyz update
     def vehicle_goto_position(self, position, velocity, acceleration, wait=True, timeout=0):
+        if position is None or position == 0 or position == "":
+            return True
+
         cur_lock = self.GetCurLock()
         if cur_lock["locked"] and cur_lock["type"] != CURRENT_LOCK_RDS_CORE:
             raise VehicleError(VehicleErrorType.VehicleError_INTERACT, -1, "No control, Please obtain control by RoboshopPro.")

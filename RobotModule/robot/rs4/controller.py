@@ -541,8 +541,8 @@ class RS4(object):
             joint_ids = self.robot.get_joint_ids()
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
                 self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0, "Illegal joints size")
-            joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2]),
-                      math.degrees(joints[3]), math.degrees(joints[4])]
+            joints = [joints[0] * 1000, math.degrees(joints[1]),
+                      math.degrees(joints[2]), math.degrees(joints[3])]
             self.robot.move_joints(joint_ids, joints, self.joint_velocity, self.joint_acceleration, block)
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
@@ -587,14 +587,14 @@ class RS4(object):
             joint_ids = self.robot.get_joint_ids()
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
                 self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0, "Illegal joints size")
-            joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2]),
-                      math.degrees(joints[3]), math.degrees(joints[4])]
+            joints = [joints[0] * 1000, math.degrees(joints[1]),
+                      math.degrees(joints[2]), math.degrees(joints[3])]
             point, euler = self.robot.kinematics.forward(joints)
             matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
             quaternion = OrientationMethod.quaternion_from_matrix(matrix)
             # 2023.11.17 add by nyz
-            joints = [math.radians(joints[0]), joints[1] / 1000, math.radians(joints[2]),
-                      math.radians(joints[3]), math.radians(joints[4])]
+            joints = [joints[0] / 1000, math.radians(joints[1]),
+                      math.radians(joints[2]), math.radians(joints[3])]
             # 2023.11.17 add end
             result = {'joint': joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
             return result
@@ -618,13 +618,13 @@ class RS4(object):
             joint_ids = self.robot.get_joint_ids()
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
                 self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0, "Illegal joints size")
-            joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2]),
-                      math.degrees(joints[3]), math.degrees(joints[4])]
+            joints = [joints[0] * 1000, math.degrees(joints[1]),
+                      math.degrees(joints[2]), math.degrees(joints[3])]
             matrix = OrientationMethod.quaternion_matrix(ori)
             euler = OrientationMethod.euler_from_matrix(matrix)
             joints = self.robot.kinematics.inverse([axis * 1000 for axis in pos], euler, previews=joints)
-            joints = [math.radians(joints[0]), joints[1] / 1000, math.radians(joints[2]),
-                      math.radians(joints[3]), math.radians(joints[4])]
+            joints = [joints[0] / 1000, math.radians(joints[1]),
+                      math.radians(joints[2]), math.radians(joints[3])]
             result = {'joint': joints, 'pos': pos, 'ori': ori}
             return result
         except omni.OmniError as err:
@@ -728,8 +728,8 @@ class RS4(object):
         point, euler = self.robot.get_endpos()
         matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
         quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-        joints = [math.radians(joints[0]), joints[1] / 1000, math.radians(joints[2]),
-                  math.radians(joints[3]), math.radians(joints[4])]
+        joints = [joints[0] / 1000, math.radians(joints[1]),
+                  math.radians(joints[2]), math.radians(joints[3])]
         return {'joint': joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
 
     def get_robot_state(self):

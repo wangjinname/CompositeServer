@@ -143,7 +143,9 @@ class SpecialArea(str, BaseEnum):
 class AreaKind(str, BaseEnum):
     FIXED = "fixed"
     DYNAMICALLY = "dynamically"
+    DYROTATION = "dyrotation"
     APRILTAG = "apriltag"
+    ROTATIONTAG = "rotationtag"
 # 2023.11.21 nyz add end
 
 

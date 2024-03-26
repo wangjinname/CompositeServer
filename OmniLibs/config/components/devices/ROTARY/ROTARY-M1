@@ -4,8 +4,8 @@ id                      = 1
 motor                   = LSCL2C57-ROTARY
 type                    = wrist
 
-lower_angle_limit       = -180
-upper_angle_limit       = 180.0
+lower_angle_limit       = -360
+upper_angle_limit       = 360.0
 velocity_limit          = 600
 acceleration_limit      = 1200
 

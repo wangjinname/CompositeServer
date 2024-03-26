@@ -4286,7 +4286,9 @@ class RobotDriver(object):
         action_type = PeripheralRotaryActionType.check(action_type)
         model = self.peripheral_interface[self.peripheral_group[peripheral]["interface"]]["model"]
         interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
-        if model == "Self-ModbusRTU":
+        # if model == "Self-ModbusRTU":
+        if model == "Self-ModbusRTU" or model == "Leisai-Rotary":
+        # 2024.03.21 nyz update end
             rotary_id = self.peripheral_group[peripheral]["rotary_id"]
             timeout = self.peripheral_group[peripheral]["timeout"]
             action_steps = self.peripheral_group[peripheral]["steps"]
@@ -4298,6 +4300,7 @@ class RobotDriver(object):
                 if value.name != self.cache.get_rotation().name:
                     interface.steps(rotary_id, action_steps[value.name], timeout=timeout)
                     self.cache.set_rotation(value.name)
+        # 2024.03.21 nyz update
         elif model == "ModbusTCP-Match":
             timeout = self.peripheral_group[peripheral]["timeout"]
             action_map = self.peripheral_group[peripheral]["map"]
@@ -4637,8 +4640,10 @@ class RobotDriver(object):
             if self.camera_enable:
                 camera_configuration = {"model": self.camera_model}
             if self.grip_enable:
-                gripper_configuration = {"model": self.grip_model}
-
+                # 2024.03.21 nyz update
+                # gripper_configuration = {"model": self.grip_model}
+                gripper_configuration = {"model": self.grip_model, 'grip_upper': self.grip_upper["Position"], 'grip_lower': self.grip_lower["Position"]}
+                # 2024.03.21 nyz update end
             peripheral_configuration = {}
             for peripheral in self.peripheral_group.keys():
                 peripheral_configuration[peripheral] = self.peripheral_group[peripheral]

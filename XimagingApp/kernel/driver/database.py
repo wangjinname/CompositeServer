@@ -959,7 +959,7 @@ class Database(object):
                         prdid_pk = prdid_pk + 1
                     # Work--ROTATION--Prepare2
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                                                     "Rotary,Rotation,", 0, 1, self.getIsOffsetValue("Prepare", areaType, area_kind, area_kind))
+                                                     "Rotary,Rotation,", 0, 1, self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                     # Work--ROTATION--On2

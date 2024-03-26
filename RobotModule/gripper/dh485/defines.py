@@ -50,7 +50,7 @@ GRIPPER_FORCE_MAX = 100
 
 # Set gripper position function params
 GRIPPER_POSITION_MIN = 0
-GRIPPER_POSITION_MAX = 2750
+GRIPPER_POSITION_MAX = 65535
 
 # Set gripper velocity function params
 GRIPPER_VELOCITY_MIN = 1

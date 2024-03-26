@@ -8,6 +8,7 @@ import modbus_tk.defines as md
 
 from Utils.defines import ONLINE, OFFLINE
 from Utils.tools import *
+from OmniLibs.driver.driver import Driver
 
 
 TERMINATOR = "\r\n"
@@ -205,6 +206,23 @@ class Peripheral(object):
                 self.__address = address
                 self.__mode = mode
                 self.__is_comm = True
+
+            # 2024.03.21 nyz update
+            elif self.__model == 'Leisai-Rotary':
+                port = address["port"]
+                baudrate = address["baudrate"]
+                timeout = address["timeout"]
+                if mode == ONLINE:
+                    if not self.__comm:
+                        self.__comm = Driver()
+                        self.__comm.load("ROTARY", mode=ONLINE,
+                                         parameters={'Modbus': {'port': port, 'baudrate': baudrate, 'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': timeout}})
+                        time.sleep(0.5)
+                self.__address = address
+                self.__mode = mode
+                self.__is_comm = True
+            # 2024.03.21 nyz update end
+
             # 2023.05.04 nyz update
             # elif self.__model == 'ModbusTCP-Match':
             elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
@@ -252,6 +270,15 @@ class Peripheral(object):
                         self.__comm.stop()
                         self.__comm = None
                     self.__is_comm = False
+            # 2024.03.21 nyz update
+            if self.__model == 'Leisai-Rotary':
+                if self.__mode == ONLINE:
+                    if self.__comm:
+                        self.__comm.finalize()
+                        self.__comm = None
+                    self.__is_comm = False
+            # 2024.03.21 nyz update end
+
             # 2023.05.04 nyz update
             # elif self.__model == 'ModbusTCP-Match':
             elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
@@ -316,6 +343,13 @@ class Peripheral(object):
                         break
                     time.sleep(0.01)
             return recv
+
+        # 2024.03.21 nyz update
+        if self.__model == 'Leisai-Rotary':
+            self.__comm.calibrate(self.__comm.get_joint_ids())
+            time.sleep(0.5)
+        # 2024.03.21 nyz update end
+
         # 2023.05.04 nyz update
         # elif self.__model == 'ModbusTCP-Match':
         elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
@@ -342,6 +376,11 @@ class Peripheral(object):
                 if status:
                     break
                 time.sleep(0.01)
+        # 2024.03.21 nyz update
+        elif self.__model == 'Leisai-Rotary':
+            pass
+        # 2024.03.21 nyz update end
+
         # 2023.05.04 nyz update
         # elif self.__model == 'ModbusTCP-Match':
         elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
@@ -375,6 +414,10 @@ class Peripheral(object):
             return ""
         if self.__model == 'Self-ModbusRTU':
             return ""
+        # 2024.03.21 nyz update
+        elif self.__model == 'Leisai-Rotary':
+            return ""
+        # 2024.03.21 nyz update end
         elif self.__model == 'ModbusTCP-Match':
             return ""
         elif self.__model == 'ModbusTCP-Standard':
@@ -428,6 +471,13 @@ class Peripheral(object):
                         break
                     time.sleep(0.01)
             return recv
+        # 2024.03.21 nyz update
+        elif self.__model == 'Leisai-Rotary':
+            self.__comm.move_joints([1], [steps], 80, 80, True)
+            time.sleep(0.1)
+            return ""
+        # 2024.03.21 nyz update end
+
         # 2023.05.04 nyz update
         # elif self.__model == 'ModbusTCP-Match':
         elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
@@ -454,6 +504,11 @@ class Peripheral(object):
                 if status:
                     break
                 time.sleep(0.01)
+        # 2024.03.21 nyz update
+        elif self.__model == 'Leisai-Rotary':
+            pass
+        # 2024.03.21 nyz update end
+
         # 2023.05.04 nyz update
         # elif self.__model == 'ModbusTCP-Match':
         elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':
@@ -516,6 +571,12 @@ class Peripheral(object):
                         break
                 time.sleep(0.01)
             return recv
+
+        # 2024.03.21 nyz update
+        elif self.__model == 'Leisai-Rotary':
+            return ""
+        # 2024.03.21 nyz update end
+
         # 2023.05.04 nyz update
         # elif self.__model == 'ModbusTCP-Match':
         elif self.__model == 'ModbusTCP-Match' or self.__model == 'ModbusTCP-Standard':

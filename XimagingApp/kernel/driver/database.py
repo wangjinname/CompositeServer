@@ -757,8 +757,17 @@ class Database(object):
             if areaType == "Stack":
                 # 获取t_waypoints最大PoseId
                 maxWaypointsPoseid = self.getWaypointsMaxPoseIdID()
-                # 获取t_waypoints表中safe位的Pose
-                safePose = self.getSafePose()
+                # set Joints
+                axis_list = []
+                for index in range(self.__driver.robot_axis_number):
+                    axis_list.append(0)
+                safePose.append(axis_list)
+                # set Pos
+                safePose.append([0, 0, 0])
+                # set Ori
+                safePose.append([0, 0, 0, 0])
+                # set Location
+                safePose.append(0)
 
             sqlTxtList = []
             aType = "Normal"

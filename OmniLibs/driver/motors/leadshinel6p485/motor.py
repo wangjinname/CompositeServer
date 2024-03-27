@@ -225,8 +225,9 @@ class Motor(MotorBase):
 
             :return:
         """
-        # Finalze Modbus Queuer
-        self.mq.shutdown()
+        if self.mode != OFFLINE:
+            # Finalze Modbus Queuer
+            self.mq.shutdown()
         # Shutdown motor
         self.shutdown()
 
@@ -698,7 +699,7 @@ class Motor(MotorBase):
             logger.error(error_message)
             raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_FAULT, error_message)
 
-        if self.motion_mode == MOTION_PP:
+        if self.motion_mode == MOTION_PP and self.mode != OFFLINE:
             # 超时检查
             run_time = time.monotonic() - self.motion_start_time
             if run_time > self.motion_time:
@@ -1191,6 +1192,7 @@ class Motor(MotorBase):
             :return : The value after convert
         """
         value = self.deg_to_enc(value * 6 / self.config.get('transmission_ratio'))  # rpm to °/s
+        value /= self.config.get('mounting_direction')
         return int(value)
 
     def enc_to_viu(self, value):
@@ -1204,6 +1206,7 @@ class Motor(MotorBase):
         value = self.config.get('transmission_ratio') * self.enc_to_deg(value) / 6      # °/s to rpm
         if 0 < abs(value) < 1:
             value = 1 * value / abs(value)
+        value *= self.config.get('mounting_direction')
         return int(value)
 
     # Acceleration/Deceleration unit conversion
@@ -1215,6 +1218,7 @@ class Motor(MotorBase):
             :return : The value after convert
         """
         value = 1000 / (self.enc_to_deg(value) / 6)  # °/s2 to ms/1000rpm
+        value *= self.config.get('mounting_direction')
         return int(value)
 
     # Current/Torque unit conversion
@@ -1225,7 +1229,7 @@ class Motor(MotorBase):
             :param value: The value need to convert
             :return : The value after convert
         """
-        # value /= self.config.get('mounting_direction')
+        value /= self.config.get('mounting_direction')
         # value /= 32767.0 / self.config.get('i_max_ps')
         return int(value)
 
@@ -1236,7 +1240,7 @@ class Motor(MotorBase):
             :param value: The value need to convert
             :return : The value after convert
         """
-        # value *= self.config.get('mounting_direction')
+        value *= self.config.get('mounting_direction')
         # value *= 32767.0 / self.config.get('i_max_ps')
         return int(value)
 

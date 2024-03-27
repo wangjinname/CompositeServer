@@ -574,7 +574,7 @@ class Motor(MotorBase):
             self.motion_event = MOTION_FAULT
             raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_FAULT, error_message)
 
-        if self.motion_mode == MOTION_PP:
+        if self.motion_mode == MOTION_PP and self.mode != OFFLINE:
             # 超时检查
             run_time = time.monotonic() - self.motion_start_time
             if run_time > self.motion_time:
@@ -583,13 +583,13 @@ class Motor(MotorBase):
                                 % (str(self.id), run_time, self.motion_time)
                 self.motion_event = MOTION_TIMEOUT
                 raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_TIMEOUT, error_message)
-            # 检查IO
-            if bit_checking:
-                result = self.read("read_input")
-                bit = int(io_bit)
-                status = int(io_status)
-                if ((result & (1 << bit)) >> bit) == status:
-                    self.stop()
+        # 检查IO
+        if bit_checking:
+            result = self.read("read_input")
+            bit = int(io_bit)
+            status = int(io_status)
+            if ((result & (1 << bit)) >> bit) == status:
+                self.stop()
         return False
 
     def set_up_pvt_motion(self, initial_position, position, velocity, duration):

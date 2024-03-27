@@ -68,7 +68,7 @@ def read_dint(*args, reverse=False):
             return (n << 16) | m
 
 
-def write_dint(value, byte_num=1, reverse=False):
+def write_dint(value, reverse=False):
     y_bytes = struct.pack('!i', value)
     y_hex = ''.join(['%02x' % i for i in y_bytes])
     n, m = y_hex[:-4], y_hex[-4:]
@@ -127,6 +127,30 @@ def write_multi_int(value, byte_num=1, unsigned=False, reverse=False):
     for i in range(byte_num):
         raw_value.append(int(value[i*2:i*2+2], base=16))
     value = raw_value
+    return value
+
+
+def write_multi_float(value, byte_num=1, reverse=False):
+    if byte_num not in [1, 2, 4, 8]:
+        raise Exception("Illegal byte number")
+    bits = 8 * byte_num
+    if value > 2 ** (bits - 1) - 1:
+        raise Exception("Input data is too big, can not transform to %s bytes hex number" % str(byte_num))
+    if value < -2 ** (bits - 1):
+        raise Exception("Input data is too small, can not transform to %s bytes hex number" % str(byte_num))
+
+    y_bytes = struct.pack('!f', value)
+    y_hex = ''.join(['%02x' % i for i in y_bytes])
+    raw_value = list()
+    dev = int(len(y_hex) / byte_num)
+    for i in range(byte_num):
+        raw_value.append(int(y_hex[i*dev:i*dev+dev], base=16))
+    if reverse:
+        value = list()
+        for i in range(len(raw_value), 0, -1):
+            value.append(raw_value[i - 1])
+    else:
+        value = raw_value
     return value
 
 

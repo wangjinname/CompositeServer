@@ -72,9 +72,10 @@ class Simulator(threading.Thread):
                     # Execute and delay
                     time.sleep(self.interval)
                     # Set to simulation params
-                    delta = int(self.motor.deg_to_enc(delta_position))
-                    if abs(delta_position) > 0.0 and delta == 0:
-                        delta = 1 if error_posiiton > 0 else -1
+                    delta = self.motor.deg_to_enc(delta_position)
+                    # if abs(delta_position) > 0.0 and delta == 0:
+                    #     delta = 1 if error_posiiton > 0 else -1
+                    # print(self.target_position, self.position, velocity, delta)
                     self.position += delta
             # Profile velocity mode
             if self.motor.motion_mode == MOTION_PV:

@@ -828,7 +828,7 @@ class Motor(MotorBase):
                 raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_FAULT, error_message)
 
             # 超时检查
-            if self.motion_mode == MOTION_PP:
+            if self.motion_mode == MOTION_PP and self.mode != OFFLINE:
                 run_time = time.monotonic() - self.motion_start_time
                 if run_time > self.motion_time:
                     error_message = "Failed in wait for motors when Joint %s motion timed out, " \

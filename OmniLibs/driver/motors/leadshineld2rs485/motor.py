@@ -225,8 +225,9 @@ class Motor(MotorBase):
 
             :return:
         """
-        # Finalze Modbus Queuer
-        self.mq.shutdown()
+        if self.mode != OFFLINE:
+            # Finalze Modbus Queuer
+            self.mq.shutdown()
         # Shutdown motor
         self.shutdown()
 
@@ -702,7 +703,7 @@ class Motor(MotorBase):
             logger.error(error_message)
             raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_FAULT, error_message)
 
-        if self.motion_mode == MOTION_PP:
+        if self.motion_mode == MOTION_PP and self.mode != OFFLINE:
             # 超时检查
             run_time = time.monotonic() - self.motion_start_time
             if run_time > self.motion_time:

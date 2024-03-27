@@ -1,0 +1,19 @@
+[DETAIL]
+name                = DMBOTS
+version             = DMBots
+
+loop_control        = CLOSE
+
+# Useless
+transmission_ratio  = 1
+resolution          = 1
+
+encoder_type        = ABSOLUTE
+encoder_resolution  = 1
+encoder_direction   = 1
+
+current_limit       = 1.2
+
+# Keep default
+i_max_ps            = 1
+ts_s                = 1

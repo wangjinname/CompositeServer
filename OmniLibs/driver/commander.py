@@ -325,7 +325,8 @@ class Commander:
                                           'protocol': 'TMLCAN', 'host_id': 10, 'baud_rate': 500000},
                           MODBUS: {'port': '/dev/ttyLSBus', 'baudrate': 115200,
                                    'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': 3},
-                          CAN: {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan', 'baud_rate': 1000000}}
+                          CAN: {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan',
+                                'baud_rate': 1000000, 'canopen': 1}}
 
     def __init__(self, mode=ONLINE, parameters=None, resource=None, motion_status=None):
         # Load Parameters
@@ -457,12 +458,15 @@ class Commander:
                             bus = can.interface.Bus(channel=channel, interface=interface, bitrate=bitrate)
                             notifier = can.Notifier(bus, [])
                             time.sleep(0.5)
-                            # Initialize CANOpen
-                            canopen = Network(bus, notifier)
-                            canopen.connect()
-                            canopen.check()
-                            # Transmit SYNC every 10 ms
-                            canopen.sync.start(PVT_DUTATION)
+                            canopen = None
+                            if 'canopen' in self.__parameters[CAN]:
+                                if self.__parameters[CAN]['canopen']:
+                                    # Initialize CANOpen
+                                    canopen = Network(bus, notifier)
+                                    canopen.connect()
+                                    canopen.check()
+                                    # Transmit SYNC every 10 ms
+                                    canopen.sync.start(PVT_DUTATION)
                             self.__connections[CAN] = {'bus': bus, "notifier": notifier, "canopen": canopen}
                     else:
                         self.__connections[CAN] = {'bus': None, "notifier": None, "canopen": None}

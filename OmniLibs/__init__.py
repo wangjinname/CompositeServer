@@ -13,14 +13,6 @@ PRJ_PATH = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
 
 DIRECT_PATH = os.path.abspath(os.path.join(WORK_PATH, 'omnilibs.properties'))
 
-WORKSPACE_PATH = os.path.abspath(os.path.join(HOME_PATH, 'ximaging', 'workspace'))
-
-CONFIG_PATH = os.path.abspath(os.path.join(APP_PATH, 'config'))
-
-# MAIN_PATH = os.path.abspath(os.path.join(HOME_PATH, 'ximaging', 'application'))
-# LOG_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'logs'))
-# DATA_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'data'))
-
 # libs
 OMNILIBS_DEVICE_PATH = os.path.join(APP_PATH, 'config')
 OMNILIBS_COMPO_PATH = os.path.join(OMNILIBS_DEVICE_PATH, 'components')
@@ -40,10 +32,6 @@ try:
                         key, value = line.split("=")
                         key = key.strip()
                         value = value.strip()
-                        # if key == "LOG_PATH":
-                        #     LOG_PATH = value
-                        # if key == "DATA_PATH":
-                        #     DATA_PATH = value
                         # OmniLibs
                         if key == "OMNILIBS_COMPO_PATH":
                             OMNILIBS_COMPO_PATH = value
@@ -52,9 +40,3 @@ try:
                             OMNILIBS_EOAT_CONFIG_PATH = os.path.abspath(os.path.join(OMNILIBS_COMPO_PATH, 'EOAT'))
 except Exception as e:
     print(e)
-
-# if not os.path.isdir(LOG_PATH):
-#     os.makedirs(LOG_PATH, exist_ok=True)
-#
-# if not os.path.isdir(DATA_PATH):
-#     os.makedirs(DATA_PATH, exist_ok=True)

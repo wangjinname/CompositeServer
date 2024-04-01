@@ -2,7 +2,7 @@
 name                    = ROTARY-M1
 id                      = 1
 motor                   = LSCL2C57-ROTARY
-type                    = wrist
+type                    = REVOLUTE
 
 lower_angle_limit       = -360
 upper_angle_limit       = 360.0

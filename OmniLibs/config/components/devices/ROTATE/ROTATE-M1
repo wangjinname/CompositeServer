@@ -2,7 +2,7 @@
 name                    = ROTATE-M1
 id                      = 1
 motor                   = LSL6P400-AC190UV60
-type                    = wrist
+type                    = REVOLUTE
 
 lower_angle_limit       = -180
 upper_angle_limit       = 180.0

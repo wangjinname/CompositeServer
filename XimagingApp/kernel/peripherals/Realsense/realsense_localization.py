@@ -1,4 +1,7 @@
 # -*- coding: utf-8 -*-
+# 2024.03.29 auto teaching by NYZ start
+import numpy as np
+# 2024.03.29 auto teaching by NYZ end
 import pyrealsense2 as rs
 import numpy
 import math
@@ -213,6 +216,27 @@ class RealsenseLocalization(object):
                 raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_INTRIN, "Get jpg buffer error")
     # 2023.11.21 nyz add end
 
+    # 2024.03.29 auto teaching by NYZ start
+    def get_image(self):
+        try:
+            frame = self.pipeline.wait_for_frames(100)
+        except Exception as err:
+            logger.warning("Get Realsense frames error: %s" % repr(err))
+        else:
+            align_to = rs.stream.color
+            align = rs.align(align_to)
+            aligned_frames = align.process(frame)
+            color_frame = aligned_frames.get_color_frame()
+            if color_frame:
+                image = numpy.asanyarray(color_frame.get_data())
+                ret_code, jpg_buffer = cv2.imencode(".jpg", image, [int(cv2.IMWRITE_PNG_COMPRESSION), 0])
+                image_array = numpy.frombuffer(jpg_buffer, dtype=numpy.uint8)
+                image = cv2.imdecode(image_array, cv2.IMREAD_COLOR)
+                return image
+            else:
+                raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_INTRIN, "Get jpg buffer error")
+    # 2024.03.29 auto teaching by NYZ end
+
     def get_location(self, fixed_depth=None, timeout=15):
         """
             获取定位数据
@@ -326,6 +350,14 @@ class RealsenseLocalization(object):
             rotate = math.degrees(numpy.pi / 4 + numpy.arctan2(center[1] - corners[0][1], center[0] - corners[0][0]))
             code_set.append([tag.tag_id, corners, center, rotate])
         return code_set
+
+    # 2024.03.29 auto teaching by NYZ start
+    def get_camera_intrin(self):
+        # self.color_intrin
+        intrinsics_matrix = np.array([[self.color_intrin.fx, 0, self.color_intrin.ppx], [0, self.color_intrin.fy, self.color_intrin.ppy], [0, 0, 1]])
+        distCoeffs = np.array([0.0, 0.0, 0.0, 0.0, 0.0])
+        return intrinsics_matrix, distCoeffs
+    # 2024.03.29 auto teaching by NYZ end
 
     def finalize(self):
         """

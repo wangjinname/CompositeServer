@@ -100,6 +100,10 @@ urlpatterns = [
     # 2024.1.11 camera相关偏移配置及计算  nyz update
     path('robotControl/moveCameraToRobotOffset/', RobotControlMoveCameraToRobotOffsetView.as_view()),
     # 2024.1.11 camera相关偏移配置及计算  nyz update end
+    # 2024.03.29 auto teaching by NYZ start
+    path('robotControl/findBoardGetPose/', RobotControlFindBoardGetPoseView.as_view()),
+    path('robotControl/p2BoardGetPose/', RobotControlP2BoardGetPoseView.as_view()),
+    # 2024.03.29 auto teaching by NYZ end
 
     ######################################################################
     # 2023.02.09 sjhunag add
@@ -183,6 +187,9 @@ urlpatterns = [
     # 关盖
     path('command/cover/', CoverView.as_view()),
     # 2023.07.06 nyz end
+    # 2024.03.26 nyz update
+    path('command/gotobase/', GoToBase.as_view()),
+    # 2024.03.26 nyz update end
 
     ######################################################################
     # 2023.02.21 sjhunag add

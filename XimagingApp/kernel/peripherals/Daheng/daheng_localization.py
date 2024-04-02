@@ -9,6 +9,8 @@ import os
 import time
 import ast
 
+import numpy as np
+
 from ..BOJKA.RangingSensor import RangingSensor
 
 from Utils.error import *
@@ -174,6 +176,24 @@ class DahengLocalization(object):
             return False
     # 2023.11.21 nyz add end
 
+    # 2024.03.29 auto teaching by NYZ start
+    def get_image(self):
+        try:
+            # 获取未加工图像
+            raw_image = self.__cam.data_stream[0].get_image()
+            if raw_image is None:
+                logger.warning("Getting Daheng frames failed")
+            # 图像转Numpy图像
+            numpy_image = raw_image.get_numpy_array()
+        except Exception as err:
+            logger.warning("Getting Daheng frames failed with error: %s" % repr(err))
+        if numpy_image:
+            image = cv2.cvtColor(numpy.asarray(numpy_image), cv2.COLOR_GRAY2BGR)
+            return image
+        else:
+            raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, "get image error.")
+    # 2024.03.29 auto teaching by NYZ end
+
     def get_location(self, timeout=15):
         """
             获取定位数据
@@ -277,6 +297,14 @@ class DahengLocalization(object):
                 self.__cam.close_device()
             self.__db = None
             self.__is_connected = False
+
+    # 2024.03.29 auto teaching by NYZ start
+    def get_camera_intrin(self):
+        # self.color_intrin
+        intrinsics_matrix = np.array([[intrin["fx"], 0, intrin["ppx"]], [0, intrin["fy"], intrin["ppy"]], [0, 0, 1]])
+        distCoeffs = np.array([0.0, 0.0, 0.0, 0.0, 0.0])
+        return intrinsics_matrix, distCoeffs
+    # 2024.03.29 auto teaching by NYZ end
 
 
 if __name__ == "__main__":

@@ -636,6 +636,12 @@ class FAO(metaclass=FAOSingleton):
         self.__driver.cover(storeLidArea, coverArea, consumableID, wait=wait)
 
     # 2023.07.06 nyz end
+    @_checking_equip_status
+    def goToBase(self, area):
+        return self.__driver.go_to_base(area)
+    # 2024.03.26 nyz update
+
+    # 2024.03.26 nyz update end
 
     def TrySyncAreas(self, response=None, equip_status=None):
         areas = self.__driver.sync_areas()
@@ -762,6 +768,17 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.move_camera_to_robot_offset(vel, acc)
 
     # 2024.1.11 camera相关偏移配置及计算  nyz update end
+
+    # 2024.03.29 auto teaching by NYZ start
+    @_checking_equip_status
+    def FindBoardGetPose(self, response=None, equip_status=None):
+        return self.__driver.find_board_get_pose_matrix()
+
+    @_checking_equip_status
+    def P2BoardGetPose(self, response=None, equip_status=None):
+        return self.__driver.p2_board_get_pose_matrix()
+    # 2024.03.29 auto teaching by NYZ end
+
     # endregion
 
     ####################################################################################################################

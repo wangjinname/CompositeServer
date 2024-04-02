@@ -15,6 +15,9 @@ import time
 import numpy
 #
 # from RobotModule.vehicle.defines import VehicleError, VehicleMoveReturnType
+# 2024.03.29 auto teaching by NYZ start
+from .autoteaching import AutoTeaching
+# 2024.03.29 auto teaching by NYZ end
 from .listener import StatusListener
 from .cache import Cache
 from .database import Database
@@ -401,6 +404,10 @@ class RobotDriver(object):
         self.motionKeepThread.daemon = True
         self.motionTimestamp = time.monotonic()  # datetime.datetime.now()
         # 2023.04.11 nyz add end
+
+        # 2024.03.29 auto teaching by NYZ start
+        self.auto_teach = AutoTeaching()
+        # 2024.03.29 auto teaching by NYZ end
 
         logger.info("Succeed to load")
 
@@ -1308,6 +1315,28 @@ class RobotDriver(object):
             return False
 
     # 2023.03.07 nyz add end
+
+    # 2024.03.26 nyz update
+    @_initialized
+    def go_to_base(self, area):
+        """
+            机器人转运
+
+            :param area: 目标区域
+            :param process_type: 预备动作类型(pick,place,work)
+            :return:
+        """
+        area = self.__area_check(area, [SpecialArea.ROTATION.name])  # 动作区域检查
+        if not self.cache.get_switch():
+            raise ParamError(XIMAGING_ERROR_EXECUTE, "The robot is not in a Base position. Cannot execute new task.")
+
+        process = self.__process(area, ProcessType.Work)
+        self.__motion(process, ProcessType.Work, vel=None, acc=None, consumable=None)
+        self.cache.set_switch(1)
+        self.cache.set_process_id(0)
+        return True
+
+    # 2024.03.26 nyz update end
 
     @_initialized
     def transfer(self, source, target, vel=None, acc=None, consumable=None, wait=0, cover_type=CoverType.Normal,
@@ -2454,7 +2483,7 @@ class RobotDriver(object):
     def align_location(self, area):
         try:
             r_range = 0.8
-            p_range = 0.1
+            p_range = 0.2
             camera_dis = 143
             max_align_times = 6
             align_times = 0
@@ -3863,8 +3892,8 @@ class RobotDriver(object):
                 print("计算后的位姿：{0}".format(robot_new_wp))
                 # 逆解算
                 calc_new_pos = self.robot.inverse_kin(ast.literal_eval(position["Joints"]),
-                                                         robot_new_wp["pos"],
-                                                         robot_new_wp["ori"])
+                                                      robot_new_wp["pos"],
+                                                      robot_new_wp["ori"])
                 robot_joints = calc_new_pos["joint"]
                 robot_pos = calc_new_pos["pos"]
                 robot_ori = calc_new_pos["ori"]
@@ -3889,7 +3918,7 @@ class RobotDriver(object):
                                 else:
                                     robot_joints = inverse['joint']
                                     self.cache.set_offset_z(offset)
-                            else:   # AreaKind.DYROTATION 手动离心机的offset_grip偏移在__calc_rotation_pos中计算
+                            else:  # AreaKind.DYROTATION 手动离心机的offset_grip偏移在__calc_rotation_pos中计算
                                 pass
                     else:
                         self.cache.set_offset_z(offset)
@@ -4287,8 +4316,8 @@ class RobotDriver(object):
         model = self.peripheral_interface[self.peripheral_group[peripheral]["interface"]]["model"]
         interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
         # if model == "Self-ModbusRTU":
-        if model == "Self-ModbusRTU" or model == "Leisai-Rotary":
-        # 2024.03.21 nyz update end
+        if model == "Self-ModbusRTU" or model == "Omni-Rotary":
+            # 2024.03.21 nyz update end
             rotary_id = self.peripheral_group[peripheral]["rotary_id"]
             timeout = self.peripheral_group[peripheral]["timeout"]
             action_steps = self.peripheral_group[peripheral]["steps"]
@@ -5149,4 +5178,110 @@ class RobotDriver(object):
 
     def read_robot_status(self):
         return self.__status_manager.read_robot_status()
+
     # update by nyz 2024.2.6 state manager end
+
+    # 2024.03.29 auto teaching by NYZ start
+    def find_board_get_pose_matrix(self):
+        pose_data = {}
+        image = self.camera.get_image()
+        intrinsics_matrix, distCoeffs = self.camera.get_camera_intrin()
+        pose_matrix = self.auto_teach.get_board_pose_matrix(image, intrinsics_matrix, distCoeffs)
+        if pose_matrix is None:
+            pose_data["success"] = False
+            pose_data["message"] = "can not find aruco board."
+            pose_data["new_waypoints"] = ""
+            pose_data['jpg'] = "temp_file/board_pose.jpg"
+        else:
+            pose_data['jpg'] = "temp_file/board_pose.jpg"
+            # 计算标定板在机器人基座标系下的位姿矩阵(board_world_matrix)
+            current_pos = self.robot.get_current_waypoint()
+            current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
+            current_pos_matrix[0][3] = current_pos["pos"][0]
+            current_pos_matrix[1][3] = current_pos["pos"][1]
+            current_pos_matrix[2][3] = current_pos["pos"][2]
+            # 相机坐标系 转到 标定板坐标系
+            camera_2_board_matrix = OrientationMethod.euler_matrix(0, 0, 180)
+            board_world_matrix = numpy.dot(numpy.dot(numpy.dot(current_pos_matrix, self.camera_mounting_matrix), camera_2_board_matrix), pose_matrix)
+            print("board_world_matrix : {0}".format(board_world_matrix))
+
+            # 初步示教：垂直法线提高6cm
+            up_offset_matrix = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, -0.06], [0, 0, 0, 1]]
+            p1_world_matrix = numpy.dot(board_world_matrix, up_offset_matrix)
+            print("p1_world_matrix : {0}".format(p1_world_matrix))
+            # 初步示教：相机对准法线(不用实际的指尖去对准法线,方便近距离拍照)
+            new_robot_matrix = numpy.dot(p1_world_matrix, numpy.linalg.pinv(self.camera_mounting_matrix))
+            print("new_robot_matrix : {0}".format(new_robot_matrix))
+
+            # 计算夹爪末端中心运行到标定板中心时的逆解位姿
+            # new_robot_matrix = numpy.dot(board_world_matrix, numpy.linalg.pinv(self.grip_mounting_matrix))
+            # print("new_robot_matrix : {0}".format(new_robot_matrix))
+            # 做逆解 并转成waypoints数据格式
+            new_robot_qua = OrientationMethod.quaternion_from_matrix(new_robot_matrix[0:3, 0:3])
+            new_robot = copy.deepcopy(current_pos)
+            new_robot["ori"] = new_robot_qua
+            new_robot["pos"] = [new_robot_matrix[0][3],
+                                new_robot_matrix[1][3],
+                                new_robot_matrix[2][3]]
+
+            new_waypoints = self.robot.inverse_kin(new_robot["joint"],
+                                                   new_robot["pos"],
+                                                   new_robot["ori"])
+            if new_waypoints is None:
+                pose_data["message"] = "robot is unable to reach the target."
+                pose_data["new_waypoints"] = ""
+                pose_data["success"] = False
+            else:
+                pose_data["message"] = "success"
+                pose_data["new_waypoints"] = robot2normal(new_waypoints, self.robot_config["axis_type"])
+                pose_data["success"] = True
+            print("new_waypoints : {0}".format(pose_data["new_waypoints"]))
+        return pose_data
+
+    def p2_board_get_pose_matrix(self):
+        pose_data = {}
+        image = self.camera.get_image()
+        intrinsics_matrix, distCoeffs = self.camera.get_camera_intrin()
+        pose_matrix = self.auto_teach.get_board_pose_matrix(image, intrinsics_matrix, distCoeffs)
+        if pose_matrix is None:
+            pose_data["success"] = False
+            pose_data["message"] = "can not find aruco board."
+            pose_data["new_waypoints"] = ""
+            pose_data['jpg'] = "temp_file/board_pose.jpg"
+        else:
+            pose_data['jpg'] = "temp_file/board_pose.jpg"
+            # 计算标定板在机器人基座标系下的位姿矩阵(board_world_matrix)
+            current_pos = self.robot.get_current_waypoint()
+            current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
+            current_pos_matrix[0][3] = current_pos["pos"][0]
+            current_pos_matrix[1][3] = current_pos["pos"][1]
+            current_pos_matrix[2][3] = current_pos["pos"][2]
+            # 相机坐标系 转到 标定板坐标系
+            camera_2_board_matrix = OrientationMethod.euler_matrix(0, 0, 180)
+            board_world_matrix = numpy.dot(numpy.dot(numpy.dot(current_pos_matrix, self.camera_mounting_matrix), camera_2_board_matrix), pose_matrix)
+            print("board_world_matrix : {0}".format(board_world_matrix))
+            # 计算夹爪末端中心运行到标定板中心时的逆解位姿
+            new_robot_matrix = numpy.dot(board_world_matrix, numpy.linalg.pinv(self.grip_mounting_matrix))
+            print("new_robot_matrix : {0}".format(new_robot_matrix))
+            # 做逆解 并转成waypoints数据格式
+            new_robot_qua = OrientationMethod.quaternion_from_matrix(new_robot_matrix[0:3, 0:3])
+            new_robot = copy.deepcopy(current_pos)
+            new_robot["ori"] = new_robot_qua
+            new_robot["pos"] = [new_robot_matrix[0][3],
+                                new_robot_matrix[1][3],
+                                new_robot_matrix[2][3] + 0.01]
+
+            new_waypoints = self.robot.inverse_kin(new_robot["joint"],
+                                                   new_robot["pos"],
+                                                   new_robot["ori"])
+            if new_waypoints is None:
+                pose_data["message"] = "robot is unable to reach the target."
+                pose_data["new_waypoints"] = ""
+                pose_data["success"] = False
+            else:
+                pose_data["message"] = "success"
+                pose_data["new_waypoints"] = robot2normal(new_waypoints, self.robot_config["axis_type"])
+                pose_data["success"] = True
+            print("new_waypoints : {0}".format(pose_data["new_waypoints"]))
+        return pose_data
+    # 2024.03.29 auto teaching by NYZ end

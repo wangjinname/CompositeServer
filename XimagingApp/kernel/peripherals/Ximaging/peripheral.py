@@ -208,7 +208,7 @@ class Peripheral(object):
                 self.__is_comm = True
 
             # 2024.03.21 nyz update
-            elif self.__model == 'Leisai-Rotary':
+            elif self.__model == 'Omni-Rotary':
                 port = address["port"]
                 baudrate = address["baudrate"]
                 timeout = address["timeout"]
@@ -271,7 +271,7 @@ class Peripheral(object):
                         self.__comm = None
                     self.__is_comm = False
             # 2024.03.21 nyz update
-            if self.__model == 'Leisai-Rotary':
+            if self.__model == 'Omni-Rotary':
                 if self.__mode == ONLINE:
                     if self.__comm:
                         self.__comm.finalize()
@@ -345,7 +345,7 @@ class Peripheral(object):
             return recv
 
         # 2024.03.21 nyz update
-        if self.__model == 'Leisai-Rotary':
+        if self.__model == 'Omni-Rotary':
             self.__comm.calibrate(self.__comm.get_joint_ids())
             time.sleep(0.5)
         # 2024.03.21 nyz update end
@@ -377,7 +377,7 @@ class Peripheral(object):
                     break
                 time.sleep(0.01)
         # 2024.03.21 nyz update
-        elif self.__model == 'Leisai-Rotary':
+        elif self.__model == 'Omni-Rotary':
             pass
         # 2024.03.21 nyz update end
 
@@ -415,7 +415,7 @@ class Peripheral(object):
         if self.__model == 'Self-ModbusRTU':
             return ""
         # 2024.03.21 nyz update
-        elif self.__model == 'Leisai-Rotary':
+        elif self.__model == 'Omni-Rotary':
             return ""
         # 2024.03.21 nyz update end
         elif self.__model == 'ModbusTCP-Match':
@@ -472,7 +472,7 @@ class Peripheral(object):
                     time.sleep(0.01)
             return recv
         # 2024.03.21 nyz update
-        elif self.__model == 'Leisai-Rotary':
+        elif self.__model == 'Omni-Rotary':
             self.__comm.move_joints([1], [steps], 80, 80, True)
             time.sleep(0.1)
             return ""
@@ -505,7 +505,7 @@ class Peripheral(object):
                     break
                 time.sleep(0.01)
         # 2024.03.21 nyz update
-        elif self.__model == 'Leisai-Rotary':
+        elif self.__model == 'Omni-Rotary':
             pass
         # 2024.03.21 nyz update end
 
@@ -573,7 +573,7 @@ class Peripheral(object):
             return recv
 
         # 2024.03.21 nyz update
-        elif self.__model == 'Leisai-Rotary':
+        elif self.__model == 'Omni-Rotary':
             return ""
         # 2024.03.21 nyz update end
 

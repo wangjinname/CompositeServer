@@ -165,7 +165,7 @@ class SEER(object):
         return VehiclePositionType.Map2D
 
     def vehicle_stop(self):
-        pass
+        self.__seer_navi.robot_task_cancel()
 
     def vehicle_reset(self):
         pass

@@ -13,7 +13,6 @@ from OmniLibs.driver.motors.defines import *
 # Unit
 from OmniLibs.utils.check import *
 from OmniLibs.utils.error import *
-from OmniLibs import logger
 
 
 # /********************************************************************************************************************/
@@ -1061,7 +1060,6 @@ class MotorBase(threading.Thread):
                     times += 1
                     if times >= 3:
                         error_message = self.message_filter("failed to catch data in method '%s'" % method)
-                        logger.warning(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
         else:
             assertion_message = self.message_filter("does not have '%s' function called" % str(method))

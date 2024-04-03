@@ -4,7 +4,6 @@ import platform
 import sys
 from loguru import logger
 
-
 HOME_PATH = os.path.expanduser('~')
 WORK_PATH = os.getcwd()
 

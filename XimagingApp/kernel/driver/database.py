@@ -10,6 +10,7 @@ from Utils.unit import *
 from Utils.logger import LoggerManager, Sink
 logger = LoggerManager().getLogger('database')
 
+
 class Database(object):
     def __init__(self, driver):
         self.__driver = driver

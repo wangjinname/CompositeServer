@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
 import math
-
 import gxipy as gx
 import numpy
 import cv2
@@ -8,8 +7,6 @@ import apriltag
 import os
 import time
 import ast
-
-import numpy as np
 
 from ..BOJKA.RangingSensor import RangingSensor
 
@@ -301,8 +298,9 @@ class DahengLocalization(object):
     # 2024.03.29 auto teaching by NYZ start
     def get_camera_intrin(self):
         # self.color_intrin
-        intrinsics_matrix = np.array([[intrin["fx"], 0, intrin["ppx"]], [0, intrin["fy"], intrin["ppy"]], [0, 0, 1]])
-        distCoeffs = np.array([0.0, 0.0, 0.0, 0.0, 0.0])
+        intrinsics_matrix = numpy.array([[intrin["fx"], 0, intrin["ppx"]],
+                                         [0, intrin["fy"], intrin["ppy"]], [0, 0, 1]])
+        distCoeffs = numpy.array([0.0, 0.0, 0.0, 0.0, 0.0])
         return intrinsics_matrix, distCoeffs
     # 2024.03.29 auto teaching by NYZ end
 

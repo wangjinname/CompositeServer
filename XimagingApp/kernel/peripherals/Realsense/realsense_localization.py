@@ -1,7 +1,4 @@
 # -*- coding: utf-8 -*-
-# 2024.03.29 auto teaching by NYZ start
-import numpy as np
-# 2024.03.29 auto teaching by NYZ end
 import pyrealsense2 as rs
 import numpy
 import math
@@ -354,8 +351,9 @@ class RealsenseLocalization(object):
     # 2024.03.29 auto teaching by NYZ start
     def get_camera_intrin(self):
         # self.color_intrin
-        intrinsics_matrix = np.array([[self.color_intrin.fx, 0, self.color_intrin.ppx], [0, self.color_intrin.fy, self.color_intrin.ppy], [0, 0, 1]])
-        distCoeffs = np.array([0.0, 0.0, 0.0, 0.0, 0.0])
+        intrinsics_matrix = numpy.array([[self.color_intrin.fx, 0, self.color_intrin.ppx],
+                                         [0, self.color_intrin.fy, self.color_intrin.ppy], [0, 0, 1]])
+        distCoeffs = numpy.array([0.0, 0.0, 0.0, 0.0, 0.0])
         return intrinsics_matrix, distCoeffs
     # 2024.03.29 auto teaching by NYZ end
 

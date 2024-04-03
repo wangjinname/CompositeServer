@@ -4,8 +4,6 @@ import os
 import threading
 
 # Location
-import time
-
 from OmniLibs.driver.EOAT.modules.SIGCAN.defines import *
 from OmniLibs.driver.EOAT.modules.SIGCAN.profile_smodule import *
 

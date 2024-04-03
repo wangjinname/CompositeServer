@@ -10,13 +10,17 @@ zero_offset = 2
 # unit mm
 trip = 54
 # unit mm/s
-velocity_limit = 120
+velocity_limit = 80
 # unit A
 current_limit = 1.8
 # unit A
-close_threshold = -0.15
+close_loss = -0.08
 # unit A
-open_threshold = 0.4
+close_threshold = -0.2
+# unit A
+open_loss = 0.12
+# unit A
+open_threshold = 0.5
 # (ratio = 360 / helical pitch) in SLIDE
 transmission_ratio = 131.88
 resolution = 65535

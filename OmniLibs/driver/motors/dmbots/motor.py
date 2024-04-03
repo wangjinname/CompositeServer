@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
 # Thirdparty
+import copy
 import os
 import time
 import math
 
 # Location
+from OmniLibs.driver.trajectory.trajectory import Trajectory
 from OmniLibs.driver.motors.dmbots.canbus import *
 
 # Utils
@@ -21,9 +23,13 @@ from OmniLibs import logger
 # /*********************************************      Motor DMBots      ***********************************************/
 # /********************************************************************************************************************/
 class Sync(threading.Thread):
-    def __init__(self, bus, config):
+    DUTATION = 0.01
+
+    def __init__(self, parent, bus, config):
         threading.Thread.__init__(self)
         self.setDaemon(True)
+        # Motor handle
+        self.__motor = parent
         # CAN bus handle
         self.__bus = bus
         self.__config = config
@@ -45,6 +51,7 @@ class Sync(threading.Thread):
         # Setting variable
         self.__target_position = 0
         self.__target_velocity = 0
+        self.__pvts = list()
         # Config variable
         self.__motion_complete_limit = self.__config.get('motion_complete_limit')
 
@@ -97,7 +104,6 @@ class Sync(threading.Thread):
 
             :return:
         """
-
         def uint_to_float(x, x_min, x_max, bits):
             return x * (x_max - x_min) / ((1 << bits) - 1) + x_min
 
@@ -127,8 +133,16 @@ class Sync(threading.Thread):
                 self.__paused = True
             else:
                 self.__paused = False
-                target_position = write_multi_float(self.__target_position, 4, True)
-                target_velocity = write_multi_float(self.__target_velocity, 4, True)
+                if len(self.__pvts) > 0:
+                    pvt = copy.deepcopy(self.__pvts[0])
+                    self.__pvts.pop(0)
+                    target_velocity = pvt[1][0]
+                    target_position = pvt[0][0]
+                else:
+                    target_velocity = self.__target_velocity
+                    target_position = self.__target_position
+                target_position = write_multi_float(target_position, 4, True)
+                target_velocity = write_multi_float(target_velocity, 4, True)
                 target_position.extend(target_velocity)
                 response = self.__bus.transmit(target_position)
                 self.__status, self.__position, \
@@ -138,7 +152,7 @@ class Sync(threading.Thread):
                     self.__motion_completed = True
                 else:
                     self.__motion_completed = False
-            time.sleep(0.01)
+            time.sleep(self.DUTATION)
         self.__is_sync = False
 
     def initialize(self):
@@ -161,6 +175,28 @@ class Sync(threading.Thread):
 
             :return:
         """
+        ids = [self.__motor.axis_id]
+        jmove = Trajectory("joints")
+        jmove.load({"joint_ids": ids})
+        points = [[self.__position], [position]]
+        jmove.set(points, self.__target_velocity, self.__target_acceleration, self.DUTATION, 1, False)
+        pvts = list()
+        last_flag = list()
+        while True:
+            pvt, info = jmove.get()
+            if not info.success:
+                last_flag[-1] = True
+                break
+            if pvt is not None:
+                p = list()
+                v = list()
+                for i in range(len(ids)):
+                    p.append(pvt[i].position)
+                    v.append(pvt[i].velocity)
+                pvts.append([p, v, self.DUTATION])
+                last_flag.append(False)
+            time.sleep(0.001)
+        self.__pvts = copy.deepcopy(pvts)
         self.__target_position = position
         self.__motion_completed = False
 
@@ -173,6 +209,16 @@ class Sync(threading.Thread):
             :return:
         """
         self.__target_velocity = velocity
+
+    def set_acceleration(self, acceleration):
+        """
+            Set target acceleration to motor
+
+            :param acceleration: Target acceleration
+
+            :return:
+        """
+        self.__target_acceleration = acceleration
 
     def power_on(self):
         """
@@ -242,7 +288,7 @@ class Motor(MotorBase):
             # CAN网络节点句柄
             self.bus = CANBusCustom(self.axis_id, self.connection['bus'], self.connection['notifier'])
             # Sync Module
-            self.sync = Sync(self.bus, self.config)
+            self.sync = Sync(self, self.bus, self.config)
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
@@ -531,7 +577,11 @@ class Motor(MotorBase):
                 unit_position = self.deg_to_enc(position + self.config.get('mechanical_offset'))
                 unit_velocity = abs(self.deg_to_enc(velocity))
                 unit_velocity = self.enc_to_viu(unit_velocity)
+                unit_acceleration = abs(self.deg_to_enc(acceleration))
+                unit_acceleration = self.enc_to_aiu(unit_acceleration)
                 self.power_on()
+                # Set velocity
+                self.sync.set_acceleration(unit_acceleration)
                 # Set velocity
                 self.sync.set_velocity(unit_velocity)
                 # Set target position

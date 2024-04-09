@@ -313,7 +313,7 @@ class RobotDriver(object):
         vehicle_module = None
         if self.vehicle_enable:
             for module in vehicle_defines.SupportedVehicleModule.Modules:
-                if module == self.vehicle_model.lower():
+                if module in self.vehicle_model.lower():
                     vehicle_module = module
             # 检查动态模型加载情况
             if vehicle_module is None:

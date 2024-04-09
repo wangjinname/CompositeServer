@@ -52,7 +52,7 @@ class TorqueController(threading.Thread):
         self.__detect = False
         self.__actived = False
 
-        self.txt_file = open(os.path.join(HOME_PATH, "SIGCAN.txt"), "w")
+        # self.txt_file = open(os.path.join(HOME_PATH, "SIGCAN.txt"), "w")
 
     def run(self) -> None:
         self.__actived = True
@@ -95,7 +95,7 @@ class TorqueController(threading.Thread):
                                     continue
                             timestamp += 1
                             print("Current: %s, %s, %s" % (timestamp, current, average))
-                            self.txt_file.write("%s|%s|%s\n" % (timestamp, current, average))
+                            # self.txt_file.write("%s|%s|%s\n" % (timestamp, current, average))
                     else:
                         if self.__status == self.CLOSE_PEAK:
                             current = self.__parent.read_current()
@@ -109,7 +109,7 @@ class TorqueController(threading.Thread):
                                 self.__detect = False
                             timestamp += 1
                             print("Current: %s, %s, %s" % (timestamp, current, average))
-                            self.txt_file.write("%s|%s|%s\n" % (timestamp, current, average))
+                            # self.txt_file.write("%s|%s|%s\n" % (timestamp, current, average))
                         elif self.__status == self.OPEN_PEAK:
                             current = self.__parent.read_current()
                             self.__filter.append(current)
@@ -122,7 +122,7 @@ class TorqueController(threading.Thread):
                                 self.__detect = False
                             timestamp += 1
                             print("Current: %s, %s, %s" % (timestamp, current, average))
-                            self.txt_file.write("%s|%s|%s\n" % (timestamp, current, average))
+                            # self.txt_file.write("%s|%s|%s\n" % (timestamp, current, average))
                         else:
                             self.__filter.clear()
                             self.__avg.clear()
@@ -255,6 +255,7 @@ class SIGCAN(object):
                 logger.debug("Set Motor %s NMT to operational, Current NMT state: %s, "
                              "All data exchanges including SDOs and PDOs are allowed."
                              % (self.__can_id, self.node.nmt.state))
+                time.sleep(1)
 
                 # Check Error Code
                 (index, subindex) = ODSModule.OD_ERROR_CODE

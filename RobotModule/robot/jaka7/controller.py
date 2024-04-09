@@ -2,7 +2,6 @@
 # Thirdparty
 import math
 import time
-from enum import Enum
 from .linux.libs import jkrc
 
 # Location
@@ -107,7 +106,7 @@ class JakaRobot7(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        JakaRobot7.logout()
+        # JakaRobot7.logout()
         self.connected = False
         return RobotErrorType.RobotError_SUCC
 
@@ -129,11 +128,6 @@ class JakaRobot7(object):
             robot_ip = self.config["ip"]
         self.robot = jkrc.RC(robot_ip)
         logger.info("jaka_login")
-        # 上电7轴
-        # self.omni.initialize("OMNI_ROTATE", self.config["joint7"])
-        # self.omni.load("ROTATE", omni.ONLINE, parameters={self.config["joint7"][0]['motor']: self.config["joint7"][0]['parameters']})
-
-        logger.info("omni_login")
         ret = self.robot.login()
         if ret[0] != 0:
             logger.info("Jaka login error, code = {0}".format(ret[0]))
@@ -201,8 +195,8 @@ class JakaRobot7(object):
             self.raise_error(RobotErrorType.RobotError_Base, ret[0], "设置机器人负载 error")
         # 上电7轴
         print("jaka7 robot_startup omni: {0}".format(self.omni))
-        self.omni.load("ROTATE", omni.ONLINE, parameters={self.config["joint7"][0]['motor']: self.config["joint7"][0]['parameters']})
-
+        self.omni.load("ROTATE",
+                       parameters={self.config["joint7"][0]['motor']: self.config["joint7"][0]['parameters']})
         return RobotErrorType.RobotError_SUCC
 
     def robot_shutdown(self):
@@ -234,7 +228,6 @@ class JakaRobot7(object):
         # update by nyz 2024.1.10
         self.robot.clear_error()
         self.omni.finalize()
-        # self.omni.load("ROTATE", omni.ONLINE, parameters={self.config["joint7"][0]['motor']: self.config["joint7"][0]['parameters']})
         # update end by nyz 2024.1.10
 
     # ///////////////////////////////////////////////////////////
@@ -447,7 +440,6 @@ class JakaRobot7(object):
         else:
             return RobotErrorType.RobotError_SUCC
 
-
     def move_line(self, joints, pos, ori, block=True):
         """
             机械臂保持当前姿态直线运动
@@ -487,7 +479,6 @@ class JakaRobot7(object):
                     self.raise_error(RobotErrorType.RobotError_Move, robot_status[1][0], "move_line error")
         else:
             return RobotErrorType.RobotError_SUCC
-
 
     def forward_kin(self, joints):
         """

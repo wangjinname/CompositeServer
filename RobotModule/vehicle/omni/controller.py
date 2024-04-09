@@ -5,6 +5,7 @@ from RobotModule.vehicle.defines import *
 from Utils.logger import LoggerManager
 logger = LoggerManager().getLogger('plc')
 
+
 class OMNIErrorType:
     OMNIError_SUCC = 0  # 无错误
     OMNIError_Error_Base = 1
@@ -12,11 +13,13 @@ class OMNIErrorType:
     def __init__(self):
         pass
 
+
 class OMNIError(Exception):
     def __init__(self, error_type=OMNIErrorType.OMNIError_SUCC, error_code=0, error_msg=''):
         self.error_type = error_type
         self.error_cdoe = error_code
         self.error_msg = error_msg
+
 
 class OMNI(object):
     def __init__(self):
@@ -33,7 +36,7 @@ class OMNI(object):
         if self.__name == "ROTATE":
             parameters = address[0]
             logger.info("OMNI initialize")
-            self.__driver.load(self.__name, omni.ONLINE, parameters={parameters['motor']: parameters['parameters']})
+            self.__driver.load(self.__name, parameters={parameters['motor']: parameters['parameters']})
             self.__driver.power_on([1])
         else:
             raise
@@ -91,6 +94,10 @@ class OMNI(object):
 
     def vehicle_goto_position(self, position, velocity, acceleration):
         if self.__name == "ROTATE":
+            if velocity < 1:
+                velocity = 1
+            if acceleration < 1:
+                acceleration = 1
             self.__driver.move_joints([1], position, velocity, acceleration, True)
         else:
             pass

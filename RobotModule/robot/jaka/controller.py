@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 # Thirdparty
 import math
-from enum import Enum
 import time
 from .linux.libs import jkrc
 
@@ -11,6 +10,7 @@ from ..defines import *
 # Utils
 from Utils.logger import LoggerManager
 from Utils.unit import OrientationMethod
+
 logger = LoggerManager().getLogger('jaka')
 
 
@@ -108,7 +108,7 @@ class JakaRobot(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        JakaRobot.logout()
+        # JakaRobot.logout()
         self.connected = False
         return RobotErrorType.RobotError_SUCC
 
@@ -444,11 +444,6 @@ class JakaRobot(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        # rotation_matrix = OrientationMethod.quaternion_matrix(ori)
-        # euler = OrientationMethod.euler_from_matrix(rotation_matrix)
-        # ret = self.robot.linear_move([pos[0]*1000, pos[1]*1000, pos[2]*1000,
-        #                               euler[0], euler[1], euler[2]], 0, block, self.linear_speed)
-
         result = self.robot.kine_forward(joints)
         pose = result[1]
         move_ret = self.robot.linear_move(pose, 0, False, self.linear_speed)
@@ -612,11 +607,6 @@ class JakaRobot(object):
         """
         ret = self.robot.get_joint_position()
         joints = list(ret[1])
-        # ret = self.robot.get_tcp_position()
-        # pos = [ret[1][0]/1000.0, ret[1][1]/1000.0, ret[1][2]/1000.0]
-        # rpy = [ret[1][3], ret[1][4], ret[1][5]]
-        # rotation_matrix = OrientationMethod.euler_matrix(rpy[0], rpy[1], rpy[2])
-        # ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
         ret = self.robot.kine_forward(joints)
         rpy = [ret[1][3], ret[1][4], ret[1][5]]
         rotation_matrix = OrientationMethod.euler_matrix(math.degrees(rpy[0]), math.degrees(rpy[1]), math.degrees(rpy[2]))

@@ -4,6 +4,8 @@ import os
 import threading
 
 # Location
+import time
+
 from OmniLibs.driver.EOAT.modules.SIGCAN.defines import *
 from OmniLibs.driver.EOAT.modules.SIGCAN.profile_smodule import *
 
@@ -80,21 +82,23 @@ class TorqueController(threading.Thread):
                             if cnt > self.COUNTS:
                                 loss = self.__avg[-1] - self.__avg[-self.COUNTS]
                                 if loss < self.__close_loss:
+                                    print("Current: %s, %s, %s" % (self.CLOSE_PEAK, current, average))
                                     self.__status = self.CLOSE_PEAK
                                     self.__parent.stop()
                                     # self.__parent.power_on()
                                     self.__filter.clear()
                                     self.__avg.clear()
                                     continue
-                                if loss > self.__open_loss:
-                                    self.__status = self.OPEN_PEAK
-                                    self.__parent.stop()
-                                    # self.__parent.power_on()
-                                    self.__filter.clear()
-                                    self.__avg.clear()
-                                    continue
+                                # if loss > self.__open_loss:
+                                #     print("Current: %s, %s, %s" % (self.OPEN_PEAK, current, average))
+                                #     self.__status = self.OPEN_PEAK
+                                #     self.__parent.stop()
+                                #     # self.__parent.power_on()
+                                #     self.__filter.clear()
+                                #     self.__avg.clear()
+                                #     continue
                             timestamp += 1
-                            print("Current: %s, %s, %s" % (timestamp, current, average))
+                            # print("Current: %s, %s, %s" % (timestamp, current, average))
                             # self.txt_file.write("%s|%s|%s\n" % (timestamp, current, average))
                     else:
                         if self.__status == self.CLOSE_PEAK:
@@ -104,11 +108,11 @@ class TorqueController(threading.Thread):
                                 self.__filter.pop(0)
                             average = sum(self.__filter) / len(self.__filter)
                             if average > lower * 0.4:
-                                print(self.__filter)
+                                print("Current: %s, %s, %s" % (self.FALLING_PEAK, current, average))
                                 self.__status = self.FALLING_PEAK
                                 self.__detect = False
                             timestamp += 1
-                            print("Current: %s, %s, %s" % (timestamp, current, average))
+                            # print("Current: %s, %s, %s" % (timestamp, current, average))
                             # self.txt_file.write("%s|%s|%s\n" % (timestamp, current, average))
                         elif self.__status == self.OPEN_PEAK:
                             current = self.__parent.read_current()
@@ -117,11 +121,11 @@ class TorqueController(threading.Thread):
                                 self.__filter.pop(0)
                             average = sum(self.__filter) / len(self.__filter)
                             if average < upper * 0.4:
-                                print(self.__filter)
+                                print("Current: %s, %s, %s" % (self.FALLING_PEAK, current, average))
                                 self.__status = self.FALLING_PEAK
                                 self.__detect = False
                             timestamp += 1
-                            print("Current: %s, %s, %s" % (timestamp, current, average))
+                            # print("Current: %s, %s, %s" % (timestamp, current, average))
                             # self.txt_file.write("%s|%s|%s\n" % (timestamp, current, average))
                         else:
                             self.__filter.clear()
@@ -466,6 +470,13 @@ class SIGCAN(object):
             unit_velocity = self.enc_to_viu(unit_velocity)
             unit_acceleration = abs(self.deg_to_enc(self.velocity_limit))
             unit_acceleration = self.enc_to_aiu(unit_acceleration)
+            print(current_position, position, self.get_gripper_status())
+            if self.get_gripper_status() == STATUS_CLOSE_CATCHED:
+                if position < current_position:
+                    return
+            elif self.get_gripper_status() == STATUS_OPEN_CATCHED:
+                if position > current_position:
+                    return
             # Check Power State
             if self.node.state != 'OPERATION ENABLED':
                 self.power_on(set_mode=False)
@@ -676,11 +687,8 @@ class SIGCAN(object):
                 # Make sure quick stop is done
                 time.sleep(0.1)
                 self.node.state = 'OPERATION ENABLED'
-                # while True:
-                #     (mask, bits) = StateSModule.SW_MASK['MOTION COMPLETED']
-                #     if bool(self.node.check_statusword() & mask == bits):
-                #         break
-                #     time.sleep(0.05)
+                # Clear Command Trigger
+                self.node.controlword = StateSModule.CW_OPERATION_ENABLED
         except OmniError as err:
             raise err
         except Exception as err:

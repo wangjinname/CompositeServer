@@ -256,7 +256,7 @@ class RobotDriver(object):
         # Modify by sjhuang 20240301
         self.grip_velocity = None
         if self.config_loader.check_config("GRIPPER", "velocity"):
-            self.grip_velocity = self.config_loader.get_config("GRIPPER", "velocity")
+            self.grip_velocity = float(self.config_loader.get_config("GRIPPER", "velocity"))
         # Modify by sjhuang 20240301 end
 
         # 末端工具配置

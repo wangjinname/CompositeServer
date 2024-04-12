@@ -130,7 +130,7 @@ class Gripper(object):
             :return:
         """
         try:
-            self.robot.emit_EOAT_signal("set_gripper_velocity", args={"velocity": velocity})
+            self.robot.emit_EOAT_signal("set_gripper_velocity", args={"velocity": int(velocity)})
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
 

@@ -268,7 +268,7 @@ class ITask(object):
             if self.message_type != MT_GATEWAY_HEART_BEAT:
                 EQUIPMENT_ID = self.__configureloader.get_config("DEVICE", "equipment_id")
                 if self.equipment_id != EQUIPMENT_ID:
-                    return False
+                    raise Exception("Wrong 'equipment id'")
 
             if isinstance(dict_msg["timestamp"], str):
                 self.timestamp = dict_msg["timestamp"]
@@ -676,6 +676,7 @@ class TaskManager(threading.Thread):
         """
         task = ITask(addr, self.__server)
         try:
+            print("Receiced message: %s" % msg)
             if task.loads(msg):
                 # 队列过滤
                 if task.message_id not in self.__records or task.message_id == "T0000":
@@ -723,7 +724,7 @@ class Executor(threading.Thread):
         self.__running = True
         while self.__running:
             task = self.__tasks_queue.get()
-            logger.info("Get non block task: %s" % task.message_id)
+            print("Get non block task: %s" % task.message_id)
             if not task.empty:
                 task.execute()
                 time.sleep(0.001)
@@ -783,7 +784,7 @@ class BlockExecutor(threading.Thread):
         self.__running = True
         while self.__running:
             task = self.__tasks_queue.get()
-            logger.info("Get block task: %s" % task.message_id)
+            print("Get block task: %s" % task.message_id)
             if not task.empty:
                 task.execute()
                 time.sleep(0.001)

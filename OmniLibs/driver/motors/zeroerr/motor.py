@@ -210,14 +210,15 @@ class Motor(MotorBase):
         MotorBase.__init__(self, aid, model, connection, mode, resources)
         # 轴ID (Node-ID)
         self.axis_id = self.config.get('id')
-        # 创建CAN-Open网络
-        self.canopen = self.connection['canopen']
-        # CAN网络节点句柄
-        self.__eds_file = os.path.join(self.config.motor_config_path,
-                                       self.config.get('motor'), "ZeroErr Driver_V1.5.eds")
-        self.node = BaseNodeZeroErr(self.axis_id, self.__eds_file)
-        # PVT Motion
-        self.pvt_motion = PVT(self, MAX_PVT_COUNT, PVT_BUFFER_SIZE_DEFAULT)
+        if self.mode != OFFLINE:
+            # 创建CAN-Open网络
+            self.canopen = self.connection['canopen']
+            # CAN网络节点句柄
+            self.__eds_file = os.path.join(self.config.motor_config_path,
+                                           self.config.get('motor'), "ZeroErr Driver_V1.5.eds")
+            self.node = BaseNodeZeroErr(self.axis_id, self.__eds_file)
+            # PVT Motion
+            self.pvt_motion = PVT(self, MAX_PVT_COUNT, PVT_BUFFER_SIZE_DEFAULT)
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations

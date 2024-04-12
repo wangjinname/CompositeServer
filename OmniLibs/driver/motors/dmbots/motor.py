@@ -1064,6 +1064,10 @@ class Motor(MotorBase):
 
             :return : The value after convert
         """
+        if not encoder:
+            value *= self.config.get('epc')
+        else:
+            value *= (self.config.get('encoder_direction') * self.config.get('encoder_epc'))
         value = math.radians(value)
         value *= self.config.get('mounting_direction')
         return value
@@ -1077,6 +1081,10 @@ class Motor(MotorBase):
 
             :return : The value after convert
         """
+        if not encoder:
+            value /= self.config.get('epc')
+        else:
+            value /= (self.config.get('encoder_direction') * self.config.get('encoder_epc'))
         value = math.degrees(value)
         value /= self.config.get('mounting_direction')
         return value

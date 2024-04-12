@@ -1,0 +1,6 @@
+[MODEL]
+name    = DREMPOWER
+
+[MOTORS]
+count   = 1
+motor1  = DREMPOWER-M1

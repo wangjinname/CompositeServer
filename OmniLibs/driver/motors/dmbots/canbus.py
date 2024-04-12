@@ -166,7 +166,7 @@ class CANBusCustom(threading.Thread):
 
     def initialize(self):
         """
-            Initialize ZeroErr custom.
+            Initialize CAN custom.
             Register notifier and start thread.
 
             :return:
@@ -180,7 +180,7 @@ class CANBusCustom(threading.Thread):
 
     def shutdown(self):
         """
-            Finalize ZeroErr custom.
+            Finalize CAN custom.
             Clear queue and shutdown communication bus.
 
             :return:

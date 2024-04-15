@@ -16,6 +16,7 @@ import numpy
 #
 # from RobotModule.vehicle.defines import VehicleError, VehicleMoveReturnType
 # 2024.03.29 auto teaching by NYZ start
+from resources import DOM_PATH
 from .autoteaching import AutoTeaching
 # 2024.03.29 auto teaching by NYZ end
 from .listener import StatusListener
@@ -5260,8 +5261,12 @@ class RobotDriver(object):
             camera_2_board_matrix = OrientationMethod.euler_matrix(0, 0, 180)
             board_world_matrix = numpy.dot(numpy.dot(numpy.dot(current_pos_matrix, self.camera_mounting_matrix), camera_2_board_matrix), pose_matrix)
             print("board_world_matrix : {0}".format(board_world_matrix))
+            # P2示教：垂直法线提高1cm
+            up_offset_matrix = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, -0.01], [0, 0, 0, 1]]
+            p2_world_matrix = numpy.dot(board_world_matrix, up_offset_matrix)
+            print("p2_world_matrix : {0}".format(p2_world_matrix))
             # 计算夹爪末端中心运行到标定板中心时的逆解位姿
-            new_robot_matrix = numpy.dot(board_world_matrix, numpy.linalg.pinv(self.grip_mounting_matrix))
+            new_robot_matrix = numpy.dot(p2_world_matrix, numpy.linalg.pinv(self.grip_mounting_matrix))
             print("new_robot_matrix : {0}".format(new_robot_matrix))
             # 做逆解 并转成waypoints数据格式
             new_robot_qua = OrientationMethod.quaternion_from_matrix(new_robot_matrix[0:3, 0:3])
@@ -5269,7 +5274,8 @@ class RobotDriver(object):
             new_robot["ori"] = new_robot_qua
             new_robot["pos"] = [new_robot_matrix[0][3],
                                 new_robot_matrix[1][3],
-                                new_robot_matrix[2][3] + 0.01]
+                                new_robot_matrix[2][3]]
+                                # new_robot_matrix[2][3] + 0.01]
 
             new_waypoints = self.robot.inverse_kin(new_robot["joint"],
                                                    new_robot["pos"],
@@ -5285,3 +5291,18 @@ class RobotDriver(object):
             print("new_waypoints : {0}".format(pose_data["new_waypoints"]))
         return pose_data
     # 2024.03.29 auto teaching by NYZ end
+
+    # 2024.04.15 nyz add
+    def saveProgramXmlTxt(self, programName, xmlTxt):
+        with open(os.path.join(DOM_PATH, programName), 'w', encoding='utf-8') as file:
+            file.write(xmlTxt)
+
+    def getAllProgramName(self):
+        return os.listdir(DOM_PATH)
+
+    def showProgramByName(self, programName):
+        with open(os.path.join(DOM_PATH, programName), 'r', encoding='utf-8') as file:
+            content = file.read()
+            file.close()
+            return content
+    # 2024.04.15 nyz update end

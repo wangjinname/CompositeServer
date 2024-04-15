@@ -779,6 +779,17 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.p2_board_get_pose_matrix()
     # 2024.03.29 auto teaching by NYZ end
 
+    # 2024.04.15 nyz add
+    def saveProgramXmlTxt(self, programName, xmlTxt, response=None, equip_status=None):
+        return self.__driver.saveProgramXmlTxt(programName, xmlTxt)
+
+    def getAllProgramName(self, response=None, equip_status=None):
+        return self.__driver.getAllProgramName()
+
+    def showProgramByName(self, programName, response=None, equip_status=None):
+        return self.__driver.showProgramByName(programName)
+    # 2024.04.15 nyz update end
+
     # endregion
 
     ####################################################################################################################

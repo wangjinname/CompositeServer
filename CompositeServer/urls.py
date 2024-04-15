@@ -191,6 +191,11 @@ urlpatterns = [
     path('command/gotobase/', GoToBase.as_view()),
     # 2024.03.26 nyz update end
 
+    # 2024.04.15 nyz add
+    path('program/saveProgramXmlTxt/', SaveProgramXmlTxt.as_view()),
+    path('program/getAllProgramName/', getAllProgramName.as_view()),
+    path('program/showProgramByName/', showProgramByName.as_view()),
+    # 2024.04.15 nyz update end
     ######################################################################
     # 2023.02.21 sjhunag add
     path('access/enum/', AccessGetEnumView.as_view()),

@@ -15,6 +15,7 @@ BIOSEN_CONFIG_PATH = os.path.abspath(os.path.join(APP_PATH, 'BiosenServer', 'con
 KERNEL_CONFIG_PATH = os.path.abspath(os.path.join(APP_PATH, 'XimagingApp', 'kernel', 'config'))
 LOG_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'logs'))     # 弃用
 DATA_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'data'))
+DOM_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'dom'))
 
 # 2023.10.15 sjhuang add
 APPLICATION_MODULE_PATH = os.path.abspath(os.path.join(APP_PATH, 'Applications'))
@@ -41,6 +42,8 @@ try:
                         LOG_PATH = value
                     if key == "DATA_PATH":
                         DATA_PATH = value
+                    if key == "DOM_PATH":
+                        DOM_PATH = value
                     # 2023.07.10 sjhuang add
                     if key == "NETPLAN_PATH":
                         NETPLAN_PATH = value
@@ -61,3 +64,6 @@ if not os.path.isdir(LOG_PATH):
 
 if not os.path.isdir(DATA_PATH):
     os.makedirs(DATA_PATH, exist_ok=True)
+
+if not os.path.isdir(DOM_PATH):
+    os.makedirs(DOM_PATH, exist_ok=True)

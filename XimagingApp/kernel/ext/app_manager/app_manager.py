@@ -69,7 +69,7 @@ class AppManager(object, metaclass=AppManagerSingleton):
                 self.__apps[app_name] = app
                 self.__app_loops[app_name] = False
             except ModuleNotFoundError as err:
-                error_message = "Could not find %s app package" % app_name
+                error_message = "Could not find %s app package with error: %s" % (app_name, repr(err))
                 logger.warning(error_message)
             except Exception as err:
                 error_message = "Load %s app package failed with error: %s" % (app_name, repr(err))

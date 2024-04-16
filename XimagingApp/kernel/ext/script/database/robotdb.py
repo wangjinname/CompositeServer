@@ -134,7 +134,7 @@ class Table:
                 if self.table.column_types[column] == 'BLOB':
                     for i in range(len(self.elements)):
                         try:
-                            self.elements[i][column] = None if self.elements[i][column] is None else json.loads(self.elements[i][column])
+                            self.elements[i][column] = None if self.elements[i][column] is None else json.loads(self.elements[i][column], strict=False)
                         except ValueError:
                             error_message = 'your version of the storage is no longer supported.'
                             raise StorageError(XIMAGING_ERROR_DB_VERSION, error_message)
@@ -180,7 +180,7 @@ class Table:
         def create_sql_and_execute(self):
             for column_name in self.column_values:
                 if self.table.column_types[column_name] == 'BLOB':
-                    self.column_values[column_name] = json.dumps(self.column_values[column_name])
+                    self.column_values[column_name] = json.dumps(self.column_values[column_name], ensure_ascii=False)
             sql_string = 'INSERT INTO ' + self.table.table_name + ' VALUES (NULL, :'
             sql_string += ', :'.join(self.table.get_ordered_column_list(self.column_values))
             sql_string += ')'
@@ -227,7 +227,7 @@ class Table:
         def create_sql_and_execute(self):
             for column_name in self.column_values:
                 if self.table.column_types[column_name] == 'BLOB':
-                    self.column_values[column_name] = json.dumps(self.column_values[column_name])
+                    self.column_values[column_name] = json.dumps(self.column_values[column_name], ensure_ascii=False)
             origin_element = self.table.get(self.element_id)
             ordered_column_list = self.table.get_ordered_column_list(self.column_values)
             sql_string = 'UPDATE ' + self.table.table_name + ' SET '

@@ -184,7 +184,7 @@ class EpsonClient(threading.Thread):
                                     data = self.__buffer[:end_txt_index]
                                     self.__buffer = self.__buffer[end_txt_index + len(CMD_END_TXT):]
                                     if len(str(data)) > 0:
-                                        jdata = json.loads(data.replace("'", "\""))
+                                        jdata = json.loads(data.replace("'", "\""), strict=False)
                                         if jdata["cmd"] == "keep":  # 心跳包
                                             pass
                                         else:
@@ -237,7 +237,8 @@ class EpsonClient(threading.Thread):
             logger.error("未收到数据 cmd:{0} ".format(cmd))
             return EpsonErrorType.EpsonError_CMD_RETURN_NONE
         if data["cmd"] != cmd:
-            logger.error("收到的指令异常 cmd:{0} error:返回的指令名称不正确 recvData-> {1}".format(cmd, json.dumps(data)))
+            logger.error("收到的指令异常 cmd:{0} error:返回的指令名称不正确 recvData-> {1}"
+                         .format(cmd, json.dumps(data, ensure_ascii=False)))
             return EpsonErrorType.EpsonError_COMMUNICATION_ERR
         elif data["state"] == CMD_STATE_ERROR:
             logger.error("收到的状态异常 cmd:{0} error: {1}".format(cmd, data["msg"]))
@@ -248,7 +249,8 @@ class EpsonClient(threading.Thread):
         elif data["state"] == CMD_STATE_FINISH:
             return EpsonErrorType.EpsonError_SUCC
         else:
-            logger.error("收到的指令异常 cmd:{0} unknown error: recvData-> {1}".format(cmd, json.dumps(data)))
+            logger.error("收到的指令异常 cmd:{0} unknown error: recvData-> {1}"
+                         .format(cmd, json.dumps(data, ensure_ascii=False)))
             return EpsonErrorType.EpsonError_CMD_ERROR
 
     def robot_event_callback(self, sts, msg):

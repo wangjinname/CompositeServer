@@ -25,7 +25,7 @@ class PostTrySyncAreas(object):
     def dumps(self):
         return json.dumps({"message_id": self.message_id, "message_type": self.message_type,
                            "method": self.method, "equipment_id": self.equipment_id,
-                           "data": self.data, "timestamp": self.timestamp})
+                           "data": self.data, "timestamp": self.timestamp}, ensure_ascii=False)
 
 
 class FAOSingleton(type):
@@ -105,9 +105,9 @@ class FAO(metaclass=FAOSingleton):
         self.__app_manager.initialize()
         self.__app_manager.start()
 
-    ########################################################################################################################
-    #                                                  Biosen                                                              #
-    ########################################################################################################################
+    ####################################################################################################################
+    #                                                  Biosen                                                          #
+    ####################################################################################################################
     def status_recover(self):
         pass
 
@@ -492,7 +492,6 @@ class FAO(metaclass=FAOSingleton):
             },
         ]}
 
-    @_checking_equip_status
     def initialize(self, homed=0, forced=0, response=None, equip_status=None):
         self.__driver.initialize(homed, forced)
 
@@ -649,8 +648,7 @@ class FAO(metaclass=FAOSingleton):
             post_try_sync_areas = PostTrySyncAreas()
             post_try_sync_areas.data = areas
             response(data=post_try_sync_areas)
-        else:
-            return areas
+        return areas
 
     # 2023.12.21 nyz add
     def getAgvMapList(self, response=None, equip_status=None):

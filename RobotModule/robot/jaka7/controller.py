@@ -164,7 +164,7 @@ class JakaRobot7(object):
             tool_dynamics["position"] = self.config["COM"]
 
         try:
-            JakaRobot7.power_off()
+            self.robot.power_off()
             time.sleep(1.0)
         except Exception as err:
             pass
@@ -207,7 +207,7 @@ class JakaRobot7(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        JakaRobot7.power_off()
+        self.robot.power_off()
         return RobotErrorType.RobotError_SUCC
 
     def check_event(self):

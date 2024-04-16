@@ -31,7 +31,7 @@ class DIO(object):
         self.status = status
 
     def dumps(self):
-        return json.dumps({"id": self.id, "status": self.status})
+        return json.dumps({"id": self.id, "status": self.status}, ensure_ascii=False)
 
 
 class SEER(object):
@@ -279,7 +279,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1000, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -295,7 +295,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1002, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -311,7 +311,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1004, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -327,7 +327,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1005, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -343,7 +343,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1006, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -365,7 +365,7 @@ class SEERStatus(object):
                 if not isinstance(simple, bool):
                     raise ParamError(XIMAGING_ERROR_SEER_STATUS_PARAM, "'simple' must be type of bool or None")
                 msg["simple"] = simple
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1007, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -387,7 +387,7 @@ class SEERStatus(object):
                 if not isinstance(motor_names, list):
                     raise ParamError(XIMAGING_ERROR_SEER_STATUS_PARAM, "'motor_names' must be type of list or None")
                 msg["motor_names"] = motor_names
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1040, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -409,7 +409,7 @@ class SEERStatus(object):
                 if not isinstance(return_beams3D, bool):
                     raise ParamError(XIMAGING_ERROR_SEER_STATUS_PARAM, "'return_beams3D' must be type of bool or None")
                 msg["return_beams3D"] = return_beams3D
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1009, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -425,7 +425,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1010, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -441,7 +441,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1011, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -457,7 +457,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1012, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -473,7 +473,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1013, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -489,7 +489,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1014, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -505,7 +505,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1015, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -521,7 +521,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1016, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -537,7 +537,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1017, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -553,7 +553,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1018, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -575,7 +575,7 @@ class SEERStatus(object):
                 if not isinstance(simple, bool):
                     raise ParamError(XIMAGING_ERROR_SEER_STATUS_PARAM, "'simple' must be type of bool or None")
                 msg["simple"] = simple
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1020, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -599,7 +599,7 @@ class SEERStatus(object):
                 if not isinstance(task_ids, list):
                     raise ParamError(XIMAGING_ERROR_SEER_STATUS_PARAM, "'task_ids' must be type of list or None")
                 msg["task_ids"] = task_ids
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1110, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -615,7 +615,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1021, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -631,7 +631,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1022, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -647,7 +647,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1025, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -663,7 +663,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1027, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -679,7 +679,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1028, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -695,7 +695,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1029, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -711,7 +711,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1030, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -727,7 +727,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1050, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -759,7 +759,7 @@ class SEERStatus(object):
                 if not isinstance(return_beams3D, bool):
                     raise ParamError(XIMAGING_ERROR_SEER_STATUS_PARAM, "'return_beams3D' must be type of bool or None")
                 msg["return_beams3D"] = return_laser
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1100, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -781,7 +781,7 @@ class SEERStatus(object):
                 if not isinstance(return_laser, bool):
                     raise ParamError(XIMAGING_ERROR_SEER_STATUS_PARAM, "'return_laser' must be type of bool or None")
                 msg["return_laser"] = return_laser
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1101, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -797,7 +797,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1102, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -813,7 +813,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1060, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -829,7 +829,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1300, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -845,7 +845,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1301, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -866,7 +866,7 @@ class SEERStatus(object):
             if not isinstance(map_names, list):
                 raise ParamError(XIMAGING_ERROR_SEER_STATUS_PARAM, "'map_names' must be type of list")
             msg["map_names"] = map_names
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1302, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -893,7 +893,7 @@ class SEERStatus(object):
                 if not isinstance(param, str):
                     raise ParamError(XIMAGING_ERROR_SEER_STATUS_PARAM, "'param' must be type of str or None")
                 msg["param"] = param
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1400, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -920,7 +920,7 @@ class SEERStatus(object):
                 if not isinstance(file_path, str):
                     raise ParamError(XIMAGING_ERROR_SEER_STATUS_PARAM, "'file_path' must be type of str or None")
                 msg["file_path"] = file_path
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1800, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -947,7 +947,7 @@ class SEERStatus(object):
                 if not isinstance(file_path, str):
                     raise ParamError(XIMAGING_ERROR_SEER_STATUS_PARAM, "'file_path' must be type of str or None")
                 msg["file_path"] = file_path
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1801, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -968,7 +968,7 @@ class SEERStatus(object):
             if not isinstance(map_name, str):
                 raise ParamError(XIMAGING_ERROR_SEER_STATUS_PARAM, "'map_name' must be type of str")
             msg["map_name"] = map_name
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1802, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -984,7 +984,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1750, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -1004,7 +1004,7 @@ class SEERStatus(object):
                 if not isinstance(id, str):
                     raise ParamError(XIMAGING_ERROR_SEER_STATUS_PARAM, "'id' must be type of str or None")
                 msg["id"] = id
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1802, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -1020,7 +1020,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1761, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -1036,7 +1036,7 @@ class SEERStatus(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(1850, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_STATUS_EXEC, response.err_msg)
@@ -1070,7 +1070,7 @@ class SEERControl(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(2000, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_CTRL_EXEC, response.err_msg)
@@ -1112,7 +1112,7 @@ class SEERControl(object):
                 if not isinstance(home, bool):
                     raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'home' must be type of bool or None")
                 msg["home"] = home
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(2002, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_CTRL_EXEC, response.err_msg)
@@ -1128,7 +1128,7 @@ class SEERControl(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(2003, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_CTRL_EXEC, response.err_msg)
@@ -1144,7 +1144,7 @@ class SEERControl(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(2004, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_CTRL_EXEC, response.err_msg)
@@ -1192,7 +1192,7 @@ class SEERControl(object):
                 if not isinstance(duration, Number):
                     raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'duration' must be type of number or None")
                 msg["duration"] = duration
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(2010, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_CTRL_EXEC, response.err_msg)
@@ -1213,7 +1213,7 @@ class SEERControl(object):
             if not isinstance(map_name, str):
                 raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'map_name' must be type of str or None")
             msg["map_name"] = map_name
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(2022, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_CTRL_EXEC, response.err_msg)
@@ -1234,7 +1234,7 @@ class SEERControl(object):
             if not isinstance(name, str):
                 raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'name' must be type of str or None")
             msg["name"] = name
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(2024, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_CTRL_EXEC, response.err_msg)
@@ -1268,7 +1268,7 @@ class SEERNavigation(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3001, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1284,7 +1284,7 @@ class SEERNavigation(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3002, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1300,7 +1300,7 @@ class SEERNavigation(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3003, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1391,7 +1391,7 @@ class SEERNavigation(object):
                 if not isinstance(skill_name, Number):
                     raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'skill_name' must be type of str or None")
                 msg["skill_name"] = skill_name
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3051, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1452,7 +1452,7 @@ class SEERNavigation(object):
                 if not isinstance(use_down_pgv, bool):
                     raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'use_down_pgv' must be type of bool or None")
                 msg["use_down_pgv"] = use_down_pgv
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3051, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1491,7 +1491,7 @@ class SEERNavigation(object):
                 if not isinstance(jack_height, Number):
                     raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'jack_height' must be type of number or None")
                 msg["jack_height"] = jack_height
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3051, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1545,7 +1545,7 @@ class SEERNavigation(object):
                 if not isinstance(fork_dist, Number):
                     raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'fork_dist' must be type of number or None")
                 msg["fork_dist"] = fork_dist
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3051, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1585,7 +1585,7 @@ class SEERNavigation(object):
                 if not isinstance(direction, str):
                     raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'direction' must be type of str or None")
                 msg["direction"] = direction
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3051, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1619,7 +1619,7 @@ class SEERNavigation(object):
                 if not isinstance(operation, str):
                     raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'operation' must be type of str or None")
                 msg["operation"] = operation
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3051, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1666,7 +1666,7 @@ class SEERNavigation(object):
                 sounds_args["stop"] = stop
             msg["operation"] = "sound"
             msg["sounds_args"] = sounds_args
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3051, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1709,7 +1709,7 @@ class SEERNavigation(object):
                     raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'timeout' must be type of float or None")
                 args["timeout"] = timeout
             msg["args"] = args
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3051, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1747,7 +1747,7 @@ class SEERNavigation(object):
                     raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'DI' must be type of DIO list or None")
                 args["DO"] = do.dumps()
             msg["args"] = args
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3051, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1791,7 +1791,7 @@ class SEERNavigation(object):
                     raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'script_stage' must be type of int or None")
                 msg["script_stage"] = script_stage
             msg["operation"] = "Script"
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3051, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1829,7 +1829,7 @@ class SEERNavigation(object):
                 raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'use_down_pgv' must be type of bool or None")
             msg["use_down_pgv"] = use_down_pgv
             msg["operation"] = "GoPGV"
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3051, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1850,7 +1850,7 @@ class SEERNavigation(object):
             if not isinstance(id, str):
                 raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'id' must be type of str or None")
             msg["id"] = id
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3053, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1886,7 +1886,7 @@ class SEERNavigation(object):
                 if not isinstance(mode, int):
                     raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'mode' must be type of int or None")
                 msg["mode"] = mode
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3055, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1916,7 +1916,7 @@ class SEERNavigation(object):
                 if not isinstance(mode, int):
                     raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'mode' must be type of int or None")
                 msg["mode"] = mode
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3056, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1953,7 +1953,7 @@ class SEERNavigation(object):
                 if not isinstance(spin_direction, Number):
                     raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'spin_direction' must be type of Number or None")
                 msg["spin_direction"] = spin_direction
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3057, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -1990,7 +1990,7 @@ class SEERNavigation(object):
                 if not isinstance(mode, Number):
                     raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'mode' must be type of Number or None")
                 msg["mode"] = mode
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3058, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2006,7 +2006,7 @@ class SEERNavigation(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3067, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2033,7 +2033,7 @@ class SEERNavigation(object):
                 if not isinstance(task_list_name, Number):
                     raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'task_list_name' must be type of Number or None")
                 msg["task_list_name"] = task_list_name
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3101, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2054,7 +2054,7 @@ class SEERNavigation(object):
             if not isinstance(name, str):
                 raise ParamError(XIMAGING_ERROR_SEER_NAVI_PARAM, "'name' must be type of str or None")
             msg["name"] = name
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(3106, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2088,7 +2088,7 @@ class SEERConfig(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4001, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2104,7 +2104,7 @@ class SEERConfig(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4002, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2120,7 +2120,7 @@ class SEERConfig(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4005, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2136,7 +2136,7 @@ class SEERConfig(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4006, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2152,7 +2152,7 @@ class SEERConfig(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4003, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2168,7 +2168,7 @@ class SEERConfig(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4004, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2184,7 +2184,7 @@ class SEERConfig(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4010, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2205,7 +2205,7 @@ class SEERConfig(object):
             if not isinstance(map_name, str):
                 raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'map_name' must be type of str or None")
             msg["map_name"] = map_name
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             logger.info("robot_config_downloadmap")
             response = self.__netprotocol.interact(4011, msg)
             logger.info("robot_config_downloadmap ok")
@@ -2228,7 +2228,7 @@ class SEERConfig(object):
             if not isinstance(map_name, str):
                 raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'map_name' must be type of str or None")
             msg["map_name"] = map_name
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4012, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2253,7 +2253,7 @@ class SEERConfig(object):
             if not isinstance(valid, bool):
                 raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'valid' must be type of bool or None")
             msg["valid"] = valid
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4130, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2278,7 +2278,7 @@ class SEERConfig(object):
             if not isinstance(valid, bool):
                 raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'valid' must be type of bool or None")
             msg["valid"] = valid
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4140, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2299,7 +2299,7 @@ class SEERConfig(object):
             if not isinstance(motor_name, str):
                 raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'motor_name' must be type of str or None")
             msg["motor_name"] = motor_name
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4150, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2320,7 +2320,7 @@ class SEERConfig(object):
             if not isinstance(motor_name, str):
                 raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'motor_name' must be type of str or None")
             msg["motor_name"] = motor_name
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4150, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2336,7 +2336,7 @@ class SEERConfig(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4200, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2389,7 +2389,7 @@ class SEERConfig(object):
             if not isinstance(y4, float):
                 raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'y4' must be type of float or None")
             msg["y4"] = y4
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4350, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2442,7 +2442,7 @@ class SEERConfig(object):
             if not isinstance(y4, float):
                 raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'y4' must be type of float or None")
             msg["y4"] = y4
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4351, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2463,7 +2463,7 @@ class SEERConfig(object):
             if not isinstance(name, str):
                 raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'name' must be type of str or None")
             msg["name"] = name
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4352, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2479,7 +2479,7 @@ class SEERConfig(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4356, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2500,7 +2500,7 @@ class SEERConfig(object):
             if not isinstance(object_path, str):
                 raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'object_path' must be type of str or None")
             msg["object_path"] = object_path
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4356, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2521,7 +2521,7 @@ class SEERConfig(object):
             if not isinstance(message, str):
                 raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'message' must be type of str or None")
             msg["message"] = message
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4800, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2537,7 +2537,7 @@ class SEERConfig(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4801, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2558,7 +2558,7 @@ class SEERConfig(object):
             if not isinstance(message, str):
                 raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'message' must be type of str or None")
             msg["message"] = message
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4802, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2574,7 +2574,7 @@ class SEERConfig(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4803, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2590,7 +2590,7 @@ class SEERConfig(object):
         """
         if self.__netprotocol is not None:
             msg = dict()
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4009, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2627,7 +2627,7 @@ class SEERConfig(object):
                 if not isinstance(persistent, bool):
                     raise ParamError(XIMAGING_ERROR_SEER_CTRL_PARAM, "'persistent' must be type of bool or None")
                 msg["persistent"] = persistent
-            msg = json.dumps(msg) if msg else ""
+            msg = json.dumps(msg, ensure_ascii=False) if msg else ""
             response = self.__netprotocol.interact(4091, msg)
             if response.ret_code != SEER_NO_ERROR:
                 raise ExecuteError(XIMAGING_ERROR_SEER_NAVI_EXEC, response.err_msg)
@@ -2869,7 +2869,7 @@ class NetProtocol(threading.Thread):
                                                     continue
                                                 else:
                                                     try:
-                                                        json_frame = json.loads(self.__buffer[self.FRAME_LEN:self.FRAME_LEN + length].decode("utf-8"))
+                                                        json_frame = json.loads(self.__buffer[self.FRAME_LEN:self.FRAME_LEN + length].decode("utf-8"), strict=False)
                                                     except Exception as err:
                                                         create_on = datetime.datetime.now().isoformat(timespec="milliseconds") + "Z"
                                                         response = IResponse(task.index, CMDMAP[task.cmd]["res"], "", create_on, SEER_JSON_ERROR, "Load JSON error: %s" % repr(err))

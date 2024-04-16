@@ -4607,7 +4607,7 @@ class RobotDriver(object):
         """
         return {"IsLocating": self.cache.get_is_locating(),
                 "Location": self.cache.get_location(),
-                "LocationOffset": json.loads(self.cache.get_location_offset()), }
+                "LocationOffset": json.loads(self.cache.get_location_offset(), strict=False), }
 
     def __set_cur_location_offset(self, location, name, location_offset):
         """
@@ -4621,9 +4621,9 @@ class RobotDriver(object):
         """
         self.cache.set_is_locating(1)
         self.cache.set_location(location)
-        offset = json.loads(self.cache.get_location_offset())
+        offset = json.loads(self.cache.get_location_offset(), strict=False)
         offset[name] = location_offset
-        self.cache.set_location_offset(json.dumps(offset))
+        self.cache.set_location_offset(json.dumps(offset, ensure_ascii=False))
 
     def __clear_cur_location_offset(self):
         """
@@ -4633,7 +4633,7 @@ class RobotDriver(object):
         """
         self.cache.set_is_locating(0)
         self.cache.set_location("")
-        self.cache.set_location_offset(json.dumps({}))
+        self.cache.set_location_offset(json.dumps({}, ensure_ascii=False))
 
     # endregion
 

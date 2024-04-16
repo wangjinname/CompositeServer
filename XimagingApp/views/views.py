@@ -7029,7 +7029,7 @@ def websocket_monitor(request):
             data["status"] = fao.\
                 get_status_txt()
             # update by nyz 2024.2.6 state manager end
-            uwsgi.websocket_send(json.dumps(data))
+            uwsgi.websocket_send(json.dumps(data, ensure_ascii=False))
             time.sleep(0.1)
     except Exception as err:
         print("websockets error: ", XIMAGING_ERROR_UNKNOWN, repr(err))
@@ -7052,7 +7052,7 @@ def websocket_logger(request):
                     break
             data = logger_manager.tail.seek(uid)
             if data:
-                uwsgi.websocket_send(json.dumps(data))
+                uwsgi.websocket_send(json.dumps(data, ensure_ascii=False))
             time.sleep(0.1)
     except Exception as err:
         print("websockets error: ", XIMAGING_ERROR_UNKNOWN, repr(err))

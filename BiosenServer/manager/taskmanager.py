@@ -36,7 +36,7 @@ class GatewayHeatBeat(object):
             :return: 消息字符串
         """
         return json.dumps({"message_id": self.message_id, "message_type": self.message_type,
-                           "equipment_id": self.equipment_id, "timestamp": self.timestamp})
+                           "equipment_id": self.equipment_id, "timestamp": self.timestamp}, ensure_ascii=False)
 
 
 class HeatBeat(object):
@@ -63,7 +63,7 @@ class HeatBeat(object):
                            "equipment_id": self.equipment_id, "workflow_id": self.workflow_id,
                            "equipment_status": self.equipment_status,
                            "actual_device_status": self.actual_device_status,
-                           "connected": self.connected, "timestamp": self.timestamp})
+                           "connected": self.connected, "timestamp": self.timestamp}, ensure_ascii=False)
 
 
 class Ack(object):
@@ -89,7 +89,7 @@ class Ack(object):
         return json.dumps({"message_id": self.message_id, "message_type": self.message_type,
                            "method": self.method, "equipment_id": self.equipment_id,
                            "workflow_id": self.workflow_id, "experiment_id": self.experiment_id,
-                           "process_info": self.process_info, "timestamp": self.timestamp})
+                           "process_info": self.process_info, "timestamp": self.timestamp}, ensure_ascii=False)
 
 
 class Res(object):
@@ -121,7 +121,8 @@ class Res(object):
                            "method": self.method, "equipment_id": self.equipment_id,
                            "workflow_id": self.workflow_id, "experiment_id": self.experiment_id,
                            "data": self.data, "method_status": self.method_status,
-                           "process_info": self.process_info, "error": self.error, "timestamp": self.timestamp})
+                           "process_info": self.process_info, "error": self.error, "timestamp": self.timestamp},
+                          ensure_ascii=False)
 
 
 class PostError(object):
@@ -149,7 +150,7 @@ class PostError(object):
                            "method": self.method, "equipment_id": self.equipment_id,
                            "workflow_id": self.workflow_id, "experiment_id": self.experiment_id,
                            "method_message_id": self.method_message_id, "error": self.error,
-                           "timestamp": self.timestamp})
+                           "timestamp": self.timestamp}, ensure_ascii=False)
 
 
 class ITask(object):
@@ -248,7 +249,7 @@ class ITask(object):
         if msg != "":
             self.raw_message = msg
 
-            dict_msg = json.loads(msg)
+            dict_msg = json.loads(msg, strict=False)
             if isinstance(dict_msg["message_id"], str):
                 self.message_id = dict_msg["message_id"]
             else:
@@ -569,9 +570,11 @@ class ITask(object):
                     "equipment_type": self.equip_type,
                     "data_type": data_type,
                     "status": status}
-            params = {'name': hashlib.md5((json.dumps(data) + TERMINATOR).encode("utf-8")).hexdigest()}
+            params = {'name':
+                          hashlib.md5((json.dumps(data, ensure_ascii=False) + TERMINATOR).encode("utf-8")).hexdigest()}
             headers = {'Content-Type': 'application/json'}
-            self.__post(url=url, data=json.dumps(data), params=params, headers=headers, timeout=post_timeout)
+            self.__post(url=url, data=json.dumps(data, ensure_ascii=False),
+                        params=params, headers=headers, timeout=post_timeout)
         except Exception as err:
             if "timed out" in str(err):
                 logger.info("EquipStatus Post timed out.")

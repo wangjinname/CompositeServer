@@ -99,7 +99,7 @@ class Event(object):
     def __str__(self):
         return json.dumps({"timestamp": self.timestamp, "model": self.model,
                            "level": self.level, "code": self.code,
-                           "message": self.message})
+                           "message": self.message}, ensure_ascii=False)
 
 
 # *********************************************************************************************************************#

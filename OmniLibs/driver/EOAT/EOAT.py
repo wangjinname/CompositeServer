@@ -84,7 +84,7 @@ class EOATConfig:
     def __read_connection(self, file):
         if 'bus' in file[self.__CONNECTION]:
             self.__bus = self.read_parameter(self.__CONNECTION, 'bus', file)
-        self.__connections = json.loads(self.read_parameter(self.__CONNECTION, 'connections', file))
+        self.__connections = json.loads(self.read_parameter(self.__CONNECTION, 'connections', file), strict=False)
 
     def __read_parameters(self, file):
         if self.check_parameter(self.__PARAMETERS, None, file):

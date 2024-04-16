@@ -387,7 +387,7 @@ class EpsonRobot(object):
         pos_ori = data.split(PARA_SPLIT_TXT)
         kin = {'joint': joints, 'pos': [float(pos_ori[0]) / 1000.0, float(pos_ori[1]) / 1000.0, float(pos_ori[2]) / 1000.0],
                'ori': [math.radians(float(pos_ori[3])), math.radians(float(pos_ori[4])), math.radians(float(pos_ori[5]))]}
-        logger.info("正解结果：{0}".format(json.dumps(kin)))
+        logger.info("正解结果：{0}".format(json.dumps(kin, ensure_ascii=False)))
         return kin
 
     def inverse_kin(self, joints, pos, ori):
@@ -409,7 +409,7 @@ class EpsonRobot(object):
         joints = data.split(PARA_SPLIT_TXT)
         ik = {"joint": [math.radians(float(joints[0])), math.radians(float(joints[1])), math.radians(float(joints[2])), math.radians(float(joints[3])), math.radians(float(joints[4])), math.radians(float(joints[5]))],
               "pos": pos, "ori": ori}
-        logger.info("逆解结果：{0}".format(json.dumps(ik)))
+        logger.info("逆解结果：{0}".format(json.dumps(ik, ensure_ascii=False)))
         return ik
 
     def set_vel(self, vel):

@@ -8,7 +8,6 @@ import re
 import math
 import threading
 import importlib
-import os
 import ast
 import time
 
@@ -409,6 +408,10 @@ class RobotDriver(object):
         # 2024.03.29 auto teaching by NYZ start
         self.auto_teach = AutoTeaching()
         # 2024.03.29 auto teaching by NYZ end
+
+        # 2024.04.15 nyz add
+        self.blocklyQueue = Queue()
+        # 2024.04.15 nyz update end
 
         logger.info("Succeed to load")
 
@@ -5293,16 +5296,26 @@ class RobotDriver(object):
     # 2024.03.29 auto teaching by NYZ end
 
     # 2024.04.15 nyz add
-    def saveProgramXmlTxt(self, programName, xmlTxt):
-        with open(os.path.join(DOM_PATH, programName), 'w', encoding='utf-8') as file:
-            file.write(xmlTxt)
+    def BlocklyExec(self, block_id, method, parameters):
+        self.blocklyQueue.empty()
+        time.sleep(0.1)
+        self.blocklyQueue.put(block_id + "___" + method + " " + parameters + " start")
+        try:
+            parameters_dict = json.loads(parameters, strict=False)
+            func = getattr(self, method)
+            _ret = func(**parameters_dict)
+            self.blocklyQueue.put(block_id + "___" + method + " " + parameters + " finish")
+        except BaseError as err:
+            self.blocklyQueue.put(block_id + "___" + method + " " + parameters + " error:" + repr(err))
+            raise err
+        except Exception as err:
+            self.blocklyQueue.put(block_id + "___" + method + " " + parameters + " error:" + repr(err))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Get Coordinate failed with error: %s" % repr(err))
 
-    def getAllProgramName(self):
-        return os.listdir(DOM_PATH)
-
-    def showProgramByName(self, programName):
-        with open(os.path.join(DOM_PATH, programName), 'r', encoding='utf-8') as file:
-            content = file.read()
-            file.close()
-            return content
+    def get_execut_state(self):
+        try:
+            msg = self.blocklyQueue.get_nowait()
+            return msg
+        except Exception as err:
+            return ""
     # 2024.04.15 nyz update end

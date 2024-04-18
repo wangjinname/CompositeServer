@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import os
 import threading
 import inspect
 import ctypes
@@ -10,7 +11,7 @@ from Utils.error import ScriptError, \
     XIMAGING_ERROR_SCRIPT_FAILED
 
 from .database.project import Project
-from resources import WORKSPACE_PATH
+from resources import WORKSPACE_PATH, DOM_PATH
 
 
 class ScriptExecSingleton(type):
@@ -64,6 +65,7 @@ class ScriptExec(object, metaclass=ScriptExecSingleton):
         return self.Exec(component, contents, params, block)
 
     def Exec(self, component, contents, params, block=True):
+        print("Exec component:{0}, contents:{1}, params:{2}".format(component, contents, params))
         if not self.__is_running:
             if isinstance(params, str):
                 params = ast.literal_eval(params)
@@ -140,3 +142,21 @@ class ScriptExec(object, metaclass=ScriptExecSingleton):
         finally:
             self.__is_running = False
             self.__params = None
+
+    # 2024.04.15 nyz add
+    def saveProgramXmlTxt(self, programName, xmlTxt):
+        with open(os.path.join(DOM_PATH, programName), 'w', encoding='utf-8') as file:
+            file.write(xmlTxt)
+
+    def getAllProgramName(self):
+        return os.listdir(DOM_PATH)
+
+    def showProgramByName(self, programName):
+        with open(os.path.join(DOM_PATH, programName), 'r', encoding='utf-8') as file:
+            content = file.read()
+            file.close()
+            return content
+
+    def deleteProgram(self, programName):
+        os.remove(os.path.join(DOM_PATH, programName))
+    # 2024.04.15 nyz update end

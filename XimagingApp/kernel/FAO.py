@@ -217,7 +217,7 @@ class FAO(metaclass=FAOSingleton):
                         "value": "0",
                         "type": "int",  # 参数类型:"int/string"
                         "selected": 0,  # 0:非必填 1:必填
-                        "description": "是否带盖 0不带该 1带盖 默认0"
+                        "description": "是否带盖 0不带盖 1带盖 默认0"
                     }
                 ],
             },
@@ -779,13 +779,20 @@ class FAO(metaclass=FAOSingleton):
 
     # 2024.04.15 nyz add
     def saveProgramXmlTxt(self, programName, xmlTxt, response=None, equip_status=None):
-        return self.__driver.saveProgramXmlTxt(programName, xmlTxt)
+        script_exec = ScriptExec()
+        return script_exec.saveProgramXmlTxt(programName, xmlTxt)
 
     def getAllProgramName(self, response=None, equip_status=None):
-        return self.__driver.getAllProgramName()
+        script_exec = ScriptExec()
+        return script_exec.getAllProgramName()
 
     def showProgramByName(self, programName, response=None, equip_status=None):
-        return self.__driver.showProgramByName(programName)
+        script_exec = ScriptExec()
+        return script_exec.showProgramByName(programName)
+
+    def deleteProgram(self, programName, response=None, equip_status=None):
+        script_exec = ScriptExec()
+        return script_exec.deleteProgram(programName)
     # 2024.04.15 nyz update end
 
     # endregion
@@ -1172,3 +1179,8 @@ class FAO(metaclass=FAOSingleton):
     def GetEnum(key=None):
         return GetEnumDict(key)
     # 2023.07.10 sjhuang adjust
+
+    # 2024.04.15 nyz add
+    def get_execut_state(self):
+        return self.__driver.get_execut_state()
+    # 2024.04.15 nyz update end

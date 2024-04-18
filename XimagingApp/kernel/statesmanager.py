@@ -2,18 +2,18 @@
 from .utils.defines import *
 
 
-class statusManagerSingleton(type):
+class StatusManagerSingleton(type):
     _instances = {}
 
     def __call__(cls, *args, **kwargs):
         if cls not in cls._instances:
-            cls._instances[cls] = super(statusManagerSingleton, cls).__call__(*args, **kwargs)
+            cls._instances[cls] = super(StatusManagerSingleton, cls).__call__(*args, **kwargs)
         return cls._instances[cls]
 
 
-class StatusManager(metaclass=statusManagerSingleton):
+class StatusManager(metaclass=StatusManagerSingleton):
     def __init__(self):
-        self.__robot_status = EQUIP_STATUS_FROZEN
+        self.__robot_status = EQUIP_STATUS_READY
 
     def set_robot_status(self, status):
         if status == EQUIP_STATUS_BUSY:

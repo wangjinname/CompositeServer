@@ -1,10 +1,7 @@
 # -*- coding: utf-8 -*-
 # Thirdparty
 import os
-import time
-import sched
 import threading
-import math
 from queue import Queue
 
 # Location
@@ -355,8 +352,9 @@ class Motor(MotorBase):
             :return:
         """
         try:
-            # Finalize PVT motion
-            self.pvt_motion.finalize()
+            if self.mode != OFFLINE:
+                # Finalize PVT motion
+                self.pvt_motion.finalize()
             # Shutdown simulator
             self.shutdown()
             # Power off
@@ -971,7 +969,7 @@ class Motor(MotorBase):
                 return
             else:
                 # Set torque
-                if self.motion_mode == MOTION_PT:
+                if self.motion_mode == MOTION_PT and current is not None:
                     unit_current = self.amp_to_ciu(current)
                     (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
                     self.node.sdo[index].raw = int(unit_current)
@@ -1257,7 +1255,6 @@ class Motor(MotorBase):
                 self.node.rpdo[2].enabled = True
                 # Save new Write PDO configuration to node
                 self.node.rpdo.save()
-                # Make sure switching in the OPERATION ENABLED state
                 # Before switching from another operation mode to position mode (PP, CSP)
                 # Assign the actual position to the target position
                 (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
@@ -1265,9 +1262,9 @@ class Motor(MotorBase):
                 self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
                 # Switch operation mode in the PROFILED POSITION mode
                 self.node.op_mode = 'PROFILED POSITION'
-                self.motion_mode = MOTION_PP
                 # Make sure switching in the OPERATION ENABLED state
                 self.node.state = 'OPERATION ENABLED'
+            self.motion_mode = MOTION_PP
         if mode == MOTION_PV:
             if self.node.op_mode != 'PROFILED VELOCITY':
                 # Make sure switching in the SWITCH ON DISABLED state
@@ -1302,7 +1299,7 @@ class Motor(MotorBase):
                 self.node.sdo[index].raw = 0
                 # Switch operation mode in the PROFILED VELOCITY mode
                 self.node.op_mode = 'PROFILED VELOCITY'
-                self.motion_mode = MOTION_PV
+            self.motion_mode = MOTION_PV
         if mode == MOTION_PT:
             if self.node.op_mode != 'PROFILED TORQUE':
                 # Make sure switching in the SWITCH ON DISABLED state
@@ -1381,7 +1378,7 @@ class Motor(MotorBase):
                 self.node.tpdo[1].wait_for_reception()
                 # Start rpdo
                 self.node.rpdo[1].start()
-                # Switch operation mode in the PROFILED POSITION mode
+                # Switch operation mode in the CYCLIC SYNCHRONOUS POSITION mode
                 self.node.op_mode = 'CYCLIC SYNCHRONOUS POSITION'
                 self.motion_mode = MOTION_CSP
                 # Make sure switching in the OPERATION ENABLED state

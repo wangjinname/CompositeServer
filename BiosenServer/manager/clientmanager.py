@@ -149,39 +149,41 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
             if addr is None:
                 try:
                     if self.__isLogin:
-                        self.__socket.shutdown(2)
-                        self.__socket.close()
+                        for i in self.__socket.keys():
+                            # self.__socket[i].shutdown(2)
+                            self.__socket[i].close()
                 except Exception as e:
-                    logger.warning("客户端登出异常：%s" % repr(e))
+                    logger.warning("Client shutdown error: %s" % repr(e))
                 self.logout(server)
             else:
                 index = "%s:%s" % (str(addr[0]), str(addr[1]))
                 try:
                     if index in self.__socket.keys():
                         socket = self.__socket[index]
-                        socket.shutdown(2)
+                        # socket.shutdown(2)
                         socket.close()
                 except Exception as e:
-                    logger.warning("%s客户端登出异常：%s" % (index, repr(e)))
+                    logger.warning("%s Client shutdown error: %s" % (index, repr(e)))
                 self.logout(addr, server)
         else:
             if addr is None:
                 try:
                     if self.__debug_isLogin:
-                        self.__debug.shutdown(2)
-                        self.__debug.close()
+                        for i in self.__debug.keys():
+                            # self.__debug[i].shutdown(2)
+                            self.__debug[i].close()
                 except Exception as e:
-                    logger.warning("客户端登出异常：%s" % repr(e))
+                    logger.warning("Client shutdown error: %s" % repr(e))
                 self.logout(server)
             else:
                 index = "%s:%s" % (str(addr[0]), str(addr[1]))
                 try:
                     if index in self.__debug.keys():
                         socket = self.__debug[index]
-                        socket.shutdown(2)
+                        # socket.shutdown(2)
                         socket.close()
                 except Exception as e:
-                    logger.warning("%s客户端登出异常：%s" % (index, repr(e)))
+                    logger.warning("%s Client shutdown error: %s" % (index, repr(e)))
                 self.logout(addr, server)
 
     def send(self, addr, data, server="socket"):
@@ -231,7 +233,6 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
                         else:
                             break
             except Exception as e:
-                # logger.warning("发送数据失败：%s" % repr(e))
                 if "Not login" in str(e):
                     time.sleep(1)
                     continue

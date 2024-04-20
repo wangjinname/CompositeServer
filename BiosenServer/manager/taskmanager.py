@@ -679,7 +679,6 @@ class TaskManager(threading.Thread):
         """
         task = ITask(addr, self.__server)
         try:
-            print("Receiced message: %s" % msg)
             if task.loads(msg):
                 # 队列过滤
                 if task.message_id not in self.__records or task.message_id == "T0000":

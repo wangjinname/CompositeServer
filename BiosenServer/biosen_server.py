@@ -51,28 +51,32 @@ class Converter(object):
             :return:
         """
         self.__lock_buffer()
-        while not self.__buffer == "":
-            # 查找包头
-            if self.__buffer.startswith(BASE_START):
-                # 查找包尾
-                first_tail = self.__buffer.find(TERMINATOR)
-                if first_tail == -1:
-                    break
+        try:
+            while not self.__buffer == "":
+                # 查找包头
+                if self.__buffer.startswith(BASE_START):
+                    # 查找包尾
+                    first_tail = self.__buffer.find(TERMINATOR)
+                    if first_tail == -1:
+                        break
+                    else:
+                        # 分包
+                        msg = self.__buffer[:first_tail]
+                        self.__buffer = self.__buffer[first_tail + len(TERMINATOR):]
+                        # 添加到任务队列
+                        # if msg.count(BASE_START) == msg.count(BASE_STOP):
+                        self.__task_manager.add_task_message(addr, msg)
                 else:
-                    # 分包
-                    msg = self.__buffer[:first_tail]
-                    self.__buffer = self.__buffer[first_tail + len(TERMINATOR):]
-                    # 添加到任务队列
-                    # if msg.count(BASE_START) == msg.count(BASE_STOP):
-                    self.__task_manager.add_task_message(addr, msg)
-            else:
-                # 剔除包头前异常数据
-                first_header = self.__buffer.find(BASE_START)
-                if first_header == -1:
-                    self.__buffer = ""
-                else:
-                    self.__buffer = self.__buffer[first_header:]
-        self.__unlock_buffer()
+                    # 剔除包头前异常数据
+                    first_header = self.__buffer.find(BASE_START)
+                    if first_header == -1:
+                        self.__buffer = ""
+                    else:
+                        self.__buffer = self.__buffer[first_header:]
+        except Exception as err:
+            print(repr(err))
+        finally:
+            self.__unlock_buffer()
 
     def __lock_buffer(self):
         """
@@ -231,16 +235,27 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
         # 初始化消息解释器
         self.__converter = Converter()
         while not self.__isTriggered:
-            logger.info("Server is ready to accept client.")
-
             try:
+                if len(self.__clientmanager.clients()) < self.__MAX_CLIENT:
+                    logger.info("Server is ready to accept client.")
                 # 等待客户端连接
                 c_sock, c_addr = self.__sock.accept()
                 if c_sock is not None:
-                    c_sock.settimeout(self.__DEFAULT_TIMEOUT)
+                    if len(self.__clientmanager.clients()) >= self.__MAX_CLIENT:
+                        logger.warning("Client ip: %s, port: %s attempts to login. "
+                                       "Shutdown already" % (c_addr[0], str(c_addr[1])))
+                        print(self.__clientmanager.clients())
+                        # c_sock.shutdown(2)
+                        c_sock.close()
+                        continue
+
+                    # c_sock.settimeout(self.__DEFAULT_TIMEOUT)
+                    c_sock.setblocking(False)
+                    c_sock.settimeout(0.0)
                     self.__clientmanager.login(c_sock, c_addr)
                     self.__clientmanager.bufsize = self.__BUFSIZE
                     logger.info("Client login with ip: %s, port: %s" % (c_addr[0], str(c_addr[1])))
+                    print(self.__clientmanager.clients())
                     t = threading.Thread(target=self.__recv, args=(c_addr,))
                     t.setDaemon(True)
                     t.start()
@@ -252,6 +267,7 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
 
     def __recv(self, addr):
         # 消息接受
+        start = time.monotonic()
         while self.__clientmanager.isLogin(addr):
             try:
                 msg = self.__clientmanager.recv(addr)
@@ -260,11 +276,20 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
                     logger.info("ip: %s, port: %s, Receive empty msg" % (addr[0], str(addr[1])))
                     self.__clientmanager.shutdown(addr)
                 else:
+                    start = time.monotonic()
                     self.__converter.add_message(addr, msg)
+            except BlockingIOError as err:
+                if time.monotonic() - start > self.__DEFAULT_TIMEOUT:
+                    # 忽略 or 踢出客户端
+                    # pass
+                    self.__clientmanager.shutdown(addr)
+                    logger.warning("ip: %s, port: %s, timed out." % (addr[0], str(addr[1])))
+                else:
+                    time.sleep(0.05)
             except Exception as err:
                 # 非超时异常
                 if str(err) != 'timed out':
-                    self.__clientmanager.logout(addr)
+                    self.__clientmanager.shutdown(addr)
                     logger.warning("ip: %s, port: %s, Catch an error: %s."
                                    % (addr[0], str(addr[1]), repr(err)))
                 # 超时异常
@@ -274,7 +299,8 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
                     self.__clientmanager.shutdown(addr)
                     logger.warning("ip: %s, port: %s, Catch an error: %s."
                                    % (addr[0], str(addr[1]), repr(err)))
-        logger.info("Server is disabled.")
+        print(self.__clientmanager.clients())
+        logger.info("Client ip: %s, port: %s is logout." % (addr[0], str(addr[1])))
 
     def __finalize_socket(self):
         """
@@ -286,7 +312,7 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
             self.__clientmanager.shutdown()
         if self.__sock is not None:
             try:
-                self.__sock.shutdown(2)
+                # self.__sock.shutdown(2)
                 self.__sock.close()
                 self.__sock = None
             except Exception as err:
@@ -474,29 +500,39 @@ class BiosenDebug(threading.Thread, metaclass=BiosenServerSingleton):
         # 初始化消息解释器
         self.__converter = Converter(server="debug")
         while not self.__isTriggered:
-            logger.info("Debug Server is ready to accept client.")
-
             try:
+                if len(self.__clientmanager.clients(server="debug")) < self.__MAX_CLIENT:
+                    logger.info("Debug Server is ready to accept client.")
                 # 等待客户端连接
                 c_sock, c_addr = self.__sock.accept()
                 if c_sock is not None:
-                    c_sock.settimeout(self.__DEFAULT_TIMEOUT)
+                    if len(self.__clientmanager.clients(server="debug")) >= self.__MAX_CLIENT:
+                        logger.warning("Debug Client ip: %s, port: %s attempts to login. "
+                                       "Shutdown already" % (c_addr[0], str(c_addr[1])))
+                        print(self.__clientmanager.clients(server="debug"))
+                        # c_sock.shutdown(2)
+                        c_sock.close()
+                        continue
+
+                    # c_sock.settimeout(self.__DEFAULT_TIMEOUT)
+                    c_sock.setblocking(False)
+                    c_sock.settimeout(0.0)
                     self.__clientmanager.login(c_sock, c_addr, server="debug")
                     self.__clientmanager.debug_bufsize = self.__BUFSIZE
-                    logger.info("Debug Server login with ip: %s, port: %s" % (c_addr[0], str(c_addr[1])))
+                    logger.info("Debug Client login with ip: %s, port: %s" % (c_addr[0], str(c_addr[1])))
+                    print(self.__clientmanager.clients(server="debug"))
                     t = threading.Thread(target=self.__recv, args=(c_addr,))
                     t.setDaemon(True)
                     t.start()
             except Exception as err:
-                # logger.info("驱动调试服务捕获到一个未知异常：%s。" % repr(err))
-                return False
-
+                logger.warning("Debug Server catch an unknown error: %s." % repr(err))
         self.__converter.shutdown()
         logger.info("Debug Server is disabled.")
         return True
 
     def __recv(self, addr):
         # 消息接受
+        start = time.monotonic()
         while self.__clientmanager.debug_isLogin(addr):
             try:
                 msg = self.__clientmanager.recv(addr, server="debug")
@@ -505,11 +541,20 @@ class BiosenDebug(threading.Thread, metaclass=BiosenServerSingleton):
                     logger.info("ip: %s, port: %s, Debug Server Receive empty msg" % (addr[0], str(addr[1])))
                     self.__clientmanager.shutdown(addr, server="debug")
                 else:
-                    self.__converter.add_message(msg)
+                    start = time.monotonic()
+                    self.__converter.add_message(addr, msg)
+            except BlockingIOError as err:
+                if time.monotonic() - start > self.__DEFAULT_TIMEOUT:
+                    # 忽略 or 踢出客户端
+                    # pass
+                    self.__clientmanager.shutdown(addr, server="debug")
+                    logger.warning("ip: %s, port: %s, Debug Server timed out." % (addr[0], str(addr[1])))
+                else:
+                    time.sleep(0.05)
             except Exception as err:
                 # 非超时异常
                 if str(err) != 'timed out':
-                    self.__clientmanager.logout(addr, server="debug")
+                    self.__clientmanager.shutdown(addr, server="debug")
                     logger.warning("ip: %s, port: %s, Debug Server Catch an error: %s."
                                    % (addr[0], str(addr[1]), repr(err)))
                 # 超时异常
@@ -519,7 +564,8 @@ class BiosenDebug(threading.Thread, metaclass=BiosenServerSingleton):
                     self.__clientmanager.shutdown(addr, server="debug")
                     logger.warning("ip: %s, port: %s, Debug Server Catch an error: %s."
                                    % (addr[0], str(addr[1]), repr(err)))
-        logger.info("Debug Server is disabled.")
+        print(self.__clientmanager.clients(server="debug"))
+        logger.info("Debug Client ip: %s, port: %s is logout." % (addr[0], str(addr[1])))
 
     def __finalize_socket(self):
         """
@@ -531,7 +577,7 @@ class BiosenDebug(threading.Thread, metaclass=BiosenServerSingleton):
             self.__clientmanager.shutdown(server="debug")
         if self.__sock is not None:
             try:
-                self.__sock.shutdown(2)
+                # self.__sock.shutdown(2)
                 self.__sock.close()
                 self.__sock = None
             except Exception as err:

@@ -259,6 +259,7 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
                     t = threading.Thread(target=self.__recv, args=(c_addr,))
                     t.setDaemon(True)
                     t.start()
+                    print("socket client thread start ip: %s, port: %s" % (c_addr[0], str(c_addr[1])))
             except Exception as err:
                 logger.warning("Server catch an unknown error: %s." % repr(err))
         self.__converter.shutdown()

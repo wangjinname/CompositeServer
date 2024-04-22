@@ -158,35 +158,42 @@ class DH485:
         if position < GRIPPER_POSITION_MIN or position > GRIPPER_POSITION_MAX:
             raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'position' param is out of range")
 
-        try:
-            current_position = self.get_gripper_position()
-            if current_position != position:
-                attempt = 0
-                while True:
-                    response = self.__connection.write_register(address=ADDRESS_SET_GRIPPER_POSITION,
-                                                                value=write_int(position, 16), unit=self.__slave_id)
-                    if response.isError():
-                        if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                            time.sleep(0.01)
-                            attempt += 1
-                            logger.warning("Set gripper position, %s attempt" % attempt)
-                            continue
-                        else:
-                            raise Exception(response.message)
-                    break
-
-                # Make sure motion started
-                time.sleep(0.5)
-
-            if block:
-                while True:
-                    status = self.get_gripper_status()
-                    if status != GRIPING:
+        error_times = 0
+        while error_times < 10:
+            try:
+                current_position = self.get_gripper_position()
+                if current_position != position:
+                    attempt = 0
+                    while True:
+                        response = self.__connection.write_register(address=ADDRESS_SET_GRIPPER_POSITION,
+                                                                    value=write_int(position, 16), unit=self.__slave_id)
+                        if response.isError():
+                            if response.fcode == 3 and attempt < MAX_ATTEMPT:
+                                time.sleep(0.01)
+                                attempt += 1
+                                logger.warning("Set gripper position, %s attempt" % attempt)
+                                continue
+                            else:
+                                raise Exception(response.message)
                         break
-                    time.sleep(0.01)
-        except Exception as err:
-            error_message = "Failed to set gripper position with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
+
+                    # Make sure motion started
+                    time.sleep(0.5)
+
+                if block:
+                    while True:
+                        status = self.get_gripper_status()
+                        if status != GRIPING:
+                            break
+                        time.sleep(0.01)
+                return
+            except Exception as err:
+                logger.warning("Failed to set gripper position with error: %s retry" % str(err))
+                error_times += 1
+                if error_times > 9:
+                    error_message = "Failed to set gripper position with error: %s" % str(err)
+                    raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
+                time.sleep(0.01)
 
     def set_gripper_velocity(self, velocity):
         """

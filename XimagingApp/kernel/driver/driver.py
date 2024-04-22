@@ -3883,6 +3883,26 @@ class RobotDriver(object):
                 # 角度旋转偏差
                 cur_angle_offset = self.get_cur_location_offset()["LocationOffset"]["{0}".format(tag_info["TagArea"])]
                 print("角度旋转偏差: {0}".format(cur_angle_offset))
+
+                # 取得离心机的管数
+                print("cur_angle_offset {0}".format(cur_angle_offset))
+                index_self = int(area.split("_")[1])
+                areas = self.sql.fetch_all("SELECT * FROM t_areas WHERE AreaType = 'dyrotation' AND TagArea ='%s'" % tag_info["TagArea"])
+                cnt = len(areas)
+                space_angle = 360 / cnt
+                if abs(cur_angle_offset) > (space_angle / 2):
+                    if cur_angle_offset < 0:
+                        cur_angle_offset = 360 + cur_angle_offset
+                    add_num = ((cur_angle_offset - (space_angle / 2)) // space_angle) + 1
+                    new_index = int((index_self + add_num) % cnt)
+                    new_area = area.split("_")[0] + "_" + '{:0>2}'.format(new_index)
+                    print("new_area : {0}".format(new_area))
+                    position = self.sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (new_area, pose))
+                    if cur_angle_offset >= 360:
+                        cur_angle_offset -= 360
+                    cur_angle_offset -= space_angle * add_num
+                    print("cur_angle_offset 2 {0}".format(cur_angle_offset))
+
                 # 旋转中心坐标
                 location_data = self.sql.fetch_one("SELECT Extension FROM t_location WHERE Area='%s';" % tag_info["TagArea"])
                 start_wp = dict()

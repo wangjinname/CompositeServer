@@ -321,7 +321,7 @@ class JakaRobot(object):
         """
         return self.set_io_status(io_type, io_name, io_value)
 
-    def set_io_status(self, io_type, io_name, io_value):
+    def set_io_status(self, io_name, io_value):
         """
             设置IO状态
 
@@ -333,13 +333,24 @@ class JakaRobot(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        if io_type not in (IO_CABINET, IO_TOOL, IO_EXTEND):
-            logger.warn("JAKA set_io_status io_type error !!!")
-            return RobotErrorType.RobotError_Base
-        if not isinstance(io_name, int):
-            logger.warn("JAKA set_io_status io_name error !!!")
-            return RobotErrorType.RobotError_Base
-        ret = self.robot.set_digital_output(io_type, io_name, io_value)
+        if io_value != 0 and io_value != 1:
+            raise Exception("The io_value is wrong.")
+
+        type, io, no = io_name.split("_")
+        index = int(no)
+        if io != "O":
+            raise Exception("The io_name is wrong.")
+
+        if "EndTool" in type:
+            ret = self.robot.set_digital_output(IO_TOOL, index, io_value)
+        elif "ControlBox" in type:
+            ret = self.robot.set_digital_output(IO_CABINET, index, io_value)
+        elif "Extend" in type:
+            ret = self.robot.set_digital_output(IO_EXTEND, index, io_value)
+        else:
+            raise Exception("The IO type is wrong.")
+
+        time.sleep(1)
         if ret[0] == 0:
             return RobotErrorType.RobotError_SUCC
         else:

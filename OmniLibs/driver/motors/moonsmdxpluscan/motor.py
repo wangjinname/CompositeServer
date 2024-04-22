@@ -2,6 +2,7 @@
 # Thirdparty
 import os
 import threading
+import time
 from queue import Queue
 
 # Location
@@ -10,6 +11,7 @@ from OmniLibs.driver.motors.moonsmdxpluscan.profile_mdxpluscan import *
 # Utils
 from OmniLibs.driver.motors.motor import MotorBase
 from OmniLibs.driver.motors.defines import *
+from OmniLibs.utils.tools import write_multi_int
 from OmniLibs.utils.error import *
 from OmniLibs import logger
 
@@ -39,6 +41,8 @@ class PVT(threading.Thread):
         self.status = 0
         # PVT Flag
         self.pvt_start = False
+        self.motion_start = False
+        self.toggle = 0
         # Active flag
         self.active = False
         self.start()
@@ -65,21 +69,61 @@ class PVT(threading.Thread):
                     point = self.queue.get()
                     self.queue_size -= 1
                     if point is not None:
-                        position = point[0]
-                        # velocity = point[1]
-                        # last = point[3]
-                        # Set value to IP rpdo
-                        (target_index, target_subindex) = ODMOONSMDXPLUS.OD_INTERPOLATED_DATA_RECORD
-                        self.motor.node.rpdo[1][target_index].raw = position
-                        # (velocity_index, velocity_subindex) = ODZeroErr.OD_VELOCITY_OFFSET
-                        # self.motor.node.rpdo[2][velocity_index].raw = velocity
-                        # if not self.motor.node.rpdo[2].is_periodic:
-                        #     pdo.transmit()
-                        self.motor.node.controlword = StateMOONSMDXPLUS.CW_OPERATION_ENABLED \
-                            | StateMOONSMDXPLUS.CW_PP_NEW_SET_POINT
-                        # Wait for sync
-                        self.motor.canopen.sync.wait_for_reception()
+                        # Check node state
                         if self.motor.node.state == "FAULT":
+                            self.stop()
+                        # PVT point
+                        position = point[0]
+                        velocity = point[1]
+                        duration = point[2]
+                        last = point[3]
+                        # Set value to IP rpdo
+                        cmd_byte = PVTDataCommand.SET + self.toggle
+                        t_byte = int(duration * 1000)
+                        v_byte = write_multi_int(int(velocity / 100), byte_num=2, reverse=True)
+                        p_byte = write_multi_int(int(position), byte_num=4, reverse=True)
+                        data_byte = [cmd_byte, t_byte]
+                        data_byte.extend(v_byte)
+                        data_byte.extend(p_byte)
+                        data = bytearray(data_byte)
+                        (target_index, target_subindex) = ODMOONSMDXPLUS.OD_PVT_DATA_RECORD
+                        self.motor.node.rpdo[3][target_index].raw = data
+                        if not self.motor.node.rpdo[3].is_periodic:
+                            self.motor.node.rpdo[3].transmit()
+                            self.toggle ^= 1
+                        # Start PVT motion
+                        if not self.motion_start:
+                            # Set initialize value to IP
+                            for i in range(PVT_BUFFER_SIZE_DEFAULT):
+                                cmd_byte = PVTDataCommand.SET + self.toggle
+                                # Duration unit ms
+                                t_byte = int(duration * 1000)
+                                # Velocity unit 100count/s
+                                v_byte = write_multi_int(int(velocity / 100), byte_num=2, reverse=True)
+                                # Position unit count
+                                p_byte = write_multi_int(int(position), byte_num=4, reverse=True)
+                                data_byte = [cmd_byte, t_byte]
+                                data_byte.extend(v_byte)
+                                data_byte.extend(p_byte)
+                                data = bytearray(data_byte)
+                                (target_index, target_subindex) = ODMOONSMDXPLUS.OD_PVT_DATA_RECORD
+                                self.motor.node.rpdo[3][target_index].raw = data
+                                if not self.motor.node.rpdo[3].is_periodic:
+                                    self.motor.node.rpdo[3].transmit()
+                                    self.toggle ^= 1
+                            self.motor.node.controlword = StateMOONSMDXPLUS.CW_OPERATION_ENABLED \
+                                | StateMOONSMDXPLUS.CW_PP_NEW_SET_POINT
+                            self.motion_start = True
+                        # Wait for buffer clear
+                        (count_index, count_subindex) = ODMOONSMDXPLUS.OD_PVT_BUFFER_FREE_COUNT
+                        while self.motor.node.tpdo_value[count_index] < 3:
+                            time.sleep(0.001)
+                        # Check buffer status
+                        (status_index, status_subindex) = ODMOONSMDXPLUS.OD_PVT_DATA_STATUS
+                        status = self.motor.node.tpdo_value[status_index]
+                        if status & PVTDataStatus.OVERFLOW_ERROR \
+                                or status & PVTDataStatus.UNDERFLOW_ERROR \
+                                or status & PVTDataStatus.REPEAT_DATA_ERROR:
                             self.stop()
                         # if self.queue_size >= self.buffer_size:
                         #     self.status = self.count | PVT_BUFFER_FULL
@@ -103,8 +147,25 @@ class PVT(threading.Thread):
 
             :return:
         """
-        self.pvt_start = True
+        self.motor.node.controlword = StateMOONSMDXPLUS.CW_OPERATION_ENABLED
+        (index, subindex) = ODMOONSMDXPLUS.OD_PVT_DATA_RECORD
+        # Clear buffer
+        self.motor.node.rpdo[3][index].raw = PVTDataCommand.CLEAR_BUFFER
+        if not self.motor.node.rpdo[3].is_periodic:
+            self.motor.node.rpdo[3].transmit()
+        time.sleep(0.01)
+        # Check buffer state
+        (status_index, status_subindex) = ODMOONSMDXPLUS.OD_PVT_DATA_STATUS
+        status = self.motor.node.sdo[status_index].raw
+        if status & PVTDataStatus.OVERFLOW_ERROR \
+                or status & PVTDataStatus.UNDERFLOW_ERROR \
+                or status & PVTDataStatus.REPEAT_DATA_ERROR:
+            self.motor.node.rpdo[3][index].raw = PVTDataCommand.RESET
+            if not self.motor.node.rpdo[3].is_periodic:
+                self.motor.node.rpdo[3].transmit()
         self.event_status = 0
+        self.toggle = 0
+        self.pvt_start = True
 
     def pvt_setup(self, position, velocity, duration, count, initial_position):
         """
@@ -122,6 +183,7 @@ class PVT(threading.Thread):
         self.queue.queue.clear()
         self.count = count - 1
         self.send_pvt_point(position, velocity, duration, count)
+        self.motion_start = False
 
     def send_pvt_point(self, position, velocity, duration, count, last=False):
         """
@@ -293,11 +355,22 @@ class Motor(MotorBase):
                 self.node.tpdo[2].enabled = True
                 # Set TPDO3
                 self.node.tpdo[3].clear()
+                self.node.tpdo[3].cob_id = 0x380 + self.axis_id
                 (index, subindex) = ODMOONSMDXPLUS.OD_ACTUAL_VELOCITY
                 self.node.tpdo[3].add_variable(index)
                 self.node.tpdo[3].trans_type = 1
                 self.node.tpdo[3].event_timer = 0
                 self.node.tpdo[3].enabled = True
+            # Set TPDO4
+            self.node.tpdo[4].clear()
+            self.node.tpdo[4].cob_id = 0x480 + self.axis_id
+            (index, subindex) = ODMOONSMDXPLUS.OD_PVT_BUFFER_FREE_COUNT
+            self.node.tpdo[4].add_variable(index)
+            (index, subindex) = ODMOONSMDXPLUS.OD_PVT_DATA_STATUS
+            self.node.tpdo[4].add_variable(index)
+            self.node.tpdo[4].trans_type = 1
+            self.node.tpdo[4].event_timer = 0
+            self.node.tpdo[4].enabled = True
             # Save new Read PDO configuration to node
             self.node.tpdo.save()
 
@@ -319,6 +392,8 @@ class Motor(MotorBase):
             self.node.rpdo[2].trans_type = 0xFF
             # self.node.rpdo[2].event_timer = 0
             self.node.rpdo[2].enabled = True
+            # Re-map RxPDO3
+            self.node.rpdo[3].clear()
             # Save new Write PDO configuration to node
             self.node.rpdo.save()
 
@@ -1213,6 +1288,18 @@ class Motor(MotorBase):
             if self.mode == OFFLINE:
                 return status
             else:
+                if self.motion_mode == MOTION_IP:
+                    (mask, bits) = StateMOONSMDXPLUS.SW_MASK['FOLLOWING ERROR']
+                    if bool(self.node.check_statusword() & mask == bits):
+                        status["fault"] = DeviceError.DE_PVT_FOLLOWING_ERR0R
+
+                    (status_index, status_subindex) = ODMOONSMDXPLUS.OD_PVT_DATA_STATUS
+                    status = self.node.tpdo_value[status_index]
+                    if status & PVTDataStatus.OVERFLOW_ERROR \
+                            or status & PVTDataStatus.UNDERFLOW_ERROR \
+                            or status & PVTDataStatus.REPEAT_DATA_ERROR:
+                        status["fault"] = DeviceError.DE_PVT_ERROR
+                        status["pvt_status"] = status
                 (index, subindex) = ODMOONSMDXPLUS.OD_ERROR_CODE
                 error_status = self.node.tpdo_value[index]
                 status["fault"] = error_status
@@ -1295,6 +1382,8 @@ class Motor(MotorBase):
                 self.node.rpdo[2].trans_type = 0xFF
                 # self.node.rpdo[2].event_timer = 0
                 self.node.rpdo[2].enabled = True
+                # Re-map RxPDO3
+                self.node.rpdo[3].clear()
                 # Save new Write PDO configuration to node
                 self.node.rpdo.save()
                 # Before switching from another operation mode to position mode (PP, IP)
@@ -1333,6 +1422,8 @@ class Motor(MotorBase):
                 self.node.rpdo[2].trans_type = 0xFF
                 # self.node.rpdo[2].event_timer = 0
                 self.node.rpdo[2].enabled = True
+                # Re-map RxPDO3
+                self.node.rpdo[3].clear()
                 # Save new Write PDO configuration to node
                 self.node.rpdo.save()
                 # Before switching from another operation mode to PV mode
@@ -1364,6 +1455,8 @@ class Motor(MotorBase):
                 self.node.rpdo[2].trans_type = 0xFF
                 # self.node.rpdo[2].event_timer = 0
                 self.node.rpdo[2].enabled = True
+                # Re-map RxPDO3
+                self.node.rpdo[3].clear()
                 # Save new Write PDO configuration to node
                 self.node.rpdo.save()
                 self.node.op_mode = 'PROFILED TORQUE'
@@ -1376,9 +1469,7 @@ class Motor(MotorBase):
                 self.node.rpdo[1].cob_id = 0x200 + self.axis_id
                 (index, subindex) = ODMOONSMDXPLUS.OD_CONTROL_WORD
                 self.node.rpdo[1].add_variable(index)
-                (index, subindex) = ODMOONSMDXPLUS.OD_INTERPOLATED_DATA_RECORD
-                self.node.rpdo[1].add_variable(index)
-                self.node.rpdo[1].trans_type = 0x01
+                self.node.rpdo[1].trans_type = 0xFF
                 # self.node.rpdo[1].event_timer = 0
                 self.node.rpdo[1].enabled = True
                 # Re-map RxPDO2
@@ -1389,29 +1480,32 @@ class Motor(MotorBase):
                 self.node.rpdo[2].trans_type = 0xFF
                 # self.node.rpdo[2].event_timer = 0
                 self.node.rpdo[2].enabled = True
+                # Re-map RxPDO3
+                self.node.rpdo[3].clear()
+                self.node.rpdo[3].cob_id = 0x400 + self.axis_id
+                (index, subindex) = ODMOONSMDXPLUS.OD_PVT_DATA_RECORD
+                self.node.rpdo[3].add_variable(index)
+                self.node.rpdo[3].trans_type = 0xFF
+                # self.node.rpdo[2].event_timer = 0
+                self.node.rpdo[3].enabled = True
                 # Save new Write PDO configuration to node
                 self.node.rpdo.save()
-                # Sync Control word state to rpdo
-                (index, subindex) = ODMOONSMDXPLUS.OD_CONTROL_WORD
-                self.node.rpdo[1][index].raw = StateMOONSMDXPLUS.CW_SWITCH_ON_DISABLED
-                # Before switching from another operation mode to position mode (PP, IP)
-                # Assign the actual position to the target position
-                (target_index, target_subindex) = ODMOONSMDXPLUS.OD_INTERPOLATED_DATA_RECORD
-                (actual_index, actual_subindex) = ODMOONSMDXPLUS.OD_ACTUAL_POSITION_VALUE
-                actual_value = self.node.sdo[actual_index].raw
-                self.node.sdo[target_index].raw = actual_value
-                # Set Initial value to IP rpdo
-                self.node.rpdo[1][target_index].raw = actual_value
-                # Set Interpolated position
-                (period_index, period_subindex) = ODMOONSMDXPLUS.OD_INTERPOLATED_TIME_PERIOD
-                self.node.sdo[period_index][period_subindex].raw = 10
                 # Make sure to load SYNC data
                 self.node.tpdo[1].wait_for_reception()
-                # Start rpdo
-                self.node.rpdo[1].start()
+                # Set Interpolated position type
+                (position_type_index, position_type_subindex) = ODMOONSMDXPLUS.OD_PVT_POSITION_TYPE
+                self.node.sdo[position_type_index][position_type_subindex].raw = PVTPositionType.ABSULOTE_POSITION_MODE
+                # # Set Interpolated position mode
+                # (position_mode_index, position_mode_subindex) = ODMOONSMDXPLUS.OD_INTERPOLATED_POSITION_MODE
+                # self.node.sdo[position_mode_index].raw = PVTSubmode.CUBIC_SPLINE_INTERPOLATION
                 # Switch operation mode in the INTERPOLATED POSITION mode
                 self.node.op_mode = 'INTERPOLATED POSITION'
                 # Make sure switching in the OPERATION ENABLED state
+                time.sleep(0.1)
+                # Sync Control word state to rpdo
+                (index, subindex) = ODMOONSMDXPLUS.OD_CONTROL_WORD
+                self.node.rpdo[1][index].raw = StateMOONSMDXPLUS.CW_OPERATION_ENABLED
+                # Operation enable
                 self.node.state = 'OPERATION ENABLED'
             self.motion_mode = MOTION_IP
         if mode == MOTION_HOMING:

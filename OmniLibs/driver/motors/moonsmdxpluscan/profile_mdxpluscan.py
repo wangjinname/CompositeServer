@@ -22,6 +22,35 @@ from SitePackages.canopen.sdo import SdoCommunicationError
 from OmniLibs import logger
 
 
+# Report by PVT Submode(0x60C0)
+class PVTSubmode(object):
+    # 三次多项式插补
+    CUBIC_SPLINE_INTERPOLATION = -0x01
+    # 线性插补
+    LINEAR_INTERPOLATION = 0x00
+
+
+# Report by PVT Data Status(0x3013)
+class PVTDataStatus(object):
+    REPEAT_DATA_ERROR = 0x01  # 数据反转错误
+    OVERFLOW_ERROR = 0x02  # 缓冲区满
+    UNDERFLOW_ERROR = 0x04  # 缓冲区低
+    EMPTY_ERROR = 0x08  # 缓冲区为空
+
+
+# Report by PVT Position Type(0x3010)
+class PVTPositionType(object):
+    ABSULOTE_POSITION_MODE = 0x00  # 绝对位置运动模式
+    RELATIVE_POSITION_MODE = 0x01  # 相对位置运动模式
+
+
+# Report by PVT Position Type(0x3010)
+class PVTDataCommand(object):
+    SET = 0x10  # 发送PVT点
+    CLEAR_BUFFER = 0x20  # 清除Buffer
+    RESET = 0x30  # 重置
+
+
 # Report by Homing Method(0x6098)
 class HomingMethod(object):
     # 回原点方式-4~-1是厂家自定义的回原点方式，驱动器无需外接开关信号作为回原点的辅助信号，而
@@ -177,6 +206,9 @@ class DeviceError(object):
     DE_ABSOLUTE_POSITION_OVERFLOW = 0xFF3D  # 绝对位置溢出（Absolute position overflow）
     DE_ABSOLUTE_ENCODER_MULTITURN_ERROR = 0xFF0F  # 绝对值编码器多圈错误（Absolute encoder multi-turn error）
     DE_ABSOLUTE_POSITION_LOSS = 0xFF3C  # 绝对位置丢失（Absolute position loss）
+    # Define myself
+    DE_PVT_FOLLOWING_ERR0R = -0x0000  # PVT模式跟随误差
+    DE_PVT_ERROR = -0x0001  # PVT模式命令翻转错误
 
 
 # /********************************************************************************************************************/
@@ -207,6 +239,16 @@ class ODMOONSMDXPLUS(object):
     OD_IDENTITY_OBJECT_PRODUCT_CODE = (0x1018, 0x02)  # 设备对象描述（Identity object）-产品代码（Product code）
     OD_IDENTITY_OBJECT_REVISION = (0x1018, 0x03)  # 设备对象描述（Identity object）-修订号（Revision）
     OD_IDENTITY_OBJECT_SERIAL_NUMBER = (0x1018, 0x04)  # 设备对象描述（Identity object）-序列号（Serial number）
+
+    # Manufacturer Specific Profile Area
+    OD_PVT_MAX_BUFFER_SIZE = (0x3010, 0x01)  # PVT最大缓冲区大小（PVT Max buffer size）
+    OD_PVT_POSITION_TYPE = (0x3010, 0x02)  # PVT位置运动类型（绝对位置 or 相对位置）（PVT Position type）
+    OD_PVT_VELOCITY_UNIT = (0x3010, 0x03)  # PVT速度单位（PVT Velocity unit）
+    OD_PVT_TIME_UNIT = (0x3010, 0x04)  # PVT时间单位（PVT Time unit）
+    OD_PVT_INTERPOLATION_PERIOD = (0x3010, 0x05)  # PVT插补时间周期（PVT Interpolation period）
+    OD_PVT_DATA_RECORD = (0x3011, 0x00)  # PVT数据记录（PVT Data record）
+    OD_PVT_BUFFER_FREE_COUNT = (0x3012, 0x00)  # PVT剩余缓冲区数目（PVT Buffer free count）
+    OD_PVT_DATA_STATUS = (0x3013, 0x00)  # PVT缓冲区运行状态（PVT Data Status）
 
     # Standardised Device Profile Area
     OD_ERROR_CODE = (0x603F, 0x00)  # 错误代码（Error code）
@@ -447,6 +489,9 @@ class StateMOONSMDXPLUS(object):
         'HOMING ATTAINED': (0x1000, 0x1000),
         # Homing error
         'HOMING ERROR': (0x2000, 0x2000),
+
+        # IP Mode
+        'FOLLOWING ERROR': (0x2000, 0x2000),
     }
 
     # Transition path to reach and state without a direct transition

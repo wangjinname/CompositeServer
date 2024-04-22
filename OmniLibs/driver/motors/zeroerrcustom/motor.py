@@ -982,7 +982,7 @@ class Motor(MotorBase):
         value = int(value)
         # 判断补码情况
         if value > 0 and value & 0x80000000 > 0:
-            value = value - 0xFFFFFFFF
+            value -= 0xFFFFFFFF
         if not encoder:
             value /= self.config.get('epc') / 360.0
         else:

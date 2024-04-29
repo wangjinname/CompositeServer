@@ -191,6 +191,9 @@ class RobotDriver(object):
             self.inborn_gripper = self.config_loader.get_config("ROBOT", "inborn_gripper")
         self.robot_config["inborn_gripper"] = self.inborn_gripper
         # Modify by sjhuang 20240301 end
+        # Add by sjhuang 20240428
+        self.robot_config["robot_detail"] = self.robot_detail.lower()
+        # Add by sjhuang 20240428 end
         # endregion
 
         # 机械臂
@@ -247,7 +250,7 @@ class RobotDriver(object):
         if self.config_loader.check_config("GRIPPER", "rotate"):
             grip_rotate = ast.literal_eval(self.config_loader.get_config("GRIPPER", "rotate"))
         self.grip_mounting_matrix = None
-        if grip_offset != None and grip_rotate != None:
+        if grip_offset is not None and grip_rotate is not None:
             grip_rotate_matrix = OrientationMethod.euler_matrix(grip_rotate["rx"], grip_rotate["ry"], grip_rotate["rz"])
             grip_offset_matrix = [[1, 0, 0, grip_offset["x"]], [0, 1, 0, grip_offset["y"]], [0, 0, 1, grip_offset["z"]], [0, 0, 0, 1]]
             self.grip_mounting_matrix = numpy.dot(grip_rotate_matrix, grip_offset_matrix)
@@ -3349,62 +3352,22 @@ class RobotDriver(object):
             :return:
         """
         # 2023.01.19 nyz update
-        poses_data = self.sql.fetch_all("SELECT * FROM t_waypoints")
+        # poses_data = self.sql.fetch_all("SELECT * FROM t_waypoints")
         areas_data = self.sql.fetch_all("SELECT * FROM t_areas WHERE AreaType != 'apriltag' ")
         areas = list()
         for data in areas_data:
-            poses = list()
-            for pose in poses_data:
-                if pose["Area"] == data["AreaName"]:
-                    poses.append({"pose": pose["Pose"], "description": pose["Description"]})
+            # poses = list()
+            # for pose in poses_data:
+            #     if pose["Area"] == data["AreaName"]:
+            #         poses.append({"pose": pose["Pose"], "description": pose["Description"]})
             areas.append({"name": data["AreaName"],
                           "zone": data["RealName"],
                           "alias": data["Alias"],
                           "EOAT": data["EOAT"],
                           "description": data["Description"],
-                          "rotation": data["Rotation"],
-                          "poses": poses})
+                          "rotation": data["Rotation"]})
+                          # "poses": poses})
         return {"equipment_id": "", "areas": areas}
-        # if self.vehicle_model == "SEER":
-        #     poses_data = self.sql.fetch_all("SELECT * FROM t_waypoints")
-        #     areas_data = self.sql.fetch_all("SELECT * FROM t_areas")
-        #     areas = list()
-        #     for data in areas_data:
-        #         poses = list()
-        #         for pose in poses_data:
-        #             if pose["Area"] == data["AreaName"]:
-        #                 poses.append({"pose": pose["Pose"], "description": pose["Description"]})
-        #         areas.append({"name": data["AreaName"],
-        #                       "zone": data["RealName"],
-        #                       # 2023.12.21 nyz add
-        #                       "alias": data["Alias"],
-        #                       # 2023.12.21 nyz add end
-        #                       "EOAT": data["EOAT"],
-        #                       "description": data["Description"],
-        #                       "rotation": data["Rotation"],
-        #                       "location": "LM%s" % random.randint(1, 99),
-        #                       "poses": poses})
-        #     return {"equipment_id": "", "vehicle_id": "57002C000350305034303220",
-        #             "vehicle_name": "AMB-138", "group": "138", "areas": areas}
-        # else:
-        #     poses_data = self.sql.fetch_all("SELECT * FROM t_waypoints")
-        #     areas_data = self.sql.fetch_all("SELECT * FROM t_areas")
-        #     areas = list()
-        #     for data in areas_data:
-        #         poses = list()
-        #         for pose in poses_data:
-        #             if pose["Area"] == data["AreaName"]:
-        #                 poses.append({"pose": pose["Pose"], "description": pose["Description"]})
-        #         areas.append({"name": data["AreaName"],
-        #                       "zone": data["RealName"],
-        #                       "alias": data["Alias"],
-        #                       "EOAT": data["EOAT"],
-        #                       "description": data["Description"],
-        #                       "rotation": data["Rotation"],
-        #                       "poses": poses})
-        #     return {"equipment_id": "", "areas": areas}
-        # 2023.01.19 nyz update end
-
     # endregion
     # endregion
 

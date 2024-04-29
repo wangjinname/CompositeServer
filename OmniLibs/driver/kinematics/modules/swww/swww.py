@@ -195,4 +195,4 @@ class SWWW(IKinematics):
         #     if joint_dis < distance:
         #         best_solution = solution
         #         distance = joint_dis
-        return best_solution
+        # return best_solution

@@ -604,7 +604,10 @@ class ITask(object):
                     except Exception as err:
                         if "timed out" in str(err):
                             logger.info("Post timed out.")
+                            time.sleep(0.1)
                             continue
+                        else:
+                            raise err
         except Exception as err:
             logger.error("Post execute error: %s." % repr(err))
 

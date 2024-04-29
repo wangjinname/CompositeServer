@@ -154,7 +154,7 @@ class PostError(object):
 
 
 class ITask(object):
-    def __init__(self, addr, server):
+    def __init__(self, addr, server, raw=""):
         """
             错误消息推送类
         """
@@ -168,7 +168,7 @@ class ITask(object):
         self.block = False
         self.empty = True
         # 任务数据
-        self.raw_message = ""
+        self.raw_message = raw
         self.message_id = ""
         self.message_type = MT_HEART_BEAT
         self.method = ""
@@ -237,19 +237,16 @@ class ITask(object):
         if self.__configureloader.check_config("DEVICE", "equipment_type"):
             self.equip_type = self.__configureloader.get_config("DEVICE", "equipment_type")
 
-    def loads(self, msg):
+    def loads(self):
         """
             加载任务
 
-            :param msg: 消息字符串
             :return:
         """
         self.empty = False
 
-        if msg != "":
-            self.raw_message = msg
-
-            dict_msg = json.loads(msg, strict=False)
+        if self.raw_message != "":
+            dict_msg = json.loads(self.raw_message, strict=False)
             if isinstance(dict_msg["message_id"], str):
                 self.message_id = dict_msg["message_id"]
             else:
@@ -316,7 +313,7 @@ class ITask(object):
                     self.description = dict_msg["description"]
                 else:
                     raise Exception("Wrong 'description'")
-                logger.info("%s receive error handle: %s" % (self.__server, msg))
+                logger.info("%s receive error handle: %s" % (self.__server, self.raw_message))
             # 普通指令
             elif self.message_type == MT_TASK or self.message_type == MT_QUERY:
                 if isinstance(dict_msg["method"], str):
@@ -361,7 +358,7 @@ class ITask(object):
                 else:
                     raise Exception("Wrong 'description'")
 
-                logger.info("%s receive: %s" % (self.__server, msg))
+                logger.info("%s receive: %s" % (self.__server, self.raw_message))
                 # ACK
                 res = Ack()
                 res.message_id = self.message_id
@@ -649,25 +646,33 @@ class TaskManager(threading.Thread):
         while self.__running:
             # 获取任务
             task = self.__tasks.get()
-            logger.info("Get task: %s" % task.message_id)
-            # 空任务，关闭执行器
-            if task.empty:
-                self.__block_executor.clear()
-                self.__block_executor.shutdown()
+            if task.loads():
+                # 队列过滤
+                if task.message_id not in self.__records or task.message_id == "T0000":
+                    if task.message_id != "T0000":
+                        self.__records.append(task.message_id)
+                        if len(self.__records) > 100:
+                            self.__records.pop(0)
+                    # 空任务，关闭执行器
+                    if task.empty:
+                        self.__block_executor.clear()
+                        self.__block_executor.shutdown()
 
-                self.__executor.clear()
-                self.__executor.shutdown()
+                        self.__executor.clear()
+                        self.__executor.shutdown()
 
-                self.__running = False
+                        self.__running = False
 
-                task.execute()
-            else:
-                # 添加到执行队列
-                if task.method in self.__block_function:
-                    task.block = True
-                    self.__block_executor.add(task)
+                        task.execute()
+                    else:
+                        # 添加到执行队列
+                        if task.method in self.__block_function:
+                            task.block = True
+                            self.__block_executor.add(task)
+                        else:
+                            self.__executor.add(task)
                 else:
-                    self.__executor.add(task)
+                    logger.warning("Load same task: %s" % task.raw_message)
             time.sleep(0.001)
         logger.info("Taskmanager shutdown succeed.")
 
@@ -680,18 +685,9 @@ class TaskManager(threading.Thread):
 
             :return:
         """
-        task = ITask(addr, self.__server)
+        task = ITask(addr, self.__server, msg)
         try:
-            if task.loads(msg):
-                # 队列过滤
-                if task.message_id not in self.__records or task.message_id == "T0000":
-                    if task.message_id != "T0000":
-                        self.__records.append(task.message_id)
-                        if len(self.__records) > 100:
-                            self.__records.pop(0)
-                    self.__tasks.put(task)
-                else:
-                    logger.warning("Load same task: %s" % msg)
+            self.__tasks.put(task)
         except Exception as err:
             logger.info("Load task error: " + str(err))
 
@@ -729,7 +725,6 @@ class Executor(threading.Thread):
         self.__running = True
         while self.__running:
             task = self.__tasks_queue.get()
-            print("Get non block task: %s" % task.message_id)
             if not task.empty:
                 task.execute()
                 time.sleep(0.001)
@@ -789,7 +784,6 @@ class BlockExecutor(threading.Thread):
         self.__running = True
         while self.__running:
             task = self.__tasks_queue.get()
-            print("Get block task: %s" % task.message_id)
             if not task.empty:
                 task.execute()
                 time.sleep(0.001)

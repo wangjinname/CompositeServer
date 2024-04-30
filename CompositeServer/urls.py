@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """CompositeServer URL Configuration
 
 The `urlpatterns` list routes URLs to views. For more information please see:
@@ -101,6 +102,7 @@ urlpatterns = [
     path('robotControl/moveCameraToRobotOffset/', RobotControlMoveCameraToRobotOffsetView.as_view()),
     # 2024.1.11 camera相关偏移配置及计算  nyz update end
     # 2024.03.29 auto teaching by NYZ start
+    path('robotControl/autoTeach/', RobotControlAutoTeachView.as_view()),
     path('robotControl/findBoardGetPose/', RobotControlFindBoardGetPoseView.as_view()),
     path('robotControl/p2BoardGetPose/', RobotControlP2BoardGetPoseView.as_view()),
     # 2024.03.29 auto teaching by NYZ end

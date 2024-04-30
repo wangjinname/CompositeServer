@@ -1619,6 +1619,68 @@ class RobotControlMoveCameraToRobotOffsetView(APIView):
         return Response(response.dict)
 
 # 2024.03.29 auto teaching by NYZ start
+class RobotControlAutoTeachView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            自动调节上装机械臂，使得相机读标签在正中间。
+
+        input:
+          - name: forward_type
+            desc: 要示教的版位方向
+            type: string
+            required: true
+            location: form
+          - name: camera_height
+            desc: 初步调整高度(6cm ~ 15cm)
+            type: string
+            required: true
+            location: form
+          - name: teach_height
+            desc: 示教到目标位置上方的距离(0cm ~ 5cm)
+            type: string
+            required: true
+            location: form
+          - name: move_type
+            desc: 初步示教的运动方式(LMove 或 JMove)
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            forward_type = post_data.get("forward_type")
+            camera_height = post_data.get("camera_height")
+            teach_height = post_data.get("teach_height")
+            move_type = post_data.get("move_type")
+            speed = post_data.get("speed")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data = fao.auto_teach(forward_type, camera_height, teach_height, move_type, speed)
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
 class RobotControlFindBoardGetPoseView(APIView):
     schema = CustomSchema()
 
@@ -1640,13 +1702,15 @@ class RobotControlFindBoardGetPoseView(APIView):
         data = {}
         try:
             post_data = request.data
+            forward_type = post_data.get("forward_type")
+            camera_height = post_data.get("camera_height")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            data = fao.FindBoardGetPose()
+            data = fao.FindBoardGetPose(forward_type, camera_height)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))

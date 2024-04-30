@@ -3,7 +3,9 @@ import os
 import cv2
 import numpy
 
+from Utils.error import ExecuteError, XIMAGING_ERROR_EXECUTE
 from Utils.unit import OrientationMethod
+from XimagingApp.kernel.utils.defines import RotationType
 from resources import DATA_PATH
 
 
@@ -31,11 +33,14 @@ class AutoTeaching(object):
         print("picPath : {0}".format(picPath))
         cv2.imwrite(picPath, img)
 
-    def get_board_pose_matrix(self, img, intrinsics_matrix, distCoeffs):
+    def get_board_pose_matrix(self, img, intrinsics_matrix, distCoeffs, forward_type):
+        forward = RotationType.check(forward_type)
         print("-----------------------------------------")
         ad = cv2.aruco.ArucoDetector(self.dictionary)
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
         corners, ids, rejected_candidates = ad.detectMarkers(gray)  # 从图片中找出 角和index （rejected_candidates是疑似角的信息，可以再度判断，这里略过）
+        if len(corners) < 1:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Teaching board not in the view of the camera.")
         objPoints, imgPoints = self.board.matchImagePoints(corners, ids)  # 将上述找到的角 和原始标准board图做比较，返回 3D世界点 和 2D世界点，供后期pnp使用
         # Find pose
         retval, rvec, tvec = cv2.solvePnP(objPoints, imgPoints, intrinsics_matrix, distCoeffs, flags=cv2.SOLVEPNP_ITERATIVE)
@@ -71,6 +76,15 @@ class AutoTeaching(object):
                 [0.0, 0.0, 0.0, 1.0]
             ])
             pose_matrix_center = numpy.dot(pose_matrix, center_matrix)
+            xiuzheng = 0
+            if forward == RotationType.Forward0 or forward_type == RotationType.Forward180:
+                xiuzheng = -90
+            elif forward == RotationType.Forward90 or forward_type == RotationType.Forward270:
+                xiuzheng = 0
+            else:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported forward type")
+            xiuzheng_rz = OrientationMethod.euler_matrix(0, 0, xiuzheng)
+            pose_matrix_center = numpy.dot(pose_matrix_center, xiuzheng_rz)
             print("pose_matrix_center : {0}".format(pose_matrix_center))
             tvec_center = numpy.array([
                 [pose_matrix_center[0][3]],

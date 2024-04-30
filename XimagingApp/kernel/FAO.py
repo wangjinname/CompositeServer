@@ -769,8 +769,12 @@ class FAO(metaclass=FAOSingleton):
 
     # 2024.03.29 auto teaching by NYZ start
     @_checking_equip_status
-    def FindBoardGetPose(self, response=None, equip_status=None):
-        return self.__driver.find_board_get_pose_matrix()
+    def auto_teach(self, forward_type, camera_height, teach_height, move_type, speed, response=None, equip_status=None):
+        return self.__driver.auto_robot_teach(forward_type, camera_height, teach_height, move_type, speed)
+
+    @_checking_equip_status
+    def FindBoardGetPose(self, forward_type, camera_height=0.08, response=None, equip_status=None):
+        return self.__driver.find_board_get_pose_matrix(forward_type, camera_height)
 
     @_checking_equip_status
     def P2BoardGetPose(self, response=None, equip_status=None):

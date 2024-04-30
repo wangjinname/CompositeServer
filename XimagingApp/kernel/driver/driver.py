@@ -3858,6 +3858,8 @@ class RobotDriver(object):
                         cur_angle_offset = 360 + cur_angle_offset
                     add_num = ((cur_angle_offset - (space_angle / 2)) // space_angle) + 1
                     new_index = int((index_self + add_num) % cnt)
+                    if new_index == 0:
+                        new_index = cnt
                     new_area = area.split("_")[0] + "_" + '{:0>2}'.format(new_index)
                     print("new_area : {0}".format(new_area))
                     position = self.sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (new_area, pose))
@@ -5169,11 +5171,30 @@ class RobotDriver(object):
     # update by nyz 2024.2.6 state manager end
 
     # 2024.03.29 auto teaching by NYZ start
-    def find_board_get_pose_matrix(self):
+    def auto_robot_teach(self, forward_type, camera_height, teach_height, move_type, speed):
+        if speed > 5:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "The speed cannot exceed 5%")
+        # camera_height，teach_height 单位米
+        try_times = 0
+        while try_times < 5:
+            # 移动到示教板上方 camera_height 处
+            # 修正示教板上方机器人位置 到中间并末端Z轴与示教板法线一致
+            time.sleep(1)
+            pose_data = self.find_board_get_pose_matrix(forward_type, camera_height)
+            self.robot_move(pose_data["new_waypoints"], move_type, speed, speed)
+            try_times += 1
+            # self.setMotion(pose_data["new_waypoints"], move_type, 5, 5)
+        time.sleep(1)
+        teach_data = self.p2_board_get_pose_matrix(forward_type, teach_height)
+        self.robot_move(teach_data["new_waypoints"], "LMove", speed, speed)
+        return True
+
+
+    def find_board_get_pose_matrix(self, forward_type, camera_height=0.08):
         pose_data = {}
         image = self.camera.get_image()
         intrinsics_matrix, distCoeffs = self.camera.get_camera_intrin()
-        pose_matrix = self.auto_teach.get_board_pose_matrix(image, intrinsics_matrix, distCoeffs)
+        pose_matrix = self.auto_teach.get_board_pose_matrix(image, intrinsics_matrix, distCoeffs, forward_type)
         if pose_matrix is None:
             pose_data["success"] = False
             pose_data["message"] = "can not find aruco board."
@@ -5192,8 +5213,8 @@ class RobotDriver(object):
             board_world_matrix = numpy.dot(numpy.dot(numpy.dot(current_pos_matrix, self.camera_mounting_matrix), camera_2_board_matrix), pose_matrix)
             print("board_world_matrix : {0}".format(board_world_matrix))
 
-            # 初步示教：垂直法线提高6cm
-            up_offset_matrix = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, -0.06], [0, 0, 0, 1]]
+            # 初步示教：垂直法线提高 camera_teach(m)
+            up_offset_matrix = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, -camera_height], [0, 0, 0, 1]]
             p1_world_matrix = numpy.dot(board_world_matrix, up_offset_matrix)
             print("p1_world_matrix : {0}".format(p1_world_matrix))
             # 初步示教：相机对准法线(不用实际的指尖去对准法线,方便近距离拍照)
@@ -5225,11 +5246,11 @@ class RobotDriver(object):
             print("new_waypoints : {0}".format(pose_data["new_waypoints"]))
         return pose_data
 
-    def p2_board_get_pose_matrix(self):
+    def p2_board_get_pose_matrix(self, forward_type, teach_height=0.01):
         pose_data = {}
         image = self.camera.get_image()
         intrinsics_matrix, distCoeffs = self.camera.get_camera_intrin()
-        pose_matrix = self.auto_teach.get_board_pose_matrix(image, intrinsics_matrix, distCoeffs)
+        pose_matrix = self.auto_teach.get_board_pose_matrix(image, intrinsics_matrix, distCoeffs, forward_type)
         if pose_matrix is None:
             pose_data["success"] = False
             pose_data["message"] = "can not find aruco board."
@@ -5247,8 +5268,8 @@ class RobotDriver(object):
             camera_2_board_matrix = OrientationMethod.euler_matrix(0, 0, 180)
             board_world_matrix = numpy.dot(numpy.dot(numpy.dot(current_pos_matrix, self.camera_mounting_matrix), camera_2_board_matrix), pose_matrix)
             print("board_world_matrix : {0}".format(board_world_matrix))
-            # P2示教：垂直法线提高1cm
-            up_offset_matrix = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, -0.01], [0, 0, 0, 1]]
+            # P2示教：垂直法线提高 teach_height(cm)
+            up_offset_matrix = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, -teach_height], [0, 0, 0, 1]]
             p2_world_matrix = numpy.dot(board_world_matrix, up_offset_matrix)
             print("p2_world_matrix : {0}".format(p2_world_matrix))
             # 计算夹爪末端中心运行到标定板中心时的逆解位姿

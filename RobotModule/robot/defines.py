@@ -158,11 +158,11 @@ class RobotEvent:
 class RobotError(Exception):
     def __init__(self, error_type=RobotErrorType.RobotError_SUCC, error_code=0, error_msg=''):
         self.error_type = error_type
-        self.error_cdoe = error_code
+        self.error_code = error_code
         self.error_msg = error_msg
 
     def __str__(self):
-        return "RobotError type{0} code={1} msg={2}".format(self.error_type, self.error_cdoe, self.error_msg)
+        return "RobotError type{0} code={1} msg={2}".format(self.error_type, self.error_code, self.error_msg)
 
 
 class RobotDefaultParameters:

@@ -4,16 +4,15 @@ import os
 import platform
 import ctypes
 import time
-import threading
 import math
 import numpy
 
 # Location
-from ..defines import *
+from .defines import *
 
 # Utils
-from Utils.unit import OrientationMethod
-from Utils.logger import LoggerManager
+from ..utils.unit import OrientationMethod
+from ..utils.logger import LoggerManager
 
 logger = LoggerManager().getLogger('hitbot')
 
@@ -69,34 +68,20 @@ class Hitbot:
     TORQUE_MAX = 20000
     TORQUE_MIN = 1000
 
-    def __init__(self, config):
+    def __init__(self):
         # Config
-        self.config = config
+        self.config = None
         self.address = dict()
-        if 'address' in self.config.keys():
-            self.address = self.config['address']
-            if isinstance(self.config['address'], str):
-                self.address = eval(self.config['address'])
         # State related
         self.last_error = RobotError()
         self.last_event = RobotEvent()
         self.connected = False
         self.is_estop = False
-        # Callback handle
-        self.callback = None
         # Coordinate related
         self.coordinate = {}
-        self.rotate = self
-        self.move_state = False
 
         # Hitbot relatived
         self.card_number = 0
-        if "card_number" in self.address.keys():
-            self.card_number = int(self.address["card_number"])
-
-        # Event Thread
-        self.event_thread = None
-        self.event_flag = False
 
         # Cache
         self.line_velocity = 70
@@ -105,14 +90,13 @@ class Hitbot:
         self.joint_acceleration = 70
 
         # Kinematic
-        self.robot_detail = self.config["robot_detail"]
-        robot_info = self.get_robot_info(self.robot_detail)
+        self.robot_detail = dict()
         self.joint_size = 4
-        if "axis_number" in robot_info.keys():
-            self.joint_size = int(robot_info["axis_number"])
         self.dh_table = None
-        if "dh_table" in robot_info.keys():
-            self.dh_table = robot_info["dh_table"]
+
+        # Net Port intialized
+        self.net_port_initial()
+        time.sleep(2)
 
     @staticmethod
     def raise_error(error_type, error_code, error_msg):
@@ -130,7 +114,7 @@ class Hitbot:
     def get_robot_info(model):
         return RobotInfo.__dict__[model]
 
-    def initialize(self):
+    def initialize(self, config):
         """
             初始化机械臂控制库
 
@@ -138,8 +122,30 @@ class Hitbot:
                 成功返回: RobotErrorType.RobotError_SUCC
                 失败返回: 其他
         """
-        self.net_port_initial()
-        time.sleep(1)
+        # Load config
+        self.config = config
+        if 'address' in self.config.keys():
+            self.address = self.config['address']
+            if isinstance(self.config['address'], str):
+                self.address = eval(self.config['address'])
+        # Load card number
+        if "card_number" in self.address.keys():
+            self.card_number = int(self.address["card_number"])
+        # Load robot detail
+        self.robot_detail = self.config["robot_detail"]
+        robot_info = self.get_robot_info(self.robot_detail)
+        if "axis_number" in robot_info.keys():
+            self.joint_size = int(robot_info["axis_number"])
+        if "dh_table" in robot_info.keys():
+            self.dh_table = robot_info["dh_table"]
+
+        start = time.monotonic()
+        while True:
+            time.sleep(0.1)
+            if self.is_connect():
+                break
+            if time.monotonic() - start > 15:
+                raise Exception("Net port intialization failed")
 
     def uninitialize(self):
         """
@@ -161,14 +167,6 @@ class Hitbot:
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        start = time.monotonic()
-        while True:
-            time.sleep(0.1)
-            if self.is_connect():
-                break
-            if time.monotonic() - start > 5:
-                raise Exception("Net port intialization failed")
-
         for joint_id in self.JOINT_IDS:
             if not self.check_joint(joint_id, False):
                 raise Exception("Joint configure error")
@@ -252,30 +250,7 @@ class Hitbot:
     # ///////////////////////////////////////////////////////////
     # Callback function declarations
     # ///////////////////////////////////////////////////////////
-    def enable_robot_event(self):
-        """
-            使能事件回调
-
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
-        """
-        self.check_event()
-        if self.connected:
-            if self.event_thread is not None:
-                self.event_flag = False
-                self.event_thread.join()
-            self.event_thread = threading.Thread(target=self.robot_event_callback, args=(None,))
-            self.event_thread.start()
-            return RobotErrorType.RobotError_SUCC
-        else:
-            logger.warn("Uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
-
-    def robot_event_callback(self, event):
-        """
-            回调事件，调用注册的回调函数
-        """
+    def robot_event_callback(self):
         error_message = {0: '轴发生复位，需要重新初始化',
                          1: '关节正常',
                          2: '传入参数超范围',
@@ -299,29 +274,19 @@ class Hitbot:
                          28: '电机 ntc 温度过低'
                          }
         error_state = [0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 21, 22, 23, 24, 25, 26, 27, 28]
-        self.event_flag = True
-        while self.event_flag:
-            callback_event = None
-            for joint_id in self.JOINT_IDS:
-                state = self.get_joint_state(joint_id)
-                if state in error_state:
-                    callback_event = {
-                        'type': "error",
-                        'code': state,
-                        'content': "Joint num %s raise an error: %s" % (joint_id, error_message[state])
-                    }
-            time.sleep(0.5)
-            if callback_event is not None:
-                # 外部回调
-                if callable(self.callback):
-                    self.callback(callback_event)
-        self.event_flag = False
-
-    def robot_register_callback(self, callback):
-        """
-            注册事件回调
-        """
-        self.callback = callback
+        callback_event = None
+        for joint_id in self.JOINT_IDS:
+            state = self.get_joint_state(joint_id)
+            if state in error_state:
+                callback_event = {
+                    'type': "error",
+                    'code': state,
+                    'content': "Joint num %s raise an error: %s" % (joint_id, error_message[state])
+                }
+        if callback_event is not None:
+            return callback_event
+        else:
+            return None
 
     # ///////////////////////////////////////////////////////////
     # IO function declarations
@@ -437,6 +402,10 @@ class Hitbot:
             waypoint = self.forward_kin(joints)
             matrix = OrientationMethod.quaternion_matrix(waypoint["ori"])
             euler = OrientationMethod.euler_from_matrix(matrix)
+            print("new_movej_xyz_lr: ", waypoint["pos"][0] * 1000,
+                  waypoint["pos"][1] * 1000,
+                  waypoint["pos"][2] * 1000,
+                  euler[2], self.joint_velocity, 0.4, hand_type)
             self.new_movej_xyz_lr(waypoint["pos"][0] * 1000, waypoint["pos"][1] * 1000, waypoint["pos"][2] * 1000,
                                   euler[2], self.joint_velocity, 0.4, hand_type)
             if block:
@@ -468,6 +437,7 @@ class Hitbot:
                              self.line_acceleration, self.line_acceleration)
             matrix = OrientationMethod.quaternion_matrix(ori)
             euler = OrientationMethod.euler_from_matrix(matrix)
+            print("movel_xyz: ", pos[0] * 1000, pos[1] * 1000, pos[2] * 1000, euler[2], self.line_velocity)
             self.movel_xyz(pos[0] * 1000, pos[1] * 1000, pos[2] * 1000,
                            euler[2], self.line_velocity)
             if block:
@@ -691,39 +661,6 @@ class Hitbot:
         else:
             logger.warn("Uninitialized or not login!!!")
             return RobotErrorType.RobotError_NotLogin
-
-    # 2023.04.11 nyz add
-    def stop_motion(self):
-        """
-             停止示教运动
-
-             :return
-             成功返回: RobotErrorType.RobotError_SUCC
-             失败返回: 其他
-         """
-        self.move_stop()
-        self.move_state = False
-        return True
-
-    def teach_motion_start(self, move_type, joints, pos, ori):
-        """
-            设置示教运动开始
-
-            :prams move_type: 示教运动类型  "MoveL"  or "MoveJ"
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
-        """
-        if move_type == "MoveL":
-            self.move_state = True
-            self.move_line(joints, pos, ori, block=False)
-        elif move_type == "MoveJ":
-            self.move_state = True
-            self.move_joint(joints, pos, ori, block=False)
 
     # ///////////////////////////////////////////////////////////
     # State function declarations
@@ -1076,9 +1013,9 @@ class Hitbot:
                             c_angle1, c_angle2,
                             c_r, c_communicate_success, c_initial_finish, c_move_flag)
         return c_x.contents.value, c_y.contents.value, c_z.contents.value, \
-               c_angle1.contents.value, c_angle2.contents.value, \
-               c_r.contents.value, c_communicate_success.contents.value, \
-               c_initial_finish.contents.value, c_move_flag.contents.value
+            c_angle1.contents.value, c_angle2.contents.value, \
+            c_r.contents.value, c_communicate_success.contents.value, \
+            c_initial_finish.contents.value, c_move_flag.contents.value
 
     def set_arm_length(self, l1, l2):
         """
@@ -1983,9 +1920,9 @@ class Hitbot:
                              c_angle1, c_angle2,
                              c_r, c_communicate_success, c_initial_finish, c_move_flag)
         return c_x.contents.value, c_y.contents.value, c_z.contents.value, \
-               c_angle1.contents.value, c_angle2.contents.value, \
-               c_r.contents.value, c_communicate_success.contents.value, \
-               c_initial_finish.contents.value, c_move_flag.contents.value
+            c_angle1.contents.value, c_angle2.contents.value, \
+            c_r.contents.value, c_communicate_success.contents.value, \
+            c_initial_finish.contents.value, c_move_flag.contents.value
 
     def new_movej_angle(self, goal_angle1, goal_angle2, goal_z, goal_r, speed, roughly):
         """
@@ -2486,481 +2423,4 @@ class Hitbot:
         return set_allow_distance_at_target_position(self.card_number, x_distance, y_distance, z_distance, r_distance)
 
 
-# import queue
-# import copy
-# import multiprocessing
-# from Utils.tools import GetUUID
-#
-#
-# class MultiTask:
-#     def __init__(self, task_id=None, func=None, args=None):
-#         self.task_id = task_id
-#         self.func = func
-#         self.args = args
-#         self.empty = False
-#         if task_id is None and func is None and args is None:
-#             self.empty = True
-#
-#
-# class MultiResult:
-#     def __init__(self, result_id=None, ret=None):
-#         self.result_id = result_id
-#         self.ret = ret
-#         self.empty = False
-#         if result_id is None and ret is None:
-#             self.empty = True
-#
-#
-# class TaskExecutor(threading.Thread):
-#     __running = False
-#
-#     def __init__(self, obj, pool):
-#         """
-#             执行队列
-#
-#             :param obj: 注册的实例类
-#         """
-#         super().__init__()
-#         self.setDaemon(True)
-#         self.__obj = obj
-#         self.__data_pool = pool
-#         self.__tasks_queue = queue.Queue()
-#         self.start()
-#
-#     def run(self):
-#         """
-#             主线程
-#
-#             :return:
-#         """
-#         self.__running = True
-#         while self.__running:
-#             task = self.__tasks_queue.get()
-#             if not task.empty:
-#                 if hasattr(self.__obj, task.func):
-#                     try:
-#                         func = getattr(self.__obj, task.func)
-#                         ret = func(**task.args)
-#                     except Exception as err:
-#                         ret = err
-#                 else:
-#                     ret = Exception("Illegal function")
-#                 self.__data_pool.put(MultiResult(task.task_id, ret))
-#                 time.sleep(0.001)
-#             else:
-#                 self.__running = False
-#                 break
-#
-#     def add(self, task):
-#         """
-#             添加任务
-#
-#             :param task: 任务
-#             :return:
-#         """
-#         self.__tasks_queue.put(task)
-#
-#     def clear(self):
-#         """
-#             清除任务队列
-#
-#             :return:
-#         """
-#         self.__tasks_queue.queue.clear()
-#
-#     def shutdown(self):
-#         """
-#             关闭任务队列
-#
-#             :return:
-#         """
-#         _instance = MultiTask()
-#         self.add(_instance)
-#         self.join()
-#
-#
-# class HitbotProcess:
-#     def __init__(self, config):
-#         self.connected = False
-#         self.is_estop = False
-#         self.rotate = self
-#
-#         # Config
-#         self.config = config
-#         # Flag
-#         self.is_resulted = False
-#         self.is_processed = False
-#         # Multi processing
-#         self.multi_queue = multiprocessing.Queue()
-#         self.result_queue = multiprocessing.Queue()
-#         self.process = multiprocessing.Process(target=self.processing, args=(self.multi_queue,
-#                                                                              self.result_queue,
-#                                                                              self.config,))
-#         self.process.daemon = True
-#         self.process.start()
-#         # Result thread
-#         self.result_thread = threading.Thread(target=self.resulting, args=(self.result_queue, ))
-#         self.result_thread.setDaemon(True)
-#         self.result_thread.start()
-#         # Data pool
-#         self.multi_pool = dict()
-#
-#     def processing(self, multi_queue, result_queue, config):
-#         BLOCK_FUNC = ["initialize", "connect", "robot_startup",
-#                       "move_joint", "move_line", "disconnect"]
-#         # Hitbot instance
-#         hitbot = Hitbot(config)
-#         # Executor
-#         executor = TaskExecutor(hitbot, result_queue)
-#         block_executor = TaskExecutor(hitbot, result_queue)
-#         # Main loop
-#         self.is_processed = True
-#         while self.is_processed:
-#             task = multi_queue.get()
-#             if task.empty:
-#                 executor.clear()
-#                 executor.shutdown()
-#                 block_executor.clear()
-#                 block_executor.shutdown()
-#                 self.is_processed = False
-#                 break
-#             # Add in executor
-#             if task.func in BLOCK_FUNC:
-#                 task.block = True
-#                 block_executor.add(task)
-#             else:
-#                 executor.add(task)
-#             time.sleep(0.01)
-#
-#     def resulting(self, result_queue):
-#         # Main loop
-#         self.is_resulted = True
-#         while self.is_resulted:
-#             result = result_queue.get()
-#             if result.empty:
-#                 self.is_resulted = False
-#                 break
-#             self.multi_pool[result.result_id] = result.ret
-#             time.sleep(0.01)
-#
-#     def transmit(self, func, args):
-#         uid = GetUUID()
-#         task = MultiTask(uid, func, args)
-#         self.multi_queue.put(task)
-#         while True:
-#             if uid in self.multi_pool.keys():
-#                 ret = copy.deepcopy(self.multi_pool[uid])
-#                 self.multi_pool.pop(uid)
-#                 if isinstance(ret, Exception):
-#                     raise ret
-#                 else:
-#                     return ret
-#             time.sleep(0.01)
-#
-#     def get_robot_info(self, model):
-#         return self.transmit('get_robot_info', {'model': model})
-#
-#     def initialize(self):
-#         """
-#             初始化机械臂控制库
-#
-#             :return:
-#                 成功返回: RobotErrorType.RobotError_SUCC
-#                 失败返回: 其他
-#         """
-#         return self.transmit('initialize', {})
-#
-#     def uninitialize(self):
-#         """
-#             反初始化机械臂控制库
-#
-#             :return
-#             成功返回: RobotErrorType.RobotError_SUCC
-#             失败返回: 其他
-#         """
-#         return self.transmit('uninitialize', {})
-#
-#     def connect(self):
-#         """
-#             链接机械臂
-#
-#             :return
-#             成功返回: RobotErrorType.RobotError_SUCC
-#             失败返回: 其他
-#         """
-#         return self.transmit('connect', {})
-#
-#     def disconnect(self):
-#         """
-#             断开机械臂链接
-#
-#             :return
-#             成功返回: RobotErrorType.RobotError_SUCC
-#             失败返回: 其他
-#         """
-#         return self.transmit('disconnect', {})
-#
-#     def robot_startup(self):
-#         """
-#             启动机械臂（使能上电，设置碰撞等级，末端工具，运动学参数等）
-#
-#             :return
-#             成功返回: RobotErrorType.RobotError_SUCC
-#             失败返回: 其他
-#         """
-#         return self.transmit('robot_startup', {})
-#
-#     def robot_shutdown(self):
-#         """
-#             关闭机械臂（失能掉电等）
-#
-#             :return
-#             成功返回: RobotErrorType.RobotError_SUCC
-#             失败返回: 其他
-#         """
-#         return self.transmit('robot_shutdown', {})
-#
-#     def reset_event(self):
-#         """
-#             重置机械臂异常
-#         """
-#         return self.transmit('reset_event', {})
-#
-#     # ///////////////////////////////////////////////////////////
-#     # Callback function declarations
-#     # ///////////////////////////////////////////////////////////
-#     def enable_robot_event(self):
-#         """
-#             使能事件回调
-#
-#             :return
-#             成功返回: RobotErrorType.RobotError_SUCC
-#             失败返回: 其他
-#         """
-#         return self.transmit('enable_robot_event', {})
-#
-#     def robot_register_callback(self, callback):
-#         """
-#             注册事件回调
-#         """
-#         return self.transmit('robot_register_callback', {'callback': callback})
-#
-#     # ///////////////////////////////////////////////////////////
-#     # IO function declarations
-#     # ///////////////////////////////////////////////////////////
-#     def set_io_status(self, io_name, io_value):
-#         return self.transmit('set_io_status', {'io_name': io_name, 'io_value': io_value})
-#
-#     # ///////////////////////////////////////////////////////////
-#     # Motion function declarations
-#     # ///////////////////////////////////////////////////////////
-#     def set_joint_acc(self, maxacc):
-#         """
-#             设置关节运动加速度
-#
-#             :prams maxacc: 关节运动最大加速度
-#
-#             :return
-#             成功返回: RobotErrorType.RobotError_SUCC
-#             失败返回: 其他
-#         """
-#         return self.transmit('set_joint_acc', {'maxacc': maxacc})
-#
-#     def set_joint_vel(self, maxvel):
-#         """
-#             设置关节运动速度
-#
-#             :prams maxvel: 关节运动最大速度
-#
-#             :return
-#             成功返回: RobotErrorType.RobotError_SUCC
-#             失败返回: 其他
-#         """
-#         return self.transmit('set_joint_vel', {'maxvel': maxvel})
-#
-#     def set_line_acc(self, maxacc):
-#         """
-#             设置末端直线运动加速度
-#
-#             :prams maxvel: 末端直线运动加速度
-#
-#             :return
-#             成功返回: RobotErrorType.RobotError_SUCC
-#             失败返回: 其他
-#         """
-#         return self.transmit('set_line_acc', {'maxacc': maxacc})
-#
-#     def set_line_vel(self, maxvel):
-#         """
-#             设置末端直线运动速度
-#
-#             :prams maxvel: 末端直线运动速度
-#
-#             :return
-#             成功返回: RobotErrorType.RobotError_SUCC
-#             失败返回: 其他
-#         """
-#         return self.transmit('set_line_vel', {'maxvel': maxvel})
-#
-#     def move_joint(self, joints, pos, ori, block=True):
-#         """
-#             机械臂轴动
-#
-#             :prams joints: 关节目标
-#             :prams pos: 位置目标[x, y, z]
-#             :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-#             :prams block: 运动是否阻塞
-#
-#             :return
-#             成功返回: RobotErrorType.RobotError_SUCC
-#             失败返回: 其他
-#         """
-#         return self.transmit('move_joint', {'joints': joints, 'pos': pos, 'ori': ori, 'block': block})
-#
-#     def move_line(self, joints, pos, ori, block=True):
-#         """
-#             机械臂保持当前姿态直线运动
-#
-#             :prams joints: 关节目标
-#             :prams pos: 位置目标[x, y, z]
-#             :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-#             :prams block: 运动是否阻塞
-#
-#             :return
-#             成功返回: RobotErrorType.RobotError_SUCC
-#             失败返回: 其他
-#         """
-#         return self.transmit('move_line', {'joints': joints, 'pos': pos, 'ori': ori, 'block': block})
-#
-#     def forward_kin(self, joints):
-#         """
-#             正解
-#
-#             :prams joints: 关节目标
-#
-#             :return 解算后的位姿信息，
-#                 六个关节角 {'joint': [],
-#                 位置 'pos': []
-#                 姿态 'ori': []}
-#         """
-#         return self.transmit('forward_kin', {'joints': joints})
-#
-#     def inverse_kin(self, joints, pos, ori):
-#         """
-#             逆解
-#
-#             :prams joints: 关节目标
-#             :prams pos: 位置目标[x, y, z]
-#             :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-#
-#             :return 解算后的位姿信息，
-#                 六个关节角 {'joint': [],
-#                 位置 'pos': []
-#                 姿态 'ori': []}
-#         """
-#         return self.transmit('move_line', {'joints': joints, 'pos': pos, 'ori': ori})
-#
-#     def move_stop(self):
-#         """
-#             停止机械臂运动
-#
-#             :return
-#             成功返回: RobotErrorType.RobotError_SUCC
-#             失败返回: 其他
-#         """
-#         return self.transmit('move_stop', {})
-#
-#     # 2023.04.11 nyz add
-#     def stop_motion(self):
-#         """
-#              停止示教运动
-#
-#              :return
-#              成功返回: RobotErrorType.RobotError_SUCC
-#              失败返回: 其他
-#          """
-#         return self.transmit('stop_motion', {})
-#
-#     def teach_motion_start(self, move_type, joints, pos, ori):
-#         """
-#             设置示教运动开始
-#
-#             :prams move_type: 示教运动类型  "MoveL"  or "MoveJ"
-#             :prams joints: 关节目标
-#             :prams pos: 位置目标[x, y, z]
-#             :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-#
-#             :return
-#             成功返回: RobotErrorType.RobotError_SUCC
-#             失败返回: 其他
-#         """
-#         return self.transmit('teach_motion_start', {'move_type': move_type,
-#                                                     'joints': joints, 'pos': pos, 'ori': ori})
-#
-#     # ///////////////////////////////////////////////////////////
-#     # State function declarations
-#     # ///////////////////////////////////////////////////////////
-#     def get_current_waypoint(self):
-#         """
-#             获取机械臂当前位姿信息
-#
-#             :return 当前位姿信息，
-#                 六个关节角 {'joint': [],
-#                 位置 'pos': []
-#                 姿态 'ori': []}
-#         """
-#         return self.transmit('get_current_waypoint', {})
-#
-#     def get_max_value(self, direction, work_radius, vel):
-#         """
-#             计算机械臂XYZ平移最大值时的关节角度
-#
-#             :param direction: 方向
-#             :param work_radius: 工作半径
-#             :param vel: 速度
-#
-#             :return 最大值时关节角度
-#         """
-#         return self.transmit('teach_motion_start', {'direction': direction, 'work_radius': work_radius, 'vel': vel})
-#
-#     def get_stepping_value(self, steps):
-#         """
-#             计算机械臂步进值
-#
-#             :param steps: 步进距离
-#
-#             :return 步进后的目标位置
-#         """
-#         return self.transmit('get_stepping_value', {'steps': steps})
-#
-#     # ///////////////////////////////////////////////////////////
-#     # Coordinate function declarations
-#     # ///////////////////////////////////////////////////////////
-#     def set_coordinate(self, coordinate):
-#         """
-#             设置坐标系
-#             coordinate = {'name': 'Coordinate name',
-#                           'coord_type': 'base' or 'tool' or 'user',
-#                           'pos': [0.0, 0.0, 0.0], # X, Y, Z
-#                           'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
-#
-#             :return
-#         """
-#         return self.transmit('set_coordinate', {'coordinate': coordinate})
-#
-#     def get_coordinate(self):
-#         """
-#             获取当前坐标系
-#             coordinate = {'name': 'Coordinate name',
-#                           'coord_type': 'base' or 'tool' or 'user',
-#                           'pos': [0.0, 0.0, 0.0], # X, Y, Z
-#                           'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
-#
-#             :return 当前坐标系
-#         """
-#         return self.transmit('get_coordinate', {})
-#
-#     def shutdown(self):
-#         self.is_processed = False
-#         self.process.terminate()
-#         self.process.join()
+hitbot = Hitbot()

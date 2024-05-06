@@ -86,6 +86,7 @@ class IKinematics(object):
 
         # Calc base rotation matrix
         rotation = numpy.identity(4)
+        joint_cnt = 0
         for i in range(self.joint_size):
             joint_cnt = i + 1
             offset = self.dh_table["joint%s" % joint_cnt]["offset"]
@@ -104,6 +105,15 @@ class IKinematics(object):
                 a = self.dh_table["link%s" % joint_cnt]["a"]
             else:
                 raise AssertError(XIMAGING_ERROR_KINEMATIC_ASSERT, "Illegal joint type %s" % jtype)
+            matrix = self.dh_trans(alpha, a, d, theta)
+            rotation = numpy.dot(rotation, matrix)
+
+        joint_cnt += 1
+        if "link%s" % joint_cnt in self.dh_table.keys():
+            theta = math.radians(self.dh_table["link%s" % joint_cnt]["theta"])
+            alpha = math.radians(self.dh_table["link%s" % joint_cnt]["alpha"])
+            d = self.dh_table["link%s" % joint_cnt]["d"]
+            a = self.dh_table["link%s" % joint_cnt]["a"]
             matrix = self.dh_trans(alpha, a, d, theta)
             rotation = numpy.dot(rotation, matrix)
 

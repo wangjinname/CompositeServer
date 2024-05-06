@@ -582,12 +582,12 @@ class BaseNodeZeroErr(RemoteNode):
         """
         (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION_DISPLAY
         try:
-            pdo = self.__tpdo_pointers[index].pdo_parent
-            if pdo.is_periodic:
-                timestamp = pdo.wait_for_reception(timeout=self.TIMEOUT_CHECK_TPDO)
-                if timestamp is None:
-                    raise RuntimeError("Timeout getting node {0}'s mode of operation.".format(
-                        self.id))
+            # pdo = self.__tpdo_pointers[index].pdo_parent
+            # if pdo.is_periodic:
+            #     timestamp = pdo.wait_for_reception(timeout=self.TIMEOUT_CHECK_TPDO)
+            #     if timestamp is None:
+            #         raise RuntimeError("Timeout getting node {0}'s mode of operation.".format(
+            #             self.id))
             code = self.__tpdo_values[index]
         except KeyError:
             # logger.warning('The object 0x6061 is not a configured TPDO, fallback to SDO')

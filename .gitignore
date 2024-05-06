@@ -98,3 +98,4 @@ venv.bak/
 
 /test*.py
 /Test
+/RobotModule/robot/hitbot/windows/libs/SDK_LOG/

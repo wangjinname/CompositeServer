@@ -30,6 +30,8 @@ INITIALIZED = 2  # 已初始化
 # /*********************************************      Config Loader      **********************************************/
 # /********************************************************************************************************************/
 class RobotConfig:
+    MAX_MOTOR_COUNT = 255
+
     __MOTOR_SECTION = 'MOTORS'
     __KINEMATICS_SECTION = 'KINEMATICS'
     __DYNAMICS_SECTION = 'DYNAMICS'
@@ -218,10 +220,12 @@ class RobotConfig:
             return
 
         self.__links = {}
-        self.__link_count = self.__motor_count
+        self.__link_count = self.MAX_MOTOR_COUNT
         for i in range(self.__link_count):
-            link_parameters = self.read_parameter(self.__LINK_SECTION, 'link'+str(i+1), file)
-            self.__links['link'+str(i+1)] = ast.literal_eval(link_parameters)
+            link = 'link'+str(i+1)
+            if link in file[self.__LINK_SECTION]:
+                link_parameters = self.read_parameter(self.__LINK_SECTION, link, file)
+                self.__links['link'+str(i+1)] = ast.literal_eval(link_parameters)
 
     def __read_dynamics(self, file):
         """

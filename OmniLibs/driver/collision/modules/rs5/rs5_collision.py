@@ -97,36 +97,7 @@ class RS5Collision(ICollision):
                             self.identify_lower[key] = current[key]
                 return JUDGE_ACTION_NONE, ""
 
-            if self.__dynamics is None:
-                for aid in joint_ids:
-                    if str(aid) != "1" and velocity[aid] != 0.0:
-                        if str(aid) == "2":
-                            if velocity[aid] < -5.0:
-                                offset = (velocity[aid] + 140) * 0.1 if velocity[aid] < -140 else 0.0
-                                if torque[aid] < -160 + offset:
-                                    print(timestamp, velocity, torque)
-                                    return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
-                            if velocity[aid] > 5.0:
-                                offset = (velocity[aid] - 40) * 2.0 if velocity[aid] > 40 else 0.0
-                                if torque[aid] > 1250 + offset:
-                                    print(timestamp, velocity, torque)
-                                    return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
-                        if str(aid) == "3":
-                            if torque[aid] - self.init_current[aid] > 11000 + 60 * abs(velocity[aid]) \
-                                    or torque[aid] - self.init_current[aid] < -(11000 + 60 * abs(velocity[aid])):
-                                print(timestamp, velocity, torque)
-                                return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
-                        if str(aid) == "4":
-                            if torque[aid] - self.init_current[aid] > 8000 + 50 * abs(velocity[aid]) \
-                                    or torque[aid] - self.init_current[aid] < -(8000 + 50 * abs(velocity[aid])):
-                                print(timestamp, velocity, torque)
-                                return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
-                        if str(aid) == "5":
-                            if torque[aid] - self.init_current[aid] > 5500 \
-                                    or torque[aid] - self.init_current[aid] < -5500:
-                                print(timestamp, velocity, torque)
-                                return JUDGE_ACTION_COLLISION, "The %s joint collision" % aid
-            else:
+            if self.__dynamics is not None:
                 # Cala acceleration
                 # acceleration = dict()
                 # if self.last_velocity is None or self.last_timestamp is None:

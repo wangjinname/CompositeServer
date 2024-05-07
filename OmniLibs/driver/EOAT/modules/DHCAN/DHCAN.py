@@ -365,175 +365,6 @@ class DHCAN:
             error_message = "Failed to set gripper velocity with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
 
-    def set_rotary_position(self, position):
-        """
-            Set rotary position, position unit is degree(°).
-            Base rotary positon value is set to adress position low (0x0105),
-            rotary position count is set to address position high (0x0106).
-            Position range is [-160 * 32768, 160 * 32768]
-
-            :param position: Position value
-
-            :return:
-        """
-        if not isinstance(position, int):
-            raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'position' param must be type of integer")
-
-        if position < ROTARY_POSITION_MIN or position > ROTARY_POSITION_MAX:
-            raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'position' param is out of range")
-
-        try:
-            # Set position high
-            position_count = int(position / 32767) if position >= 0 else int(position / 32768)
-            value = write_int(position_count, 16)
-            request = WriteSingleRegisterRequest(address=ADDRESS_SET_ROTARY_POSITION_HIGH,
-                                                 value=value, unit=self.__slave_id)
-            data = self.__framer.buildPacket(request).hex().upper()
-            self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            # Set position low
-            position_base = int(position % 32767) if position >= 0 else int(position % 32768 - 32768)
-            value = write_int(position_base, 16)
-            request = WriteSingleRegisterRequest(address=ADDRESS_SET_ROTARY_POSITION_LOW,
-                                                 value=value, unit=self.__slave_id)
-            data = self.__framer.buildPacket(request).hex().upper()
-            self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-        except Exception as err:
-            error_message = "Failed to set gripper velocity with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
-
-    def set_rotary_velocity(self, velocity):
-        """
-            Set rotary velocity, rotary will move base this velocity.
-
-            :param velocity: Velocity value (1%-100%)
-
-            :return:
-        """
-        if not isinstance(velocity, int):
-            raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'velocity' param must be type of integer")
-
-        if velocity < ROTARY_VELOCITY_MIN or velocity > ROTARY_VELOCITY_MAX:
-            raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'velocity' param is out of range")
-
-        try:
-            value = write_int(velocity, 8)
-            request = WriteSingleRegisterRequest(address=ADDRESS_SET_ROTARY_VELOCITY, value=value, unit=self.__slave_id)
-            data = self.__framer.buildPacket(request).hex().upper()
-            self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-        except Exception as err:
-            error_message = "Failed to set rotary velocity with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
-
-    def set_rotary_force(self, force):
-        """
-            Set rotary force, rotary will rotate with this force until blocked.
-
-            :param force: Force value (20%-100%)
-
-            :return:
-        """
-        if not isinstance(force, int):
-            raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'force' param must be type of integer")
-
-        if force < ROTARY_FORCE_MIN or force > ROTARY_FORCE_MAX:
-            raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'force' param is out of range")
-
-        try:
-            value = write_int(force, 8)
-            request = WriteSingleRegisterRequest(address=ADDRESS_SET_ROTARY_FORCE, value=value, unit=self.__slave_id)
-            data = self.__framer.buildPacket(request).hex().upper()
-            self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-        except Exception as err:
-            error_message = "Failed to set rotary force with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
-
-    def set_rotary_relative_position(self, position):
-        """
-            Set rotary relative position, position unit is degree(°).
-            Rotary position high will auto clear when rotary positon over range.
-
-            :param position: Relative position value
-
-            :return:
-        """
-        if not isinstance(position, int):
-            raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'position' param must be type of integer")
-
-        if position < ROTARY_RELATIVE_POSITION_MIN or position > ROTARY_RELATIVE_POSITION_MAX:
-            raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'position' param is out of range")
-
-        try:
-            value = write_int(position, 16)
-            request = WriteSingleRegisterRequest(address=ADDRESS_SET_ROTARY_RELATIVE_POSITION,
-                                                 value=value, unit=self.__slave_id)
-            data = self.__framer.buildPacket(request).hex().upper()
-            self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-        except Exception as err:
-            error_message = "Failed to set rotary relative position with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
-
-    def rotary_stop(self):
-        """
-            Rotary stop.
-            The stop process is a planned stop with a maximum duration of 0.5 seconds.
-
-            :return:
-        """
-        try:
-            value = ROTARY_STOP
-            request = WriteSingleRegisterRequest(address=ADDRESS_ROTARY_STOP,
-                                                 value=value, unit=self.__slave_id)
-            data = self.__framer.buildPacket(request).hex().upper()
-            self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-        except Exception as err:
-            error_message = "Failed to stop rotary with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
-
-    def set_rotary_block_mode(self, mode):
-        """
-            Set rotary block mode. Rotary is rotated continue or not when rotary is blocked.
-            Default rotated continue.
-
-            :param mode: Rotary block mode
-
-            :return:
-        """
-        if not isinstance(mode, int):
-            raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'mode' param must be type of integer")
-
-        try:
-            value = write_int(mode, 8)
-            request = WriteSingleRegisterRequest(address=ADDRESS_SET_ROTARY_BLOCK_MODE,
-                                                 value=value, unit=self.__slave_id)
-            data = self.__framer.buildPacket(request).hex().upper()
-            self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-        except Exception as err:
-            error_message = "Failed to set rotary block mode with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
-
-    def reset_rotary_position(self, mode):
-        """
-            Reset rotary position whthin one circle.
-            Position set to 0~360 while positon is over zero before reset.
-            Position set to -360~0 while positon is below zero before reset.
-
-            :param mode: Reset rotary position mode
-
-            :return:
-        """
-        if not isinstance(mode, int):
-            raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'mode' param must be type of integer")
-
-        try:
-            value = write_int(mode, 8)
-            request = WriteSingleRegisterRequest(address=ADDRESS_RESET_ROTARY_POSITION,
-                                                 value=value, unit=self.__slave_id)
-            data = self.__framer.buildPacket(request).hex().upper()
-            self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-        except Exception as err:
-            error_message = "Failed to reset rotary position with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
-
     # ///////////////////////////////////////////////////////////
     # Reading function declarations
     # ///////////////////////////////////////////////////////////
@@ -586,33 +417,6 @@ class DHCAN:
             error_message = "Failed to get gripper status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
 
-    def get_rotary_position(self):
-        """
-            Get rotary position.
-            Base rotary positon value is read from adress position low (0x0208),
-            rotary position count is read from address position high (0x0209).
-            Rotary position = rotary low + rotary high * 32768
-
-            :return: Rotary position (-32768~32767)
-        """
-        try:
-            # Get positon low
-            request = ReadHoldingRegistersRequest(address=ADDRESS_GET_ROTARY_POSITION_LOW,
-                                                  count=1, unit=self.__slave_id)
-            data = self.__framer.buildPacket(request).hex().upper()
-            response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            position_base = HEXS2INT(response[6:10], byte_num=2, unsigned=False)
-            # Get positon high
-            request = ReadHoldingRegistersRequest(address=ADDRESS_GET_ROTARY_POSITION_HIGH,
-                                                  count=1, unit=self.__slave_id)
-            data = self.__framer.buildPacket(request).hex().upper()
-            response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            position_count = HEXS2INT(response[6:10], byte_num=2, unsigned=False)
-            return position_base + position_count * 32768
-        except Exception as err:
-            error_message = "Failed to get rotary position with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
-
     def get_error_status(self):
         """
             Get error status. Get error code message from gripper.
@@ -629,42 +433,8 @@ class DHCAN:
             error_message = "Failed to get error status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
 
-    def get_rotary_initialize_status(self):
-        """
-            Get rotary initialize status, check rotary is initialized or not.
-
-            :return: Rotary initialize status
-        """
-        try:
-            request = ReadHoldingRegistersRequest(address=ADDRESS_GET_ROTARY_INITIALIZE_STATUS,
-                                                  count=1, unit=self.__slave_id)
-            data = self.__framer.buildPacket(request).hex().upper()
-            response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            return HEXS2INT(response[6:10], byte_num=2, unsigned=False)
-        except Exception as err:
-            error_message = "Failed to get rotary initialize status with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
-
-    def get_rotary_status(self):
-        """
-            Get rotary status, check rotary is rotating or not.
-
-            :return: Rotary status
-        """
-        try:
-            request = ReadHoldingRegistersRequest(address=ADDRESS_GET_ROTARY_STATUS,
-                                                  count=1, unit=self.__slave_id)
-            data = self.__framer.buildPacket(request).hex().upper()
-            response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
-            return HEXS2INT(response[6:10], byte_num=2, unsigned=False)
-        except Exception as err:
-            error_message = "Failed to get rotary status with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
-
 
 if __name__ == "__main__":
-    import datetime
-
     cfg = {"id": 0x01, "can_id": 0x0A, "channel_name": "PCAN_USBBUS1",
            "interface": "pcan", "baud_rate": 1000000}
     params = None
@@ -672,8 +442,7 @@ if __name__ == "__main__":
     dhcan.initialize()
     while True:
         gripper_status = dhcan.get_gripper_initialize_status()
-        rotary_status = dhcan.get_rotary_initialize_status()
-        if gripper_status == GRIPPER_INITIALIZED and rotary_status == ROTARY_INITIALIZED:
+        if gripper_status == GRIPPER_INITIALIZED:
             break
         time.sleep(0.1)
 
@@ -683,6 +452,7 @@ if __name__ == "__main__":
         status = dhcan.get_gripper_status()
         if status != GRIPING:
             break
+        time.sleep(0.1)
     print(dhcan.get_gripper_position())
 
     dhcan.set_gripper_position(1000)
@@ -691,24 +461,8 @@ if __name__ == "__main__":
         status = dhcan.get_gripper_status()
         if status != GRIPING:
             break
+        time.sleep(0.1)
     print(dhcan.get_gripper_position())
 
-    # dhcan.set_rotary_position(3600)
-    # time.sleep(0.1)
-    # while True:
-    #     status = dhcan.get_rotary_status()
-    #     if status != ROTARY_RUNNING:
-    #         break
-    #
-    # print(dhcan.get_rotary_position())
-    #
-    # dhcan.set_rotary_position(-3600)
-    # time.sleep(0.1)
-    # while True:
-    #     status = dhcan.get_rotary_status()
-    #     if status != ROTARY_RUNNING:
-    #         break
-    #
-    # print(dhcan.get_rotary_position())
     time.sleep(1)
     dhcan.unload()

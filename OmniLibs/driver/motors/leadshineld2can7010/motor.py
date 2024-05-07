@@ -488,11 +488,11 @@ class Motor(MotorBase):
                 # Wait for reaching target torque
                 while True:
                     statusword = self.node.check_statusword()
-                    (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
-                    if statusword & mask == bits:
-                        error_message = self.message_filter("exseeds internal limit")
-                        logger.error(error_message)
-                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                    # (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
+                    # if statusword & mask == bits:
+                    #     error_message = self.message_filter("exseeds internal limit")
+                    #     logger.error(error_message)
+                    #     raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
                     (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
                     if statusword & mask == bits:
                         break

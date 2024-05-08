@@ -1,10 +1,6 @@
 # -*- coding: utf-8 -*-
-# Thirdparty
-import math
-import numpy
-
 # Location
-from .defines import *
+from OmniLibs.utils.error import *
 
 
 # /********************************************************************************************************************/
@@ -17,6 +13,7 @@ class ICollision(object):
         self.initial = False
         self.identifying = False
         self.catching = False
+        self.collision = False
 
         self.level = 6
 
@@ -53,6 +50,14 @@ class ICollision(object):
             Identify module
 
             :param commander: Robot commander
+
+            :return:
+        """
+        pass
+
+    def recover(self):
+        """
+            Recover form collision state
 
             :return:
         """

@@ -49,7 +49,43 @@ jvel = 2.0 _# 机械臂关节运动速度，单位rad/s_
 jacc = 2.0 _# 机械臂关节运动速度，单位rad/s2_  
 lvel = 1.0 _# 机械臂末端运动速度，单位m/s_  
 lacc = 1.0 _# 机械臂末端运动速度，单位m/s_  
+
+- JAKA机械臂配置
+
+- RS5机械臂配置
+model = RS5 _# 机械臂产品型号_  
+address = {'mode': 1, 'parameters': {'CAN'': {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan', 'baud_rate': 1000000, 'canopen': 1}}} _# 机械臂通讯参数_
+collision = 7 _# 机械臂碰撞等级_  
+payload = 1.0 _# 机械臂末端负载，单位kg_  
+com = (0.0, 0.0, 0.0) _# 机械臂末端重心，单位m_  
+jvel = 2.0 _# 机械臂关节运动速度，单位rad/s_  
+jacc = 2.0 _# 机械臂关节运动速度，单位rad/s2_  
+lvel = 1.0 _# 机械臂末端运动速度，单位m/s_  
+lacc = 1.0 _# 机械臂末端运动速度，单位m/s_  
 inborn_gripper = JodellEPGCAN _# 机械臂原生抓手，该字段可为空_  
+
+- YDKY机械臂配置
+model = YDKY _# 机械臂产品型号_  
+address = {'mode': 1, 'parameters': {'CAN'': {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan', 'baud_rate': 1000000, 'canopen': 1}}} _# 机械臂通讯参数_
+collision = 7 _# 机械臂碰撞等级_  
+payload = 1.0 _# 机械臂末端负载，单位kg_  
+com = (0.0, 0.0, 0.0) _# 机械臂末端重心，单位m_  
+jvel = 2.0 _# 机械臂关节运动速度，单位rad/s_  
+jacc = 2.0 _# 机械臂关节运动速度，单位rad/s2_  
+lvel = 1.0 _# 机械臂末端运动速度，单位m/s_  
+lacc = 1.0 _# 机械臂末端运动速度，单位m/s_  
+inborn_gripper = DHRGICAN _# 机械臂原生抓手，该字段可为空_  
+
+- 慧灵机械臂配置
+model = Hitbot_zarm2442
+address = {"card_number": 48, 'generation': 1, 'z_travel': 210}
+collision = 6
+payload = 1.0
+com = (0.0, 0.0, 0.0)
+jvel = 70
+jacc = 140
+lvel = 70
+lacc = 140
 
 [VEHICLE] _# 下装移动机构设置_  
 enable = 0 _# 下装工具是否使能_  
@@ -84,15 +120,31 @@ ranging_address = {'port': '/dev/ttyRanging',
 offset = {'x': -0.125, 'y': -0.033, 'z': 0} _# 相机镜头中心相对于机械臂末端坐标系中心的偏移位置_
 rotate = {'rx': 0, 'ry': 0, 'rz': -90} _# 相机安装方向相对于机械臂末端坐标系的欧拉角,xyz顺序_
 
-[GRIP] _# 抓手相关设置_  
+[GRIPPER] _# 抓手相关设置_  
+-普通抓手  
 enable = 1 _# 抓手是否使能_  
-model = DH485 _# 抓手型号_  
+model = DH485 _# 抓手型号_
 address = {'id': 10, 'port': '/dev/ttyGrip', 'baudrate': 115200,
 'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': 3} _# 抓手连接参数_  
 force = 20 _# 抓手初始抓握力_  
 force_induction = 0 _# 抓手力控检测使能_  
 velocity = 100 _# 抓手速度，该字段可为空_  
 position = {'HOpen': 1000, 'HClose': 550, 'VOpen': 1000, 'VClose': 0} _# 横竖抓握位置_  
+upper = {'Force': 1000, 'Position': 1000} _# 上限_  
+lower = {'Force': 1, 'Position': 0} _# 下限_  
+
+-旋转抓手
+enable = 1 _# 抓手是否使能_  
+model = inborn _# 抓手型号_  
+type = Rotary _# 抓手类型_  
+address = {} _# 抓手连接参数_  
+velocity = 60 _# 抓手速度，该字段可为空_  
+force = 60 _# 抓手初始抓握力_  
+force_induction = 0 _# 抓手力控检测使能_  
+position = {'HOpen': 1000, 'HClose': 0, 'VOpen': 1000, 'VClose': 0} _# 横竖抓握位置_  
+upper = {'Force': 1000, 'Position': 1000, 'Rotary': 5242880} _# 上限_  
+lower = {'Force': 1, 'Position': 0, 'Rotary': -5242880} _# 下限_  
+
 
 [ROTARY] _# 转板位相关设置_  
 enable = 1 _# 转板位是否使能_  

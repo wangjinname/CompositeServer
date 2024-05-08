@@ -232,7 +232,7 @@ class CANBusCustom(threading.Thread):
             time.sleep(0.005)
 
 
-class DHCAN:
+class DHRGICAN:
     def __init__(self, bus, config, connections, parameters):
         self.__slave_id = config['id']
         self.__bus = bus
@@ -668,7 +668,7 @@ if __name__ == "__main__":
     cfg = {"id": 0x01, "can_id": 0x0A, "channel_name": "PCAN_USBBUS1",
            "interface": "pcan", "baud_rate": 1000000}
     params = None
-    dhcan = DHCAN(None, cfg, None, params)
+    dhcan = DHRGICAN(None, cfg, None, params)
     dhcan.initialize()
     while True:
         gripper_status = dhcan.get_gripper_initialize_status()

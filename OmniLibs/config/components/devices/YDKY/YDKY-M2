@@ -4,7 +4,7 @@ id                      = 2
 motor                   = LEADSHINE-LD2-CAN7010B
 type                    = PRISMATIC
 
-lower_angle_limit       = -22.0
+lower_angle_limit       = -0.005
 upper_angle_limit       = 280.0
 velocity_limit          = 400
 acceleration_limit      = 600

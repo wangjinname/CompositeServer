@@ -1231,8 +1231,8 @@ class Motor(MotorBase):
     def set_op_mode(self, mode):
         if mode == MOTION_PP:
             if self.node.op_mode != 'PROFILED POSITION':
-                self.node.state = 'SWITCH ON DISABLED'
-                time.sleep(0.3)
+                # self.node.state = 'SWITCH ON DISABLED'
+                # time.sleep(0.3)
                 # Stop rpdo
                 self.node.rpdo[1].stop()
                 # Write PDO configuration from node
@@ -1269,8 +1269,8 @@ class Motor(MotorBase):
             if self.node.op_mode != 'PROFILED VELOCITY':
                 # Make sure switching in the SWITCH ON DISABLED state
                 # The target velocity takes effect once the drive is switched to OPERATION ENABLED state
-                self.node.state = 'SWITCH ON DISABLED'
-                time.sleep(0.3)
+                # self.node.state = 'SWITCH ON DISABLED'
+                # time.sleep(0.3)
                 # Stop rpdo
                 self.node.rpdo[1].stop()
                 # Write PDO configuration from node
@@ -1304,8 +1304,8 @@ class Motor(MotorBase):
             if self.node.op_mode != 'PROFILED TORQUE':
                 # Make sure switching in the SWITCH ON DISABLED state
                 # The target torque takes effect once the drive is switched to OPERATION ENABLED state
-                self.node.state = 'SWITCH ON DISABLED'
-                time.sleep(0.3)
+                # self.node.state = 'SWITCH ON DISABLED'
+                # time.sleep(0.3)
                 # Stop rpdo
                 self.node.rpdo[1].stop()
                 # Write PDO configuration from node
@@ -1338,8 +1338,8 @@ class Motor(MotorBase):
         if mode == MOTION_CSP:
             if self.node.op_mode != 'CYCLIC SYNCHRONOUS POSITION':
                 # Make sure switching in the SWITCH ON DISABLED state
-                self.node.state = 'SWITCH ON DISABLED'
-                time.sleep(0.3)
+                # self.node.state = 'SWITCH ON DISABLED'
+                # time.sleep(0.3)
                 self.node.rpdo.read()
                 # Re-map RxPDO1
                 self.node.rpdo[1].clear()

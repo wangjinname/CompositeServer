@@ -222,8 +222,13 @@ class RobotDriver(object):
         # Modify by sjhuang 20230919 end
 
         # 2023.11.14 nyz add
-        robot_info = self.robot.get_robot_info(self.robot_detail.lower())
+        # Modify by sjhuang 20240507
+        rmodel = self.robot_detail.lower()
+        if rmodel.strip() == "":
+            rmodel = self.robot_model.lower()
+        robot_info = self.robot.get_robot_info(rmodel)
         logger.info("robot_info:{0}".format(robot_info))
+        # Modify by sjhuang 20240507 end
         self.robot_axis_number = int(robot_info["axis_number"])
         self.robot_config["axis_number"] = self.robot_axis_number
         self.robot_lower = ast.literal_eval(robot_info["lower"])
@@ -261,6 +266,12 @@ class RobotDriver(object):
         if self.config_loader.check_config("GRIPPER", "velocity"):
             self.grip_velocity = float(self.config_loader.get_config("GRIPPER", "velocity"))
         # Modify by sjhuang 20240301 end
+
+        # Modify by sjhuang 20240508
+        self.grip_type = GripperType.Normal
+        if self.config_loader.check_config("GRIPPER", "type"):
+            self.grip_type = GripperType.check(self.config_loader.get_config("GRIPPER", "type"))
+        # Modify by sjhuang 20240508 end
 
         # 末端工具配置
         # Modify by sjhuang 20231025
@@ -4086,7 +4097,7 @@ class RobotDriver(object):
         cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
         cur_grip_status = GripStatus.check(self.cache.get_grip())  # 获取当前抓手状态
         # 掉板检测（力控）
-        if self.grip_enable and grasp and not access:
+        if self.grip_enable and grasp and not access and self.grip_force_induction != 0:
             pass
             # if self.grip.get_gripper_status() == gripper_defines.STATUS_GRIP_FALL:
             #     error_message = "Object Falling"
@@ -4139,10 +4150,12 @@ class RobotDriver(object):
                             status = self.grip.get_gripper_status()
                             if status == gripper_defines.STATUS_GRIP_NO_CATCH:
                                 cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
-                                if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:  # 纵板
+                                # 纵板
+                                if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:
                                     error_message = "Close Gripper error：Grip catch nothing"
                                 else:
-                                    error_message = "Close Gripper error：The direction of the plate is incorrect. Or Grip catch nothing"
+                                    error_message = "Close Gripper error：The direction of the plate is incorrect. " \
+                                                    "Or Grip catch nothing"
                             if status == gripper_defines.STATUS_GRIP_CATCH:
                                 position_now = self.grip.get_gripper_position()
                                 if position_now - int(self.grip_position["VClose"]) > 200:
@@ -4172,10 +4185,12 @@ class RobotDriver(object):
                             status = self.grip.get_gripper_status()
                             if status == gripper_defines.STATUS_GRIP_NO_CATCH:
                                 cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
-                                if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:  # 纵板
+                                # 纵板
+                                if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:
                                     error_message = "Close Gripper error：Grip catch nothing"
                                 else:
-                                    error_message = "Close Gripper error：The direction of the plate is incorrect. Or Grip catch nothing"
+                                    error_message = "Close Gripper error：The direction of the plate is incorrect. " \
+                                                    "Or Grip catch nothing"
                             if status == gripper_defines.STATUS_GRIP_CATCH:
                                 position_now = self.grip.get_gripper_position()
                                 if position_now - int(self.grip_position["HClose"]) > 200:
@@ -4215,10 +4230,12 @@ class RobotDriver(object):
                         status = self.grip.get_gripper_status()
                         if status == gripper_defines.STATUS_GRIP_NO_CATCH:
                             cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
-                            if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:  # 纵板
+                            # 纵板
+                            if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:
                                 error_message = "Close Gripper error：Grip catch nothing"
                             else:
-                                error_message = "Close Gripper error：The direction of the plate is incorrect. Or Grip catch nothing"
+                                error_message = "Close Gripper error：The direction of the plate is incorrect. " \
+                                                "Or Grip catch nothing"
                         if status == gripper_defines.STATUS_GRIP_CATCH:
                             position_now = self.grip.get_gripper_position()
                             if position_now - int(value) > 200:
@@ -4246,6 +4263,66 @@ class RobotDriver(object):
                     error_message = "Execute Force action failed with error: %s" % repr(err)
                     logger.error(error_message)
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+        # Add by sjhuang 20240508
+        # 旋转位置控制
+        elif action_type == GripperActionType.Rotary:
+            if self.grip_enable:
+                if self.grip_type != GripperType.Rotary:
+                    error_message = "'Rotary' is not supported in Gripper type %s" % self.grip_type.name
+                    logger.error(error_message)
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+
+                try:
+                    self.grip.set_rotary_position(int(value), block=not access)
+                except Exception as err:
+                    error_message = "Execute rotary action failed with error: %s" % repr(err)
+                    logger.error(error_message)
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+        # 关盖
+        elif action_type == GripperActionType.Encap:
+            if self.grip_enable:
+                if self.grip_type != GripperType.Rotary:
+                    error_message = "'Encap' is not supported in Gripper type %s" % self.grip_type.name
+                    logger.error(error_message)
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+            # Encap
+            try:
+                position = int(value) * 3600
+                self.grip.set_rotary_position(int(position))
+            except Exception as err:
+                error_message = "Execute rotary action failed with error: %s" % repr(err)
+                logger.error(error_message)
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+            # Reset Position
+            try:
+                self.grip.reset_rotary_position()
+            except Exception as err:
+                error_message = "Execute reset rotary position failed with error: %s" % repr(err)
+                logger.error(error_message)
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+        # 开盖
+        elif action_type == GripperActionType.Decap:
+            if self.grip_enable:
+                if self.grip_type != GripperType.Rotary:
+                    error_message = "'Decap' is not supported in Gripper type %s" % self.grip_type.name
+                    logger.error(error_message)
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+            # Decap
+            try:
+                position = int(value) * 3600
+                self.grip.set_rotary_position(int(position))
+            except Exception as err:
+                error_message = "Execute rotary action failed with error: %s" % repr(err)
+                logger.error(error_message)
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+            # Reset Position
+            try:
+                self.grip.reset_rotary_position()
+            except Exception as err:
+                error_message = "Execute reset rotary position failed with error: %s" % repr(err)
+                logger.error(error_message)
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+        # Add by sjhuang 20240508 end
 
     def __peripheral_action(self, peripheral, action_type, value):
         """
@@ -4659,8 +4736,17 @@ class RobotDriver(object):
                 camera_configuration = {"model": self.camera_model}
             if self.grip_enable:
                 # 2024.03.21 nyz update
-                # gripper_configuration = {"model": self.grip_model}
-                gripper_configuration = {"model": self.grip_model, 'grip_upper': self.grip_upper["Position"], 'grip_lower': self.grip_lower["Position"]}
+                gripper_configuration = {"model": self.grip_model,
+                                         "type": self.grip_type.name,  # Add by sjhuang 20240508
+                                         "grip_upper": self.grip_upper["Position"],
+                                         "grip_lower": self.grip_lower["Position"],
+                                         "force_upper": self.grip_upper["Force"],  # Add by sjhuang 20240508
+                                         "force_lower": self.grip_lower["Force"],  # Add by sjhuang 20240508
+                                         }
+                # Add by sjhuang 20240508
+                if self.grip_type == GripperType.Rotary:
+                    gripper_configuration["rotary_upper"] = self.grip_upper["Rotary"]
+                    gripper_configuration["rotary_lower"] = self.grip_lower["Rotary"]
                 # 2024.03.21 nyz update end
             peripheral_configuration = {}
             for peripheral in self.peripheral_group.keys():
@@ -4740,7 +4826,13 @@ class RobotDriver(object):
         action_configuration = dict()
         # 抓手
         gripper_action_configuration = dict()
+        gripper_action_configuration['model'] = self.grip_model
+        gripper_action_configuration['type'] = self.grip_type.name
         for action in GripperActionType.names():
+            if self.grip_type != GripperType.Rotary and (action == GripperActionType.Rotary.name
+                                                         or action == GripperActionType.Decap.name
+                                                         or action == GripperActionType.Encap.name):
+                continue
             gripper_action_configuration[action] = dict()
             if action == GripperActionType.Position.name:
                 gripper_action_configuration[action] = \
@@ -4750,6 +4842,10 @@ class RobotDriver(object):
                 gripper_action_configuration[action] = \
                     {'upper': self.grip_upper[GripperActionType.Force.name],
                      'lower': self.grip_lower[GripperActionType.Force.name]}
+            if action == GripperActionType.Rotary.name:
+                gripper_action_configuration[action] = \
+                    {'upper': self.grip_upper[GripperActionType.Rotary.name],
+                     'lower': self.grip_lower[GripperActionType.Rotary.name]}
         action_configuration[ActionDeviceType.Gripper.name] = gripper_action_configuration
         # 外围设备
         for peripheral in self.peripheral_group.keys():
@@ -5189,7 +5285,6 @@ class RobotDriver(object):
         self.robot_move(teach_data["new_waypoints"], "LMove", speed, speed)
         return True
 
-
     def find_board_get_pose_matrix(self, forward_type, camera_height=0.08):
         pose_data = {}
         image = self.camera.get_image()
@@ -5300,6 +5395,7 @@ class RobotDriver(object):
     # 2024.03.29 auto teaching by NYZ end
 
     # 2024.04.15 nyz add
+    # TODO 该系列接口需转移至脚本模块中 @nyz
     def BlocklyExec(self, block_id, method, parameters):
         self.blocklyQueue.empty()
         time.sleep(0.1)

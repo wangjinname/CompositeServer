@@ -30,12 +30,15 @@ class RS5Collision(ICollision):
     LEVEL_RATIO = 0.5
     IDENTIFY_RATIO = 1.3
 
+    INIT_COUNT = 20
+
     def __init__(self, arguments):
         ICollision.__init__(self, arguments)
         self.__kinematics = None
         self.__dynamics = None
 
         self.init_current = {"1": None, "2": None, "3": None, "4": None, "5": None}
+        self.init_count = 0
 
         self.upper = {'1': 2178.54, '2': 1153.83, '3': 2384.33, '4': 4269.13, '5': 1774.12}
         self.lower = {'1': -2546.14, '2': -108.67, '3': -2917.07, '4': -3630.80, '5': -1624.87}
@@ -85,8 +88,15 @@ class RS5Collision(ICollision):
 
             if not self.initial:
                 for aid in joint_ids:
-                    self.init_current[aid] = current[aid]
-                self.initial = True
+                    if self.init_current[aid] is None:
+                        self.init_current[aid] = current[aid]
+                        continue
+                    self.init_current[aid] += current[aid]
+                self.init_count += 1
+                if self.init_count > self.INIT_COUNT:
+                    for aid in joint_ids:
+                        self.init_current[aid] /= self.INIT_COUNT
+                    self.initial = True
 
             if self.identifying:
                 if self.catching:
@@ -97,7 +107,7 @@ class RS5Collision(ICollision):
                             self.identify_lower[key] = current[key]
                 return JUDGE_ACTION_NONE, ""
 
-            if self.__dynamics is not None:
+            if self.__dynamics is not None and self.initial and not self.collision:
                 # Cala acceleration
                 # acceleration = dict()
                 # if self.last_velocity is None or self.last_timestamp is None:
@@ -133,6 +143,7 @@ class RS5Collision(ICollision):
                                 self.init_current[key] = None
                             if abs(offset) > abs(init_offset) * 1.1:
                                 print(velocity, torque, rne, current, offset, upper, lower)
+                                self.collision = True
                                 return JUDGE_ACTION_COLLISION, "The %s joint collision" % key
                         else:
                             self.init_current[key] = None
@@ -145,6 +156,7 @@ class RS5Collision(ICollision):
                                                    + self.LEVEL_RATIO * (1 - (self.level / 10)))
                         if offset > upper or offset < lower:
                             print(velocity, torque, rne, current, offset, upper, lower)
+                            self.collision = True
                             return JUDGE_ACTION_COLLISION, "The %s joint collision" % key
                 # Record
                 self.last_timestamp = timestamp
@@ -230,3 +242,8 @@ class RS5Collision(ICollision):
                 self.upper[aid] = self.identify_upper[aid] * self.IDENTIFY_RATIO
             identification = {'upper': self.upper, 'lower': self.lower}
             return identification
+
+    def recover(self):
+        if self.collision:
+            self.initial = False
+            self.collision = False

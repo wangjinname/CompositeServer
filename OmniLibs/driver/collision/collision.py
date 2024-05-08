@@ -92,3 +92,17 @@ class Collision:
         except Exception as err:
             error_message = "Identify with error: %s" % repr(err)
             raise ExecuteError(XIMAGING_ERROR_COLLISION_EXEC, error_message)
+
+    def recover(self):
+        """
+            Recover form collision state
+
+            :return:
+        """
+        try:
+            return self.__collision.recover()
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = "Recover with error: %s" % repr(err)
+            raise ExecuteError(XIMAGING_ERROR_COLLISION_EXEC, error_message)

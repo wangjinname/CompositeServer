@@ -332,7 +332,7 @@ class RS5(object):
 
     # 2023.11.14 nyz add
     def get_robot_info(self, model):
-        return RobotInfo.__dict__["rs5"]
+        return RobotInfo.__dict__[model]
 
     def check_event(self):
         """

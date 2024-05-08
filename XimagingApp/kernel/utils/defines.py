@@ -241,12 +241,22 @@ class PeripheralClassType(str, BaseEnum):
     DHMCE = 'DHMCE'
 
 
+# 抓手类型枚举
+class GripperType(int, BaseEnum):
+    Normal = 1
+    Rotary = 2
+
+
 # 抓手动作类型枚举
 class GripperActionType(int, BaseEnum):
     Open = 1
     Close = 2
     Position = 3
     Force = 4
+
+    Rotary = 11
+    Encap = 12
+    Decap = 13
 
 
 # 外围设备-IO控制
@@ -389,6 +399,8 @@ def GetEnumDict(e=None):
         enum_dict["PeripheralType"] = PeripheralType.names()
     if e == "PeripheralClassType" or e is None:
         enum_dict["PeripheralClassType"] = PeripheralClassType.names()
+    if e == "GripperType" or e is None:
+        enum_dict["GripperType"] = GripperType.names()
     if e == "GripperActionType" or e is None:
         enum_dict["GripperActionType"] = GripperActionType.names()
     if e == "PeripheralRotaryActionType" or e is None:

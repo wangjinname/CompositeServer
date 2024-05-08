@@ -1014,6 +1014,9 @@ class Driver:
         except OmniError as err:
             logger.error(err.message)
             raise err
+        finally:
+            if self.__collision is not None:
+                self.__collision.recover()
 
     @initialized
     @format_parameters

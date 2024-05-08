@@ -45,7 +45,7 @@ class DH485:
             raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'enable' param must be type of integer")
 
         if self.__bus:
-            self.__connection = connections[self.__bus]
+            self.__connection = self.__connections[self.__bus]
         else:
             port = self.__config['port']
             baudrate = self.__config['baudrate']
@@ -95,8 +95,7 @@ class DH485:
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
         while True:
-            gripper_status = self.get_gripper_initialize_status()
-            if gripper_status == GRIPPER_INITIALIZED:
+            if self.get_gripper_initialize_status() == GRIPPER_INITIALIZED:
                 break
             time.sleep(0.1)
 
@@ -227,241 +226,6 @@ class DH485:
             error_message = "Failed to set gripper velocity with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
-    def set_rotary_position(self, position):
-        """
-            Set rotary position, position unit is degree(°).
-            Base rotary positon value is set to adress position low (0x0105),
-            rotary position count is set to address position high (0x0106).
-            Position range is [-160 * 32768, 160 * 32768]
-
-            :param position: Position value
-
-            :return:
-        """
-        if not isinstance(position, int):
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'position' param must be type of integer")
-
-        if position < ROTARY_POSITION_MIN or position > ROTARY_POSITION_MAX:
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'position' param is out of range")
-
-        try:
-            attempt = 0
-            position_count = int(position / 32767) if position >= 0 else int(position / 32768)
-            position_base = int(position % 32767) if position >= 0 else int(position % 32768 - 32768)
-            # Set position high
-            while True:
-                response = self.__connection.write_register(address=ADDRESS_SET_ROTARY_POSITION_HIGH,
-                                                            value=write_int(position_count, 16), unit=self.__slave_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Set rotary position high, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
-            # Set position low
-            attempt = 0
-            while True:
-                response = self.__connection.write_register(address=ADDRESS_SET_ROTARY_POSITION_LOW,
-                                                            value=write_int(position_base, 16), unit=self.__slave_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Set rotary position low, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
-        except Exception as err:
-            error_message = "Failed to set rotary position with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
-
-    def set_rotary_velocity(self, velocity):
-        """
-            Set rotary velocity, rotary will move base this velocity.
-
-            :param velocity: Velocity value (1%-100%)
-
-            :return:
-        """
-        if not isinstance(velocity, int):
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'velocity' param must be type of integer")
-
-        if velocity < ROTARY_VELOCITY_MIN or velocity > ROTARY_VELOCITY_MAX:
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'velocity' param is out of range")
-
-        try:
-            attempt = 0
-            while True:
-                response = self.__connection.write_register(address=ADDRESS_SET_ROTARY_VELOCITY,
-                                                            value=write_int(velocity, 8), unit=self.__slave_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Set rotary velocity, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
-        except Exception as err:
-            error_message = "Failed to set rotary velocity with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
-
-    def set_rotary_force(self, force):
-        """
-            Set rotary force, rotary will rotate with this force until blocked.
-
-            :param force: Force value (20%-100%)
-
-            :return:
-        """
-        if not isinstance(force, int):
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'force' param must be type of integer")
-
-        if force < ROTARY_FORCE_MIN or force > ROTARY_FORCE_MAX:
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'force' param is out of range")
-
-        try:
-            attempt = 0
-            while True:
-                response = self.__connection.write_register(address=ADDRESS_SET_ROTARY_FORCE,
-                                                            value=write_int(force, 8), unit=self.__slave_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Set rotary force, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
-        except Exception as err:
-            error_message = "Failed to set rotary force with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
-
-    def set_rotary_relative_position(self, position):
-        """
-            Set rotary relative position, position unit is degree(°).
-            Rotary position high will auto clear when rotary positon over range.
-
-            :param position: Relative position value
-
-            :return:
-        """
-        if not isinstance(position, int):
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'position' param must be type of integer")
-
-        if position < ROTARY_RELATIVE_POSITION_MIN or position > ROTARY_RELATIVE_POSITION_MAX:
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'position' param is out of range")
-
-        try:
-            attempt = 0
-            while True:
-                response = self.__connection.write_register(address=ADDRESS_SET_ROTARY_RELATIVE_POSITION,
-                                                            value=write_int(position, 16), unit=self.__slave_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Set rotary relative position, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
-        except Exception as err:
-            error_message = "Failed to set rotary relative position with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
-
-    def rotary_stop(self):
-        """
-            Rotary stop.
-            The stop process is a planned stop with a maximum duration of 0.5 seconds.
-
-            :return:
-        """
-        try:
-            attempt = 0
-            while True:
-                response = self.__connection.write_register(address=ADDRESS_ROTARY_STOP,
-                                                            value=ROTARY_STOP, unit=self.__slave_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Rotary stop, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
-        except Exception as err:
-            error_message = "Failed to stop rotary with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
-
-    def set_rotary_block_mode(self, mode):
-        """
-            Set rotary block mode. Rotary is rotated continue or not when rotary is blocked.
-            Default rotated continue.
-
-            :param mode: Rotary block mode
-
-            :return:
-        """
-        if not isinstance(mode, int):
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'mode' param must be type of integer")
-
-        try:
-            attempt = 0
-            while True:
-                response = self.__connection.write_register(address=ADDRESS_SET_ROTARY_BLOCK_MODE,
-                                                            value=write_int(mode, 8), unit=self.__slave_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Set rotary block mode, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
-        except Exception as err:
-            error_message = "Failed to set rotary block mode with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
-
-    def reset_rotary_position(self, mode):
-        """
-            Reset rotary position whthin one circle.
-            Position set to 0~360 while positon is over zero before reset.
-            Position set to -360~0 while positon is below zero before reset.
-
-            :param mode: Reset rotary position mode
-
-            :return:
-        """
-        if not isinstance(mode, int):
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'mode' param must be type of integer")
-
-        try:
-            attempt = 0
-            while True:
-                response = self.__connection.write_register(address=ADDRESS_RESET_ROTARY_POSITION,
-                                                            value=write_int(mode, 8), unit=self.__slave_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Reset rotary position, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                break
-        except Exception as err:
-            error_message = "Failed to reset rotary position with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
-
     # ///////////////////////////////////////////////////////////
     # Reading function declarations
     # ///////////////////////////////////////////////////////////
@@ -538,53 +302,6 @@ class DH485:
             error_message = "Failed to get gripper status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
-    def get_rotary_position(self):
-        """
-            Get rotary position.
-            Base rotary positon value is read from adress position low (0x0208),
-            rotary position count is read from address position high (0x0209).
-            Rotary position = rotary low + rotary high * 32768
-
-            :return: Rotary position (-32768~32767)
-        """
-        position_base = 0
-        position_count = 0
-        try:
-            # Get position low
-            attempt = 0
-            while True:
-                response = self.__connection.read_holding_registers(address=ADDRESS_GET_ROTARY_POSITION_LOW,
-                                                                    count=1, unit=self.__slave_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Get rotary position low, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                position_base = read_int(response.registers[0], 16)
-                break
-            # Get positon high
-            attempt = 0
-            while True:
-                response = self.__connection.read_holding_registers(address=ADDRESS_GET_ROTARY_POSITION_HIGH,
-                                                                    count=1, unit=self.__slave_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Get rotary position high, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                position_count = read_int(response.registers[0], 16)
-                break
-            return position_base + position_count * 32768
-        except Exception as err:
-            error_message = "Failed to get rotary position with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
-
     def get_error_status(self):
         """
             Get error status. Get error code message from gripper.
@@ -607,54 +324,6 @@ class DH485:
                 return read_int(response.registers[0], 8)
         except Exception as err:
             error_message = "Failed to get error status with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
-
-    def get_rotary_initialize_status(self):
-        """
-            Get rotary initialize status, check rotary is initialized or not.
-
-            :return: Rotary initialize status
-        """
-        try:
-            attempt = 0
-            while True:
-                response = self.__connection.read_holding_registers(address=ADDRESS_GET_ROTARY_INITIALIZE_STATUS,
-                                                                    count=1, unit=self.__slave_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Get rotary initialize status, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                return read_int(response.registers[0], 8)
-        except Exception as err:
-            error_message = "Failed to get rotary initialize status with error: %s" % str(err)
-            raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
-
-    def get_rotary_status(self):
-        """
-            Get rotary status, check rotary is rotating or not.
-
-            :return: Rotary status
-        """
-        try:
-            attempt = 0
-            while True:
-                response = self.__connection.read_holding_registers(address=ADDRESS_GET_ROTARY_STATUS,
-                                                                    count=1, unit=self.__slave_id)
-                if response.isError():
-                    if response.fcode == 3 and attempt < MAX_ATTEMPT:
-                        time.sleep(0.01)
-                        attempt += 1
-                        logger.warning("Get rotary status, %s attempt" % attempt)
-                        continue
-                    else:
-                        raise Exception(response.message)
-                return read_int(response.registers[0], 8)
-        except Exception as err:
-            error_message = "Failed to get rotary status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
 

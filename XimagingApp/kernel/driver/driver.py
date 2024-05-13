@@ -273,6 +273,24 @@ class RobotDriver(object):
             self.grip_type = GripperType.check(self.config_loader.get_config("GRIPPER", "type"))
         # Modify by sjhuang 20240508 end
 
+        # Modify by sjhuang 20240513
+        self.grip_init_velocity = None
+        if self.config_loader.check_config("GRIPPER", "init_velocity"):
+            self.grip_init_velocity = float(self.config_loader.get_config("GRIPPER", "init_velocity"))
+
+        self.grip_init_velocity_rotary = None
+        if self.config_loader.check_config("GRIPPER", "init_velocity_rotary"):
+            self.grip_init_velocity_rotary = float(self.config_loader.get_config("GRIPPER", "init_velocity_rotary"))
+
+        self.grip_velocity_rotary = None
+        if self.config_loader.check_config("GRIPPER", "velocity_rotary"):
+            self.grip_velocity_rotary = float(self.config_loader.get_config("GRIPPER", "velocity_rotary"))
+
+        self.grip_force_rotary = None
+        if self.config_loader.check_config("GRIPPER", "force_rotary"):
+            self.grip_force_rotary = float(self.config_loader.get_config("GRIPPER", "force_rotary"))
+        # Modify by sjhuang 20240513 end
+
         # 末端工具配置
         # Modify by sjhuang 20231025
         # 特殊模型判定
@@ -653,10 +671,25 @@ class RobotDriver(object):
         try:
             logger.info("Loading EOAT")
             if self.grip_enable:
-                self.grip.initialize()
+                # Initiaize
+                if self.grip_type == GripperType.Rotary:
+                    self.grip.initialize(self.grip_init_velocity, self.grip_init_velocity_rotary)
+                else:
+                    if self.grip_init_velocity is not None:
+                        self.grip.initialize(self.grip_init_velocity)
+                    else:
+                        self.grip.initialize()
+                # Set gripper force
                 self.grip.set_gripper_force(self.grip_force)
+                if self.grip_type == GripperType.Rotary:
+                    if self.grip_force_rotary is not None:
+                        self.grip.set_rotary_force(self.grip_force_rotary)
+                # Set gripper velocity
                 if self.grip_velocity is not None:
                     self.grip.set_gripper_velocity(self.grip_velocity)
+                if self.grip_type == GripperType.Rotary:
+                    if self.grip_velocity_rotary is not None:
+                        self.grip.set_rotary_velocity(self.grip_velocity_rotary)
                 self.__gripper_action(GripperActionType.Open, value=None)
             logger.info("EOAT startup successfully")
         except Exception as err:

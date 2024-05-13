@@ -28,10 +28,10 @@ class RobotInfo:
 
 
 # /********************************************************************************************************************/
-# /*******************************************      RS5 Robot Controller      *****************************************/
+# /******************************************      RS5 Gripper Controller      ****************************************/
 # /********************************************************************************************************************/
 class Gripper(object):
-    SUPPORTED = ["DH485", "DHCAN", "JodellEPGCAN", "SIGCAN"]
+    SUPPORTED = ["DH485", "DHCAN", "DHRGICAN", "JodellEPGCAN", "SIGCAN"]
 
     def __init__(self):
         self.EOAT = None
@@ -53,9 +53,12 @@ class Gripper(object):
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
-    def initialize(self):
+    def initialize(self, velocity=None, velocity_rotary=None):
         """
             Initialize inborn gripper.
+
+            :param velocity: Initialization velocity
+            :param velocity_rotary: Initialization velocity for rotary
 
             :return:
         """
@@ -65,6 +68,14 @@ class Gripper(object):
                 gripper_status = self.robot.emit_EOAT_signal("get_gripper_initialize_status", args={})
                 if self.EOAT == "JodellEPGCAN":
                     if gripper_status & 0x01 == 0x01 and gripper_status & 0x30 == 0x30:
+                        break
+                elif self.EOAT == "DHRGICAN":
+                    if velocity is not None:
+                        self.robot.emit_EOAT_signal("set_gripper_init_velocity", args={"velocity": int(velocity)})
+                    if velocity_rotary is not None:
+                        self.robot.emit_EOAT_signal("set_rotary_init_velocity", args={"velocity": int(velocity_rotary)})
+                    rotary_status = self.robot.emit_EOAT_signal("get_rotary_initialize_status", args={})
+                    if gripper_status == 0x01 and rotary_status == 0x01:
                         break
                 else:
                     if gripper_status == 0x01:
@@ -134,6 +145,83 @@ class Gripper(object):
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
 
+    # For Rotary gripper
+    def set_rotary_position(self, position, block=True):
+        """
+            Set rotary position, position unit is degree(°).
+
+            :param position: Position value
+            :param block: Is blocked motion
+
+            :return:
+        """
+        try:
+            current_position = self.robot.emit_EOAT_signal("get_rotary_position", args={})
+            self.robot.emit_EOAT_signal("set_rotary_position", args={"position": int(position)})
+            if current_position != position:
+                time.sleep(0.2)
+            if block:
+                while True:
+                    status = self.robot.emit_EOAT_signal("get_rotary_status", args={})
+                    if status != 0x00:
+                        break
+                    time.sleep(0.01)
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+
+    def set_rotary_velocity(self, velocity):
+        """
+            Set rotary velocity, rotary will move base this velocity.
+
+            :param velocity: Velocity value
+
+            :return:
+        """
+        try:
+            self.robot.emit_EOAT_signal("set_rotary_velocity", args={"velocity": int(velocity)})
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+
+    def set_rotary_force(self, force):
+        """
+            Set rotary force, rotary will rotate with this force until blocked.
+
+            :param force: Force value
+
+            :return:
+        """
+        try:
+            self.robot.emit_EOAT_signal("set_rotary_force", args={"force": int(force)})
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+
+    def rotary_stop(self):
+        """
+            Rotary stop.
+            The stop process is a planned stop with a maximum duration of 0.5 seconds.
+
+            :return:
+        """
+        try:
+            self.robot.emit_EOAT_signal("rotary_stop", args={})
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+
+    def reset_rotary_position(self, mode):
+        """
+            Reset rotary position whthin one circle.
+            Position set to 0~360 while positon is over zero before reset.
+            Position set to -360~0 while positon is below zero before reset.
+
+            :param mode: Reset rotary position mode
+
+            :return:
+        """
+        try:
+            self.robot.emit_EOAT_signal("reset_rotary_position", args={"mode": mode})
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+
     # ///////////////////////////////////////////////////////////
     # Reading function declarations
     # ///////////////////////////////////////////////////////////
@@ -193,6 +281,42 @@ class Gripper(object):
                     return gripper_defines.STATUS_GRIP_FALL
                 else:
                     return gripper_defines.STATUS_GRIP_NO_CATCH
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+
+    # For Rotary gripper
+    def get_rotary_initialize_status(self):
+        """
+            Get rotary initialize status, check rotary is initialized or not.
+
+            :return: Initialize status
+        """
+        try:
+            return self.robot.emit_EOAT_signal("get_rotary_initialize_status", args={})
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+
+    def get_rotary_position(self):
+        """
+            Get rotary position.
+
+            :return: Gripper position
+        """
+        try:
+            return self.robot.emit_EOAT_signal("get_rotary_position", args={})
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+
+    def get_rotary_status(self):
+        """
+            Get gripper status.
+            This status could be used to check object is catched or not and falling.
+
+            :return: Gripper status
+        """
+        try:
+            status = self.robot.emit_EOAT_signal("get_rotary_status", args={})
+            return status
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
 

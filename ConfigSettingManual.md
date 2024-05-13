@@ -54,7 +54,7 @@ lacc = 1.0 _# 机械臂末端运动速度，单位m/s_
 
 - RS5机械臂配置
 model = RS5 _# 机械臂产品型号_  
-address = {'mode': 1, 'parameters': {'CAN'': {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan', 'baud_rate': 1000000, 'canopen': 1}}} _# 机械臂通讯参数_
+address = {'mode': 1, 'parameters': {'CAN': {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan', 'baud_rate': 1000000, 'canopen': 1}}} _# 机械臂通讯参数_
 collision = 7 _# 机械臂碰撞等级_  
 payload = 1.0 _# 机械臂末端负载，单位kg_  
 com = (0.0, 0.0, 0.0) _# 机械臂末端重心，单位m_  
@@ -66,7 +66,7 @@ inborn_gripper = JodellEPGCAN _# 机械臂原生抓手，该字段可为空_
 
 - YDKY机械臂配置
 model = YDKY _# 机械臂产品型号_  
-address = {'mode': 1, 'parameters': {'CAN'': {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan', 'baud_rate': 1000000, 'canopen': 1}}} _# 机械臂通讯参数_
+address = {'mode': 1, 'parameters': {'CAN': {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan', 'baud_rate': 1000000, 'canopen': 1}}} _# 机械臂通讯参数_
 collision = 7 _# 机械臂碰撞等级_  
 payload = 1.0 _# 机械臂末端负载，单位kg_  
 com = (0.0, 0.0, 0.0) _# 机械臂末端重心，单位m_  
@@ -110,8 +110,8 @@ enable = 0 _# 摄像头是否使能_
 model = Realsense _# Realsense型号_  
 ranging_address = {'port': '/dev/ttyRanging', 
 'baudrate': 115200, 'timeout': 3} _# 测距传感器通讯地址_
-offset = {'x': -0.125, 'y': -0.033, 'z': 0} _# 相机镜头中心相对于机械臂末端坐标系中心的偏移位置 单位：米_
-rotate = {'rx': 0, 'ry': 0, 'rz': -90} _# 相机安装方向相对于机械臂末端坐标系的欧拉角,xyz顺序 单位：度_
+offset = {'x': -0.125, 'y': -0.033, 'z': 0} _# 相机镜头中心相对于机械臂末端坐标系中心的偏移位置 单位：米_  
+rotate = {'rx': 0, 'ry': 0, 'rz': -90} _# 相机安装方向相对于机械臂末端坐标系的欧拉角,xyz顺序 单位：度_  
 
 - DaHeng摄像头  
 model = Daheng _# DaHeng摄像头型号_  
@@ -128,6 +128,7 @@ address = {'id': 10, 'port': '/dev/ttyGrip', 'baudrate': 115200,
 'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': 3} _# 抓手连接参数_  
 force = 20 _# 抓手初始抓握力_  
 force_induction = 0 _# 抓手力控检测使能_  
+init_velocity = 60 _# 初始化抓手速度，该字段可为空_  
 velocity = 100 _# 抓手速度，该字段可为空_  
 position = {'HOpen': 1000, 'HClose': 550, 'VOpen': 1000, 'VClose': 0} _# 横竖抓握位置_  
 upper = {'Force': 1000, 'Position': 1000} _# 上限_  
@@ -138,9 +139,13 @@ enable = 1 _# 抓手是否使能_
 model = inborn _# 抓手型号_  
 type = Rotary _# 抓手类型_  
 address = {} _# 抓手连接参数_  
+init_velocity = 60 _# 初始化抓手速度，该字段可为空_  
+init_velocity_rotary = 5 _# 初始化抓手速度，该字段可为空_  
 velocity = 60 _# 抓手速度，该字段可为空_  
-force = 60 _# 抓手初始抓握力_  
+velocity_rotary = 5 _# 旋转抓手速度，该字段可为空_  
+force = 60 _# 抓手抓握力_  
 force_induction = 0 _# 抓手力控检测使能_  
+force_rotary = 80 _# 旋转抓手旋转力_  
 position = {'HOpen': 1000, 'HClose': 0, 'VOpen': 1000, 'VClose': 0} _# 横竖抓握位置_  
 upper = {'Force': 1000, 'Position': 1000, 'Rotary': 5242880} _# 上限_  
 lower = {'Force': 1, 'Position': 0, 'Rotary': -5242880} _# 下限_  

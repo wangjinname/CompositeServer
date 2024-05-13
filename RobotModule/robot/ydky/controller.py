@@ -53,9 +53,12 @@ class Gripper(object):
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
-    def initialize(self):
+    def initialize(self, velocity=None, velocity_rotary=None):
         """
             Initialize inborn gripper.
+
+            :param velocity: Initialization velocity
+            :param velocity_rotary: Initialization velocity for rotary
 
             :return:
         """
@@ -66,7 +69,11 @@ class Gripper(object):
                 if self.EOAT == "JodellEPGCAN":
                     if gripper_status & 0x01 == 0x01 and gripper_status & 0x30 == 0x30:
                         break
-                if self.EOAT == "DHRGICAN":
+                elif self.EOAT == "DHRGICAN":
+                    if velocity is not None:
+                        self.robot.emit_EOAT_signal("set_gripper_init_velocity", args={"velocity": int(velocity)})
+                    if velocity_rotary is not None:
+                        self.robot.emit_EOAT_signal("set_rotary_init_velocity", args={"velocity": int(velocity_rotary)})
                     rotary_status = self.robot.emit_EOAT_signal("get_rotary_initialize_status", args={})
                     if gripper_status == 0x01 and rotary_status == 0x01:
                         break

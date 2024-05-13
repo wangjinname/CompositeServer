@@ -143,12 +143,12 @@ class RS5Teaching(ITeaching):
                 # Calc realtime torque
                 for key in torque.keys():
                     if key == '2':
-                        if position[key] > upper_angle_limit[key] - self.near[key]:
-                            current[key] = rne[key] * self.upper_ratio[key]
-                        elif position[key] < lower_angle_limit[key] + self.near[key]:
-                            current[key] = rne[key] * self.lower_ratio[key]
-                        else:
-                            current[key] = rne[key] * self.ratio[key]
+                        # if position[key] > upper_angle_limit[key] - self.near[key]:
+                        #     current[key] = rne[key] * self.upper_ratio[key]
+                        # elif position[key] < lower_angle_limit[key] + self.near[key]:
+                        #     current[key] = rne[key] * self.lower_ratio[key]
+                        # else:
+                        current[key] = rne[key] * self.ratio[key]
                     else:
                         real_torque = (torque[key] - self.st[key])
                         pid_out, le, ie = self.position_pid(rne[key], real_torque,

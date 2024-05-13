@@ -132,32 +132,30 @@ class RS5Collision(ICollision):
                 # self.txt_file.write("%s|%s|%s|%s|%s\n" % (timestamp, velocity, torque, rne, current))
                 # The smaller the value, the more sensitive it is
                 for key in current.keys():
-                    if self.init_current[key] is not None:
-                        init_offset = self.init_current[key] - rne[key]
-                        offset = current[key] - rne[key]
-                        vel_rank = abs(velocity[key]) / velocity_limit[key]
-                        upper = self.upper[key] * ((0.8 + vel_rank * 0.2) + 0.5 * (1 - (self.level / 10)))
-                        lower = self.lower[key] * ((0.8 + vel_rank * 0.2) + 0.5 * (1 - (self.level / 10)))
-                        if init_offset > upper or init_offset < lower:
-                            if upper > offset > lower:
-                                self.init_current[key] = None
-                            if abs(offset) > abs(init_offset) * 1.1:
-                                print(velocity, torque, rne, current, offset, upper, lower)
-                                self.collision = True
-                                return JUDGE_ACTION_COLLISION, "The %s joint collision" % key
-                        else:
-                            self.init_current[key] = None
-                    else:
-                        offset = current[key] - rne[key]
+                    if abs(current[key]) > 0.001 and abs(velocity[key]) > 0.001:
                         vel_rank = abs(velocity[key]) / velocity_limit[key]
                         upper = self.upper[key] * (((1 - self.VEL_RATIO) + vel_rank * self.VEL_RATIO)
                                                    + self.LEVEL_RATIO * (1 - (self.level / 10)))
                         lower = self.lower[key] * (((1 - self.VEL_RATIO) + vel_rank * self.VEL_RATIO)
                                                    + self.LEVEL_RATIO * (1 - (self.level / 10)))
-                        if offset > upper or offset < lower:
-                            print(velocity, torque, rne, current, offset, upper, lower)
-                            self.collision = True
-                            return JUDGE_ACTION_COLLISION, "The %s joint collision" % key
+                        if self.init_current[key] is not None:
+                            init_offset = self.init_current[key] - rne[key]
+                            offset = current[key] - rne[key]
+                            if init_offset > upper or init_offset < lower:
+                                if upper > offset > lower:
+                                    self.init_current[key] = None
+                                if abs(offset) > abs(init_offset) * 1.5:
+                                    print(velocity, self.init_current, rne, current, offset, upper, lower, init_offset)
+                                    self.collision = True
+                                    return JUDGE_ACTION_COLLISION, "The %s joint collision" % key
+                            else:
+                                self.init_current[key] = None
+                        else:
+                            offset = current[key] - rne[key]
+                            if offset > upper or offset < lower:
+                                print(velocity, self.init_current, rne, current, offset, upper, lower)
+                                self.collision = True
+                                return JUDGE_ACTION_COLLISION, "The %s joint collision" % key
                 # Record
                 self.last_timestamp = timestamp
                 self.last_position = copy.deepcopy(position)

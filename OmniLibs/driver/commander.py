@@ -1713,6 +1713,7 @@ class Commander:
         if self.__pvt_motion is None:
             error_message = "PVT motion is not ceate"
             raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+            # return False
 
         if not self.__pvt_motion.actived:
             if self.__pvt_motion.err is not None:
@@ -1720,8 +1721,10 @@ class Commander:
             else:
                 error_message = "PVT motion is not actived, create it firstly"
                 raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+                # return False
 
         self.__pvt_motion.add([position, velocity, duration, last])
+        # return True
 
     @check_context
     def get_pvt_motion_buffer_status(self):
@@ -1750,18 +1753,22 @@ class Commander:
 
             :return:
         """
-        if self.__pvt_motion is None:
-            error_message = "PVT motion is not ceate"
-            raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+        # if self.__pvt_motion is None:
+        #     error_message = "PVT motion is not ceate"
+        #     raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
+        #
+        # if not self.__pvt_motion.actived:
+        #     if self.__pvt_motion.err is not None:
+        #         raise self.__pvt_motion.err
+        #     else:
+        #         error_message = "PVT motion is not actived, create it firstly"
+        #         raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
 
-        if not self.__pvt_motion.actived:
-            if self.__pvt_motion.err is not None:
-                raise self.__pvt_motion.err
-            else:
-                error_message = "PVT motion is not actived, create it firstly"
-                raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
-
-        while not self.__pvt_motion.running:
-            if self.__pvt_motion.err is not None:
-                raise self.__pvt_motion.err
+        while True:
+            if self.__pvt_motion is not None:
+                if self.__pvt_motion.actived:
+                    if self.__pvt_motion.running:
+                        break
+                    if self.__pvt_motion.err is not None:
+                        raise self.__pvt_motion.err
             time.sleep(0.1)

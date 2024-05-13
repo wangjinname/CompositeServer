@@ -17,3 +17,17 @@ MAX_DISTANCE = 0xFFFF
 
 # Minimum accuracy
 EPS = 0.0000001
+
+# Edge direction
+X_FORWARD = 'x+'
+X_REVERSE = 'x-'
+Y_FORWARD = 'y+'
+Y_REVERSE = 'y-'
+Z_FORWARD = 'z+'
+Z_REVERSE = 'z-'
+RX_FORWARD = 'rx+'
+RX_REVERSE = 'rx-'
+RY_FORWARD = 'ry+'
+RY_REVERSE = 'ry-'
+RZ_FORWARD = 'rz+'
+RZ_REVERSE = 'rz-'

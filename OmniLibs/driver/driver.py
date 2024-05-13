@@ -3,6 +3,9 @@
 import ast
 
 # Location
+import threading
+import time
+
 from OmniLibs.driver.commander import *
 from OmniLibs.driver.context import MotionStatus
 from OmniLibs.driver.kinematics.kinematics import *
@@ -1451,24 +1454,54 @@ class Driver:
             lmove = Trajectory("polygon")
             lmove.load()
             joint_ids = self.get_joint_ids()
-            joint_size = len(joint_ids)
             current_joints = self.get_joints(joint_ids)
-            target_joints = self.__kinematics.inverse(point, euler, current_joints)
-            joints = [current_joints, target_joints]
             cur_point, cur_euler = self.__kinematics.forward(current_joints)
             points = [[cur_point, cur_euler], [point, euler]]
             lmove.set(points, velocity, acceleration, PVT_DUTATION, 1, False)
+            # Start thread
+            move_thread = threading.Thread(target=self.move_process, args=(point, euler, current_joints, lmove, ))
+            move_thread.setDaemon(True)
+            move_thread.start()
+            time.sleep(0.1)
+            # Wait for pvt motion start
+            self.__commander.wait_for_pvt_motion_start()
+            if block:
+                # Wait for motion stopping
+                self.__commander.wait_for_motors(joint_ids)
+        except OmniError as e:
+            logger.error(e.message_text)
+            raise e
+        except Exception as err:
+            error_message = "Can not generate PVT trajectory with error: %s" % str(err)
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
 
+    @initialized
+    def move_process(self, point, euler, previews, trajectory):
+        """
+            Force the robot to move along the planned route in PVT mode.
+
+            :param point: Target point
+            :param euler: Target euler
+            :param previews: Current joints
+            :param trajectory: Trajectory generator instance
+
+            :return:
+        """
+        try:
+            # Get joint ids
+            joint_ids = self.get_joint_ids()
+            joint_size = len(joint_ids)
+            # Add trajectory points into pvt motion
             pvts = list()
             lastproc = 0
-            previews = joints[0]
             second_last_point = None
             last_point = None
             initial_position = None
             last_flag = list()
             send_count = 0
             while True:
-                line, info = lmove.get()
+                line, info = trajectory.get()
                 if not info.success:
                     last_flag[-1] = True
                     break
@@ -1521,93 +1554,13 @@ class Driver:
                 duration = pvts[cnt][2]
                 self.__commander.add_point_to_pvt_motion(position, velocity, duration, last_flag[cnt])
                 time.sleep(0.001)
-            self.__commander.wait_for_pvt_motion_start()
-            if block:
-                # Wait for motion stopping
-                self.__commander.wait_for_motors(joint_ids)
         except OmniError as e:
             logger.error(e.message_text)
-            raise e
+            # raise e
         except Exception as err:
-            error_message = "Can not generate PVT trajectory with error: %s" % str(err)
+            error_message = "Move process with error: %s" % str(err)
             logger.error(error_message)
-            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
-
-    @initialized
-    def move_process(self, points, block):
-        """
-            Force the robot to move along the planned route in PVT mode.
-
-            :param points: a list of PVT points, matching number of joint ids.
-            :param block: Flag on whether this is a blocking motion.
-
-            :return:
-        """
-        if len(points) < 2:
-            error_message = 'The points are not enought'
-            raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-
-        joint_ids = self.get_joint_ids()
-        for cnt in range(len(points)):
-            if len(points[cnt]) is not 3:
-                error_message = 'The %d PVT point in points is nonstandard PVT point' % (cnt + 1)
-                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-
-            if not CheckTypes.is_list_of_numbers(points[cnt][0], len(joint_ids)):
-                error_message = "Position of the %d PVT point must be matching number of joints" % (cnt + 1)
-                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-            position = dict(zip(joint_ids, points[cnt][0]))
-
-            if CheckTypes.is_number(points[cnt][1]):
-                points[cnt][1] = [points[cnt][1]]*len(joint_ids)
-
-            if not CheckTypes.is_list_of_numbers(points[cnt][1], len(joint_ids)):
-                error_message = "Velocity of the %d PVT point must be matching number of joints" % (cnt + 1)
-                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-            velocity = dict(zip(joint_ids, points[cnt][1]))
-
-            if not CheckTypes.is_number(points[cnt][2]):
-                error_message = "Duration of the %d PVT point must be type of number" % (cnt + 1)
-                raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-            duration = points[cnt][2]
-            points[cnt] = [position, velocity, duration]
-
-        initial_position = points[0][0]
-        # Confirm that if robot is on departure point
-        _on_departure = True
-        current_position = self.get_joints(joint_ids)
-        for _id_index in range(len(joint_ids)):
-            if abs(current_position[_id_index] - initial_position[joint_ids[_id_index]]) > 0.2:
-                _on_departure = False
-                break
-
-        # if not, move to departure point
-        if not _on_departure:
-            error_message = "robot is on departure point"
-            logger.warning(error_message)
-            raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
-
-        try:
-            max_count = len(points)
-            self.__commander.create_pvt_motion()
-            # Add All points into PVT Motion queue
-            for cnt in range(max_count):
-                point = points[cnt]
-                last = False
-                if cnt >= max_count - 1:
-                    last = True
-                self.__commander.add_point_to_pvt_motion(point[0], point[1], point[2], last)
-                # while self.__commander.get_pvt_motion_buffer_status():
-                #     time.sleep(0.01)
-            time.sleep(0.1)
-            self.__commander.wait_for_pvt_motion_start()
-
-            if block:
-                # Wait for motion stopping
-                self.__commander.wait_for_motors(joint_ids)
-        except OmniError as e:
-            logger.error(e.message_text)
-            raise e
+            # raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
 
     # region Disable PVT API
     # @initialized

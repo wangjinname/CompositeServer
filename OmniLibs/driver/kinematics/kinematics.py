@@ -92,7 +92,7 @@ class Kinematics:
         self.__joint_size = 0
         for key in dh_table.keys():
             if not CheckTypes.is_dictionary(dh_table[key]):
-                error_message = "The %s line of DH table is not type of dictionary" % str(i)
+                error_message = "The %s of DH table is not type of dictionary" % str(key)
                 raise ParamError(XIMAGING_ERROR_KINEMATIC_ILLPARAM, error_message)
             if "joint" in key:
                 self.__joint_size += 1
@@ -273,3 +273,29 @@ class Kinematics:
         except Exception as err:
             error_message = "Set base offset for kinematics with error: %s" % repr(err)
             raise ExecuteError(XIMAGING_ERROR_KINEMATIC_EXEC, error_message)
+
+    # Add by sjhuang 20240509
+    def get_edge_point(self, joints, direction):
+        """
+            Get work range edge point base on joint angles
+
+            :param joints: joint angles.
+            :param direction: edge direction.
+
+            :return: point and euler
+        """
+        # Check param
+        if not CheckTypes.is_list_of_numbers(joints, self.__joint_size):
+            error_message = "'joints' must be of type int/float list and " \
+                            "The length of 'joints' must be matching length of 'joint_ids'."
+            raise ParamError(XIMAGING_ERROR_KINEMATIC_ILLPARAM, error_message)
+
+        # Get edge point
+        try:
+            return self.__kinematics.get_edge_point(copy.deepcopy(joints), direction)
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = "Get edge point with error: %s" % repr(err)
+            raise ExecuteError(XIMAGING_ERROR_KINEMATIC_EXEC, error_message)
+    # Add by sjhuang 20240509 end

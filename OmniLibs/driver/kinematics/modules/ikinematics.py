@@ -169,3 +169,16 @@ class IKinematics(object):
             :return:
         """
         self.handtype = handtype
+
+    # Add by sjhuang 20240509
+    def get_edge_point(self, joints, direction):
+        """
+            Get work range edge point base on joint angles
+
+            :param joints: joint angles.
+            :param direction: edge direction.
+
+            :return: point and euler
+        """
+        raise AssertError(XIMAGING_ERROR_KINEMATIC_ASSERT, "No supported")
+    # Add by sjhuang 20240509 end

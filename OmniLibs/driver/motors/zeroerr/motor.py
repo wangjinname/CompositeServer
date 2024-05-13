@@ -2,6 +2,7 @@
 # Thirdparty
 import os
 import threading
+import time
 from queue import Queue
 
 # Location
@@ -92,7 +93,7 @@ class PVT(threading.Thread):
                         else:
                             self.status = self.count
                     else:
-                        self.status = self.count | PVT_BUFFER_EMPTY
+                        # self.status = self.count | PVT_BUFFER_EMPTY
                         self.pvt_start = False
                         self.event_status = 1
             time.sleep(0.001)
@@ -120,6 +121,7 @@ class PVT(threading.Thread):
         """
         self.initial_position = initial_position
         self.queue.queue.clear()
+        self.queue_size = 0
         self.count = count - 1
         self.send_pvt_point(position, velocity, duration, count)
 
@@ -191,7 +193,10 @@ class PVT(threading.Thread):
         """
         if self.pvt_start:
             self.queue.queue.clear()
+            # self.status = self.count | PVT_BUFFER_EMPTY
+            self.pvt_start = False
             self.queue.put(None)
+            self.event_status = 1
 
     def finalize(self):
         self.stop()
@@ -393,8 +398,8 @@ class Motor(MotorBase):
             # Power on
             if self.node.state != 'OPERATION ENABLED':
                 self.node.state = 'OPERATION ENABLED'
-                time.sleep(0.5)
-            logger.info(self.message_filter("power on, current statusword: %s" % self.node.statusword))
+                time.sleep(0.3)
+            # logger.info(self.message_filter("power on, current statusword: %s" % self.node.statusword))
         except OmniError as err:
             raise err
         except Exception as err:
@@ -524,19 +529,22 @@ class Motor(MotorBase):
                 self.simulator.stop()
                 return
 
-            (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
-            if not bool(self.node.check_statusword() & mask == bits) and self.node.state == 'OPERATION ENABLED':
+            if not self.read_event_status() and self.node.state == 'OPERATION ENABLED':
+                # Stop pvt motion
+                if self.motion_mode == MOTION_CSP:
+                    self.pvt_motion.stop()
+                    return
                 # Quick stop
                 self.node.state = 'QUICK STOP ACTIVE'
-                # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
-                timeout = time.monotonic() + 0.5
-                while True:
-                    if self.node.state == 'SWITCH ON DISABLE':
-                        break
-                    if time.monotonic() > timeout:
-                        logger.warning(self.message_filter("stop, wait for QUICK STOP ACTIVE timed out"))
-                        break
-                    time.sleep(0.05)
+                # # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
+                # timeout = time.monotonic() + 0.2
+                # while True:
+                #     if self.node.state == 'SWITCH ON DISABLE':
+                #         break
+                #     if time.monotonic() > timeout:
+                #         logger.warning(self.message_filter("stop, wait for QUICK STOP ACTIVE timed out"))
+                #         break
+                #     time.sleep(0.05)
                 # Clear target position
                 (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
                 (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
@@ -551,11 +559,12 @@ class Motor(MotorBase):
                 # self.node.state = 'OPERATION ENABLED'
                 # time.sleep(0.2)
         except OmniError as err:
-            raise err
+            logger.warning(err.message)
+            # raise err
         except Exception as err:
             error_message = self.message_filter("stop failed with error: %s" % repr(err))
-            logger.error(error_message)
-            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            logger.warning(error_message)
+            # raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
     def collision(self):
         """
@@ -568,18 +577,20 @@ class Motor(MotorBase):
                 self.simulator.stop()
                 return
 
+            if self.motion_mode == MOTION_CSP:
+                self.pvt_motion.stop()
             # Quick stop
             self.node.state = 'QUICK STOP ACTIVE'
-            # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
-            timeout = time.monotonic() + 0.5
-            while True:
-                (mask, bits) = StateZeroErr.SW_MASK['SWITCH ON DISABLED']
-                if bool(self.node.check_statusword() & mask == bits):
-                    break
-                if time.monotonic() > timeout:
-                    logger.warning(self.message_filter("collision, wait for QUICK STOP ACTIVE timed out"))
-                    break
-                time.sleep(0.05)
+            # # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
+            # timeout = time.monotonic() + 0.5
+            # while True:
+            #     (mask, bits) = StateZeroErr.SW_MASK['SWITCH ON DISABLED']
+            #     if bool(self.node.check_statusword() & mask == bits):
+            #         break
+            #     if time.monotonic() > timeout:
+            #         logger.warning(self.message_filter("collision, wait for QUICK STOP ACTIVE timed out"))
+            #         break
+            #     time.sleep(0.05)
             # Clear target position
             (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
             (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
@@ -594,11 +605,12 @@ class Motor(MotorBase):
             # self.node.state = 'OPERATION ENABLED'
             # time.sleep(0.2)
         except OmniError as err:
-            raise err
+            logger.warning(err.message)
+            # raise err
         except Exception as err:
             error_message = self.message_filter("collision failed with error: %s" % repr(err))
             logger.error(error_message)
-            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            # raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
     def run_position_trapezoidal(self, position, velocity, acceleration):
         """
@@ -652,8 +664,8 @@ class Motor(MotorBase):
                 # Change Operation mode
                 self.set_op_mode(MOTION_PP)
                 # Check Power State
-                if self.node.state != 'OPERATION ENABLED':
-                    self.power_on(set_mode=False)
+                # if self.node.state != 'OPERATION ENABLED':
+                self.power_on(set_mode=False)
                 # Clear Command Trigger
                 self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED
                 # Set motion parameters
@@ -758,8 +770,8 @@ class Motor(MotorBase):
                 # Change Operation mode
                 self.set_op_mode(MOTION_PV)
                 # Check Power State
-                if self.node.state != 'OPERATION ENABLED':
-                    self.power_on(set_mode=False)
+                # if self.node.state != 'OPERATION ENABLED':
+                self.power_on(set_mode=False)
                 (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
                 self.node.sdo[index].raw = unit_velocity
                 (index, subindex) = ODZeroErr.OD_PROFILE_ACCELERATION
@@ -862,12 +874,12 @@ class Motor(MotorBase):
                 self.simulator.update_motion()
             else:
                 # Motion start (Set new point and Immediate update)
-                if self.node.state == "FAULT":
-                    (index, subindex) = ODZeroErr.OD_ERROR_CODE
-                    error_code = self.node.sdo[index].raw
-                    logger.warning(self.message_filter("Errorcode Register(0x603F) is %s" % error_code))
-                    self.node.reset_from_fault()
-                    logger.info(self.message_filter("reset from fault state"))
+                # if self.node.state == "FAULT":
+                #     (index, subindex) = ODZeroErr.OD_ERROR_CODE
+                #     error_code = self.node.sdo[index].raw
+                #     logger.warning(self.message_filter("Errorcode Register(0x603F) is %s" % error_code))
+                #     self.node.reset_from_fault()
+                #     logger.info(self.message_filter("reset from fault state"))
                 self.pvt_motion.update_motion()
         except OmniError as err:
             raise err
@@ -908,8 +920,8 @@ class Motor(MotorBase):
                 # Change Operation mode
                 self.set_op_mode(MOTION_CSP)
                 # Check Power State
-                if self.node.state != 'OPERATION ENABLED':
-                    self.power_on(set_mode=False)
+                # if self.node.state != 'OPERATION ENABLED':
+                self.power_on(set_mode=False)
                 # Clear buffer
                 self.set_buffer_status(0)
                 self.pvt_motion.pvt_setup(unit_position, unit_velocity, unit_duration, 0, unit_initial_position)
@@ -1231,8 +1243,6 @@ class Motor(MotorBase):
     def set_op_mode(self, mode):
         if mode == MOTION_PP:
             if self.node.op_mode != 'PROFILED POSITION':
-                # self.node.state = 'SWITCH ON DISABLED'
-                # time.sleep(0.3)
                 # Stop rpdo
                 self.node.rpdo[1].stop()
                 # Write PDO configuration from node
@@ -1262,15 +1272,9 @@ class Motor(MotorBase):
                 self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
                 # Switch operation mode in the PROFILED POSITION mode
                 self.node.op_mode = 'PROFILED POSITION'
-                # Make sure switching in the OPERATION ENABLED state
-                self.node.state = 'OPERATION ENABLED'
             self.motion_mode = MOTION_PP
         if mode == MOTION_PV:
             if self.node.op_mode != 'PROFILED VELOCITY':
-                # Make sure switching in the SWITCH ON DISABLED state
-                # The target velocity takes effect once the drive is switched to OPERATION ENABLED state
-                # self.node.state = 'SWITCH ON DISABLED'
-                # time.sleep(0.3)
                 # Stop rpdo
                 self.node.rpdo[1].stop()
                 # Write PDO configuration from node
@@ -1302,10 +1306,6 @@ class Motor(MotorBase):
             self.motion_mode = MOTION_PV
         if mode == MOTION_PT:
             if self.node.op_mode != 'PROFILED TORQUE':
-                # Make sure switching in the SWITCH ON DISABLED state
-                # The target torque takes effect once the drive is switched to OPERATION ENABLED state
-                # self.node.state = 'SWITCH ON DISABLED'
-                # time.sleep(0.3)
                 # Stop rpdo
                 self.node.rpdo[1].stop()
                 # Write PDO configuration from node
@@ -1338,8 +1338,8 @@ class Motor(MotorBase):
         if mode == MOTION_CSP:
             if self.node.op_mode != 'CYCLIC SYNCHRONOUS POSITION':
                 # Make sure switching in the SWITCH ON DISABLED state
-                # self.node.state = 'SWITCH ON DISABLED'
-                # time.sleep(0.3)
+                self.node.state = 'SWITCHED ON'
+                time.sleep(0.05)
                 self.node.rpdo.read()
                 # Re-map RxPDO1
                 self.node.rpdo[1].clear()
@@ -1363,7 +1363,7 @@ class Motor(MotorBase):
                 self.node.rpdo.save()
                 # Sync Control word state to rpdo
                 (index, subindex) = ODZeroErr.OD_CONTROL_WORD
-                self.node.rpdo[1][index].raw = StateZeroErr.CW_SWITCH_ON_DISABLED
+                self.node.rpdo[1][index].raw = StateZeroErr.CW_SWITCH_ON
                 # Before switching from another operation mode to position mode (PP, CSP)
                 # Assign the actual position to the target position
                 (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
@@ -1380,9 +1380,9 @@ class Motor(MotorBase):
                 self.node.rpdo[1].start()
                 # Switch operation mode in the CYCLIC SYNCHRONOUS POSITION mode
                 self.node.op_mode = 'CYCLIC SYNCHRONOUS POSITION'
-                self.motion_mode = MOTION_CSP
                 # Make sure switching in the OPERATION ENABLED state
                 self.node.state = 'OPERATION ENABLED'
+            self.motion_mode = MOTION_CSP
 
     # ///////////////////////////////////////////////////////////
     # Unit function declarations

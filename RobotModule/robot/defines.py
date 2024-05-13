@@ -42,7 +42,7 @@ class RobotEventType:
     RobotEvent_SetPowerOnDone = 23  # 设置电源状态完成
     RobotEvent_ReleaseBrakeDone = 24  # 机械臂刹车释放完成
     RobotEvent_robotControllerStateChaned = 25  # 机械臂控制状态改变
-    RobotEvent_robotControllerError = 26  # 机械臂控制错误----一般是算法规划出现问题时返回
+    RobotEvent_robotControllerError = 26  # 机械臂控制错误
     RobotEvent_socketDisconnected = 27  # socket断开连接
     RobotEvent_overSpeed = 28  # 超速
     RobotEvent_algorithmException = 29  # 机械臂算法异常
@@ -68,6 +68,7 @@ class RobotEventType:
     RobotEvent_alreadyRunning = 49  # 机械臂运行
     RobotEvent_MoveEnterStopState = 1300  # 运动进入到stop阶段
     RobotEvent_CollisionLevelChange = 3001  # 运动进入到stop阶段
+    RobotEvent_Disconnected = 10001  # 机械臂断开连接
     RobotEvent_None = 999999
 
     # 非错误事件

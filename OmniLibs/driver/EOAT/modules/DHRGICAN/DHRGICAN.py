@@ -661,6 +661,54 @@ class DHRGICAN:
             error_message = "Failed to get rotary status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
 
+    def set_gripper_init_velocity(self, velocity):
+        """
+            Set gripper initialization velocity, gripper will initialize base this velocity.
+
+            :param velocity: Velocity value (1%-100%)
+
+            :return:
+        """
+        if not isinstance(velocity, int):
+            raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'velocity' param must be type of integer")
+
+        if velocity < GRIPPER_POSITION_MIN or velocity > GRIPPER_POSITION_MAX:
+            raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'velocity' param is out of range")
+
+        try:
+            value = write_int(velocity, 8)
+            request = WriteSingleRegisterRequest(address=ADDRESS_SET_GRIPPER_INIT_VELOCITY,
+                                                 value=value, unit=self.__slave_id)
+            data = self.__framer.buildPacket(request).hex().upper()
+            self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
+        except Exception as err:
+            error_message = "Failed to set gripper init velocity with error: %s" % str(err)
+            raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
+
+    def set_rotary_init_velocity(self, velocity):
+        """
+            Set rotary initialization velocity, Rotary will initialize base this velocity.
+
+            :param velocity: Velocity value (1%-100%)
+
+            :return:
+        """
+        if not isinstance(velocity, int):
+            raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'velocity' param must be type of integer")
+
+        if velocity < GRIPPER_POSITION_MIN or velocity > GRIPPER_POSITION_MAX:
+            raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'velocity' param is out of range")
+
+        try:
+            value = write_int(velocity, 8)
+            request = WriteSingleRegisterRequest(address=ADDRESS_SET_ROTARY_INIT_VELOCITY,
+                                                 value=value, unit=self.__slave_id)
+            data = self.__framer.buildPacket(request).hex().upper()
+            self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
+        except Exception as err:
+            error_message = "Failed to set rotary init velocity with error: %s" % str(err)
+            raise ExecuteError(XIMAGING_ERROR_DHCAN_EXEC, error_message)
+
 
 if __name__ == "__main__":
     import datetime
@@ -669,6 +717,7 @@ if __name__ == "__main__":
            "interface": "pcan", "baud_rate": 1000000}
     params = None
     dhcan = DHRGICAN(None, cfg, None, params)
+    dhcan.set_rotary_init_velocity(5)
     dhcan.initialize()
     while True:
         gripper_status = dhcan.get_gripper_initialize_status()
@@ -677,6 +726,7 @@ if __name__ == "__main__":
             break
         time.sleep(0.1)
 
+    dhcan.set_rotary_velocity(5)
     dhcan.set_gripper_position(0)
     time.sleep(0.1)
     while True:
@@ -695,7 +745,7 @@ if __name__ == "__main__":
         time.sleep(0.1)
     print(dhcan.get_gripper_position())
 
-    dhcan.set_rotary_position(3600)
+    dhcan.set_rotary_position(360)
     time.sleep(0.1)
     while True:
         status = dhcan.get_rotary_status()
@@ -705,7 +755,7 @@ if __name__ == "__main__":
 
     print(dhcan.get_rotary_position())
 
-    dhcan.set_rotary_position(-3600)
+    dhcan.set_rotary_position(-360)
     time.sleep(0.1)
     while True:
         status = dhcan.get_rotary_status()

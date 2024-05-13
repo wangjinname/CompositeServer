@@ -132,7 +132,7 @@ class YDKYCollision(ICollision):
                 # self.txt_file.write("%s|%s|%s|%s|%s\n" % (timestamp, velocity, torque, rne, current))
                 # The smaller the value, the more sensitive it is
                 for key in current.keys():
-                    if abs(current[key]) > 0.01:
+                    if abs(current[key]) > 0.001 and abs(velocity[key]) > 0.001:
                         vel_rank = abs(velocity[key]) / velocity_limit[key]
                         upper = self.upper[key] * (((1 - self.VEL_RATIO) + vel_rank * self.VEL_RATIO)
                                                    + self.LEVEL_RATIO * (1 - (self.level / 10)))
@@ -146,7 +146,7 @@ class YDKYCollision(ICollision):
                                     self.init_current[key] = None
                                 if abs(offset) > abs(init_offset) * 1.5:
                                     print(velocity, self.init_current, rne, current, offset, upper, lower, init_offset)
-                                    self.collision = False
+                                    self.collision = True
                                     return JUDGE_ACTION_COLLISION, "The %s joint collision" % key
                             else:
                                 self.init_current[key] = None
@@ -154,7 +154,7 @@ class YDKYCollision(ICollision):
                             offset = current[key] - rne[key]
                             if offset > upper or offset < lower:
                                 print(velocity, self.init_current, rne, current, offset, upper, lower)
-                                self.collision = False
+                                self.collision = True
                                 return JUDGE_ACTION_COLLISION, "The %s joint collision" % key
                 # Record
                 self.last_timestamp = timestamp

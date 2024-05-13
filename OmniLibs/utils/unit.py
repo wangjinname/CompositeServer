@@ -562,15 +562,3 @@ class Quaternion:
                                            math.radians(e.pitch),
                                            math.radians(e.yaw)))
         return q
-
-
-if __name__ == "__main__":
-    euler = [90.6042843, 0.0197508, -179.7336728]
-    matrix = OrientationMethod.euler_matrix(euler[0], euler[1], euler[2])
-    print(matrix)
-    euler_new = OrientationMethod.euler_from_matrix(matrix)
-    print(euler_new.degree())
-    quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-    print(quaternion.tolist())
-    matrix = OrientationMethod.quaternion_matrix(quaternion.tolist())
-    print(matrix)

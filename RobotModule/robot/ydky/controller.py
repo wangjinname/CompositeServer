@@ -419,7 +419,8 @@ class YDKY(object):
                 self.robot.load(self.NAME, mode=robot_mode, parameters=robot_parameters)
                 if 'inborn_gripper' in self.config.keys():
                     inborn_gripper = self.config["inborn_gripper"]
-                    self.grip.load(self.robot, inborn_gripper)
+                    if inborn_gripper is not None:
+                        self.grip.load(self.robot, inborn_gripper)
             self.connected = True
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:

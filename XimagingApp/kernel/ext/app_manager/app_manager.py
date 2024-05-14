@@ -66,7 +66,7 @@ class AppManager(object, metaclass=AppManagerSingleton):
         for app_name in app_dirs.keys():
             try:
                 module = importlib.import_module(app_name)
-                app = module.application.Application()
+                app = module.Application()
                 self.__apps[app_name] = app
                 self.__app_loops[app_name] = False
             except ModuleNotFoundError as err:

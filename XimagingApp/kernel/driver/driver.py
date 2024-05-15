@@ -512,13 +512,16 @@ class RobotDriver(object):
                                 self.robot.robot_register_callback(self.robot_callback)
                                 # 设置坐标系
                                 if callable(getattr(self.robot, 'set_coordinate', None)):
-                                    coordinate = self.coordinate.get_coordinate("Base")
-                                    name = coordinate["Name"]
-                                    coord_type = CoordType.check(coordinate["CoordType"])
-                                    pos = ast.literal_eval(coordinate["Pos"])
-                                    ori = ast.literal_eval(coordinate["Ori"])
-                                    self.robot.set_coordinate({"name": name, "coord_type": coord_type,
-                                                               "pos": pos, "ori": ori})
+                                    try:
+                                        coordinate = self.coordinate.get_coordinate("Base")
+                                        name = coordinate["Name"]
+                                        coord_type = CoordType.check(coordinate["CoordType"])
+                                        pos = ast.literal_eval(coordinate["Pos"])
+                                        ori = ast.literal_eval(coordinate["Ori"])
+                                        self.robot.set_coordinate({"name": name, "coord_type": coord_type,
+                                                                   "pos": pos, "ori": ori})
+                                    except BaseError as err:
+                                        logger.warning("Set coordinate failed with error: %s" % repr(err))
                             # 初始化成功
                             self.is_robot_connected = True
                         except robot_defines.RobotError as err:

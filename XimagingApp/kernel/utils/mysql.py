@@ -138,6 +138,8 @@ class Mysql:
             if sid in self.dpool.keys():
                 data = self.dpool[sid]
                 self.dpool.pop(sid)
+                if isinstance(data, BaseError):
+                    raise data
                 return data
             time.sleep(0.01)
 

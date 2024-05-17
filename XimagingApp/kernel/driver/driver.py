@@ -439,6 +439,7 @@ class RobotDriver(object):
 
         # 2024.03.29 auto teaching by NYZ start
         self.auto_teach = AutoTeaching()
+        # self.auto_teach = None
         # 2024.03.29 auto teaching by NYZ end
 
         # 2024.04.15 nyz add
@@ -2650,19 +2651,29 @@ class RobotDriver(object):
             target_pos_matrix[1][3] = target_pos["pos"][1]
             target_pos_matrix[2][3] = target_pos["pos"][2]
 
-            # 计算偏差矩阵
+            # 计算姿态偏差矩阵
             transfer_matrix = numpy.dot(numpy.linalg.inv(base_pos_matrix), current_pos_matrix)
+            transfer_ori_matrix = copy.deepcopy(transfer_matrix)
+            transfer_ori_matrix[0][3] = 0.0
+            transfer_ori_matrix[1][3] = 0.0
+            transfer_ori_matrix[2][3] = 0.0
+
+            # 计算位置偏差
+            transfer_x = current_pos_matrix[0][3] - base_pos_matrix[0][3]
+            transfer_y = current_pos_matrix[1][3] - base_pos_matrix[1][3]
+            transfer_z = current_pos_matrix[2][3] - base_pos_matrix[2][3]
+
             # 计算目标位置矩阵
-            calc_target_pos_matrix = numpy.dot(target_pos_matrix, transfer_matrix)
+            calc_target_pos_matrix = numpy.dot(target_pos_matrix, transfer_ori_matrix)
 
             # 转换四元数
             calc_target_pos_qua = OrientationMethod.quaternion_from_matrix(calc_target_pos_matrix[0:3, 0:3])
             # 构建路点
             calc_target_pos = copy.deepcopy(target_pos)
             calc_target_pos["ori"] = calc_target_pos_qua
-            calc_target_pos["pos"] = [calc_target_pos_matrix[0][3],
-                                      calc_target_pos_matrix[1][3],
-                                      calc_target_pos_matrix[2][3]]
+            calc_target_pos["pos"] = [calc_target_pos_matrix[0][3] + transfer_x,
+                                      calc_target_pos_matrix[1][3] + transfer_y,
+                                      calc_target_pos_matrix[2][3] + transfer_z]
             # 逆解算
             calc_target_pos = self.robot.inverse_kin(calc_target_pos["joint"],
                                                      calc_target_pos["pos"],
@@ -2699,18 +2710,29 @@ class RobotDriver(object):
             target_pos_matrix[1][3] = target_pos["pos"][1]
             target_pos_matrix[2][3] = target_pos["pos"][2]
 
-            # 计算偏差矩阵
-            transfer_matrix = numpy.dot(numpy.linalg.inv(base_pos_matrix), target_pos_matrix)
+            # 计算姿态偏差矩阵
+            transfer_matrix = numpy.dot(numpy.linalg.inv(base_pos_matrix), current_pos_matrix)
+            transfer_ori_matrix = copy.deepcopy(transfer_matrix)
+            transfer_ori_matrix[0][3] = 0.0
+            transfer_ori_matrix[1][3] = 0.0
+            transfer_ori_matrix[2][3] = 0.0
+
+            # 计算位置偏差
+            transfer_x = current_pos_matrix[0][3] - base_pos_matrix[0][3]
+            transfer_y = current_pos_matrix[1][3] - base_pos_matrix[1][3]
+            transfer_z = current_pos_matrix[2][3] - base_pos_matrix[2][3]
+
             # 计算目标位置矩阵
-            calc_target_pos_matrix = numpy.dot(current_pos_matrix, transfer_matrix)
+            calc_target_pos_matrix = numpy.dot(target_pos_matrix, transfer_ori_matrix)
+
             # 转换四元数
             calc_target_pos_qua = OrientationMethod.quaternion_from_matrix(calc_target_pos_matrix[0:3, 0:3])
             # 构建路点
             calc_target_pos = copy.deepcopy(target_pos)
             calc_target_pos["ori"] = calc_target_pos_qua
-            calc_target_pos["pos"] = [calc_target_pos_matrix[0][3],
-                                      calc_target_pos_matrix[1][3],
-                                      calc_target_pos_matrix[2][3]]
+            calc_target_pos["pos"] = [calc_target_pos_matrix[0][3] + transfer_x,
+                                      calc_target_pos_matrix[1][3] + transfer_y,
+                                      calc_target_pos_matrix[2][3] + transfer_z]
             # 逆解算
             calc_target_pos = self.robot.inverse_kin(calc_target_pos["joint"],
                                                      calc_target_pos["pos"],

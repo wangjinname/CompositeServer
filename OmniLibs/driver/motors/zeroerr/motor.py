@@ -68,18 +68,20 @@ class PVT(threading.Thread):
                     if point is not None:
                         position = point[0]
                         # velocity = point[1]
+                        # duration = point[2]
                         # last = point[3]
                         # Set value to CSP rpdo
                         (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
                         self.motor.node.rpdo[1][target_index].raw = position
                         # (velocity_index, velocity_subindex) = ODZeroErr.OD_VELOCITY_OFFSET
                         # self.motor.node.rpdo[2][velocity_index].raw = velocity
-                        # if not self.motor.node.rpdo[2].is_periodic:
-                        #     pdo.transmit()
                         self.motor.node.controlword = StateZeroErr.CW_OPERATION_ENABLED \
                             | StateZeroErr.CW_PP_NEW_SET_POINT
                         # Wait for sync
                         self.motor.canopen.sync.wait_for_reception()
+                        # time.sleep(duration)
+                        # if not self.motor.node.rpdo[1].is_periodic:
+                        #     self.motor.node.rpdo[1].transmit()
                         if self.motor.node.state == "FAULT":
                             self.stop()
                         # if self.queue_size >= self.buffer_size:
@@ -92,6 +94,7 @@ class PVT(threading.Thread):
                             self.status = self.count | PVT_BUFFER_LOW
                         else:
                             self.status = self.count
+                        continue
                     else:
                         # self.status = self.count | PVT_BUFFER_EMPTY
                         self.pvt_start = False

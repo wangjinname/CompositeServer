@@ -1352,7 +1352,7 @@ class Driver:
                     if str(ids[i]) == str(joint_ids[j]):
                         target_joints[i] = joints[j]
             points = [current, target_joints]
-            jmove.set(points, velocity, acceleration, PVT_DUTATION, 1, False)
+            jmove.set(points, velocity, acceleration, PVT_DURATION, 1, False)
 
             pvts = list()
             last_flag = list()
@@ -1368,7 +1368,7 @@ class Driver:
                     for i in range(len(ids)):
                         p.append(pvt[i].position)
                         v.append(pvt[i].velocity)
-                    pvts.append([p, v, PVT_DUTATION])
+                    pvts.append([p, v, PVT_DURATION])
                     last_flag.append(False)
                     if send_count == 0:
                         # Create PVT
@@ -1457,7 +1457,8 @@ class Driver:
             current_joints = self.get_joints(joint_ids)
             cur_point, cur_euler = self.__kinematics.forward(current_joints)
             points = [[cur_point, cur_euler], [point, euler]]
-            lmove.set(points, velocity, acceleration, PVT_DUTATION, 1, False)
+            # lmove.set(points, velocity, acceleration, PVT_DURATION, 1, False)
+            lmove.set(points, velocity * 5, acceleration * 5, PVT_DURATION / 10, 1, False)
             # Start thread
             move_thread = threading.Thread(target=self.move_process, args=(point, euler, current_joints, lmove, ))
             move_thread.setDaemon(True)
@@ -1518,7 +1519,7 @@ class Driver:
                     # previews = inv
                     if not initial_position:
                         initial_position = inv
-                    pvts.append([inv, None, PVT_DUTATION])
+                    pvts.append([inv, None, PVT_DURATION])
                     last_flag.append(False)
                     this_velocity = []
                     if len(pvts) > 2:

@@ -22,7 +22,7 @@ class RobotInfo:
     ydky = dict()
     ydky["axis_number"] = '3'
     ydky["axis_type"] = "['revolute', 'prismatic', 'revolute']"
-    ydky["lower"] = '[-179.9, -0.00005, -158.0]'
+    ydky["lower"] = '[-179.9, -0.0005, -158.0]'
     ydky["upper"] = '[179.9, 0.145, 158.0]'
     ydky["work_radius"] = '0.90'
 

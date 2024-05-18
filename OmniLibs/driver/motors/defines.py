@@ -77,6 +77,10 @@ MOTION_FAULT = 1
 MOTION_TIMEOUT = 2
 MOTION_LOST_TIMING = 3
 
+# Constants used for position type
+MOTION_ABSOLUTE = 0
+MOTION_RELATIVE = 1
+
 # Constants used to Encoder type
 ABSOLUTE = 'ABSOLUTE'
 RELATIVE = 'RELATIVE'

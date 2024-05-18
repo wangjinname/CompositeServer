@@ -537,6 +537,7 @@ class Motor(MotorBase):
                 if self.motion_mode == MOTION_CSP:
                     self.pvt_motion.stop()
                     return
+
                 # Quick stop
                 self.node.state = 'QUICK STOP ACTIVE'
                 # # Make sure quick stop, and auto switch to SWITCH ON DISABLE state

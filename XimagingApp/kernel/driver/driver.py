@@ -312,7 +312,10 @@ class RobotDriver(object):
                     try:
                         package = "RobotModule.gripper"
                         module = importlib.import_module(".%s" % model, package=package)
-                        self.grip = module.load(self.grip_address)
+                        if self.grip_model.lower() == 'robotio':
+                            self.grip = module.load(self.grip_address, self.robot)
+                        else:
+                            self.grip = module.load(self.grip_address)
                     except ModuleNotFoundError as err:
                         error_message = "Could not find %s package: %s" % (model, repr(err))
                         raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
@@ -513,16 +516,13 @@ class RobotDriver(object):
                                 self.robot.robot_register_callback(self.robot_callback)
                                 # 设置坐标系
                                 if callable(getattr(self.robot, 'set_coordinate', None)):
-                                    try:
-                                        coordinate = self.coordinate.get_coordinate("Base")
-                                        name = coordinate["Name"]
-                                        coord_type = CoordType.check(coordinate["CoordType"])
-                                        pos = ast.literal_eval(coordinate["Pos"])
-                                        ori = ast.literal_eval(coordinate["Ori"])
-                                        self.robot.set_coordinate({"name": name, "coord_type": coord_type,
-                                                                   "pos": pos, "ori": ori})
-                                    except BaseError as err:
-                                        logger.warning("Set coordinate failed with error: %s" % repr(err))
+                                    coordinate = self.coordinate.get_coordinate("Base")
+                                    name = coordinate["Name"]
+                                    coord_type = CoordType.check(coordinate["CoordType"])
+                                    pos = ast.literal_eval(coordinate["Pos"])
+                                    ori = ast.literal_eval(coordinate["Ori"])
+                                    self.robot.set_coordinate({"name": name, "coord_type": coord_type,
+                                                               "pos": pos, "ori": ori})
                             # 初始化成功
                             self.is_robot_connected = True
                         except robot_defines.RobotError as err:
@@ -675,25 +675,10 @@ class RobotDriver(object):
         try:
             logger.info("Loading EOAT")
             if self.grip_enable:
-                # Initiaize
-                if self.grip_type == GripperType.Rotary:
-                    self.grip.initialize(self.grip_init_velocity, self.grip_init_velocity_rotary)
-                else:
-                    if self.grip_init_velocity is not None:
-                        self.grip.initialize(self.grip_init_velocity)
-                    else:
-                        self.grip.initialize()
-                # Set gripper force
+                self.grip.initialize()
                 self.grip.set_gripper_force(self.grip_force)
-                if self.grip_type == GripperType.Rotary:
-                    if self.grip_force_rotary is not None:
-                        self.grip.set_rotary_force(self.grip_force_rotary)
-                # Set gripper velocity
                 if self.grip_velocity is not None:
                     self.grip.set_gripper_velocity(self.grip_velocity)
-                if self.grip_type == GripperType.Rotary:
-                    if self.grip_velocity_rotary is not None:
-                        self.grip.set_rotary_velocity(self.grip_velocity_rotary)
                 self.__gripper_action(GripperActionType.Open, value=None)
             logger.info("EOAT startup successfully")
         except Exception as err:
@@ -1487,7 +1472,7 @@ class RobotDriver(object):
                         link, link_direction_type = self.__get_link(source)  # 获取当前关联的捷径路线
                         # 有捷径
                         if link is not None:
-                            self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable,
+                            self.__exec_link_process(link, link_direction_type, target_process=ProcessType.Pick, vel=vel, acc=acc, consumable=consumable,
                                                      cover_type=cover_type, covered=covered)
                             next_process_type = ProcessType.Pick
                         # 无捷径
@@ -1499,7 +1484,7 @@ class RobotDriver(object):
                         # 判断捷径是否规范
                         if link is not None:
                             # 走捷径流程
-                            self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc,
+                            self.__exec_link_process(link, link_direction_type, target_process=next_process_type, vel=vel, acc=acc,
                                                      consumable=consumable,
                                                      cover_type=cover_type, covered=covered)
                             # 当走到捷径流程的目标工作区域
@@ -1535,9 +1520,9 @@ class RobotDriver(object):
                     link, link_direction_type = self.__get_link(source)  # 获取当前关联的捷径路线
                     # 有捷径
                     if link is not None:
-                        self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable,
+                        self.__exec_link_process(link, link_direction_type, target_process=ProcessType.Pick, vel=vel, acc=acc, consumable=consumable,
                                                  cover_type=cover_type, covered=covered)
-                        next_process_type = ProcessType.Safe
+                        next_process_type = ProcessType.Pick
                     # 无捷径
                     else:
                         # 当前是否在安全位
@@ -1564,7 +1549,7 @@ class RobotDriver(object):
                                 # 执行结束，到达初始工作区域
                                 to_source = True
                                 # 执行捷径流程
-                                self.__exec_link_process(link, link_direction_type,
+                                self.__exec_link_process(link, link_direction_type, target_process=ProcessType.Work,
                                                          vel=vel, acc=acc, consumable=consumable, cover_type=cover_type,
                                                          covered=covered)
                                 next_process_type = ProcessType.Work
@@ -1576,7 +1561,7 @@ class RobotDriver(object):
                                 # 执行结束，到达初始工作区域
                                 to_source = True
                                 # 执行捷径流程
-                                self.__exec_link_process(link, link_direction_type,
+                                self.__exec_link_process(link, link_direction_type, target_process=ProcessType.Place,
                                                          vel=vel, acc=acc, consumable=consumable, cover_type=cover_type,
                                                          covered=covered)
                                 next_process_type = ProcessType.Place
@@ -1614,7 +1599,7 @@ class RobotDriver(object):
                     # 有捷径 并已经转过方向了
                     # if link is not None:
                     if link is not None and self.cache.get_rotation() == rotation:
-                        self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable, cover_type=cover_type, covered=covered)
+                        self.__exec_link_process(link, link_direction_type, target_process=ProcessType.Place, vel=vel, acc=acc, consumable=consumable, cover_type=cover_type, covered=covered)
                         next_process_type = ProcessType.Place
                     # 无捷径
                     else:
@@ -1628,7 +1613,7 @@ class RobotDriver(object):
                 # 判断捷径是否规范
                 if link is not None:
                     # 走捷径流程
-                    self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable,
+                    self.__exec_link_process(link, link_direction_type, target_process=next_process_type, vel=vel, acc=acc, consumable=consumable,
                                              cover_type=cover_type, covered=covered)
                     # 当走到捷径流程的目标工作区域
                     if link_direction_type == LinkDirectionType.FORWARD:
@@ -1768,7 +1753,7 @@ class RobotDriver(object):
                         link, link_direction_type = self.__get_link(target)  # 获取当前关联的捷径路线
                         # 有捷径
                         if link is not None:
-                            self.__exec_link_process(link, link_direction_type,
+                            self.__exec_link_process(link, link_direction_type, target_process=target_process_type,
                                                      vel=vel, acc=acc, consumable=consumable, covered=covered)
                             next_process_type = target_process_type
                         # 无捷径
@@ -1805,7 +1790,7 @@ class RobotDriver(object):
                             link, link_direction_type = self.__get_link(target)  # 获取当前关联的捷径路线
                             # 有捷径 并已经转过方向了
                             if link is not None and self.cache.get_rotation() == rotation:
-                                self.__exec_link_process(link, link_direction_type,
+                                self.__exec_link_process(link, link_direction_type, target_process=target_process_type,
                                                          vel=vel, acc=acc, consumable=consumable, covered=covered)
                                 next_process_type = target_process_type
                                 rotating = False
@@ -1826,7 +1811,7 @@ class RobotDriver(object):
                                 link, link_direction_type = self.__get_link(SpecialArea.ROTATION.name)  # 获取当前关联的捷径路线
                                 # 有捷径
                                 if link is not None:
-                                    self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc,
+                                    self.__exec_link_process(link, link_direction_type, target_process=ProcessType.Work, vel=vel, acc=acc,
                                                              consumable=consumable, covered=covered)
                                     next_process_type = ProcessType.Work
                                     rotating = True
@@ -1848,7 +1833,7 @@ class RobotDriver(object):
                                 link, link_direction_type = self.__get_link(target)  # 获取当前关联的捷径路线
                                 # 有捷径
                                 if link is not None:
-                                    self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc,
+                                    self.__exec_link_process(link, link_direction_type, target_process=target_process_type, vel=vel, acc=acc,
                                                              consumable=consumable, covered=covered)
                                     next_process_type = target_process_type
                                 # 无捷径
@@ -1871,7 +1856,7 @@ class RobotDriver(object):
                             link, link_direction_type = self.__get_link(SpecialArea.ROTATION.name)  # 获取当前关联的捷径路线
                             # 有捷径
                             if link is not None:
-                                self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc,
+                                self.__exec_link_process(link, link_direction_type, target_process=ProcessType.Work, vel=vel, acc=acc,
                                                          consumable=consumable, covered=covered)
                                 next_process_type = ProcessType.Work
                                 rotating = True
@@ -1904,7 +1889,7 @@ class RobotDriver(object):
                 # 判断捷径是否规范
                 if link is not None:
                     # 走捷径流程
-                    self.__exec_link_process(link, link_direction_type, vel=vel, acc=acc, consumable=consumable,
+                    self.__exec_link_process(link, link_direction_type, target_process=next_process_type, vel=vel, acc=acc, consumable=consumable,
                                              covered=covered)
                     # 当走到捷径流程的目标工作区域
                     if link_direction_type == LinkDirectionType.FORWARD:
@@ -3868,7 +3853,6 @@ class RobotDriver(object):
             else:
                 if motion_type == ProcessType.Pick or motion_type == ProcessType.Work:
                     self.cache.set_offset_z(area_data["OffsetZ"])
-
         try:
             position = waypoint_data
             motion_mode = MotionType.check(motion.motion_type)
@@ -3886,7 +3870,6 @@ class RobotDriver(object):
                     motion_acc_percent = acc["global"] / 100
                 elif motion_type.name in acc.keys():
                     motion_acc_percent = acc[motion_type.name][str(process_id)] / 100
-
             # 计算
             vehicle_location = None
             if vehicle and self.vehicle_enable:
@@ -3897,7 +3880,6 @@ class RobotDriver(object):
                 else:
                     vehicle_location = float(position["Location"])
                 # 2023.01.19 nyz update end
-
             # 2023.11.21 nyz add
             tag_info = self.__get_area_tag_info(area)
             if tag_info["AreaType"] == AreaKind.DYNAMICALLY and is_offset:
@@ -3978,6 +3960,8 @@ class RobotDriver(object):
                                     self.cache.set_offset_z(offset)
                             else:  # AreaKind.DYROTATION 手动离心机的offset_grip偏移在__calc_rotation_pos中计算
                                 pass
+                        else:
+                            self.cache.set_offset_z(offset)
                     else:
                         self.cache.set_offset_z(offset)
                 else:
@@ -4126,6 +4110,10 @@ class RobotDriver(object):
             elif peripheral == ActionDeviceType.Other.name:
                 if action_type == OtherActionType.Wait.name:
                     time.sleep(int(value))
+                # 2024.05.09 fast by NYZ start
+                elif action_type == OtherActionType.Inaction.name:
+                    return
+                # 2024.05.09 fast by NYZ end
             # 2023.11.21 nyz add
             elif peripheral == ActionDeviceType.Camera.name:
                 return self.__peripheral_camera_action(action_type, value)

@@ -10,8 +10,9 @@ class SupportedModule:
     DH485 = "dh485"
     DHRGI485 = "dhrgi485"
     JodellEPG = "jodellepg"
+    RobotIO = "robotio"
 
-    Modules = [DH485, DHRGI485, JodellEPG]
+    Modules = [DH485, DHRGI485, JodellEPG, RobotIO]
 
 
 # 夹持状态

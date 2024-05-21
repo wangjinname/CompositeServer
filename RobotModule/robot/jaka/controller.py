@@ -319,7 +319,8 @@ class JakaRobot(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        return self.set_io_status(io_type, io_name, io_value)
+        pass
+        # return self.set_io_status(io_type, io_name, io_value)
 
     def set_io_status(self, io_name, io_value):
         """

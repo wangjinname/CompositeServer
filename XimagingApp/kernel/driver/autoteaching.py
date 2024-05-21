@@ -2,7 +2,6 @@
 import os
 import cv2
 import numpy
-
 from Utils.error import ExecuteError, XIMAGING_ERROR_EXECUTE
 from Utils.unit import OrientationMethod
 from XimagingApp.kernel.utils.defines import RotationType
@@ -19,8 +18,12 @@ class AutoTeaching(object):
         self.s_markerSeparation = 0.002  # 实际每个标记之间的间隔，单位米
         self.margins = self.markerSeparation * 4  # 标记与边界之间的间隔
         self.borderBits = 10  # 标记的边界所占的bit位数
-        self.dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_6X6_50)
-        self.board = cv2.aruco.GridBoard((self.markersX, self.markersY), self.s_markerLength, self.s_markerSeparation, self.dictionary)
+        print("opencv version: {0}".format(cv2.__version__))
+        print("opencv path: {0}".format(cv2.__file__))
+        self.dictionary = None
+        self.board = None
+        # self.dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_6X6_50)
+        # self.board = cv2.aruco.GridBoard((self.markersX, self.markersY), self.s_markerLength, self.s_markerSeparation, self.dictionary)
 
     def creat_board(self, path):
         # 生成标记

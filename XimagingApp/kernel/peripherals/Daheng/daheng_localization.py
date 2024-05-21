@@ -139,15 +139,15 @@ class DahengLocalization(object):
             :return:
         """
         if self.__db is None:
-            raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_DB, "Illegal Database.")
+            raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_DB, "vision error: Illegal Database.")
 
         current = self.get_location(timeout)
         if current is None:
-            raise ExecuteError(XIMAGING_ERROR_LOC_CALIBRATE, "Get Daheng Apriltags Localization Offset failed.")
+            raise ExecuteError(XIMAGING_ERROR_LOC_CALIBRATE, "vision error: Get Daheng Apriltags Localization Offset failed.")
 
         location_data = self.__db.fetch_one("SELECT * FROM t_location WHERE Area='%s';" % area)
         if location_data is None:
-            raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "Illegal Location.")
+            raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "vision error: Illegal Location.")
 
         record = ast.literal_eval(location_data["Value"])
         return [current[i] - record[i] for i in range(len(record))]

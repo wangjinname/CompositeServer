@@ -2522,8 +2522,8 @@ class RobotDriver(object):
     @_initialized
     def align_location(self, area):
         try:
-            r_range = 0.8
-            p_range = 0.2
+            r_range = 0.6
+            p_range = 0.15
             camera_dis = 143
             max_align_times = 6
             align_times = 0

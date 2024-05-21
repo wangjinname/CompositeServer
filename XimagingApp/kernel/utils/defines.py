@@ -341,6 +341,9 @@ class PeripheralDHMCEPipetteType(int, BaseEnum):
 
 # 其他--动作参数枚举
 class OtherActionType(int, BaseEnum):
+    # 2024.05.09 fast by NYZ start
+    Inaction = 0
+    # 2024.05.09 fast by NYZ end
     Wait = 1
 
 

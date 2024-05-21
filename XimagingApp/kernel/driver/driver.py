@@ -2530,7 +2530,9 @@ class RobotDriver(object):
             while True:
                 align_times += 1
                 if align_times > max_align_times:
-                    raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "Too much align times")
+                    logger.warning("Too much align times")
+                    break
+                    # raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "vision error: Too much align times")
                 print("The %s times align" % align_times)
                 offset = self.get_location_offset(area)
                 # 2024.1.11 camera相关偏移配置及计算  nyz update
@@ -2551,9 +2553,9 @@ class RobotDriver(object):
                     sys_now_pos_matrix = numpy.dot(current_pos_matrix, self.camera_mounting_matrix)
                     # xyz偏差矩阵
                     pos_offset_matrix = numpy.array([
-                        [1.0, 0.0, 0.0, -(offset[0] * 0.9) / 1000],
-                        [0.0, 1.0, 0.0, -(offset[1] * 0.9) / 1000],
-                        [0.0, 0.0, 1.0, -(offset[3] * 0.9) / 1000],
+                        [1.0, 0.0, 0.0, -(offset[0] * 0.8) / 1000],
+                        [0.0, 1.0, 0.0, -(offset[1] * 0.8) / 1000],
+                        [0.0, 0.0, 1.0, -(offset[3] * 0.8) / 1000],
                         [0.0, 0.0, 0.0, 1.0]
                     ])
                     # 修正目标矩阵
@@ -2580,7 +2582,7 @@ class RobotDriver(object):
                     print("match range")
                     break
                 print("rotate_loc: %s" % offset)
-                rotate_loc = offset[2] * 0.85
+                rotate_loc = offset[2] * 0.8
                 if abs(rotate_loc) >= 0:
                     # 获取当前位置信息
                     current_pos = self.robot.get_current_waypoint()
@@ -2636,29 +2638,21 @@ class RobotDriver(object):
             target_pos_matrix[1][3] = target_pos["pos"][1]
             target_pos_matrix[2][3] = target_pos["pos"][2]
 
-            # 计算姿态偏差矩阵
-            transfer_matrix = numpy.dot(numpy.linalg.inv(base_pos_matrix), current_pos_matrix)
-            transfer_ori_matrix = copy.deepcopy(transfer_matrix)
-            transfer_ori_matrix[0][3] = 0.0
-            transfer_ori_matrix[1][3] = 0.0
-            transfer_ori_matrix[2][3] = 0.0
-
-            # 计算位置偏差
-            transfer_x = current_pos_matrix[0][3] - base_pos_matrix[0][3]
-            transfer_y = current_pos_matrix[1][3] - base_pos_matrix[1][3]
-            transfer_z = current_pos_matrix[2][3] - base_pos_matrix[2][3]
-
+            # 计算偏差矩阵
+            # transfer_matrix = numpy.dot(numpy.linalg.inv(base_pos_matrix), current_pos_matrix)
+            transfer_matrix = numpy.dot(base_pos_matrix, numpy.linalg.inv(current_pos_matrix))
             # 计算目标位置矩阵
-            calc_target_pos_matrix = numpy.dot(target_pos_matrix, transfer_ori_matrix)
+            # calc_target_pos_matrix = numpy.dot(target_pos_matrix, transfer_matrix)
+            calc_target_pos_matrix = numpy.dot(numpy.linalg.inv(transfer_matrix), target_pos_matrix)
 
             # 转换四元数
             calc_target_pos_qua = OrientationMethod.quaternion_from_matrix(calc_target_pos_matrix[0:3, 0:3])
             # 构建路点
             calc_target_pos = copy.deepcopy(target_pos)
             calc_target_pos["ori"] = calc_target_pos_qua
-            calc_target_pos["pos"] = [calc_target_pos_matrix[0][3] + transfer_x,
-                                      calc_target_pos_matrix[1][3] + transfer_y,
-                                      calc_target_pos_matrix[2][3] + transfer_z]
+            calc_target_pos["pos"] = [calc_target_pos_matrix[0][3],
+                                      calc_target_pos_matrix[1][3],
+                                      calc_target_pos_matrix[2][3]]
             # 逆解算
             calc_target_pos = self.robot.inverse_kin(calc_target_pos["joint"],
                                                      calc_target_pos["pos"],
@@ -2695,29 +2689,20 @@ class RobotDriver(object):
             target_pos_matrix[1][3] = target_pos["pos"][1]
             target_pos_matrix[2][3] = target_pos["pos"][2]
 
-            # 计算姿态偏差矩阵
-            transfer_matrix = numpy.dot(numpy.linalg.inv(base_pos_matrix), current_pos_matrix)
-            transfer_ori_matrix = copy.deepcopy(transfer_matrix)
-            transfer_ori_matrix[0][3] = 0.0
-            transfer_ori_matrix[1][3] = 0.0
-            transfer_ori_matrix[2][3] = 0.0
-
-            # 计算位置偏差
-            transfer_x = current_pos_matrix[0][3] - base_pos_matrix[0][3]
-            transfer_y = current_pos_matrix[1][3] - base_pos_matrix[1][3]
-            transfer_z = current_pos_matrix[2][3] - base_pos_matrix[2][3]
-
+            # 计算偏差矩阵
+            # transfer_matrix = numpy.dot(numpy.linalg.inv(base_pos_matrix), current_pos_matrix)
+            transfer_matrix = numpy.dot(base_pos_matrix, numpy.linalg.inv(current_pos_matrix))
             # 计算目标位置矩阵
-            calc_target_pos_matrix = numpy.dot(target_pos_matrix, transfer_ori_matrix)
-
+            # calc_target_pos_matrix = numpy.dot(target_pos_matrix, transfer_matrix)
+            calc_target_pos_matrix = numpy.dot(numpy.linalg.inv(transfer_matrix), target_pos_matrix)
             # 转换四元数
             calc_target_pos_qua = OrientationMethod.quaternion_from_matrix(calc_target_pos_matrix[0:3, 0:3])
             # 构建路点
             calc_target_pos = copy.deepcopy(target_pos)
             calc_target_pos["ori"] = calc_target_pos_qua
-            calc_target_pos["pos"] = [calc_target_pos_matrix[0][3] + transfer_x,
-                                      calc_target_pos_matrix[1][3] + transfer_y,
-                                      calc_target_pos_matrix[2][3] + transfer_z]
+            calc_target_pos["pos"] = [calc_target_pos_matrix[0][3],
+                                      calc_target_pos_matrix[1][3],
+                                      calc_target_pos_matrix[2][3]]
             # 逆解算
             calc_target_pos = self.robot.inverse_kin(calc_target_pos["joint"],
                                                      calc_target_pos["pos"],
@@ -3420,8 +3405,9 @@ class RobotDriver(object):
                           "EOAT": data["EOAT"],
                           "description": data["Description"],
                           "rotation": data["Rotation"]})
-                          # "poses": poses})
+            # "poses": poses})
         return {"equipment_id": "", "areas": areas}
+
     # endregion
     # endregion
 
@@ -3456,7 +3442,7 @@ class RobotDriver(object):
                     act = self.__get_cover_action(process.action, consumable, process.grasp)
                     result = self.__action(act, set_value=rotation)
             except ExecuteError as err:
-                if "Close Gripper error" in err.message_text or "Object Falling" in err.message_text:
+                if "Close Gripper error" in err.message_text or "Object Falling" in err.message_text or "vision error" in err.message_text:
                     if force_check:
                         # update by nyz 2023.07.13
                         process = self.__process(process.area, ProcessType.Safe)
@@ -5423,7 +5409,7 @@ class RobotDriver(object):
             new_robot["pos"] = [new_robot_matrix[0][3],
                                 new_robot_matrix[1][3],
                                 new_robot_matrix[2][3]]
-                                # new_robot_matrix[2][3] + 0.01]
+            # new_robot_matrix[2][3] + 0.01]
 
             new_waypoints = self.robot.inverse_kin(new_robot["joint"],
                                                    new_robot["pos"],
@@ -5438,6 +5424,7 @@ class RobotDriver(object):
                 pose_data["success"] = True
             print("new_waypoints : {0}".format(pose_data["new_waypoints"]))
         return pose_data
+
     # 2024.03.29 auto teaching by NYZ end
 
     # 2024.04.15 nyz add

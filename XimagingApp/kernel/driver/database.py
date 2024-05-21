@@ -1139,7 +1139,7 @@ class Database(object):
                     # endregion
                 else:
                     prdid_pk = 0
-                    sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', 'JMove',
+                    sqltxt = self.editSqlTextProcess0('Work', areaData["areaName"], prdid_pk, 'Base', 'JMove',
                                                      actionOpen, 1, self.checkGraspValue(areaType, 0),
                                                      self.getIsOffsetValue("Base", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
@@ -1266,6 +1266,27 @@ class Database(object):
         next_id = prdId + 1
         if pose == "Base" and prdId != 0:
             next_id = 0
+        txt = "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate," \
+              "Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d," \
+              "'%s', %d, %d, %d)" % (processType, areaName, prdId, pose, motionType, Vel, Acc, switch, action, next_id, grasp, isOffset)
+        return txt
+
+    @staticmethod
+    def editSqlTextProcess0(processType, areaName, prdId, pose, motionType, action, switch, grasp, isOffset, Vel=50, Acc=50):
+        """
+            DatabaseNewArea方法专用：编辑t_process表的插入sql文
+
+            :param processType:processType
+            :param areaName:areaName
+            :param prdId:流程ID
+            :param pose:pose
+            :param motionType:motionType
+            :param action:action
+            :param switch:switch
+            :param grasp:grasp
+            :param isOffset:isOffset
+        """
+        next_id = 0
         txt = "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate," \
               "Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d," \
               "'%s', %d, %d, %d)" % (processType, areaName, prdId, pose, motionType, Vel, Acc, switch, action, next_id, grasp, isOffset)

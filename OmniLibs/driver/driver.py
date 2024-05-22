@@ -1241,8 +1241,7 @@ class Driver:
         try:
             # Check acceleration
             if acceleration is None:
-                acceleration = velocity / self.__config.get_default_value(
-                    'velocity_in_deg') * self.__config.get_default_value('acceleration_in_deg')
+                acceleration = self.__config.get_default_value('acceleration_in_deg')
             elif not CheckTypes.is_number(acceleration) and not CheckTypes.is_list_of_numbers(acceleration):
                 error_message = "'acceleration' needs to be a number or a list matching the length or the joint ids"
                 raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)

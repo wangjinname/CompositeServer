@@ -477,11 +477,9 @@ class Commander:
                 # Load Joint
                 # Add packages path into system path
                 try:
-                    import sys
-                    module_directory = os.path.join(os.path.abspath(os.path.dirname(__file__)), "motors")
-                    sys.path.append(module_directory)
                     # Dynamic import
-                    module = importlib.import_module(".motor", package=".%s" % str(version).lower())
+                    module = importlib.import_module(".motor",
+                                                     package="OmniLibs.driver.motors.%s" % str(version).lower())
                     self.__joints[str(aid)] = module.Motor(aid, joint, self.__connections[COMMUNICATION_MAPS[version]],
                                                            self.__mode, self.__resource)
                 except ModuleNotFoundError as err:

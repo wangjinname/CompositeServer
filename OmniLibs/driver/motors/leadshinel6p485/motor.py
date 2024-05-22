@@ -4,6 +4,8 @@ import time
 import threading
 import queue
 import copy
+from pymodbus.constants import Endian
+from pymodbus.payload import BinaryPayloadBuilder
 
 # Location
 from OmniLibs.driver.motors.leadshinel6p485.defines import *
@@ -257,7 +259,8 @@ class Motor(MotorBase):
         if not status & STATUS_RUN:
             # 使能电机
             try:
-                message = {"cmd": "write_register", "address": SIMULATED_IO, "value": 1}
+                # SIMULATE_IO value changes base Driver setting
+                message = {"cmd": "write_register", "address": SIMULATED_IO, "value": 128}
                 self.mq.transmit(message)
                 time.sleep(0.1)
                 start_power_on_time = time.monotonic()
@@ -453,7 +456,7 @@ class Motor(MotorBase):
         time.sleep(0.2)
         while True:
             running_status = self.__read_running_status()
-            if not running_status & STATUS_RUN and running_status & STATUS_HOME_OK:
+            if running_status & STATUS_INP and running_status & STATUS_HOME_OK:
                 break
             time.sleep(0.1)
 
@@ -627,11 +630,15 @@ class Motor(MotorBase):
 
             try:
                 # 设置速度
+                builder = BinaryPayloadBuilder(byteorder=Endian.Big, wordorder=Endian.Big)
+                builder.reset()
+                builder.add_16bit_int(unit_velocity)
+                payload = builder.to_registers()
                 message = {"cmd": "write_register", "address": PR_PATH0_VELOCITY,
-                           "value": unit_velocity}
+                           "value": payload[0]}
                 self.mq.transmit(message)
             except Exception as err:
-                error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
+                error_message = self.message_filter("failed to set velocity with error: %s" % repr(err))
                 logger.error(error_message)
                 raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
@@ -679,6 +686,7 @@ class Motor(MotorBase):
             if self.motion_mode == MOTION_PP:
                 # check control error in open loop
                 if self.config.get('loop_control') == OPEN:
+                    time.sleep(0.1)
                     position = self.read("read_position")
                     motion_complete_limit = self.config.get('motion_complete_limit')
                     error = abs(position - self.motion_position)
@@ -1150,7 +1158,7 @@ class Motor(MotorBase):
             return self.simulator.get_event_status()
         else:
             running_status = self.__read_running_status()
-            return running_status & STATUS_INP
+            return int((running_status & STATUS_INP) == STATUS_INP)
 
     def __read_running_status(self):
         try:

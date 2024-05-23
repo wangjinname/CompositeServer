@@ -193,6 +193,10 @@ urlpatterns = [
     path('command/gotobase/', GoToBase.as_view()),
     # 2024.03.26 nyz update end
 
+    # 2024.05.22 nyz update
+    path('command/emergencyStop/', CommandEmergencyStop.as_view()),
+    # 2024.05.22 nyz update end
+
     # 2024.04.15 nyz add
     path('program/saveProgramXmlTxt/', SaveProgramXmlTxt.as_view()),
     path('program/getAllProgramName/', getAllProgramName.as_view()),
@@ -274,4 +278,8 @@ urlpatterns = [
     # 2023.11.21 nyz add
     # TODO re_path报错
     re_path(r'temp_file/(?P<path>.*)$', serve, {'document_root': DATA_PATH}),
+
+    # 2024.05.22 sjhuang update
+    path('other/setLight/', OtherSetLightView.as_view()),
+    # 2024.05.22 sjhuang update end
 ]

@@ -102,14 +102,14 @@ class StateLight(threading.Thread):
             else:
                 while True:
                     try:
-                        self.set_rgb(color[0], color[1], color[2])
+                        self.__set_rgb(color[0], color[1], color[2])
                         break
                     except Exception as err:
                         logger.warning(repr(err))
                         time.sleep(0.1)
             time.sleep(0.2)
 
-    def set_rgb(self, r, g, b, w=0x00):
+    def __set_rgb(self, r, g, b, w=0x00):
         """
             Set RGB value
 
@@ -145,4 +145,17 @@ class StateLight(threading.Thread):
         r = int(color[1:3], 16)
         g = int(color[3:5], 16)
         b = int(color[5:7], 16)
+        self.__queue.put([r, g, b])
+
+    def set_rgb(self, r, g, b, w=0x00):
+        """
+            Set RGB value
+
+            :param r: Red light value
+            :param g: Green light value
+            :param b: Blue light value
+            :param w: White light value
+
+            :return:
+        """
         self.__queue.put([r, g, b])

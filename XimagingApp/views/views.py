@@ -5045,6 +5045,44 @@ class CommandTeachArray(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
+class CommandEmergencyStop(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            紧急停止。
+
+        input:
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            fao.EmergencyStop()
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
 # endregion
 
 
@@ -7144,6 +7182,74 @@ class SynchronizationAreaView(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 # endregion
+
+
+########################################################################################################################
+#                                                   Other                                                              #
+########################################################################################################################
+# 2024.05.22 sjhunag add
+class OtherSetLightView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            设置状态灯颜色
+
+        input:
+          - name: r
+            desc: 红色值
+            type: integer
+            required: true
+            location: form
+          - name: g
+            desc: 绿色值
+            type: integer
+            required: true
+            location: form
+          - name: b
+            desc: 蓝色值
+            type: integer
+            required: true
+            location: form
+          - name: w
+            desc: 白色值
+            type: integer
+            required: true
+            location: form
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            r = post_data.get("r")
+            g = post_data.get("g")
+            b = post_data.get("b")
+            w = post_data.get("w")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            if w is None:
+                w = 0x00
+            fao.SetLight(r, g, b, w)
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
 
 
 ########################################################################################################################

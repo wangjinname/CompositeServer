@@ -650,6 +650,10 @@ class FAO(metaclass=FAOSingleton):
             response(data=post_try_sync_areas)
         return areas
 
+    # 2024.05.22 sjhuang add
+    def EmergencyStop(self, response=None, equip_status=None):
+        return self.__driver.emergency_stop()
+
     # 2023.12.21 nyz add
     def getAgvMapList(self, response=None, equip_status=None):
         return self.__driver.getAgvMapList()
@@ -1188,3 +1192,9 @@ class FAO(metaclass=FAOSingleton):
     def get_execut_state(self):
         return self.__driver.get_execut_state()
     # 2024.04.15 nyz update end
+
+    ####################################################################################################################
+    #                                                   Other                                                          #
+    ####################################################################################################################
+    def SetLight(self, r, g, b, w=0x00, response=None, equip_status=None):
+        return self.__driver.set_light(r, g, b, w)

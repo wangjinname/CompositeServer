@@ -23,7 +23,7 @@ class RobotInfo:
     rs5["axis_number"] = '5'
     rs5["axis_type"] = "['revolute', 'prismatic', 'revolute', 'revolute', 'revolute']"
     rs5["lower"] = '[-179.9, -0.0005, -115.0, -179.9, -179.9]'
-    rs5["upper"] = '[179.9, 0.460, 115.0, 179.9, 179.9]'
+    rs5["upper"] = '[179.9, 0.485, 115.0, 179.9, 179.9]'
     rs5["work_radius"] = '0.6'
 
 
@@ -351,6 +351,8 @@ class RS5(object):
         self.move_state = False
         # Gripper related
         self.grip = Gripper()
+        # State light
+        self.statelight = None
 
     def __del__(self):
         self.uninitialize()
@@ -412,6 +414,7 @@ class RS5(object):
                     inborn_gripper = self.config["inborn_gripper"]
                     if inborn_gripper is not None:
                         self.grip.load(self.robot, inborn_gripper)
+                self.statelight = self.robot.statelight
             self.connected = True
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
@@ -452,6 +455,22 @@ class RS5(object):
             self.robot.finalize()
         except omni.OmniError as err:
             logger.warning("Disconnect robot with error: %s" % err.message)
+        finally:
+            return RobotErrorType.RobotError_SUCC
+
+    # 2024.05.22 sjhuang add
+    def robot_stop(self):
+        """
+            停止当前机械臂运动
+
+            :return
+            成功返回: RobotErrorType.RobotError_SUCC
+            失败返回: 其他
+        """
+        try:
+            self.robot.stop()
+        except omni.OmniError as err:
+            logger.warning("Stop robot with error: %s" % err.message)
         finally:
             return RobotErrorType.RobotError_SUCC
 

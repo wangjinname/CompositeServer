@@ -638,6 +638,13 @@ class Driver:
         """
         return self.__motion_status
 
+    @property
+    def statelight(self):
+        """
+            Motion Status
+        """
+        return self.__statelight
+
     # ///////////////////////////////////////////////////////////
     # Event function declarations
     # ///////////////////////////////////////////////////////////

@@ -646,33 +646,37 @@ class TaskManager(threading.Thread):
         while self.__running:
             # 获取任务
             task = self.__tasks.get()
-            if task.loads():
-                # 队列过滤
-                if task.message_id not in self.__records or task.message_id == "T0000":
-                    if task.message_id != "T0000":
-                        self.__records.append(task.message_id)
-                        if len(self.__records) > 100:
-                            self.__records.pop(0)
-                    # 空任务，关闭执行器
-                    if task.empty:
-                        self.__block_executor.clear()
-                        self.__block_executor.shutdown()
+            try:
+                result = task.loads()
+                if result:
+                    # 队列过滤
+                    if task.message_id not in self.__records or task.message_id == "T0000":
+                        if task.message_id != "T0000":
+                            self.__records.append(task.message_id)
+                            if len(self.__records) > 100:
+                                self.__records.pop(0)
+                        # 空任务，关闭执行器
+                        if task.empty:
+                            self.__block_executor.clear()
+                            self.__block_executor.shutdown()
 
-                        self.__executor.clear()
-                        self.__executor.shutdown()
+                            self.__executor.clear()
+                            self.__executor.shutdown()
 
-                        self.__running = False
+                            self.__running = False
 
-                        task.execute()
-                    else:
-                        # 添加到执行队列
-                        if task.method in self.__block_function:
-                            task.block = True
-                            self.__block_executor.add(task)
+                            task.execute()
                         else:
-                            self.__executor.add(task)
-                else:
-                    logger.warning("Load same task: %s" % task.raw_message)
+                            # 添加到执行队列
+                            if task.method in self.__block_function:
+                                task.block = True
+                                self.__block_executor.add(task)
+                            else:
+                                self.__executor.add(task)
+                    else:
+                        logger.warning("Load same task: %s" % task.raw_message)
+            except Exception as err:
+                logger.warning(repr(err))
             time.sleep(0.001)
         logger.info("Taskmanager shutdown succeed.")
 

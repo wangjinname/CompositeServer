@@ -414,6 +414,7 @@ class RobotDriver(object):
         self.is_vehicle_estop = False
         self.is_robot_estop = False
         self.is_estop = False
+        self.is_software_estop = False
 
         # 设备监控
         self.status_listener = StatusListener(self)
@@ -548,6 +549,9 @@ class RobotDriver(object):
                         logger.warning("Load default State Light failed, %s" % repr(err))
                     except Exception as err:
                         logger.warning("Load default State Light failed with unknow error %s" % repr(err))
+                else:
+                    if hasattr(self.robot, 'statelight'):
+                        self.statelight = self.robot.statelight
                 # Add by sjhuang 20240105 end
                 # 到初始位
                 if homed:
@@ -993,6 +997,10 @@ class RobotDriver(object):
             raise AssertError(XIMAGING_ERROR_INIT, error_message)
         if self.is_estop:
             error_message = "Emergency stop, wait for startup"
+            logger.error(error_message)
+            raise AssertError(XIMAGING_ERROR_ESTOP, error_message)
+        if self.is_software_estop:
+            error_message = "Software Emergency stop"
             logger.error(error_message)
             raise AssertError(XIMAGING_ERROR_ESTOP, error_message)
 
@@ -2051,6 +2059,9 @@ class RobotDriver(object):
         # Add by sjhuang 20240105
         self.events.clear()
         self.state.Recover()
+        # Add by sjhuang 20240522
+        self.is_software_estop = False
+        self.is_estop = False
 
     # region 示教
     @_initialized
@@ -3231,8 +3242,30 @@ class RobotDriver(object):
             机械臂关机
             :return:
         """
-        self.robot.robot_shutdown()
-        return True
+        try:
+            if self.base_mode != OFFLINE:
+                self.robot.robot_shutdown()
+                return True
+            else:
+                time.sleep(1)
+        except robot_defines.RobotError as err:
+            logger.error(str(err))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
+
+    @_initialized
+    def robot_stop(self):
+        """
+            机械臂停止
+            :return:
+        """
+        try:
+            if self.base_mode != OFFLINE:
+                self.robot.robot_stop()
+            else:
+                time.sleep(1)
+        except robot_defines.RobotError as err:
+            logger.error(str(err))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
     @_initialized
     def robot_move(self, waypoint, motion, vel, acc):
@@ -5452,3 +5485,29 @@ class RobotDriver(object):
         except Exception as err:
             return ""
     # 2024.04.15 nyz update end
+
+    # 2024.05.22 sjhuang add
+    @_initialized
+    def set_light(self, r, g, b, w=0x00):
+        if self.statelight is not None:
+            self.statelight.set_rgb(r, g, b, w)
+
+    @_initialized
+    def emergency_stop(self):
+        self.is_software_estop = True
+        try:
+            self.vehicle_stop()
+        except BaseError:
+            pass
+
+        try:
+            self.robot_stop()
+        except BaseError:
+            pass
+
+        self.robot_callback({
+                'type': robot_defines.RobotEventType.RobotEvent_softEmergency,
+                'code': 0,
+                'content': "Software Emergency stop"
+            })
+    # 2024.04.15 sjhuang add end

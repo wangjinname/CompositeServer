@@ -1232,8 +1232,12 @@ class Motor(MotorBase):
                 if self.pvt_motion.pvt_start:
                     return self.pvt_motion.get_event_status()
                 else:
-                    (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
-                    return bool(self.node.check_statusword() & mask == bits)
+                    status = self.node.check_statusword()
+                    if self.node.state == 'OPERATION ENABLED':
+                        (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
+                        return bool(status & mask == bits)
+                    else:
+                        return True
         except OmniError as err:
             raise err
         except Exception as err:

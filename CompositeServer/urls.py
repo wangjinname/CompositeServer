@@ -193,9 +193,9 @@ urlpatterns = [
     path('command/gotobase/', GoToBase.as_view()),
     # 2024.03.26 nyz update end
 
-    # 2024.05.22 nyz update
+    # 2024.05.22 sjhuang update
     path('command/emergencyStop/', CommandEmergencyStop.as_view()),
-    # 2024.05.22 nyz update end
+    # 2024.05.22 sjhuang update end
 
     # 2024.04.15 nyz add
     path('program/saveProgramXmlTxt/', SaveProgramXmlTxt.as_view()),

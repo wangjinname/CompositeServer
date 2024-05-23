@@ -3051,12 +3051,12 @@ class RobotDriver(object):
                     if self.robot_config["axis_type"][index] == AxisType.REVOLUTE:
                         if item > 0:
                             dir = math.radians(self.robot_upper[index] - 2.0)
-                        else:
+                        elif item < 0:
                             dir = math.radians(self.robot_lower[index] + 2.0)
                     elif self.robot_config["axis_type"][index] == AxisType.PRISMATIC:
                         if item > 0:
                             dir = self.robot_upper[index] - 0.0005
-                        else:
+                        elif item < 0:
                             dir = self.robot_lower[index] + 0.0005
                     wp['joint'][index] = dir
                     motion_vel_percent = vel / 100

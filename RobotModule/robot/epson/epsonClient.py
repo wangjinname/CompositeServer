@@ -53,6 +53,7 @@ class EpsonErrorType:
     EpsonError_CMD_ERROR = -15  # 指令返回异常
     EpsonError_ROBOT_BUSY = -16  # 指令返回机器人繁忙，不可执行任务
     EpsonError_CMD_RETURN_NONE = -17  # 指令无返回
+    EpsonError_STATE_ERROR = -20    # 机器人状态异常
     EpsonError_IO_ControlError = -100  # IO控制失败
     EpsonError_LOGIN_ERR = -101  # login失败
     EpsonError_STARTUP = -102  # STARTUP失败
@@ -76,6 +77,7 @@ class EpsonClient(threading.Thread):
         self.__isAlive = False
         self.__callback = event_callback
         self.__recv_data = []
+        self.__error_flag = 0
 
     @property
     def alive(self):
@@ -109,6 +111,8 @@ class EpsonClient(threading.Thread):
     def cmddata_initialize(self):
         self.__recv_data = []
 
+    def reset_error(self):
+        self.__error_flag = 0
 
     def __reconnect(self):
         self.cmddata_initialize()
@@ -264,6 +268,8 @@ class EpsonClient(threading.Thread):
          """
         if jdata["cmd"] == "warning":  # 机器人主动上传的异常信息
             self.robot_event_callback(jdata["state"], jdata["msg"])
+            if jdata["state"] == 'error':
+                self.__error_flag = 1
         else:
             have_flag = False
             for i in range(len(self.__recv_data)):
@@ -292,6 +298,8 @@ class EpsonClient(threading.Thread):
         if issync == True:
             st_time = time.time()
             while True:
+                if self.__error_flag < 0:
+                    raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
                 data = self.get_recv_data(cmd)
                 if data is not None and len(data) > 0:
                     # 数据check

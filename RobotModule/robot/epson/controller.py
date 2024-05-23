@@ -164,6 +164,7 @@ class EpsonRobot(object):
         """
         if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
             self.last_error = RobotError()
+            self.robot.reset_error()
 
 
     # ///////////////////////////////////////////////////////////
@@ -190,6 +191,10 @@ class EpsonRobot(object):
                 'code': sts,
                 'content': msg
             }
+            if sts == 'error':
+                self.last_error.error_type = RobotErrorType.RobotError_Error
+                self.last_error.error_code = -1
+                self.last_error.error_msg = msg
             self.callback(callback_event)
 
     def robot_register_callback(self, callback):
@@ -258,6 +263,8 @@ class EpsonRobot(object):
             acc = 1
         elif acc > 100:
             acc = 100
+        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
         self.robot.execute(CMD_MOVE_J_ACC, parameter=str(acc))
         return RobotErrorType.RobotError_SUCC
 
@@ -276,6 +283,8 @@ class EpsonRobot(object):
             velc = 1
         elif velc > 100:
             velc = 100
+        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
         self.robot.execute(CMD_MOVE_J_SPEED, parameter=str(velc))
         return RobotErrorType.RobotError_SUCC
 
@@ -294,6 +303,8 @@ class EpsonRobot(object):
             acc = 1
         elif acc > 100:
             acc = 100
+        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
         self.robot.execute(CMD_MOVE_L_ACC, parameter=str(acc))
         return RobotErrorType.RobotError_SUCC
 
@@ -312,6 +323,8 @@ class EpsonRobot(object):
             velc = 1
         elif velc > 100:
             velc = 100
+        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
         self.robot.execute(CMD_MOVE_L_SPEED, parameter=str(velc))
         return RobotErrorType.RobotError_SUCC
 
@@ -332,6 +345,8 @@ class EpsonRobot(object):
         if pos[0] == 0 and pos[1] == 0 and pos[2] == 0:
             return self.move_joint_agl(joints, block)
 
+        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
         parameter = str(pos[0] * 1000) + PARA_SPLIT_TXT + str(pos[1] * 1000) + PARA_SPLIT_TXT + str(pos[2] * 1000) + PARA_SPLIT_TXT + \
                     str(math.degrees(ori[0])) + PARA_SPLIT_TXT + str(math.degrees(ori[1])) + PARA_SPLIT_TXT + str(math.degrees(ori[2]))
         self.robot.execute(CMD_MOVE_J, parameter=parameter, issync=block, time_out=60000)
@@ -348,6 +363,8 @@ class EpsonRobot(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
+        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
         parameter = str(math.degrees(joints[0])) + PARA_SPLIT_TXT + str(math.degrees(joints[1])) + PARA_SPLIT_TXT + str(math.degrees(joints[2])) + PARA_SPLIT_TXT + \
                     str(math.degrees(joints[3])) + PARA_SPLIT_TXT + str(math.degrees(joints[4])) + PARA_SPLIT_TXT + str(math.degrees(joints[5]))
         self.robot.execute(CMD_MOVE_JA, parameter=parameter, issync=block, time_out=60000)
@@ -366,6 +383,8 @@ class EpsonRobot(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
+        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
         parameter = str(pos[0] * 1000) + PARA_SPLIT_TXT + str(pos[1] * 1000) + PARA_SPLIT_TXT + str(pos[2] * 1000) + PARA_SPLIT_TXT + \
                     str(math.degrees(ori[0])) + PARA_SPLIT_TXT + str(math.degrees(ori[1])) + PARA_SPLIT_TXT + str(math.degrees(ori[2]))
         self.robot.execute(CMD_MOVE_L, parameter=parameter, issync=block, time_out=60000)
@@ -382,6 +401,8 @@ class EpsonRobot(object):
                 位置 'pos': []
                 姿态 'ori': []}
         """
+        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
         parameter = str(math.degrees(joints[0])) + PARA_SPLIT_TXT + str(math.degrees(joints[1])) + PARA_SPLIT_TXT + str(math.degrees(joints[2])) + PARA_SPLIT_TXT + \
                     str(math.degrees(joints[3])) + PARA_SPLIT_TXT + str(math.degrees(joints[4])) + PARA_SPLIT_TXT + str(math.degrees(joints[5]))
         data = self.robot.execute(CMD_FORWARD_KIN, parameter=parameter)
@@ -404,6 +425,8 @@ class EpsonRobot(object):
                 位置 'pos': []
                 姿态 'ori': []}
         """
+        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
         parameter = str(pos[0] * 1000) + PARA_SPLIT_TXT + str(pos[1] * 1000) + PARA_SPLIT_TXT + str(pos[2] * 1000) + PARA_SPLIT_TXT + \
                     str(math.degrees(ori[0])) + PARA_SPLIT_TXT + str(math.degrees(ori[1])) + PARA_SPLIT_TXT + str(math.degrees(ori[2]))
         data = self.robot.execute(CMD_INVERSE_KIN, parameter=parameter)

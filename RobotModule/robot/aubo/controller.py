@@ -667,14 +667,15 @@ class Auboi5Robot:
             logger.warn("RSHD uninitialized or not login!!!")
             return RobotErrorType.RobotError_NotLogin
 
-    def move_joint(self, joints, pos, ori, block=True):
+    def move_joint(self, joints, pos, ori, block=True, index=None):
         """
             机械臂轴动
 
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :prams block: 运动是否阻塞
+            :params joints: 关节目标
+            :params pos: 位置目标[x, y, z]
+            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :params block: 运动是否阻塞
+            :params index: 关节序号
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -865,14 +866,15 @@ class Auboi5Robot:
             self.move_state = False
         return True
 
-    def teach_motion_start(self, move_type, joints, pos, ori):
+    def teach_motion_start(self, move_type, joints, pos, ori, index=None):
         """
             设置示教运动开始
 
-            :prams move_type: 示教运动类型  "MoveL"  or "MoveJ"
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :params move_type: 示教运动类型  "MoveL"  or "MoveJ"
+            :params joints: 关节目标
+            :params pos: 位置目标[x, y, z]
+            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :params index: 关节序号
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC

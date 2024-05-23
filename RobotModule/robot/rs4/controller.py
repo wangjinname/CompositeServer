@@ -578,7 +578,7 @@ class RS4(object):
         """
             设置末端工具供电类型（该机械臂无效）
 
-            :prams power_type: 末端工具供电类型
+            :params power_type: 末端工具供电类型
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -590,8 +590,8 @@ class RS4(object):
         """
             设置末端工具IO类型（该机械臂无效）
 
-            :prams io_addr: 末端工具IO
-            :prams io_type: 末端工具IO类型
+            :params io_addr: 末端工具IO
+            :params io_type: 末端工具IO类型
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -603,9 +603,9 @@ class RS4(object):
         """
             设置面板IO状态（该机械臂无效）
 
-            :prams io_type: 面板IO类型
-            :prams io_name: 面板IO名称
-            :prams io_value: 面板IO状态值
+            :params io_type: 面板IO类型
+            :params io_name: 面板IO名称
+            :params io_value: 面板IO状态值
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -620,7 +620,7 @@ class RS4(object):
         """
             设置关节运动加速度
 
-            :prams maxacc: 关节运动最大加速度
+            :params maxacc: 关节运动最大加速度
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -633,7 +633,7 @@ class RS4(object):
         """
             设置关节运动速度
 
-            :prams maxvel: 关节运动最大速度
+            :params maxvel: 关节运动最大速度
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -646,7 +646,7 @@ class RS4(object):
         """
             设置末端直线运动加速度
 
-            :prams maxvel: 末端直线运动加速度
+            :params maxvel: 末端直线运动加速度
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -659,7 +659,7 @@ class RS4(object):
         """
             设置末端直线运动速度
 
-            :prams maxvel: 末端直线运动速度
+            :params maxvel: 末端直线运动速度
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -668,14 +668,15 @@ class RS4(object):
         self.linear_velocity = maxvel
         return RobotErrorType.RobotError_SUCC
 
-    def move_joint(self, joints, pos, ori, block=True):
+    def move_joint(self, joints, pos, ori, block=True, index=None):
         """
             机械臂轴动
 
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :prams block: 运动是否阻塞
+            :params joints: 关节目标
+            :params pos: 位置目标[x, y, z]
+            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :params block: 运动是否阻塞
+            :params index: 关节序号
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -687,7 +688,12 @@ class RS4(object):
                 self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0, "Illegal joints size")
             joints = [joints[0] * 1000, math.degrees(joints[1]),
                       math.degrees(joints[2]), math.degrees(joints[3])]
-            self.robot.move_joints(joint_ids, joints, self.joint_velocity, self.joint_acceleration, block)
+            if index is None:
+                self.robot.move_joints(joint_ids, joints, self.joint_velocity, self.joint_acceleration, block)
+            else:
+                joint_id = joint_ids[index]
+                joint = joints[index]
+                self.robot.move_joints(int(joint_id), joint, self.joint_velocity, self.joint_acceleration, block)
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
             self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
@@ -696,10 +702,10 @@ class RS4(object):
         """
             机械臂保持当前姿态直线运动
 
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :prams block: 运动是否阻塞
+            :params joints: 关节目标
+            :params pos: 位置目标[x, y, z]
+            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :params block: 运动是否阻塞
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -720,7 +726,7 @@ class RS4(object):
         """
             正解
 
-            :prams joints: 关节目标
+            :params joints: 关节目标
 
             :return 解算后的位姿信息，
                 六个关节角 {'joint': [],
@@ -749,9 +755,9 @@ class RS4(object):
         """
             逆解
 
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :params joints: 关节目标
+            :params pos: 位置目标[x, y, z]
+            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
 
             :return 解算后的位姿信息，
                 六个关节角 {'joint': [],
@@ -778,7 +784,7 @@ class RS4(object):
         """
             设置示教速度
 
-            :prams vel: 示教速度
+            :params vel: 示教速度
         """
         pass
 
@@ -786,8 +792,8 @@ class RS4(object):
         """
             转动姿态
 
-            :prams direction: 转动方向
-            :prams angle: 转动角度
+            :params direction: 转动方向
+            :params angle: 转动角度
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -815,14 +821,15 @@ class RS4(object):
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Base, RobotErrorType.RobotError_Base, repr(err))
 
-    def teach_motion_start(self, move_type, joints, pos, ori):
+    def teach_motion_start(self, move_type, joints, pos, ori, index=None):
         """
             设置示教运动开始
 
-            :prams move_type: 示教运动类型  "MoveL"  or "MoveJ"
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :params move_type: 示教运动类型  "MoveL"  or "MoveJ"
+            :params joints: 关节目标
+            :params pos: 位置目标[x, y, z]
+            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :params index: 关节序号
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -833,7 +840,8 @@ class RS4(object):
             self.move_line(joints, pos, ori, block=False)
         elif move_type == "MoveJ":
             self.move_state = True
-            self.move_joint(joints, pos, ori, block=False)
+            self.move_joint(joints, pos, ori, block=False, index=index)
+
 
     def stop(self):
         """

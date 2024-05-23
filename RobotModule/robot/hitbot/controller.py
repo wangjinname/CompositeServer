@@ -351,7 +351,7 @@ class Hitbot:
         """
             设置关节运动加速度
 
-            :prams maxacc: 关节运动最大加速度
+            :params maxacc: 关节运动最大加速度
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -376,7 +376,7 @@ class Hitbot:
         """
             设置关节运动速度
 
-            :prams maxvel: 关节运动最大速度
+            :params maxvel: 关节运动最大速度
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -401,7 +401,7 @@ class Hitbot:
         """
             设置末端直线运动加速度
 
-            :prams maxvel: 末端直线运动加速度
+            :params maxvel: 末端直线运动加速度
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -426,7 +426,7 @@ class Hitbot:
         """
             设置末端直线运动速度
 
-            :prams maxvel: 末端直线运动速度
+            :params maxvel: 末端直线运动速度
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -447,14 +447,15 @@ class Hitbot:
         except Exception as error:
             self.raise_error(RobotErrorType.RobotError_Base, 0, repr(error))
 
-    def move_joint(self, joints, pos, ori, block=True):
+    def move_joint(self, joints, pos, ori, block=True, index=None):
         """
             机械臂轴动
 
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :prams block: 运动是否阻塞
+            :params joints: 关节目标
+            :params pos: 位置目标[x, y, z]
+            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :params block: 运动是否阻塞
+            :params index: 关节序号
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -479,10 +480,10 @@ class Hitbot:
         """
             机械臂保持当前姿态直线运动
 
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :prams block: 运动是否阻塞
+            :params joints: 关节目标
+            :params pos: 位置目标[x, y, z]
+            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :params block: 运动是否阻塞
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -507,7 +508,7 @@ class Hitbot:
         """
             正解
 
-            :prams joints: 关节目标
+            :params joints: 关节目标
 
             :return 解算后的位姿信息，
                 六个关节角 {'joint': [],
@@ -533,9 +534,9 @@ class Hitbot:
         """
             逆解
 
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :params joints: 关节目标
+            :params pos: 位置目标[x, y, z]
+            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
 
             :return 解算后的位姿信息，
                 六个关节角 {'joint': [],
@@ -593,14 +594,15 @@ class Hitbot:
         self.move_state = False
         return True
 
-    def teach_motion_start(self, move_type, joints, pos, ori):
+    def teach_motion_start(self, move_type, joints, pos, ori, index=None):
         """
             设置示教运动开始
 
-            :prams move_type: 示教运动类型  "MoveL"  or "MoveJ"
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :params move_type: 示教运动类型  "MoveL"  or "MoveJ"
+            :params joints: 关节目标
+            :params pos: 位置目标[x, y, z]
+            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :params index: 关节序号
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -611,7 +613,7 @@ class Hitbot:
             self.move_line(joints, pos, ori, block=False)
         elif move_type == "MoveJ":
             self.move_state = True
-            self.move_joint(joints, pos, ori, block=False)
+            self.move_joint(joints, pos, ori, block=False, index=index)
 
     # ///////////////////////////////////////////////////////////
     # State function declarations

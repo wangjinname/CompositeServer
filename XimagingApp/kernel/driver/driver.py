@@ -679,10 +679,25 @@ class RobotDriver(object):
         try:
             logger.info("Loading EOAT")
             if self.grip_enable:
-                self.grip.initialize()
+                # Initiaize
+                if self.grip_type == GripperType.Rotary:
+                    self.grip.initialize(self.grip_init_velocity, self.grip_init_velocity_rotary)
+                else:
+                    if self.grip_init_velocity is not None:
+                        self.grip.initialize(self.grip_init_velocity)
+                    else:
+                        self.grip.initialize()
+                # Set gripper force
                 self.grip.set_gripper_force(self.grip_force)
+                if self.grip_type == GripperType.Rotary:
+                    if self.grip_force_rotary is not None:
+                        self.grip.set_rotary_force(self.grip_force_rotary)
+                # Set gripper velocity
                 if self.grip_velocity is not None:
                     self.grip.set_gripper_velocity(self.grip_velocity)
+                if self.grip_type == GripperType.Rotary:
+                    if self.grip_velocity_rotary is not None:
+                        self.grip.set_rotary_velocity(self.grip_velocity_rotary)
                 self.__gripper_action(GripperActionType.Open, value=None)
             logger.info("EOAT startup successfully")
         except Exception as err:
@@ -3066,7 +3081,7 @@ class RobotDriver(object):
                     robot_joints = wp['joint']
                     pos = wp['pos']
                     ori = wp['ori']
-                    self.motionStartMoveJ(robot_joints, pos, ori, jvel, jacc)
+                    self.motionStartMoveJ(robot_joints, pos, ori, jvel, jacc, index=index)
                     return True
         except robot_defines.RobotError as err:
             logger.error(str(err))
@@ -3131,13 +3146,13 @@ class RobotDriver(object):
         self.motionTimestamp = time.monotonic()
         self.motionKeepThread.start()
 
-    def motionStartMoveJ(self, joints, pos, ori, jvel, jacc):
+    def motionStartMoveJ(self, joints, pos, ori, jvel, jacc, index=None):
         # 设置关节最大速度
         self.robot.set_joint_vel(jvel)
         # 设置关节最大加速度
         self.robot.set_joint_acc(jacc)
         # 开始示教运动
-        self.robot.teach_motion_start("MoveJ", joints, pos, ori)
+        self.robot.teach_motion_start("MoveJ", joints, pos, ori, index=index)
         # 开始Keep线程
         self.motionKeepThread = threading.Thread(target=self.keepMotionCheck)
         self.motionKeepThread.daemon = True

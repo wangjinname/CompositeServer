@@ -313,7 +313,7 @@ class ABBRobot:
             失败返回: 其他
         """
         try:
-            self.client.SetSpeed(joint_maxvelc[0], joint_maxvelc[0] / 2)
+            self.client.SetSpeed(maxvel[0], maxvel[0] / 2)
             return RobotErrorType.RobotError_SUCC
         except requests.exceptions.ConnectionError as err:
             self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_socketDisconnected, repr(err))
@@ -344,7 +344,7 @@ class ABBRobot:
             失败返回: 其他
         """
         try:
-            self.client.SetSpeed(end_maxvelc, end_maxvelc / 2)
+            self.client.SetSpeed(maxvel, maxvel / 2)
             return RobotErrorType.RobotError_SUCC
         except requests.exceptions.ConnectionError as err:
             self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_socketDisconnected, repr(err))
@@ -367,14 +367,15 @@ class ABBRobot:
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_None, repr(err))
 
-    def move_joint(self, joints, pos, ori, block=True):
+    def move_joint(self, joints, pos, ori, block=True, index=None):
         """
             机械臂轴动
 
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :prams block: 运动是否阻塞
+            :params joints: 关节目标
+            :params pos: 位置目标[x, y, z]
+            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :params block: 运动是否阻塞
+            :params index: 关节序号
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -432,7 +433,7 @@ class ABBRobot:
                                                  math.degrees(joints[4]), math.degrees(joints[5]))
             position = pose[:3]
             quatornion = pose[3:]
-            return {'joint': joint_radian, 'pos': [p / 1000 for p in position], 'ori': quatornion}
+            return {'joint': joints, 'pos': [p / 1000 for p in position], 'ori': quatornion}
         except requests.exceptions.ConnectionError as err:
             self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_socketDisconnected, repr(err))
         except Exception as err:
@@ -504,23 +505,26 @@ class ABBRobot:
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_None, repr(err))
 
-    def teach_motion_start(self, move_type, joints, pos, ori):
+    def teach_motion_start(self, move_type, joints, pos, ori, index=None):
         """
             设置示教运动开始
 
-            :prams move_type: 示教运动类型  "MoveL"  or "MoveJ"
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :params move_type: 示教运动类型  "MoveL"  or "MoveJ"
+            :params joints: 关节目标
+            :params pos: 位置目标[x, y, z]
+            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :params index: 关节序号
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        if moveType == "MoveL":
+        if move_type == "MoveL":
+            self.move_state = True
             self.move_line(joints, pos, ori, block=False)
-        elif moveType == "MoveJ":
-            self.move_joint(joints, pos, ori, block=False)
+        elif move_type == "MoveJ":
+            self.move_state = True
+            self.move_joint(joints, pos, ori, block=False, index=index)
 
     def stop(self):
         """

@@ -2557,8 +2557,10 @@ class RobotDriver(object):
                 align_times += 1
                 if align_times > max_align_times:
                     logger.warning("Too much align times")
-                    break
-                    # raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "vision error: Too much align times")
+                    if abs(offset[2]) < (r_range*2) and abs(offset[0]) < (p_range*2) and abs(offset[1]) < (p_range*2):
+                        break
+                    else:
+                        raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "vision error: Too much align times")
                 print("The %s times align" % align_times)
                 offset = self.get_location_offset(area)
                 # 2024.1.11 camera相关偏移配置及计算  nyz update

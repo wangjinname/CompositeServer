@@ -203,6 +203,7 @@ urlpatterns = [
     path('program/showProgramByName/', showProgramByName.as_view()),
     path('program/deleteProgram/', deleteProgramByName.as_view()),
     path('program/getExecutState/', getExecutState.as_view()),
+    path('program/pauseScript/', pauseScript.as_view()),
     # 2024.04.15 nyz update end
     ######################################################################
     # 2023.02.21 sjhunag add

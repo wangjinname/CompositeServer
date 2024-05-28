@@ -997,16 +997,25 @@ class FAO(metaclass=FAOSingleton):
     # 2022.11.10 add
     @_checking_equip_status
     def ExecScript(self, contents, arguments, response=None, equip_status=None):
+        self.__driver.blocklyQueue.empty()
+        self.__driver.blocklyStopScript = False
+        self.__driver.blocklyPauseScript = False
         script_exec = ScriptExec()
         return script_exec.Exec(self.__driver, contents, arguments)
 
     @_checking_equip_status
     def ExecScriptByName(self, name, arguments, response=None, equip_status=None):
+        self.__driver.blocklyQueue.empty()
+        self.__driver.blocklyStopScript = False
+        self.__driver.blocklyPauseScript = False
         script_exec = ScriptExec()
         return script_exec.ExecByName(self.__driver, name, arguments)
 
     @_checking_equip_status
     def StopScript(self, response=None, equip_status=None):
+        self.__driver.blocklyQueue.empty()
+        self.__driver.blocklyStopScript = True
+        self.__driver.blocklyPauseScript = False
         script_exec = ScriptExec()
         script_exec.Stop()
 
@@ -1191,6 +1200,10 @@ class FAO(metaclass=FAOSingleton):
     # 2024.04.15 nyz add
     def get_execut_state(self):
         return self.__driver.get_execut_state()
+
+    def pause_script(self, pause):
+        self.__driver.blocklyPauseScript = pause
+        return True
     # 2024.04.15 nyz update end
 
     ####################################################################################################################

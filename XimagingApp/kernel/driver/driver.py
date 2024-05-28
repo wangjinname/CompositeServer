@@ -448,6 +448,8 @@ class RobotDriver(object):
 
         # 2024.04.15 nyz add
         self.blocklyQueue = Queue()
+        self.blocklyPauseScript = False
+        self.blocklyStopScript = False
         # 2024.04.15 nyz update end
 
         logger.info("Succeed to load")
@@ -5482,8 +5484,12 @@ class RobotDriver(object):
     def BlocklyExec(self, block_id, method, parameters):
         self.blocklyQueue.empty()
         time.sleep(0.1)
-        self.blocklyQueue.put(block_id + "___" + method + " " + parameters + " start")
         try:
+            while self.blocklyPauseScript:
+                time.sleep(1)
+            if self.blocklyStopScript:
+                return
+            self.blocklyQueue.put(block_id + "___" + method + " " + parameters + " start")
             parameters_dict = json.loads(parameters, strict=False)
             func = getattr(self, method)
             _ret = func(**parameters_dict)

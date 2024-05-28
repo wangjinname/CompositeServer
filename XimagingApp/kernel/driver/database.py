@@ -1162,11 +1162,12 @@ class Database(object):
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Safe--Prepare
-                sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
+                elif "Prepare" in pose:
+                    sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
                                                  actionOpen, 0, self.checkGraspValue(areaType, 0),
                                                  self.getIsOffsetValue("Prepare", areaType, area_kind), 3, 10)
-                sqlTxtList.append(sqltxt)
-                prdid_pk = prdid_pk + 1
+                    sqlTxtList.append(sqltxt)
+                    prdid_pk = prdid_pk + 1
                 # Safe--Out
                 if "Out" in pose:
                     sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Out', 'LMove',

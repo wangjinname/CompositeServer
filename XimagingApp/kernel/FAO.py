@@ -937,6 +937,9 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseSaveGroupLink(self, from_real_name, from_pose, to_real_name, to_pose, response=None, equip_status=None):
         return self.__driver.database.save_group_link(from_real_name, from_pose, to_real_name, to_pose)
 
+    def group_links_delete(self, from_real_name, to_real_name, response=None, equip_status=None):
+        return self.__driver.database.delete_group_links(from_real_name, to_real_name)
+
     # 2023.03.08 nyz add
     @_checking_equip_status
     def DatabaseSaveNewLink(self, linkName, areaFrom, areaTo, poseFrom, poseTo, response=None, equip_status=None):
@@ -950,6 +953,10 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def DatabaseUpdateLinkProcess(self, link, processList, response=None, equip_status=None):
         return self.__driver.database.UpdateLinkProcess(link, processList)
+
+    @_checking_equip_status
+    def DatabaseSaveGroupProcess(self, link, processList, response=None, equip_status=None):
+        return self.__driver.database.update_group_link_process(link, processList)
 
     # 2023.04.07 nyz add
     def DatabaseCheckProcess(self, area, response=None, equip_status=None):

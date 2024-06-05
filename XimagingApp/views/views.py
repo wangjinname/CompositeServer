@@ -2593,11 +2593,11 @@ class DatabaseGetPoseByRealName(APIView):
         """
         ---
         desc: |
-            获取区域pose
+            获取区域组pose
 
         input:
-          - name: areaName
-            desc: 区域名称 (对应Area表中的AreaName字段)
+          - name: realName
+            desc: 区域组名称 (对应Area表中的RealName字段)
             type: string
             required: true
             location: form
@@ -2637,11 +2637,16 @@ class DatabaseSaveInsideLink(APIView):
         """
         ---
         desc: |
-            获取区域pose
+            批量建立组内捷径
 
         input:
-          - name: areaName
-            desc: 区域名称 (对应Area表中的AreaName字段)
+          - name: realName
+            desc: 区域组名称 (对应Area表中的RealName字段)
+            type: string
+            required: true
+            location: form
+          - name: pose
+            desc: 捷径的pose
             type: string
             required: true
             location: form
@@ -2682,11 +2687,26 @@ class DatabaseSaveGroupLink(APIView):
         """
         ---
         desc: |
-            获取区域pose
+            批量保存群组捷径
 
         input:
-          - name: areaName
-            desc: 区域名称 (对应Area表中的AreaName字段)
+          - name: fromRealName
+            desc: from区域组名称 (对应Area表中的RealName字段)
+            type: string
+            required: true
+            location: form
+          - name: fromPose
+            desc: from区域Pose
+            type: string
+            required: true
+            location: form
+          - name: toRealName
+            desc: to区域组名称 (对应Area表中的RealName字段)
+            type: string
+            required: true
+            location: form
+          - name: toPose
+            desc: to区域Pose
             type: string
             required: true
             location: form
@@ -2712,6 +2732,59 @@ class DatabaseSaveGroupLink(APIView):
                 return Response(response.dict)
 
             data["success"] = fao.DatabaseSaveGroupLink(from_real_name, from_pose, to_real_name, to_pose)
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class DatabaseGroupLinksDelete(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            批量删除捷径
+            fromRealName,toRealName都为空：全捷径删除
+            fromRealName,toRealName其中一个为空，一个不为空：删除指令RealName下区域的所有的捷径
+            fromRealName,toRealName都不为空：删除两个区域组 每个区域之间的所有捷径
+
+        input:
+          - name: fromRealName
+            desc: from的区域组名称 (对应Area表中的RealName字段)
+            type: string
+            required: true
+            location: form
+          - name: toRealName
+            desc: to的区域组名称 (对应Area表中的RealName字段)
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            from_real_name = post_data.get("fromRealName")
+            to_real_name = post_data.get("toRealName")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data["success"] = fao.group_links_delete(from_real_name, to_real_name)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -2886,6 +2959,58 @@ class DatabaseUpdateLinkProcess(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
+class DatabaseSaveGroupProcess(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            捷径流程批量更新
+            根据输入的捷径说对应的 from 和 to 的区域，查找各自的区域组，
+            再查看各自的区域组的子区域之间是否存在捷径，
+            若存在则更新为processList的捷径流程
+
+        input:
+          - name: link
+            desc: 捷径名称
+            type: string
+            required: true
+            location: form
+          - name: processList
+            desc: 捷径流程
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            link = post_data.get("link")
+            process_list = post_data.get("processList")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data["success"] = fao.DatabaseSaveGroupProcess(link, process_list)
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
 
 # 2023.02.22 nyz add
 class DatabaseGetWaypoints(APIView):

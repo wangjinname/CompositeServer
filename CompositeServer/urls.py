@@ -143,6 +143,8 @@ urlpatterns = [
     path('database/getPoseByRealName/', DatabaseGetPoseByRealName.as_view()),
     path('database/saveInsideLink/', DatabaseSaveInsideLink.as_view()),
     path('database/saveGroupLink/', DatabaseSaveGroupLink.as_view()),
+    path('database/groupLinksDelete/', DatabaseGroupLinksDelete.as_view()),
+    path('database/saveGroupProcess/', DatabaseSaveGroupProcess.as_view()),
     # 2023.03.08 nyz add
     path('database/saveNewLink/', DatabaseSaveNewLink.as_view()),
     # 2023.03.10 nyz add

@@ -334,6 +334,71 @@ class Database(object):
         self.__driver.sql.commit_many(sqlTextList)
         return True
 
+    def update_group_link_process(self, link, processList):
+        """
+            更新捷径流程
+
+            :param link:   捷径名称
+            :param processList: 捷径流程
+            :return 执行结果
+        """
+        if isinstance(processList, str):
+            processList = ast.literal_eval(processList)
+
+        areas = self.__driver.sql.fetch_one("SELECT AreaFrom, AreaTo FROM t_links WHERE Link = '" + link.strip() + "'")
+        if areas is None:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "link名称不正确")
+
+        real1 = self.__driver.sql.fetch_one("SELECT RealName From t_areas WHERE AreaName = '" + areas["AreaFrom"] + "'")
+        real2 = self.__driver.sql.fetch_one("SELECT RealName From t_areas WHERE AreaName = '" + areas["AreaTo"] + "'")
+        from_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas WHERE RealName = '" + real1["RealName"] + "'")
+        to_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas WHERE RealName = '" + real2["RealName"] + "'")
+        if from_area_list is None:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "相关区域组名称有误")
+        if to_area_list is None:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "相关区域组名称有误")
+
+        sql_txt_list = []
+        for from_idx in range(len(from_area_list)):
+            for to_idx in range(len(to_area_list)):
+                # 检索是否有捷径
+                link_name = self.__driver.sql.fetch_one("SELECT Link FROM t_links WHERE (AreaFrom = '" + from_area_list[from_idx]["AreaName"] + "' AND AreaTo = '" + to_area_list[to_idx]["AreaName"] + "') " \
+                                                                    "OR (AreaFrom = '" + to_area_list[to_idx]["AreaName"] + "' AND AreaTo = '" + from_area_list[from_idx]["AreaName"] + "')")
+                if link_name is None:
+                    continue
+                else:
+                    sql_text = "DELETE FROM t_link_process WHERE Link = '%s' " % (link_name["Link"])
+                    sql_txt_list.append(sql_text)
+                    for process in processList:
+                        if process['Pose'] == "Base" and (process['ProcessId'] != 0 and process['ProcessId'] != "0"):
+                            process['NextProcessId'] = 0
+                        if process['ActionType'] == "无":
+                            sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
+                                  "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
+                                  "%d, %d, %d, %d, %d, %d)" % (link_name["Link"], process['Area'], process['ProcessId'], process['Pose'],
+                                                                     process['MotionType'], process['VelRate'], process['AccRate'],
+                                                                     process['Switch'], process['Grasp'], process['NextProcessId'],
+                                                                     process['IsOffset'])
+                        else:
+                            sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
+                                  "Switch, Action, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
+                                  "%d, %d, %d, '%s', %d, %d, %d)" % (link_name["Link"], process['Area'], process['ProcessId'], process['Pose'],
+                                                                     process['MotionType'], process['VelRate'], process['AccRate'],
+                                                                     process['Switch'], (process['ActionType'] + ',' + process[
+                                                                         'ActionPara'] + ',' + str(process['ActionVal'])),
+                                                                     process['Grasp'], process['NextProcessId'],
+                                                                     process['IsOffset'])
+                        sql_txt_list.append(sql_text)
+                        if process['ProcessId'] == 0:
+                            sql_text = "UPDATE t_links SET PoseFrom = '%s' WHERE Link = '%s' " % (process['Pose'], link_name["Link"])
+                            sql_txt_list.append(sql_text)
+                        if len(processList) - 1 == process['ProcessId']:
+                            sql_text = "UPDATE t_links SET PoseTo = '%s' WHERE Link = '%s' " % (process['Pose'], link_name["Link"])
+                            sql_txt_list.append(sql_text)
+
+        self.__driver.sql.commit_many(sql_txt_list)
+        return True
+
     # 2023.11.1 nyz add
     def GetConsumableData(self):
         """
@@ -715,6 +780,49 @@ class Database(object):
                            "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d, %d, " \
                            "%d, %d)" % (link_name, to_area_list[to_idx]["AreaName"], 1, to_pose, 'LMove', 50, 50, 0, 0, 2, 0)
                 sql_txt_list.append(sql_text)
+        self.__driver.sql.commit_many(sql_txt_list)
+        return True
+
+    def delete_group_links(self, from_real_name, to_real_name):
+        sql_txt_list = []
+        if from_real_name == "" and to_real_name == "":
+            # 全删除
+            sql_text = "DELETE FROM t_links"
+            sql_txt_list.append(sql_text)
+            sql_text = "DELETE FROM t_link_process"
+            sql_txt_list.append(sql_text)
+        elif (len(from_real_name.strip()) > 0 and to_real_name == "") or (len(to_real_name.strip()) > 0 and from_real_name == ""):
+            # 删单边
+            real_name = ""
+            if len(from_real_name.strip()) > 0:
+                real_name = from_real_name.strip()
+            else:
+                real_name = to_real_name.strip()
+            area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas WHERE RealName = '" + real_name + "'")
+            if area_list is None:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "区域组名称不存在")
+            for idx in range(len(area_list)):
+                sql_text = "DELETE FROM t_link_process WHERE Link IN (SELECT Link FROM t_links WHERE AreaFrom = '" \
+                           + area_list[idx]["AreaName"] + "' OR AreaTo = '" + area_list[idx]["AreaName"] + "')"
+                sql_txt_list.append(sql_text)
+                sql_text = "DELETE FROM t_links WHERE AreaFrom = '" + area_list[idx]["AreaName"] + "' OR AreaTo = '" + area_list[idx]["AreaName"] + "'"
+                sql_txt_list.append(sql_text)
+        elif len(from_real_name.strip()) > 0 and len(to_real_name.strip()) > 0:
+            # 双边组合删
+            from_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas WHERE RealName = '" + from_real_name.strip() + "'")
+            to_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas WHERE RealName = '" + to_real_name.strip() + "'")
+            for frm_idx in range(len(from_area_list)):
+                for to_idx in range(len(to_area_list)):
+                    area_1 = from_area_list[frm_idx]["AreaName"]
+                    area_2 = to_area_list[to_idx]["AreaName"]
+                    sql_text = "DELETE FROM t_link_process WHERE Link IN (SELECT Link FROM t_links WHERE (AreaFrom = '" + area_1 + "' AND AreaTo = '"\
+                               + area_2 + "') OR (AreaFrom = '" + area_2 + "' AND AreaTo = '" + area_1 + "'))"
+                    sql_txt_list.append(sql_text)
+                    sql_text = "DELETE FROM t_links WHERE (AreaFrom = '" + area_1 + "' AND AreaTo = '"\
+                               + area_2 + "') OR (AreaFrom = '" + area_2 + "' AND AreaTo = '" + area_1 + "')"
+                    sql_txt_list.append(sql_text)
+        else:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "输入参数不正确。")
         self.__driver.sql.commit_many(sql_txt_list)
         return True
 

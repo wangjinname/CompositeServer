@@ -2585,6 +2585,143 @@ class DatabaseGetAreaPose(APIView):
         return Response(response.dict)
 
 
+# 2024.06.04 nyz add
+class DatabaseGetPoseByRealName(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            获取区域pose
+
+        input:
+          - name: areaName
+            desc: 区域名称 (对应Area表中的AreaName字段)
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            real_name = post_data.get("realName")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data["pose"] = fao.DatabaseGetPoseByRealName(real_name)
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class DatabaseSaveInsideLink(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            获取区域pose
+
+        input:
+          - name: areaName
+            desc: 区域名称 (对应Area表中的AreaName字段)
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            real_name = post_data.get("realName")
+            pose = post_data.get("pose")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data["success"] = fao.DatabaseSaveInsideLink(real_name, pose)
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class DatabaseSaveGroupLink(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            获取区域pose
+
+        input:
+          - name: areaName
+            desc: 区域名称 (对应Area表中的AreaName字段)
+            type: string
+            required: true
+            location: form
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            from_real_name = post_data.get("fromRealName")
+            from_pose = post_data.get("fromPose")
+            to_real_name = post_data.get("toRealName")
+            to_pose = post_data.get("toPose")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data["success"] = fao.DatabaseSaveGroupLink(from_real_name, from_pose, to_real_name, to_pose)
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
 # 2023.03.09 nyz add
 class DatabaseSaveNewLink(APIView):
     schema = CustomSchema()
@@ -4386,7 +4523,8 @@ class SaveProgramXmlTxt (APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
-class getAllProgramName(APIView):
+
+class GetAllProgramName(APIView):
     schema = CustomSchema()
 
     def post(self, request):
@@ -4423,7 +4561,8 @@ class getAllProgramName(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
-class showProgramByName(APIView):
+
+class ShowProgramByName(APIView):
     schema = CustomSchema()
 
     def post(self, request):
@@ -4466,7 +4605,8 @@ class showProgramByName(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
-class deleteProgramByName(APIView):
+
+class DeleteProgramByName(APIView):
     schema = CustomSchema()
 
     def post(self, request):
@@ -4509,7 +4649,8 @@ class deleteProgramByName(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
-class getExecutState(APIView):
+
+class GetExecutState(APIView):
     schema = CustomSchema()
 
     def post(self, request):
@@ -4547,6 +4688,47 @@ class getExecutState(APIView):
         return Response(response.dict)
 
 class pauseScript(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            获取当前运行的blockly脚本的状态
+
+        input:
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            pause = int(post_data.get("pause"))
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+            if pause == 1:
+                pause = True
+            else:
+                pause = False
+            result = fao.pause_script(pause)
+            data['result'] = result
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+class PauseScript(APIView):
     schema = CustomSchema()
 
     def post(self, request):
@@ -5757,7 +5939,7 @@ class ScriptMoveToView(APIView):
         """
         ---
         desc: |
-            Script API - MoveTo - 控制下装移动工具运动。
+            Script API - move_to - 控制下装移动工具运动。
 
         input:
           - name: location

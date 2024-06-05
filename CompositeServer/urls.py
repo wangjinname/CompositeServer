@@ -139,6 +139,10 @@ urlpatterns = [
     path('database/getAllLinkPose/', DatabaseGetAllLinkPose.as_view()),
     # 2023.03.08 nyz add
     path('database/getAreaPose/', DatabaseGetAreaPose.as_view()),
+    # 2024.06.04 nyz add
+    path('database/getPoseByRealName/', DatabaseGetPoseByRealName.as_view()),
+    path('database/saveInsideLink/', DatabaseSaveInsideLink.as_view()),
+    path('database/saveGroupLink/', DatabaseSaveGroupLink.as_view()),
     # 2023.03.08 nyz add
     path('database/saveNewLink/', DatabaseSaveNewLink.as_view()),
     # 2023.03.10 nyz add
@@ -199,11 +203,11 @@ urlpatterns = [
 
     # 2024.04.15 nyz add
     path('program/saveProgramXmlTxt/', SaveProgramXmlTxt.as_view()),
-    path('program/getAllProgramName/', getAllProgramName.as_view()),
-    path('program/showProgramByName/', showProgramByName.as_view()),
-    path('program/deleteProgram/', deleteProgramByName.as_view()),
-    path('program/getExecutState/', getExecutState.as_view()),
-    path('program/pauseScript/', pauseScript.as_view()),
+    path('program/getAllProgramName/', GetAllProgramName.as_view()),
+    path('program/showProgramByName/', ShowProgramByName.as_view()),
+    path('program/deleteProgram/', DeleteProgramByName.as_view()),
+    path('program/getExecutState/', GetExecutState.as_view()),
+    path('program/pauseScript/', PauseScript.as_view()),
     # 2024.04.15 nyz update end
     ######################################################################
     # 2023.02.21 sjhunag add

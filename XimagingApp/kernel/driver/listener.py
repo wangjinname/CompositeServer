@@ -208,18 +208,18 @@ class Poller(threading.Thread):
                     if battery_level < charge_params["charge_need"]:
                         if self.__interface.read_robot_status() == EQUIP_STATUS_READY and self.__interface.cache.get_grip() == GripStatus.Empty:
                             self.__interface.set_robot_status(EQUIP_STATUS_BUSY)
-                            self.__interface.MoveTo(charge_params['charge_point'])
+                            self.__interface.move_to(charge_params['charge_point'])
                             self.__interface.set_robot_status(EQUIP_STATUS_READY)
                     elif battery_level < charge_params['charge_only']:
                         self.__interface.is_available = False
                         if self.__interface.read_robot_status() == EQUIP_STATUS_READY and self.__interface.cache.get_grip() == GripStatus.Empty:
                             self.__interface.set_robot_status(EQUIP_STATUS_BUSY)
-                            self.__interface.MoveTo(charge_params['charge_point'])
+                            self.__interface.move_to(charge_params['charge_point'])
                     else:
                         self.__interface.is_available = True
                 else:
                     if battery_level > charge_params['charged_full']:
-                        self.__interface.MoveTo(charge_params['park_point'])
+                        self.__interface.move_to(charge_params['park_point'])
                         self.__interface.is_available = True
                         if self.__interface.read_robot_status() == EQUIP_STATUS_BUSY:
                             self.__interface.set_robot_status(EQUIP_STATUS_READY)

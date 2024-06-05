@@ -447,9 +447,9 @@ class RobotDriver(object):
         # 2024.03.29 auto teaching by NYZ end
 
         # 2024.04.15 nyz add
-        self.blocklyQueue = Queue()
-        self.blocklyPauseScript = False
-        self.blocklyStopScript = False
+        self.blockly_queue = Queue()
+        self.blockly_pause_script = False
+        self.blockly_stop_script = False
         # 2024.04.15 nyz update end
 
         logger.info("Succeed to load")
@@ -2776,7 +2776,7 @@ class RobotDriver(object):
                     acceleration = self.vehicle_acc
                 self.vehicle.vehicle_goto_position(position, velocity, acceleration)
                 # if self.vehicle_model == "SEER":
-                #     self.vehicle.MoveTo(str(position))
+                #     self.vehicle.move_to(str(position))
                 # else:
                 #     if acceleration > self.vehicle_acc:
                 #         acceleration = self.vehicle_acc
@@ -2951,7 +2951,7 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, str(err))
 
     @_initialized
-    def MoveTo(self, location, vel=None, acc=None):
+    def move_to(self, location, vel=None, acc=None):
         """
             下装移动工具运动到指定位置
 
@@ -2978,7 +2978,7 @@ class RobotDriver(object):
 
                 # if self.vehicle_model == "SEER":
                 #     if self.vehicle.GetLocation() != location:
-                #         self.vehicle.MoveTo(location)
+                #         self.vehicle.move_to(location)
                 #         # 清除定位信息
                 #         self.__clear_cur_location_offset()
                 # else:
@@ -5481,29 +5481,29 @@ class RobotDriver(object):
 
     # 2024.04.15 nyz add
     # TODO 该系列接口需转移至脚本模块中 @nyz
-    def BlocklyExec(self, block_id, method, parameters):
-        self.blocklyQueue.empty()
+    def blockly_exec(self, block_id, method, parameters):
+        self.blockly_queue.empty()
         time.sleep(0.1)
         try:
-            while self.blocklyPauseScript:
+            while self.blockly_pause_script:
                 time.sleep(1)
-            if self.blocklyStopScript:
+            if self.blockly_stop_script:
                 return
-            self.blocklyQueue.put(block_id + "___" + method + " " + parameters + " start")
+            self.blockly_queue.put(block_id + "___" + method + " " + parameters + " start")
             parameters_dict = json.loads(parameters, strict=False)
             func = getattr(self, method)
             _ret = func(**parameters_dict)
-            self.blocklyQueue.put(block_id + "___" + method + " " + parameters + " finish")
+            self.blockly_queue.put(block_id + "___" + method + " " + parameters + " finish")
         except BaseError as err:
-            self.blocklyQueue.put(block_id + "___" + method + " " + parameters + " error:" + repr(err))
+            self.blockly_queue.put(block_id + "___" + method + " " + parameters + " error:" + repr(err))
             raise err
         except Exception as err:
-            self.blocklyQueue.put(block_id + "___" + method + " " + parameters + " error:" + repr(err))
+            self.blockly_queue.put(block_id + "___" + method + " " + parameters + " error:" + repr(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Get Coordinate failed with error: %s" % repr(err))
 
     def get_execut_state(self):
         try:
-            msg = self.blocklyQueue.get_nowait()
+            msg = self.blockly_queue.get_nowait()
             return msg
         except Exception as err:
             return ""

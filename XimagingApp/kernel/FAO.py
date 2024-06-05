@@ -736,29 +736,30 @@ class FAO(metaclass=FAOSingleton):
     def RobotControlShutdown(self, response=None, equip_status=None):
         return self.__driver.robot_shutdown()
 
-    @_checking_equip_status
-    def RobotControlAdjustPoseLevel(self, source_rx, source_ry, target_rx, target_ry, response=None, equip_status=None):
-        return self.__driver.adjustPoseLevel(source_rx, source_ry, target_rx, target_ry)
-
-    @_checking_equip_status
-    def RobotControlAutoAdjustPoseLevel(self, target_rx, target_ry, response=None, equip_status=None):
-        return self.__driver.autoAdjustPoseLevel(target_rx, target_ry)
-
-    @_checking_equip_status
-    def RobotControlGetRxRy(self):
-        return self.__driver.getRxRy()
-
-    @_checking_equip_status
-    def RobotControlSetRelativeZero(self):
-        return self.__driver.setRelativeZero()
-
-    @_checking_equip_status
-    def RobotControlSetAbsoluteZero(self):
-        return self.__driver.setAbsoluteZero()
-
-    @_checking_equip_status
-    def RobotControlToRxRyZero(self):
-        return self.__driver.toRxRyZero()
+    # 自动调水平接口
+    # @_checking_equip_status
+    # def RobotControlAdjustPoseLevel(self, source_rx, source_ry, target_rx, target_ry, response=None, equip_status=None):
+    #     return self.__driver.adjustPoseLevel(source_rx, source_ry, target_rx, target_ry)
+    #
+    # @_checking_equip_status
+    # def RobotControlAutoAdjustPoseLevel(self, target_rx, target_ry, response=None, equip_status=None):
+    #     return self.__driver.autoAdjustPoseLevel(target_rx, target_ry)
+    #
+    # @_checking_equip_status
+    # def RobotControlGetRxRy(self):
+    #     return self.__driver.getRxRy()
+    #
+    # @_checking_equip_status
+    # def RobotControlSetRelativeZero(self):
+    #     return self.__driver.setRelativeZero()
+    #
+    # @_checking_equip_status
+    # def RobotControlSetAbsoluteZero(self):
+    #     return self.__driver.setAbsoluteZero()
+    #
+    # @_checking_equip_status
+    # def RobotControlToRxRyZero(self):
+    #     return self.__driver.toRxRyZero()
 
     @_checking_equip_status
     def RobotControlSetRobotCoordinateByName(self, name):
@@ -919,6 +920,16 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseGetAreaPose(self, area_name, response=None, equip_status=None):
         return self.__driver.database.GetAreaPose(area_name)
 
+    # 2024.06.04 nyz add
+    def DatabaseGetPoseByRealName(self, real_name, response=None, equip_status=None):
+        return self.__driver.database.get_pose_by_realname(real_name)
+
+    def DatabaseSaveInsideLink(self, real_name, pose, response=None, equip_status=None):
+        return self.__driver.database.save_inside_link(real_name, pose)
+
+    def DatabaseSaveGroupLink(self, from_real_name, from_pose, to_real_name, to_pose, response=None, equip_status=None):
+        return self.__driver.database.save_group_link(from_real_name, from_pose, to_real_name, to_pose)
+
     # 2023.03.08 nyz add
     @_checking_equip_status
     def DatabaseSaveNewLink(self, linkName, areaFrom, areaTo, poseFrom, poseTo, response=None, equip_status=None):
@@ -997,25 +1008,25 @@ class FAO(metaclass=FAOSingleton):
     # 2022.11.10 add
     @_checking_equip_status
     def ExecScript(self, contents, arguments, response=None, equip_status=None):
-        self.__driver.blocklyQueue.empty()
-        self.__driver.blocklyStopScript = False
-        self.__driver.blocklyPauseScript = False
+        self.__driver.blockly_queue.empty()
+        self.__driver.blockly_stop_script = False
+        self.__driver.blockly_pause_script = False
         script_exec = ScriptExec()
         return script_exec.Exec(self.__driver, contents, arguments)
 
     @_checking_equip_status
     def ExecScriptByName(self, name, arguments, response=None, equip_status=None):
-        self.__driver.blocklyQueue.empty()
-        self.__driver.blocklyStopScript = False
-        self.__driver.blocklyPauseScript = False
+        self.__driver.blockly_queue.empty()
+        self.__driver.blockly_stop_script = False
+        self.__driver.blockly_pause_script = False
         script_exec = ScriptExec()
         return script_exec.ExecByName(self.__driver, name, arguments)
 
     @_checking_equip_status
     def StopScript(self, response=None, equip_status=None):
-        self.__driver.blocklyQueue.empty()
-        self.__driver.blocklyStopScript = True
-        self.__driver.blocklyPauseScript = False
+        self.__driver.blockly_queue.empty()
+        self.__driver.blockly_stop_script = True
+        self.__driver.blockly_pause_script = False
         script_exec = ScriptExec()
         script_exec.Stop()
 
@@ -1067,7 +1078,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     def ScriptMoveTo(self, location, vel=None, acc=None, response=None, equip_status=None):
-        return self.__driver.MoveTo(location, vel, acc)
+        return self.__driver.move_to(location, vel, acc)
 
     @_checking_equip_status
     def ScriptCalibrateLocation(self, area, response=None, equip_status=None):
@@ -1202,7 +1213,7 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.get_execut_state()
 
     def pause_script(self, pause):
-        self.__driver.blocklyPauseScript = pause
+        self.__driver.blockly_pause_script = pause
         return True
     # 2024.04.15 nyz update end
 

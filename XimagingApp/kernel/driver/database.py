@@ -594,6 +594,11 @@ class Database(object):
         return self.__driver.sql.fetch_all("SELECT Pose FROM t_process WHERE Area = '" +
                                            area_name.strip() + "' GROUP BY Pose")
 
+    # 2024.06.04 nyz add
+    def get_pose_by_realname(self, real_name):
+        return self.__driver.sql.fetch_all("SELECT Pose FROM t_process WHERE Area = (SELECT AreaName From t_areas WHERE RealName = '"
+                                           + real_name.strip() + "' LIMIT 1) GROUP BY Pose")
+
     # 2023.03.10 nyz add
     def DeleteLink(self, linkName):
         """
@@ -656,6 +661,61 @@ class Database(object):
                   "%d, %d)" % (linkName, areaTo, 1, poseTo, 'LMove', 50, 50, 0, 0, 2, offset_to[0]["IsOffset"])
         sqlTxtList.append(sqlText)
         self.__driver.sql.commit_many(sqlTxtList)
+        return True
+
+    def save_inside_link(self, real_name, pose):
+        area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas WHERE RealName = '" + real_name.strip() + "'")
+        if area_list is None:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "区域组名称不存在")
+        sql_txt_list = []
+        for from_idx in range(len(area_list) - 1):
+            for to_idx in range(from_idx + 1, len(area_list)):
+                link_name = "LINK_" + area_list[from_idx]["AreaName"] + "_TO_" + area_list[to_idx]["AreaName"]
+                sql_text = "DELETE FROM t_links WHERE Link = '" + link_name + "'"
+                sql_txt_list.append(sql_text)
+                sql_text = "DELETE FROM t_link_process WHERE Link = '" + link_name + "'"
+                sql_txt_list.append(sql_text)
+                sql_text = "INSERT INTO t_links (Link, AreaFrom, PoseFrom, AreaTo, PoseTo) VALUES ('%s', '%s', '%s', '%s', " \
+                           "'%s')" % (link_name, area_list[from_idx]["AreaName"], pose, area_list[to_idx]["AreaName"], pose)
+                sql_txt_list.append(sql_text)
+                sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, Switch, " \
+                           "Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d, %d, " \
+                           "%d, %d)" % (link_name, area_list[from_idx]["AreaName"], 0, pose, 'LMove', 50, 50, 0, 0, 1, 0)
+                sql_txt_list.append(sql_text)
+                sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
+                           "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d, %d, " \
+                           "%d, %d)" % (link_name, area_list[to_idx]["AreaName"], 1, pose, 'LMove', 50, 50, 0, 0, 2, 0)
+                sql_txt_list.append(sql_text)
+        self.__driver.sql.commit_many(sql_txt_list)
+        return True
+
+    def save_group_link(self, from_real_name, from_pose, to_real_name, to_pose):
+        from_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas WHERE RealName = '" + from_real_name.strip() + "'")
+        to_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas WHERE RealName = '" + to_real_name.strip() + "'")
+        if from_area_list is None:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "from 区域组名称不存在")
+        if to_area_list is None:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "to 区域组名称不存在")
+        sql_txt_list = []
+        for from_idx in range(len(from_area_list)):
+            for to_idx in range(len(to_area_list)):
+                link_name = "LINK_" + from_area_list[from_idx]["AreaName"] + "_TO_" + to_area_list[to_idx]["AreaName"]
+                sql_text = "DELETE FROM t_links WHERE Link = '" + link_name + "'"
+                sql_txt_list.append(sql_text)
+                sql_text = "DELETE FROM t_link_process WHERE Link = '" + link_name + "'"
+                sql_txt_list.append(sql_text)
+                sql_text = "INSERT INTO t_links (Link, AreaFrom, PoseFrom, AreaTo, PoseTo) VALUES ('%s', '%s', '%s', '%s', " \
+                           "'%s')" % (link_name, from_area_list[from_idx]["AreaName"], from_pose, to_area_list[to_idx]["AreaName"], to_pose)
+                sql_txt_list.append(sql_text)
+                sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, Switch, " \
+                           "Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d, %d, " \
+                           "%d, %d)" % (link_name, from_area_list[from_idx]["AreaName"], 0, from_pose, 'LMove', 50, 50, 0, 0, 1, 0)
+                sql_txt_list.append(sql_text)
+                sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
+                           "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d, %d, " \
+                           "%d, %d)" % (link_name, to_area_list[to_idx]["AreaName"], 1, to_pose, 'LMove', 50, 50, 0, 0, 2, 0)
+                sql_txt_list.append(sql_text)
+        self.__driver.sql.commit_many(sql_txt_list)
         return True
 
     # 2023.03.02 nyz add
@@ -1162,7 +1222,7 @@ class Database(object):
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Safe--Prepare
-                elif "Prepare" in pose:
+                if "Prepare" in pose:
                     sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
                                                  actionOpen, 0, self.checkGraspValue(areaType, 0),
                                                  self.getIsOffsetValue("Prepare", areaType, area_kind), 3, 10)

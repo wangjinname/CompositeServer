@@ -4650,7 +4650,7 @@ class DeleteProgramByName(APIView):
         return Response(response.dict)
 
 
-class GetExecutState(APIView):
+class GetExecuteState(APIView):
     schema = CustomSchema()
 
     def post(self, request):
@@ -4676,7 +4676,7 @@ class GetExecutState(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            result = fao.get_execut_state()
+            result = fao.get_execute_state()
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:

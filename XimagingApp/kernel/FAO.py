@@ -769,7 +769,7 @@ class FAO(metaclass=FAOSingleton):
     #     return self.__driver.toRxRyZero()
 
     @_checking_equip_status
-    def RobotControlSetRobotCoordinateByName(self, name):
+    def RobotControlSetRobotCoordinateByName(self, name, response=None, equip_status=None):
         return self.__driver.set_robot_coordinate_by_name(name)
 
     # 2024.1.11 camera相关偏移配置及计算  nyz update
@@ -1027,7 +1027,7 @@ class FAO(metaclass=FAOSingleton):
         self.blockly_stop_script = False
         self.blockly_pause_script = False
         script_exec = ScriptExec()
-        return script_exec.ExecByName(self.__driver, name, arguments)
+        return script_exec.ExecByName(self, name, arguments)
 
     @_checking_equip_status
     def StopScript(self, response=None, equip_status=None):
@@ -1064,12 +1064,16 @@ class FAO(metaclass=FAOSingleton):
             self.blockly_queue.put(block_id + "___" + method + " " + parameters + " error:" + repr(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Get Coordinate failed with error: %s" % repr(err))
 
-    def get_execut_state(self):
+    def get_execute_state(self):
         try:
             msg = self.blockly_queue.get_nowait()
             return msg
         except Exception as err:
             return ""
+
+    def pause_script(self, pause):
+        self.__driver.blockly_pause_script = pause
+        return True
     # 2024.04.15 nyz update end
 
     @_checking_equip_status
@@ -1244,15 +1248,6 @@ class FAO(metaclass=FAOSingleton):
     def GetEnum(key=None):
         return GetEnumDict(key)
     # 2023.07.10 sjhuang adjust
-
-    # 2024.04.15 nyz add
-    def get_execut_state(self):
-        return self.__driver.get_execut_state()
-
-    def pause_script(self, pause):
-        self.__driver.blockly_pause_script = pause
-        return True
-    # 2024.04.15 nyz update end
 
     ####################################################################################################################
     #                                                   Other                                                          #

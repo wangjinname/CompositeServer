@@ -446,12 +446,6 @@ class RobotDriver(object):
         # self.auto_teach = None
         # 2024.03.29 auto teaching by NYZ end
 
-        # 2024.04.15 nyz add
-        self.blockly_queue = Queue()
-        self.blockly_pause_script = False
-        self.blockly_stop_script = False
-        # 2024.04.15 nyz update end
-
         logger.info("Succeed to load")
 
     def initialize(self, homed, forced):
@@ -5478,36 +5472,6 @@ class RobotDriver(object):
         return pose_data
 
     # 2024.03.29 auto teaching by NYZ end
-
-    # 2024.04.15 nyz add
-    # TODO 该系列接口需转移至脚本模块中 @nyz
-    def blockly_exec(self, block_id, method, parameters):
-        self.blockly_queue.empty()
-        time.sleep(0.1)
-        try:
-            while self.blockly_pause_script:
-                time.sleep(1)
-            if self.blockly_stop_script:
-                return
-            self.blockly_queue.put(block_id + "___" + method + " " + parameters + " start")
-            parameters_dict = json.loads(parameters, strict=False)
-            func = getattr(self, method)
-            _ret = func(**parameters_dict)
-            self.blockly_queue.put(block_id + "___" + method + " " + parameters + " finish")
-        except BaseError as err:
-            self.blockly_queue.put(block_id + "___" + method + " " + parameters + " error:" + repr(err))
-            raise err
-        except Exception as err:
-            self.blockly_queue.put(block_id + "___" + method + " " + parameters + " error:" + repr(err))
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Get Coordinate failed with error: %s" % repr(err))
-
-    def get_execut_state(self):
-        try:
-            msg = self.blockly_queue.get_nowait()
-            return msg
-        except Exception as err:
-            return ""
-    # 2024.04.15 nyz update end
 
     # 2024.05.22 sjhuang add
     @_initialized

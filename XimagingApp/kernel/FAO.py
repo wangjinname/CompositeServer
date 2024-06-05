@@ -2,6 +2,7 @@
 import json
 import time
 import threading
+from queue import Queue
 
 from .statesmanager import StatusManager
 from .utils.defines import *
@@ -104,6 +105,12 @@ class FAO(metaclass=FAOSingleton):
         self.__app_manager = AppManager(self)
         self.__app_manager.initialize()
         self.__app_manager.start()
+
+        # 2024.04.15 nyz add
+        self.blockly_queue = Queue()
+        self.blockly_pause_script = False
+        self.blockly_stop_script = False
+        # 2024.04.15 nyz update end
 
     ####################################################################################################################
     #                                                  Biosen                                                          #
@@ -1008,25 +1015,25 @@ class FAO(metaclass=FAOSingleton):
     # 2022.11.10 add
     @_checking_equip_status
     def ExecScript(self, contents, arguments, response=None, equip_status=None):
-        self.__driver.blockly_queue.empty()
-        self.__driver.blockly_stop_script = False
-        self.__driver.blockly_pause_script = False
+        self.blockly_queue.empty()
+        self.blockly_stop_script = False
+        self.blockly_pause_script = False
         script_exec = ScriptExec()
-        return script_exec.Exec(self.__driver, contents, arguments)
+        return script_exec.Exec(self, contents, arguments)
 
     @_checking_equip_status
     def ExecScriptByName(self, name, arguments, response=None, equip_status=None):
-        self.__driver.blockly_queue.empty()
-        self.__driver.blockly_stop_script = False
-        self.__driver.blockly_pause_script = False
+        self.blockly_queue.empty()
+        self.blockly_stop_script = False
+        self.blockly_pause_script = False
         script_exec = ScriptExec()
         return script_exec.ExecByName(self.__driver, name, arguments)
 
     @_checking_equip_status
     def StopScript(self, response=None, equip_status=None):
-        self.__driver.blockly_queue.empty()
-        self.__driver.blockly_stop_script = True
-        self.__driver.blockly_pause_script = False
+        self.blockly_queue.empty()
+        self.blockly_stop_script = True
+        self.blockly_pause_script = False
         script_exec = ScriptExec()
         script_exec.Stop()
 
@@ -1034,6 +1041,36 @@ class FAO(metaclass=FAOSingleton):
     def SaveScript(self, name, contents, response=None, equip_status=None):
         script_exec = ScriptExec()
         script_exec.project.script.save(name, contents)
+
+    # 2024.04.15 nyz add
+    # blockly 前台脚本条用执行方法
+    def blockly_exec(self, block_id, method, parameters):
+        self.blockly_queue.empty()
+        time.sleep(0.1)
+        try:
+            while self.blockly_pause_script:
+                time.sleep(1)
+            if self.blockly_stop_script:
+                return
+            self.blockly_queue.put(block_id + "___" + method + " " + parameters + " start")
+            parameters_dict = json.loads(parameters, strict=False)
+            func = getattr(self, method)
+            _ret = func(**parameters_dict)
+            self.blockly_queue.put(block_id + "___" + method + " " + parameters + " finish")
+        except BaseError as err:
+            self.blockly_queue.put(block_id + "___" + method + " " + parameters + " error:" + repr(err))
+            raise err
+        except Exception as err:
+            self.blockly_queue.put(block_id + "___" + method + " " + parameters + " error:" + repr(err))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Get Coordinate failed with error: %s" % repr(err))
+
+    def get_execut_state(self):
+        try:
+            msg = self.blockly_queue.get_nowait()
+            return msg
+        except Exception as err:
+            return ""
+    # 2024.04.15 nyz update end
 
     @_checking_equip_status
     def DeleteScript(self, name, response=None, equip_status=None):

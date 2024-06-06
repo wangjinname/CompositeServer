@@ -634,11 +634,11 @@ class FAO(metaclass=FAOSingleton):
 
     # 2023.07.06 nyz add
     @_checking_equip_status
-    def Uncover(self, uncoverArea, storeLidArea, consumableID, wait=0, response=None, equip_status=None):
+    def Uncover(self, uncoverArea, storeLidArea, consumableID, vel=None, acc=None, wait=0, response=None, equip_status=None):
         self.__driver.uncover(uncoverArea, storeLidArea, consumableID, wait=wait)
 
     @_checking_equip_status
-    def Cover(self, storeLidArea, coverArea, consumableID, wait=0, response=None, equip_status=None):
+    def Cover(self, storeLidArea, coverArea, consumableID, vel=None, acc=None, wait=0, response=None, equip_status=None):
         self.__driver.cover(storeLidArea, coverArea, consumableID, wait=wait)
 
     # 2023.07.06 nyz end

@@ -372,17 +372,25 @@ class Database(object):
                     for process in processList:
                         if process['Pose'] == "Base" and (process['ProcessId'] != 0 and process['ProcessId'] != "0"):
                             process['NextProcessId'] = 0
+                        area = ""
+                        if process['Area'] != 'LINK':
+                            if process['ProcessId'] == 0 or process['ProcessId'] == "0":
+                                area = from_area_list[from_idx]["AreaName"]
+                            else:
+                                area = to_area_list[to_idx]["AreaName"]
+                        else:
+                            area = 'LINK'
                         if process['ActionType'] == "无":
                             sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
                                   "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
-                                  "%d, %d, %d, %d, %d, %d)" % (link_name["Link"], process['Area'], process['ProcessId'], process['Pose'],
+                                  "%d, %d, %d, %d, %d, %d)" % (link_name["Link"], area, process['ProcessId'], process['Pose'],
                                                                      process['MotionType'], process['VelRate'], process['AccRate'],
                                                                      process['Switch'], process['Grasp'], process['NextProcessId'],
                                                                      process['IsOffset'])
                         else:
                             sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
                                   "Switch, Action, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
-                                  "%d, %d, %d, '%s', %d, %d, %d)" % (link_name["Link"], process['Area'], process['ProcessId'], process['Pose'],
+                                  "%d, %d, %d, '%s', %d, %d, %d)" % (link_name["Link"], area, process['ProcessId'], process['Pose'],
                                                                      process['MotionType'], process['VelRate'], process['AccRate'],
                                                                      process['Switch'], (process['ActionType'] + ',' + process[
                                                                          'ActionPara'] + ',' + str(process['ActionVal'])),

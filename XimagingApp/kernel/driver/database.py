@@ -797,7 +797,7 @@ class Database(object):
             # 全删除
             sql_text = "DELETE FROM t_links"
             sql_txt_list.append(sql_text)
-            sql_text = "DELETE FROM t_link_process"
+            sql_text = "DELETE FROM t_link_process WHERE Area != 'LINK'"
             sql_txt_list.append(sql_text)
         elif (len(from_real_name.strip()) > 0 and to_real_name == "") or (len(to_real_name.strip()) > 0 and from_real_name == ""):
             # 删单边

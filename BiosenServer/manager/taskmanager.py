@@ -19,6 +19,62 @@ from Utils.logger import LoggerManager
 logger = LoggerManager().getLogger('BiosenServer.taskmanager')
 
 
+# Get equipment info from config file
+configureloader = ConfigureLoader()
+# Get IP and Port
+try:
+    EQUIP_IP = configureloader.get_config("NETWORK", "ip")
+    if EQUIP_IP == "0.0.0.0":
+        EQUIP_IP = ""
+        netcards = Network.netcards()
+        if netcards is not None:
+            for key in netcards.keys():
+                info = netcards[key]['info']
+                dhcp = info['dhcp4']
+                if not dhcp:
+                    addresses = info['addresses'][0]
+                    ip, mask = addresses.split('/')
+                    if ip not in EQUIP_IP:
+                        if EQUIP_IP == "":
+                            EQUIP_IP += "%s" % ip
+                        else:
+                            EQUIP_IP += ";%s" % ip
+                else:
+                    ip = '127.0.0.1'
+                    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                    try:
+                        s.connect(('8.8.8.8', 80))
+                        ip = s.getsockname()[0]
+                    finally:
+                        s.close()
+                    if ip not in EQUIP_IP:
+                        if EQUIP_IP == "":
+                            EQUIP_IP += "%s" % ip
+                        else:
+                            EQUIP_IP += ";%s" % ip
+    EQUIP_PORT = int(configureloader.get_config("NETWORK", "port"))
+except Exception as err:
+    logger.warning("Get Network setting failed: %s" % repr(err))
+    EQUIP_IP = ""
+    EQUIP_PORT = 0
+# Get equipment_name
+EQUIP_NAME = ""
+if configureloader.check_config("DEVICE", "equipment_name"):
+    EQUIP_NAME = configureloader.get_config("DEVICE", "equipment_name")
+# Get equipment_manufacturer
+EQUIP_MANUFACTURER = ""
+if configureloader.check_config("DEVICE", "equipment_manufacturer"):
+    EQUIP_MANUFACTURER = configureloader.get_config("DEVICE", "equipment_manufacturer")
+# Get equipment_model
+EQUIP_MODEL = ""
+if configureloader.check_config("DEVICE", "equipment_model"):
+    EQUIP_MODEL = configureloader.get_config("DEVICE", "equipment_model")
+# Get equipment_type
+EQUIP_TYPE = ""
+if configureloader.check_config("DEVICE", "equipment_type"):
+    EQUIP_TYPE = configureloader.get_config("DEVICE", "equipment_type")
+
+
 class GatewayHeatBeat(object):
     def __init__(self):
         """
@@ -185,57 +241,16 @@ class ITask(object):
         self.troubleshoot = TS_IGNORE_OR_RETRY_OR_ABORT
 
         # Get IP and Port
-        try:
-            self.equip_ip = self.__configureloader.get_config("NETWORK", "ip")
-            if self.equip_ip == "0.0.0.0":
-                self.equip_ip = ""
-                netcards = Network.netcards()
-                if netcards is not None:
-                    for key in netcards.keys():
-                        info = netcards[key]['info']
-                        dhcp = info['dhcp4']
-                        if not dhcp:
-                            addresses = info['addresses'][0]
-                            ip, mask = addresses.split('/')
-                            if ip not in self.equip_ip:
-                                if self.equip_ip == "":
-                                    self.equip_ip += "%s" % ip
-                                else:
-                                    self.equip_ip += ";%s" % ip
-                        else:
-                            ip = '127.0.0.1'
-                            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                            try:
-                                s.connect(('8.8.8.8', 80))
-                                ip = s.getsockname()[0]
-                            finally:
-                                s.close()
-                            if ip not in self.equip_ip:
-                                if self.equip_ip == "":
-                                    self.equip_ip += "%s" % ip
-                                else:
-                                    self.equip_ip += ";%s" % ip
-            self.equip_port = int(self.__configureloader.get_config("NETWORK", "port"))
-        except Exception as err:
-            logger.warning("Get Network setting failed: %s" % repr(err))
-            self.equip_ip = ""
-            self.equip_port = 0
+        self.equip_ip = EQUIP_IP
+        self.equip_port = EQUIP_PORT
         # Get equipment_name
-        self.equip_name = ""
-        if self.__configureloader.check_config("DEVICE", "equipment_name"):
-            self.equip_name = self.__configureloader.get_config("DEVICE", "equipment_name")
+        self.equip_name = EQUIP_NAME
         # Get equipment_manufacturer
-        self.equip_manufacturer = ""
-        if self.__configureloader.check_config("DEVICE", "equipment_manufacturer"):
-            self.equip_manufacturer = self.__configureloader.get_config("DEVICE", "equipment_manufacturer")
+        self.equip_manufacturer = EQUIP_MANUFACTURER
         # Get equipment_model
-        self.equip_model = ""
-        if self.__configureloader.check_config("DEVICE", "equipment_model"):
-            self.equip_model = self.__configureloader.get_config("DEVICE", "equipment_model")
+        self.equip_model = EQUIP_MODEL
         # Get equipment_type
-        self.equip_type = ""
-        if self.__configureloader.check_config("DEVICE", "equipment_type"):
-            self.equip_type = self.__configureloader.get_config("DEVICE", "equipment_type")
+        self.equip_type = EQUIP_TYPE
 
     def loads(self):
         """

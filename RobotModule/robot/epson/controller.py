@@ -166,7 +166,6 @@ class EpsonRobot(object):
             self.last_error = RobotError()
             self.robot.reset_error()
 
-
     # ///////////////////////////////////////////////////////////
     # Callback function declarations
     # ///////////////////////////////////////////////////////////
@@ -496,6 +495,9 @@ class EpsonRobot(object):
         elif move_type == "MoveJ":
             self.move_state = True
             self.move_joint(joints, pos, ori, block=False, index=index)
+        elif move_type == "MoveRotate":
+            self.move_state = True
+            self.move_joint(joints, pos, ori, block=False)
 
     def stopMotion(self):
         """

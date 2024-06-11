@@ -171,14 +171,30 @@ class IKinematics(object):
         self.handtype = handtype
 
     # Add by sjhuang 20240509
-    def get_edge_point(self, joints, direction):
+    def get_edge_point(self, joints, direction, coordinate_type=COOR_BASE):
         """
             Get work range edge point base on joint angles
 
             :param joints: joint angles.
             :param direction: edge direction.
+            :param coordinate_type: Coordinate type
 
             :return: point and euler
         """
         raise AssertError(XIMAGING_ERROR_KINEMATIC_ASSERT, "No supported")
     # Add by sjhuang 20240509 end
+
+    # Add by sjhuang 20240523
+    def get_stepping_point(self, joints, step_point, step_euler, coordinate_type=COOR_BASE):
+        """
+            Get stepping point base on joints and stepping value
+
+            :param joints: current joints
+            :param step_point: stepping value.
+            :param step_euler: stepping value.
+            :param coordinate_type: Coordinate type
+
+            :return: point and euler
+        """
+        raise AssertError(XIMAGING_ERROR_KINEMATIC_ASSERT, "No supported")
+    # Add by sjhuang 20240523 end

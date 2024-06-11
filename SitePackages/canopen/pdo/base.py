@@ -584,8 +584,10 @@ class Variable(variable.Variable):
         :param data: Value for the PDO variable in the PDO message.
         """
         byte_offset, bit_offset = divmod(self.offset, 8)
-        logger.debug("Updating %s to %s in %s",
-                     self.name, binascii.hexlify(data), self.pdo_parent.name)
+        # logger.debug("Updating %s to %s in %s",
+        #              self.name, binascii.hexlify(data), self.pdo_parent.name)
+
+        # print("Updating %s to %s in %s" % (self.name, binascii.hexlify(data), self.pdo_parent.name))
 
         if bit_offset or self.length % 8:
             cur_msg_data = self.pdo_parent.data[byte_offset:byte_offset + len(self.od) // 8]

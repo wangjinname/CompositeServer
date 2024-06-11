@@ -560,6 +560,12 @@ class MotorConfig:
             error_message = "'calibration_acc_rest' limit of component '%s' has to be a positive float" % self.DETAIL
             raise Exception(error_message)
         self.__parameters['calibration_acc_rest'] = calibration_acc_rest
+        # Add by sjhuang 20240604
+        collision_brake_release = 0
+        if 'collision_brake_release' in file[self.DETAIL]:
+            collision_brake_release = int(self.read_parameter(self.DETAIL, 'collision_brake_release', file))
+        self.__parameters['collision_brake_release'] = collision_brake_release
+        # Add by sjhuang 20240604 end
 
     def __read_motor_parameters(self, file):
         """

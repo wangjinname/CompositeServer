@@ -23,7 +23,7 @@ class RobotInfo:
     ydky["axis_number"] = '3'
     ydky["axis_type"] = "['revolute', 'prismatic', 'revolute']"
     ydky["lower"] = '[-179.9, -0.0005, -158.0]'
-    ydky["upper"] = '[179.9, 0.145, 158.0]'
+    ydky["upper"] = '[179.9, 0.280, 158.0]'
     ydky["work_radius"] = '0.90'
 
 
@@ -53,15 +53,24 @@ class Gripper(object):
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
-    def initialize(self, velocity=None, velocity_rotary=None):
+    def initialize(self, **kwargs):
         """
             Initialize inborn gripper.
 
-            :param velocity: Initialization velocity
-            :param velocity_rotary: Initialization velocity for rotary
+            :param kwargs:
+                velocity: Initialization velocity
+                velocity_rotary: Initialization velocity for rotary
 
             :return:
         """
+        velocity = None
+        if "velocity" in kwargs.keys():
+            velocity = kwargs["velocity"]
+
+        velocity_rotary = None
+        if "velocity_rotary" in kwargs.keys():
+            velocity_rotary = kwargs["velocity_rotary"]
+
         try:
             self.robot.emit_EOAT_signal("initialize", args={})
             while True:
@@ -159,7 +168,7 @@ class Gripper(object):
             current_position = self.robot.emit_EOAT_signal("get_rotary_position", args={})
             self.robot.emit_EOAT_signal("set_rotary_position", args={"position": int(position)})
             if current_position != position:
-                time.sleep(0.2)
+                time.sleep(0.4)
             if block:
                 while True:
                     status = self.robot.emit_EOAT_signal("get_rotary_status", args={})
@@ -699,12 +708,24 @@ class YDKY(object):
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
                 self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0, "Illegal joints size")
             joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2])]
-            if index is None:
+            if index is None or not isinstance(index, list):
                 self.robot.move_joints(joint_ids, joints, self.joint_velocity, self.joint_acceleration, block)
             else:
-                joint_id = joint_ids[index]
-                joint = joints[index]
-                self.robot.move_joints(int(joint_id), joint, self.joint_velocity, self.joint_acceleration, block)
+                joint_ids_avaliable = []
+                joints_avaliable = []
+                for i in range(len(index)):
+                    if abs(index[i]):
+                        joint_ids_avaliable.append(joint_ids[i])
+                        joints_avaliable.append(joints[i])
+
+                self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
+                                       self.joint_velocity, self.joint_acceleration, block)
+                # if '2' in joint_ids_avaliable:
+                #     self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
+                #                            self.joint_velocity, self.joint_acceleration, block)
+                # else:
+                #     self.robot.movej(joint_ids_avaliable, joints_avaliable,
+                #                      self.joint_velocity, self.joint_acceleration, block)
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
             self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
@@ -853,6 +874,9 @@ class YDKY(object):
         elif move_type == "MoveJ":
             self.move_state = True
             self.move_joint(joints, pos, ori, block=False, index=index)
+        elif move_type == "MoveRotate":
+            self.move_state = True
+            self.move_joint(joints, pos, ori, block=False)
 
     def stop(self):
         """

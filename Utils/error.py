@@ -132,6 +132,14 @@ class BaseError(Exception):
                                               str(self.message_title), str(self.message_code), str(self.message_text))
 
 
+class InitError(BaseError):
+    __qualname__ = 'InitError'
+
+    def __init__(self, message_code, message_text,
+                 troubleshoot=TS_IGNORE_OR_RETRY_OR_ABORT, status=EQUIP_STATUS_READY):
+        BaseError.__init__(self, 'InitError', message_code, message_text, troubleshoot, status)
+
+
 class CommError(BaseError):
     __qualname__ = 'CommError'
 

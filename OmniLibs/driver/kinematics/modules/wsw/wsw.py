@@ -141,13 +141,14 @@ class WSW(IKinematics):
                                % (point.x, point.y, point.z, euler.roll, euler.pitch, euler.yaw, "wsw"))
         return best_solution
 
-    # Add by sjhuang 20240509
-    def get_edge_point(self, joints, direction):
+    # Add by sjhuang 20240523
+    def get_edge_point(self, joints, direction, coordinate_type=COOR_BASE):
         """
             Get work range edge point base on joint angles
 
             :param joints: joint angles.
             :param direction: edge direction.
+            :param coordinate_type: Coordinate type
 
             :return: point and euler
         """

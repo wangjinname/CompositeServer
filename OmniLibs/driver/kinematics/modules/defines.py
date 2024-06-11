@@ -18,6 +18,10 @@ MAX_DISTANCE = 0xFFFF
 # Minimum accuracy
 EPS = 0.0000001
 
+# Coordinate Type
+COOR_BASE = 0
+COOR_TOOL = 1
+
 # Edge direction
 X_FORWARD = 'x+'
 X_REVERSE = 'x-'

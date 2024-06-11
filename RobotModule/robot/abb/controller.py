@@ -525,6 +525,9 @@ class ABBRobot:
         elif move_type == "MoveJ":
             self.move_state = True
             self.move_joint(joints, pos, ori, block=False, index=index)
+        elif move_type == "MoveRotate":
+            self.move_state = True
+            self.move_joint(joints, pos, ori, block=False, index=index)
 
     def stop(self):
         """

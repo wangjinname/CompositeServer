@@ -53,15 +53,24 @@ class Gripper(object):
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
-    def initialize(self, velocity=None, velocity_rotary=None):
+    def initialize(self, **kwargs):
         """
             Initialize inborn gripper.
 
-            :param velocity: Initialization velocity
-            :param velocity_rotary: Initialization velocity for rotary
+            :param kwargs:
+                velocity: Initialization velocity
+                velocity_rotary: Initialization velocity for rotary
 
             :return:
         """
+        velocity = None
+        if "velocity" in kwargs.keys():
+            velocity = kwargs["velocity"]
+
+        velocity_rotary = None
+        if "velocity_rotary" in kwargs.keys():
+            velocity_rotary = kwargs["velocity_rotary"]
+
         try:
             self.robot.emit_EOAT_signal("initialize", args={})
             while True:
@@ -688,12 +697,17 @@ class RS5(object):
                 self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0, "Illegal joints size")
             joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2]),
                       math.degrees(joints[3]), math.degrees(joints[4])]
-            if index is None:
+            if index is None or not isinstance(index, list):
                 self.robot.move_joints(joint_ids, joints, self.joint_velocity, self.joint_acceleration, block)
             else:
-                joint_id = joint_ids[index]
-                joint = joints[index]
-                self.robot.move_joints(int(joint_id), joint, self.joint_velocity, self.joint_acceleration, block)
+                joint_ids_avaliable = []
+                joints_avaliable = []
+                for i in range(len(index)):
+                    if abs(index[i]):
+                        joint_ids_avaliable.append(joint_ids[i])
+                        joints_avaliable.append(joints[i])
+                self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
+                                       self.joint_velocity, self.joint_acceleration, block)
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
             self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
@@ -847,6 +861,9 @@ class RS5(object):
         elif move_type == "MoveJ":
             self.move_state = True
             self.move_joint(joints, pos, ori, block=False, index=index)
+        elif move_type == "MoveRotate":
+            self.move_state = True
+            self.move_joint(joints, pos, ori, block=False)
 
     def stop(self):
         """
@@ -926,160 +943,52 @@ class RS5(object):
 
             :return 最大值时关节角度
         """
-        # 获取当前位置
-        current_waypoint = self.get_current_waypoint()
-        rotation_matrix = OrientationMethod.quaternion_matrix(current_waypoint['ori'])
-        rotation_matrix[0][3] = current_waypoint["pos"][0]
-        rotation_matrix[1][3] = current_waypoint["pos"][1]
-        rotation_matrix[2][3] = current_waypoint["pos"][2]
-
-        rate_offset = 1.0
-        if vel > 30:
-            rate_offset = 0.3
-        elif 10 <= vel <= 30:
-            rate_offset = vel / 100
-        elif 1 < vel < 10:
-            rate_offset = 0.05
-        else:
-            rate_offset = 0.02
-
-        if not self.coordinate:
-            # 分类
-            if direction == "x+":
-                rotation_matrix[0][3] = rotation_matrix[0][3] + rate_offset
-            elif direction == "x-":
-                rotation_matrix[0][3] = rotation_matrix[0][3] - rate_offset
-            elif direction == "y+":
-                rotation_matrix[1][3] = rotation_matrix[1][3] + rate_offset
-            elif direction == "y-":
-                rotation_matrix[1][3] = rotation_matrix[1][3] - rate_offset
-            elif direction == "z+":
-                rotation_matrix[2][3] = rotation_matrix[2][3] + rate_offset
-            elif direction == "z-":
-                rotation_matrix[2][3] = rotation_matrix[2][3] - rate_offset
-        else:
-            if self.coordinate['coord_type'] == RobotCoordType.Base_Coordinate:
-                coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
-                coordinate_matrix[0][3] = self.coordinate["pos"][0]
-                coordinate_matrix[1][3] = self.coordinate["pos"][1]
-                coordinate_matrix[2][3] = self.coordinate["pos"][2]
-                rotation_matrix = numpy.dot(coordinate_matrix, rotation_matrix)
-                if direction == "x+":
-                    rotation_matrix[0][3] = rotation_matrix[0][3] + rate_offset
-                elif direction == "x-":
-                    rotation_matrix[0][3] = rotation_matrix[0][3] - rate_offset
-                elif direction == "y+":
-                    rotation_matrix[1][3] = rotation_matrix[1][3] + rate_offset
-                elif direction == "y-":
-                    rotation_matrix[1][3] = rotation_matrix[1][3] - rate_offset
-                elif direction == "z+":
-                    rotation_matrix[2][3] = rotation_matrix[2][3] + rate_offset
-                elif direction == "z-":
-                    rotation_matrix[2][3] = rotation_matrix[2][3] - rate_offset
+        self.check_event()
+        try:
+            # 工作范围
+            joints = self.robot.get_joints(self.robot.get_joint_ids())
+            if not self.coordinate or self.coordinate['coord_type'] == RobotCoordType.Base_Coordinate:
+                point, euler = self.robot.kinematics.get_edge_point(joints, direction.lower())
             else:
-                coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
-                coordinate_matrix[0][3] = self.coordinate["pos"][0]
-                coordinate_matrix[1][3] = self.coordinate["pos"][1]
-                coordinate_matrix[2][3] = self.coordinate["pos"][2]
-                rotation_matrix = numpy.dot(rotation_matrix, coordinate_matrix)
-                offset_matrix = OrientationMethod.quaternion_matrix([1.0, 0.0, 0.0, 0.0])
-                if direction == "x+":
-                    offset_matrix[0][3] = offset_matrix[0][3] + rate_offset
-                elif direction == "x-":
-                    offset_matrix[0][3] = offset_matrix[0][3] - rate_offset
-                elif direction == "y+":
-                    offset_matrix[1][3] = offset_matrix[1][3] + rate_offset
-                elif direction == "y-":
-                    offset_matrix[1][3] = offset_matrix[1][3] - rate_offset
-                elif direction == "z+":
-                    offset_matrix[2][3] = offset_matrix[2][3] + rate_offset
-                elif direction == "z-":
-                    offset_matrix[2][3] = offset_matrix[2][3] - rate_offset
-                rotation_matrix = numpy.dot(rotation_matrix, offset_matrix)
-        pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
-        matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
-        quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-        ik_result = self.inverse_kin(current_waypoint['joint'], pos, quaternion)
-        if ik_result is not None:
-            return {'joint': ik_result["joint"], 'pos': pos, 'ori': quaternion}
-        else:
-            return {'joint': current_waypoint["joint"],
-                    'pos': [current_waypoint['pos'][0], current_waypoint['pos'][1], current_waypoint['pos'][2]],
-                    'ori': current_waypoint['ori']}
+                # Calc by tool coordinate
+                point, euler = self.robot.kinematics.get_edge_point(joints, direction.lower(), 1)
+            matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
+            quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+            joints = self.robot.kinematics.inverse(point, euler, previews=joints)
+            joints = [math.radians(joints[0]), joints[1] / 1000, math.radians(joints[2]),
+                      math.radians(joints[3]), math.radians(joints[4])]
+            return {'joint': joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
+        except omni.OmniError as err:
+            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
 
     def get_stepping_value(self, steps):
         """
             计算机械臂步进值
 
-            :param steps: 步进距离
+            :param steps: 步进距离, {'joint': [0.0, 0.0, 0.0, 0.0, 0.0],
+                'pos': [0.0005, 0, 0], 'ori': [1.0, 0.0, 0.0, 0.0]}
 
             :return 步进后的目标位置
         """
-        # 获取当前位置
-        current_waypoint = self.get_current_waypoint()
-        if not self.coordinate:
-            rotation_matrix = OrientationMethod.quaternion_matrix(current_waypoint['ori'])
-            # 步进偏移
-            rotation_matrix[0][3] = current_waypoint["pos"][0] + steps["pos"][0]
-            rotation_matrix[1][3] = current_waypoint["pos"][1] + steps["pos"][1]
-            rotation_matrix[2][3] = current_waypoint["pos"][2] + steps["pos"][2]
-            step_matrix = OrientationMethod.quaternion_matrix(steps['ori'])
-            rotation_matrix = numpy.dot(rotation_matrix, step_matrix)
-            # 转换
-            pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
-            matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
-            quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+        # 格式转换
+        pos = [axis * 1000 for axis in steps['pos']]
+        point = omni.Point3D.fromlist(pos)
+        matrix = OrientationMethod.quaternion_matrix(steps['ori'])
+        euler = omni.Euler.fromlist(OrientationMethod.euler_from_matrix(matrix))
+        # 获取当前末端位姿
+        joints = self.robot.get_joints(self.robot.get_joint_ids())
+        # 步进距离计算
+        if not self.coordinate or self.coordinate['coord_type'] == RobotCoordType.Base_Coordinate:
+            point, euler = self.robot.kinematics.get_stepping_point(joints, point, euler)
         else:
-            if self.coordinate['coord_type'] == RobotCoordType.Base_Coordinate:
-                rotation_matrix = OrientationMethod.quaternion_matrix(current_waypoint['ori'])
-                rotation_matrix[0][3] = current_waypoint["pos"][0]
-                rotation_matrix[1][3] = current_waypoint["pos"][1]
-                rotation_matrix[2][3] = current_waypoint["pos"][2]
-                # 坐标系偏移
-                coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
-                coordinate_matrix[0][3] = self.coordinate["pos"][0]
-                coordinate_matrix[1][3] = self.coordinate["pos"][1]
-                coordinate_matrix[2][3] = self.coordinate["pos"][2]
-                rotation_matrix = numpy.dot(coordinate_matrix, rotation_matrix)
-                # 步进偏移
-                rotation_matrix[0][3] = rotation_matrix[0][3] + steps["pos"][0]
-                rotation_matrix[1][3] = rotation_matrix[1][3] + steps["pos"][1]
-                rotation_matrix[2][3] = rotation_matrix[2][3] + steps["pos"][2]
-                step_matrix = OrientationMethod.quaternion_matrix(steps['ori'])
-                rotation_matrix = numpy.dot(rotation_matrix, step_matrix)
-                # 转换
-                pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
-                matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
-                quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-            else:
-                rotation_matrix = OrientationMethod.quaternion_matrix(current_waypoint['ori'])
-                rotation_matrix[0][3] = current_waypoint["pos"][0]
-                rotation_matrix[1][3] = current_waypoint["pos"][1]
-                rotation_matrix[2][3] = current_waypoint["pos"][2]
-                # 坐标系偏移
-                coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
-                coordinate_matrix[0][3] = self.coordinate["pos"][0]
-                coordinate_matrix[1][3] = self.coordinate["pos"][1]
-                coordinate_matrix[2][3] = self.coordinate["pos"][2]
-                rotation_matrix = numpy.dot(rotation_matrix, coordinate_matrix)
-                # 步进偏移
-                offset_matrix = OrientationMethod.quaternion_matrix(steps["ori"])
-                offset_matrix[0][3] = offset_matrix[0][3] + steps["pos"][0]
-                offset_matrix[1][3] = offset_matrix[1][3] + steps["pos"][1]
-                offset_matrix[2][3] = offset_matrix[2][3] + steps["pos"][2]
-                rotation_matrix = numpy.dot(rotation_matrix, offset_matrix)
-                # 转换
-                pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
-                matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
-                quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-
-        ik_result = self.inverse_kin(current_waypoint['joint'], pos, quaternion)
-        if ik_result is not None:
-            return {'joint': ik_result["joint"], 'pos': pos, 'ori': quaternion}
-        else:
-            return {'joint': current_waypoint["joint"],
-                    'pos': [current_waypoint['pos'][0], current_waypoint['pos'][1], current_waypoint['pos'][2]],
-                    'ori': current_waypoint['ori']}
+            # Calc by tool coordinate
+            point, euler = self.robot.kinematics.get_stepping_point(joints, point, euler, 1)
+        matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
+        quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+        joints = self.robot.kinematics.inverse(point, euler, previews=joints)
+        joints = [math.radians(joints[0]), joints[1] / 1000, math.radians(joints[2]),
+                  math.radians(joints[3]), math.radians(joints[4])]
+        return {'joint': joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
 
     def is_move(self):
         """

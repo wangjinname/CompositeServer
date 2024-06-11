@@ -634,12 +634,12 @@ class FAO(metaclass=FAOSingleton):
 
     # 2023.07.06 nyz add
     @_checking_equip_status
-    def Uncover(self, uncoverArea, storeLidArea, consumableID, vel=None, acc=None, wait=0, response=None, equip_status=None):
-        self.__driver.uncover(uncoverArea, storeLidArea, consumableID, wait=wait)
+    def Uncover(self, uncover_area, store_lid_area, consumable, vel=None, acc=None, wait=0, response=None, equip_status=None):
+        self.__driver.uncover(uncover_area, store_lid_area, consumable, vel, acc, wait)
 
     @_checking_equip_status
-    def Cover(self, storeLidArea, coverArea, consumableID, vel=None, acc=None, wait=0, response=None, equip_status=None):
-        self.__driver.cover(storeLidArea, coverArea, consumableID, wait=wait)
+    def Cover(self, store_lid_area, cover_area, consumable, vel=None, acc=None, wait=0, response=None, equip_status=None):
+        self.__driver.cover(store_lid_area, cover_area, consumable, vel, acc, wait)
 
     # 2023.07.06 nyz end
     @_checking_equip_status
@@ -662,21 +662,21 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.emergency_stop()
 
     # 2023.12.21 nyz add
-    def getAgvMapList(self, response=None, equip_status=None):
-        return self.__driver.getAgvMapList()
+    def vehicle_get_map_list(self, response=None, equip_status=None):
+        return self.__driver.vehicle_get_map_list()
 
-    def getAgvMap(self, map, response=None, equip_status=None):
-        return self.__driver.getAgvMap(map)
+    def vehicle_get_load_map(self, map, response=None, equip_status=None):
+        return self.__driver.vehicle_get_load_map(map)
 
     @_checking_equip_status
-    def vehicle_direction_motion(self, vx=0, vy=0, vw=0):
-        return self.__driver.vehicle_direction_motion(vx, vy, vw)
+    def vehicle_control_motion(self, vx=0, vy=0, vw=0):
+        return self.__driver.vehicle_control_motion(vx, vy, vw)
 
-    def vehicle_direction_motion_keep(self):
-        return self.__driver.vehicle_direction_motion_keep()
+    def vehicle_control_keep(self):
+        return self.__driver.vehicle_control_keep()
 
-    def vehicle_direction_motion_stop(self):
-        return self.__driver.vehicle_direction_motion_stop()
+    def vehicle_control_stop(self):
+        return self.__driver.vehicle_control_stop()
 
     # 2023.12.21 nyz add end
 
@@ -700,42 +700,42 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     def RobotControlSetJointsStepping(self, steps, vel, acc, response=None, equip_status=None):
-        return self.__driver.SetJointsStepping(steps, vel, acc)
+        return self.__driver.set_joints_stepping(steps, vel, acc)
 
     @_checking_equip_status
     def RobotControlSetPoseStepping(self, steps, vel, acc, response=None, equip_status=None):
-        return self.__driver.SetPoseStepping(steps, vel, acc)
+        return self.__driver.set_pose_stepping(steps, vel, acc)
 
     # 2023.04.11 nyz add
     @_checking_equip_status
     def RobotControlSetMotion(self, waypoint, motion, vel, acc, response=None, equip_status=None):
-        return self.__driver.setMotion(waypoint, motion, vel, acc)
+        return self.__driver.set_motion(waypoint, motion, vel, acc)
 
     def RobotControlKeepMotionAlive(self, response=None, equip_status=None):
-        return self.__driver.keepMotion()
+        return self.__driver.keep_motion()
 
     def RobotControlStopMotion(self, response=None, equip_status=None):
-        return self.__driver.stopMotion()
+        return self.__driver.stop_motion()
 
     @_checking_equip_status
     def RobotControlSetPoseTuning(self, directions, vel, acc, response=None, equip_status=None):
-        return self.__driver.setPoseTuning(directions, vel, acc)
+        return self.__driver.set_pose_tuning(directions, vel, acc)
 
     def RobotControlKeepPoseTuningAlive(self, response=None, equip_status=None):
-        return self.__driver.keepPoseTuning()
+        return self.__driver.keep_pose_tuning()
 
     def RobotControlStopPoseTuning(self, response=None, equip_status=None):
-        return self.__driver.stopPoseTuning()
+        return self.__driver.stop_pose_tuning()
 
     @_checking_equip_status
     def RobotControlSetJointsTuning(self, directions, vel, acc, response=None, equip_status=None):
-        return self.__driver.setJointsTuning(directions, vel, acc)
+        return self.__driver.set_joints_tuning(directions, vel, acc)
 
     def RobotControlKeepJointsTuningAlive(self, response=None, equip_status=None):
-        return self.__driver.keepJointsTuningAlive()
+        return self.__driver.keep_joints_tuning_alive()
 
     def RobotControlStopJointsTuning(self, response=None, equip_status=None):
-        return self.__driver.stopJointsTuningAlive()
+        return self.__driver.stop_joints_tuning_alive()
 
     # 2023.04.11 nyz add end
 
@@ -1079,7 +1079,7 @@ class FAO(metaclass=FAOSingleton):
             return ""
 
     def pause_script(self, pause):
-        self.__driver.blockly_pause_script = pause
+        self.blockly_pause_script = pause
         return True
     # 2024.04.15 nyz update end
 

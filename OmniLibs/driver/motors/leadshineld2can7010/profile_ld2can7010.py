@@ -83,7 +83,7 @@ class OptionQuickStop(object):
     # and subsequent state change to Quick Stop Active;
     # control does not switch off and the motor remains energized.
     # You can switch back to the Operation enabled state
-    BRAKING_FAST_AND_ENERGIZED = 0x05
+    BRAKING_FAST_AND_ENERGIZED = 0x06
 
 
 # Report by Error Register(0x1001)

@@ -275,12 +275,13 @@ class Kinematics:
             raise ExecuteError(XIMAGING_ERROR_KINEMATIC_EXEC, error_message)
 
     # Add by sjhuang 20240509
-    def get_edge_point(self, joints, direction):
+    def get_edge_point(self, joints, direction, coordinate_type=COOR_BASE):
         """
             Get work range edge point base on joint angles
 
             :param joints: joint angles.
             :param direction: edge direction.
+            :param coordinate_type: Coordinate type
 
             :return: point and euler
         """
@@ -292,10 +293,48 @@ class Kinematics:
 
         # Get edge point
         try:
-            return self.__kinematics.get_edge_point(copy.deepcopy(joints), direction)
+            return self.__kinematics.get_edge_point(copy.deepcopy(joints), direction, coordinate_type)
         except OmniError as err:
             raise err
         except Exception as err:
             error_message = "Get edge point with error: %s" % repr(err)
             raise ExecuteError(XIMAGING_ERROR_KINEMATIC_EXEC, error_message)
     # Add by sjhuang 20240509 end
+
+    # Add by sjhuang 20240523
+    def get_stepping_point(self, joints, step_point, step_euler, coordinate_type=COOR_BASE):
+        """
+            Get stepping point base on joints and stepping value
+
+            :param joints: current joints
+            :param step_point: stepping value.
+            :param step_euler: stepping value.
+            :param coordinate_type: Coordinate type
+
+            :return: point and euler
+        """
+        # Check param
+        if not CheckTypes.is_list_of_numbers(joints, self.__joint_size):
+            error_message = "'joints' must be of type int/float list and " \
+                            "The length of 'joints' must be matching length of 'joint_ids'."
+            raise ParamError(XIMAGING_ERROR_KINEMATIC_ILLPARAM, error_message)
+
+        if not isinstance(step_point, Point3D):
+            error_message = "'step_point' parameter is not type of Point3D"
+            raise ParamError(XIMAGING_ERROR_KINEMATIC_ILLPARAM, error_message)
+
+        if not isinstance(step_euler, Euler):
+            error_message = "'step_euler' parameter is not type of Euler"
+            raise ParamError(XIMAGING_ERROR_KINEMATIC_ILLPARAM, error_message)
+
+        # Get stepping point
+        try:
+            return self.__kinematics.get_stepping_point(joints,
+                                                        step_point, step_euler,
+                                                        coordinate_type)
+        except OmniError as err:
+            raise err
+        except Exception as err:
+            error_message = "Get stepping point with error: %s" % repr(err)
+            raise ExecuteError(XIMAGING_ERROR_KINEMATIC_EXEC, error_message)
+    # Add by sjhuang 20240523 end

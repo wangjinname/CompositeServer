@@ -4161,7 +4161,7 @@ class GetCameraOffsetView(APIView):
 
 
 # 2023.12.21 nyz add
-class AgvControlMotionView(APIView):
+class VehicleControlMotionView(APIView):
     schema = CustomSchema()
 
     def post(self, request):
@@ -4206,7 +4206,7 @@ class AgvControlMotionView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            result = fao.vehicle_direction_motion(vx, vy, vw)
+            result = fao.vehicle_control_motion(vx, vy, vw)
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -4217,7 +4217,7 @@ class AgvControlMotionView(APIView):
         return Response(response.dict)
 
 
-class AgvControlKeepView(APIView):
+class VehicleControlKeepView(APIView):
     schema = CustomSchema()
 
     def post(self, request):
@@ -4244,7 +4244,7 @@ class AgvControlKeepView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            result = fao.vehicle_direction_motion_keep()
+            result = fao.vehicle_control_keep()
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -4255,7 +4255,7 @@ class AgvControlKeepView(APIView):
         return Response(response.dict)
 
 
-class AgvControlStopView(APIView):
+class VehicleControlStopView(APIView):
     schema = CustomSchema()
 
     def post(self, request):
@@ -4282,7 +4282,7 @@ class AgvControlStopView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            result = fao.vehicle_direction_motion_stop()
+            result = fao.vehicle_control_stop()
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -4293,7 +4293,7 @@ class AgvControlStopView(APIView):
         return Response(response.dict)
 
 
-class GetAgvMapListView(APIView):
+class VehicleGetMapListView(APIView):
     schema = CustomSchema()
 
     def post(self, request):
@@ -4320,7 +4320,7 @@ class GetAgvMapListView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            data['maps'] = fao.getAgvMapList()
+            data['maps'] = fao.vehicle_get_map_list()
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -4331,7 +4331,7 @@ class GetAgvMapListView(APIView):
         return Response(response.dict)
 
 
-class GetAgvLoadMapView(APIView):
+class VehicleGetLoadMapView(APIView):
     schema = CustomSchema()
 
     def post(self, request):
@@ -4367,7 +4367,7 @@ class GetAgvLoadMapView(APIView):
             # update by nyz 2024.2.2 downloadmap
             # data['maps'] = fao.getAgvMap(map)
             # response.Success(data=data)
-            fao.getAgvMap(map_name)
+            fao.vehicle_get_load_map(map_name)
             data['maps'] = "temp_file/map.txt"
             response.Success(data=data)
             # update by nyz 2024.2.2 downloadmap end
@@ -4380,7 +4380,7 @@ class GetAgvLoadMapView(APIView):
         return Response(response.dict)
 
 
-class GetAgvMoveToView(APIView):
+class VehicleGotoLocationView(APIView):
     schema = CustomSchema()
 
     def post(self, request):
@@ -4452,6 +4452,16 @@ class UncoverView(APIView):
             type: string
             required: true
             location: form
+          - name: vel
+            desc: 流程运行速度，速度百分比（1-100）
+            type: string
+            required: false
+            location: form
+          - name: acc
+            desc: 流程运行加速度，加速度百分比（1-100）
+            type: string
+            required: false
+            location: form
           - name: wait
             desc: wait
             type: string
@@ -4470,15 +4480,23 @@ class UncoverView(APIView):
             post_data = request.data
             uncover_area = post_data.get("uncoverArea")
             store_lid_area = post_data.get("storeLidArea")
-            consumable_id = post_data.get("consumableID")
+            consumable = post_data.get("consumableID")
+            vel = post_data.get("vel")
+            acc = post_data.get("acc")
             wait = post_data.get("wait")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
+            if consumable is None:
+                consumable = None
+            if vel is None:
+                vel = None
+            if acc is None:
+                acc = None
 
-            result = fao.Uncover(uncover_area, store_lid_area, consumable_id, wait=wait)
+            result = fao.Uncover(uncover_area, store_lid_area, consumable, vel, acc, wait=wait)
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -4515,6 +4533,16 @@ class CoverView(APIView):
             type: string
             required: true
             location: form
+          - name: vel
+            desc: 流程运行速度，速度百分比（1-100）
+            type: string
+            required: false
+            location: form
+          - name: acc
+            desc: 流程运行加速度，加速度百分比（1-100）
+            type: string
+            required: false
+            location: form
           - name: wait
             desc: wait
             type: string
@@ -4533,15 +4561,23 @@ class CoverView(APIView):
             post_data = request.data
             store_lid_area = post_data.get("storeLidArea")
             cover_area = post_data.get("coverArea")
-            consumable_id = post_data.get("consumableID")
+            consumable = post_data.get("consumableID")
+            vel = post_data.get("vel")
+            acc = post_data.get("acc")
             wait = post_data.get("wait")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
+            if consumable is None:
+                consumable = None
+            if vel is None:
+                vel = None
+            if acc is None:
+                acc = None
 
-            result = fao.Cover(store_lid_area, cover_area, consumable_id, wait=wait)
+            result = fao.Cover(store_lid_area, cover_area, consumable, vel, acc, wait=wait)
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -4552,6 +4588,7 @@ class CoverView(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 # 2023.07.06 nyz add end
+
 
 # 2024.03.26 nyz update
 class GoToBase(APIView):
@@ -4597,6 +4634,7 @@ class GoToBase(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 # 2024.03.26 nyz update end
+
 
 # 2024.04.15 nyz add
 class SaveProgramXmlTxt (APIView):
@@ -4833,16 +4871,12 @@ class pauseScript(APIView):
         try:
             post_data = request.data
             token = post_data.get("token")
-            pause = int(post_data.get("pause"))
             access_token = AccessToken()
             if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
-            if pause == 1:
-                pause = True
-            else:
-                pause = False
-            result = fao.pause_script(pause)
+
+            result = fao.get_execute_state()
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -4852,6 +4886,7 @@ class pauseScript(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 class PauseScript(APIView):
     schema = CustomSchema()
@@ -4894,6 +4929,7 @@ class PauseScript(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 # 2024.04.15 nyz update end
+
 
 # 2023.03.14 nyz add
 class GripControlView(APIView):

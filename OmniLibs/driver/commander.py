@@ -184,10 +184,10 @@ class PVTMotion(threading.Thread):
             #     time.sleep(0.001)
             for i in range(PVT_BUFFER_SIZE_DEFAULT):
                 self.update(joint_ids)
-                time.sleep(0.01)
+                time.sleep(0.001)
             # Update PVT Motion
             self.__commander.append_command(set(joint_ids), 'update_motion', sync=False)
-            print("Update Motion: %s, cnt: %s" % (datetime.datetime.now(), self.__ncount))
+            logger.info("Update Motion")
             self.__running = True
             while self.__actived:
                 # Wait for chance to update PVT point
@@ -1242,16 +1242,17 @@ class Commander:
     # Reading function declarations
     # ///////////////////////////////////////////////////////////
     @format_parameters
-    def get_joints(self, joint_ids):
+    def get_joints(self, joint_ids, indeed=False):
         """
             Get current joint position measured in Deg.
 
             :param joint_ids: Execute for the following joint ids.
+            :param indeed: Get joints without context
 
             :return: Joints position <dict>
         """
         # If position in context discover
-        if 'position' in self.__context.parameters_to_discover:
+        if 'position' in self.__context.parameters_to_discover or not indeed:
             # Check validity
             if 'position' not in self.__context.parameters.keys():
                 error_message = "Can not get joints from data context"

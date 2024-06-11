@@ -672,7 +672,7 @@ class DHRGICAN:
         if not isinstance(velocity, int):
             raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'velocity' param must be type of integer")
 
-        if velocity < GRIPPER_POSITION_MIN or velocity > GRIPPER_POSITION_MAX:
+        if velocity < GRIPPER_VELOCITY_MIN or velocity > GRIPPER_VELOCITY_MAX:
             raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'velocity' param is out of range")
 
         try:
@@ -696,7 +696,7 @@ class DHRGICAN:
         if not isinstance(velocity, int):
             raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'velocity' param must be type of integer")
 
-        if velocity < GRIPPER_POSITION_MIN or velocity > GRIPPER_POSITION_MAX:
+        if velocity < GRIPPER_VELOCITY_MIN or velocity > GRIPPER_VELOCITY_MAX:
             raise ParamError(XIMAGING_ERROR_DHCAN_ILLPARAM, "'velocity' param is out of range")
 
         try:

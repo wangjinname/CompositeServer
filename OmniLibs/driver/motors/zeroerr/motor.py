@@ -82,7 +82,7 @@ class PVT(threading.Thread):
                         # time.sleep(duration)
                         # if not self.motor.node.rpdo[1].is_periodic:
                         #     self.motor.node.rpdo[1].transmit()
-                        if self.motor.node.state == "FAULT":
+                        if self.motor.node.state != "OPERATION ENABLED":
                             self.stop()
                         # if self.queue_size >= self.buffer_size:
                         #     self.status = self.count | PVT_BUFFER_FULL
@@ -400,6 +400,11 @@ class Motor(MotorBase):
                 self.set_op_mode(MOTION_PP)
             # Power on
             if self.node.state != 'OPERATION ENABLED':
+                # Warning: Can not release brake
+                # if self.config.get("collision_brake_release"):
+                #     (index, subindex) = ODZeroErr.OD_RELEASE_BRAKE
+                #     self.node.sdo[index].raw = 0
+                #     time.sleep(0.2)
                 self.node.state = 'OPERATION ENABLED'
                 time.sleep(0.3)
             # logger.info(self.message_filter("power on, current statusword: %s" % self.node.statusword))
@@ -539,6 +544,8 @@ class Motor(MotorBase):
                     return
 
                 # Quick stop
+                # (quick_stop_index, quick_stop_subindex) = ODZeroErr.OD_QUICK_STOP_OPTION_CODE
+                # self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_ENERGIZED
                 self.node.state = 'QUICK STOP ACTIVE'
                 # # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
                 # timeout = time.monotonic() + 0.2
@@ -584,6 +591,8 @@ class Motor(MotorBase):
             if self.motion_mode == MOTION_CSP:
                 self.pvt_motion.stop()
             # Quick stop
+            # (quick_stop_index, quick_stop_subindex) = ODZeroErr.OD_QUICK_STOP_OPTION_CODE
+            # self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_TURN_DISABLE
             self.node.state = 'QUICK STOP ACTIVE'
             # # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
             # timeout = time.monotonic() + 0.5
@@ -608,6 +617,15 @@ class Motor(MotorBase):
             # Power on
             # self.node.state = 'OPERATION ENABLED'
             # time.sleep(0.2)
+            # Release brake
+            if self.config.get("collision_brake_release"):
+                print("RELEASE_BRAKE")
+                time.sleep(0.2)
+                self.node.state = 'SWITCH ON DISABLED'
+                time.sleep(0.3)
+                (index, subindex) = ODZeroErr.OD_RELEASE_BRAKE
+                self.node.sdo[index].raw = 1
+                time.sleep(0.3)
         except OmniError as err:
             logger.warning(err.message)
             # raise err
@@ -720,6 +738,7 @@ class Motor(MotorBase):
                     timeout = time.monotonic() + 1.0
                     while True:
                         statusword = self.node.check_statusword()
+                        print("Current statusword: %s" % statusword)
                         (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
                         if statusword & mask == 0x00:
                             break
@@ -1345,9 +1364,9 @@ class Motor(MotorBase):
                 self.motion_mode = MOTION_PT
         if mode == MOTION_CSP:
             if self.node.op_mode != 'CYCLIC SYNCHRONOUS POSITION':
-                # Make sure switching in the SWITCH ON DISABLED state
-                self.node.state = 'SWITCHED ON'
-                time.sleep(0.05)
+                # # Make sure switching in the SWITCH ON DISABLED state
+                # self.node.state = 'SWITCHED ON'
+                # time.sleep(0.05)
                 self.node.rpdo.read()
                 # Re-map RxPDO1
                 self.node.rpdo[1].clear()
@@ -1371,13 +1390,19 @@ class Motor(MotorBase):
                 self.node.rpdo.save()
                 # Sync Control word state to rpdo
                 (index, subindex) = ODZeroErr.OD_CONTROL_WORD
-                self.node.rpdo[1][index].raw = StateZeroErr.CW_SWITCH_ON
+                self.node.rpdo[1][index].raw = StateZeroErr.CW_OPERATION_ENABLED
                 # Before switching from another operation mode to position mode (PP, CSP)
                 # Assign the actual position to the target position
                 (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
                 (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
                 actual_value = self.node.sdo[actual_index].raw
                 self.node.sdo[target_index].raw = actual_value
+                # Clear target velocity
+                (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
+                self.node.sdo[index].raw = 0
+                # Clear target torque
+                (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
+                self.node.sdo[index].raw = 0
                 # Set Initial value to CSP rpdo
                 self.node.rpdo[1][target_index].raw = actual_value
                 # (velocity_index, velocity_subindex) = ODZeroErr.OD_VELOCITY_OFFSET
@@ -1386,10 +1411,11 @@ class Motor(MotorBase):
                 self.node.tpdo[1].wait_for_reception()
                 # Start rpdo
                 self.node.rpdo[1].start()
+                time.sleep(0.01)
                 # Switch operation mode in the CYCLIC SYNCHRONOUS POSITION mode
                 self.node.op_mode = 'CYCLIC SYNCHRONOUS POSITION'
-                # Make sure switching in the OPERATION ENABLED state
-                self.node.state = 'OPERATION ENABLED'
+                # # Make sure switching in the OPERATION ENABLED state
+                # self.node.state = 'OPERATION ENABLED'
             self.motion_mode = MOTION_CSP
 
     # ///////////////////////////////////////////////////////////

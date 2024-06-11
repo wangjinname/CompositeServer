@@ -59,7 +59,9 @@ class Mysql:
         try:
             if self.pool is None:
                 self.pool = PersistentDB(creator=pymysql,
-                                         user=user, passwd=password, db=db, host=host, port=port, charset=charset)
+                                         user=user, passwd=password, db=db,
+                                         host=host, port=port,
+                                         charset=charset)
                 self.conn, self.cursor = self.connect()
                 if self.thread is not None:
                     self.stop()
@@ -73,53 +75,93 @@ class Mysql:
         """
             初始化数据库
         """
-        conn = self.pool.connection()
+        conn = self.pool.connection(shareable=False)
         cursor = conn.cursor()
         return conn, cursor
 
     # 提交
-    def commit(self, sql, reconn=False):
+    def commit(self, sql, sync=False):
         """
             提交MySQL命令
 
             :param sql: MySQL命令
-            :param reconn: 同步连接
+            :param sync: 同步交互
+
             :return:
         """
-        return self.access(self.sid, self.CMD_COMMIT, sql, reconn)
+        if sync:
+            # start = time.monotonic()
+            data = self.__commit(sql, True)
+            # print("Commit sync time: %s" % (time.monotonic() - start))
+            return data
+        else:
+            # start = time.monotonic()
+            data = self.access(self.sid, self.CMD_COMMIT, sql, False)
+            # print("Commit time: %s" % (time.monotonic() - start))
+            return data
 
     # 提交
-    def commit_many(self, sql_list, reconn=False):
+    def commit_many(self, sql_list, sync=False):
         """
             提交MySQL命令
 
             :param sql_list: MySQL命令
-            :param reconn: 同步连接
+            :param sync: 同步交互
+
             :return:
         """
-        return self.access(self.sid, self.CMD_COMMIT_MANY, sql_list, reconn)
+        if sync:
+            # start = time.monotonic()
+            data = self.__commit_many(sql_list, True)
+            # print("Commit many sync time: %s" % (time.monotonic() - start))
+            return data
+        else:
+            # start = time.monotonic()
+            data = self.access(self.sid, self.CMD_COMMIT_MANY, sql_list, False)
+            # print("Commit many time: %s" % (time.monotonic() - start))
+            return data
 
     # 返回单条数据
-    def fetch_one(self, sql, reconn=False):
+    def fetch_one(self, sql, sync=False):
         """
             获取单条MySQL数据
 
             :param sql: MySQL命令
-            :param reconn: 同步连接
+            :param sync: 同步交互
+
             :return:
         """
-        return self.access(self.sid, self.CMD_FETCH_ONE, sql, reconn)
+        if sync:
+            # start = time.monotonic()
+            data = self.__fetch_one(sql, True)
+            # print("Fetch one sync time: %s" % (time.monotonic() - start))
+            return data
+        else:
+            # start = time.monotonic()
+            data = self.access(self.sid, self.CMD_FETCH_ONE, sql, False)
+            # print("Fetch one time: %s" % (time.monotonic() - start))
+            return data
 
     # 返回多条数据
-    def fetch_all(self, sql, reconn=False):
+    def fetch_all(self, sql, sync=False):
         """
             获取所有MySQL数据
 
             :param sql: MySQL命令
-            :param reconn: 新建连接
+            :param sync: 同步交互
+
             :return:
         """
-        return self.access(self.sid, self.CMD_FETCH_ALL, sql, reconn)
+        if sync:
+            # start = time.monotonic()
+            data = self.__fetch_all(sql, True)
+            # print("Fetch one sync time: %s" % (time.monotonic() - start))
+            return data
+        else:
+            # start = time.monotonic()
+            data = self.access(self.sid, self.CMD_FETCH_ALL, sql, False)
+            # print("Fetch all time: %s" % (time.monotonic() - start))
+            return data
 
     # 生成指令
     def access(self, sid, cmd, sql, reconn):
@@ -141,7 +183,7 @@ class Mysql:
                 if isinstance(data, BaseError):
                     raise data
                 return data
-            time.sleep(0.01)
+            time.sleep(0.001)
 
     def stop(self):
         if self.thread is not None:
@@ -194,7 +236,7 @@ class Mysql:
                 self.dpool[sid] = data
             else:
                 break
-            time.sleep(0.01)
+            time.sleep(0.001)
 
     # 提交
     def __commit(self, sql, reconn=False):

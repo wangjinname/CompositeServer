@@ -12,7 +12,14 @@ class RobotIO:
         self.__IO1 = address['IO1']
         self.__IO2 = address['IO2']
 
-    def initialize(self, mode=None, enable=None):
+    def initialize(self, **kwargs):
+        """
+            Initialize.
+
+            :param kwargs: None
+
+            :return:
+        """
         pass
 
     def finalize(self):

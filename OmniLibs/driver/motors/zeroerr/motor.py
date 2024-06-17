@@ -70,6 +70,8 @@ class PVT(threading.Thread):
                         # velocity = point[1]
                         # duration = point[2]
                         # last = point[3]
+                        # Wait for sync
+                        self.motor.canopen.sync.wait_for_reception()
                         # Set value to CSP rpdo
                         (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
                         self.motor.node.rpdo[1][target_index].raw = position
@@ -77,8 +79,6 @@ class PVT(threading.Thread):
                         # self.motor.node.rpdo[2][velocity_index].raw = velocity
                         self.motor.node.controlword = StateZeroErr.CW_OPERATION_ENABLED \
                             | StateZeroErr.CW_PP_NEW_SET_POINT
-                        # Wait for sync
-                        self.motor.canopen.sync.wait_for_reception()
                         # time.sleep(duration)
                         # if not self.motor.node.rpdo[1].is_periodic:
                         #     self.motor.node.rpdo[1].transmit()

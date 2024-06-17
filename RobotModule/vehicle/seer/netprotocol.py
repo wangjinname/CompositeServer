@@ -72,11 +72,13 @@ class SEER(object):
 
         cur_lock = self.GetCurLock()
         if cur_lock["locked"] and cur_lock["type"] != CURRENT_LOCK_RDS_CORE:
-            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, -1, "No control, Please obtain control by RoboshopPro.")
+            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, -1,
+                               "No control, Please obtain control by RoboshopPro.")
         if cur_lock["locked"] and cur_lock["type"] == CURRENT_LOCK_RDS_CORE:
             # check position
             if position != self.get_vehicle_location():
-                raise VehicleError(VehicleErrorType.VehicleError_INTERACT, -1, "vehicle position error, please check the AGV RDS.")
+                raise VehicleError(VehicleErrorType.VehicleError_INTERACT, -1,
+                                   "vehicle position error, please check the AGV RDS.")
             else:
                 return True
 

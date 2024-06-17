@@ -1719,7 +1719,9 @@ class RobotDriver(object):
                     # Modify by sjhuang 20240603 end
                 # 转板位转板动作
                 if self.cache.get_area() == SpecialArea.ROTATION.name \
-                        and source != SpecialArea.ROTATION.name and target != SpecialArea.ROTATION.name:
+                        and source != SpecialArea.ROTATION.name \
+                        and target != SpecialArea.ROTATION.name \
+                        and to_source:
                     self.__exec_process(SpecialArea.ROTATION.name, ProcessType.Work,
                                         vel=vel, acc=acc, consumable=consumable,
                                         rotation=rotation, cover_type=cover_type, covered=covered)
@@ -3019,10 +3021,10 @@ class RobotDriver(object):
         try:
             if self.base_mode != OFFLINE and self.vehicle_enable:
                 # 2023.01.19 nyz update
-                cur_lock = self.vehicle.GetCurLock()
+                cur_lock = self.vehicle.get_cur_lock()
                 return copy.deepcopy(cur_lock)
                 # if self.vehicle_model == "SEER":
-                #     cur_lock = self.vehicle.GetCurLock()
+                #     cur_lock = self.vehicle.get_cur_lock()
                 #     return copy.deepcopy(cur_lock)
                 # else:
                 #     return {'create_on': '', 'locked': False, 'ret_code': 0}
@@ -3043,10 +3045,10 @@ class RobotDriver(object):
         try:
             if self.base_mode != OFFLINE and self.vehicle_enable:
                 # 2023.01.19 nyz update
-                cur_lock = self.vehicle.GetBattery()
+                cur_lock = self.vehicle.get_battery()
                 return copy.deepcopy(cur_lock)
                 # if self.vehicle_model == "SEER":
-                #     cur_lock = self.vehicle.GetBattery()
+                #     cur_lock = self.vehicle.get_battery()
                 #     return copy.deepcopy(cur_lock)
                 # else:
                 #     return {'auto_charge': False, 'battery_cycle': 0, 'battery_level': 0.0,
@@ -3081,7 +3083,7 @@ class RobotDriver(object):
                 # 2023.01.19 nyz update
                 svel = self.vehicle_vel * vel
                 sacc = self.vehicle_acc * acc
-                ret = self.vehicle.vehicle_goto_position(location, svel, sacc)
+                self.vehicle.vehicle_goto_position(location, svel, sacc)
                 # if ret == vehicle_defines.VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
                 #     # 清除定位信息
                 #     self.__clear_cur_location_offset()
@@ -4286,8 +4288,7 @@ class RobotDriver(object):
                         # 2023.01.19 nyz update
                         svel = self.vehicle_vel * motion_vel_percent
                         sacc = self.vehicle_acc * motion_acc_percent
-                        ret = self.vehicle.vehicle_goto_position(vehicle_location, svel, sacc)
-
+                        self.vehicle.vehicle_goto_position(vehicle_location, svel, sacc)
                     if motion_mode == MotionType.JMove:
                         jvel = self.jvel * motion_vel_percent
                         jacc = self.jacc * motion_acc_percent
@@ -4327,7 +4328,7 @@ class RobotDriver(object):
                         # 2023.01.19 nyz update
                         svel = self.vehicle_vel * motion_vel_percent
                         sacc = self.vehicle_acc * motion_acc_percent
-                        ret = self.vehicle.vehicle_goto_position(vehicle_location, svel, sacc)
+                        self.vehicle.vehicle_goto_position(vehicle_location, svel, sacc)
             else:
                 time.sleep(0.01)
             self.cache.set_pose(area, pose)

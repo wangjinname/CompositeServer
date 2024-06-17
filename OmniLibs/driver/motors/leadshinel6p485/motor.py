@@ -109,7 +109,7 @@ class Motor(MotorBase):
             # 使能电机
             try:
                 # SIMULATE_IO value changes base Driver setting
-                message = {"cmd": "write_register", "address": SIMULATED_IO, "value": 128}
+                message = {"cmd": "write_register", "address": SIMULATED_IO, "value": 16}
                 self.mq.transmit(message)
                 time.sleep(0.1)
                 start_power_on_time = time.monotonic()
@@ -358,8 +358,14 @@ class Motor(MotorBase):
             unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
             unit_velocity = self.deg_to_enc(velocity)
             unit_velocity = abs(self.enc_to_viu(unit_velocity))
+            if unit_velocity < 50:
+                unit_velocity = 50
             unit_acceleration = self.deg_to_enc(acceleration)
             unit_acceleration = abs(self.enc_to_aiu(unit_acceleration))
+            if unit_acceleration < 50:
+                unit_acceleration = 50
+
+            print(unit_position, unit_velocity, unit_acceleration)
 
             try:
                 # 设置位置控制
@@ -423,6 +429,7 @@ class Motor(MotorBase):
                 message = {"cmd": "write_register", "address": CONTROL_OPERATION,
                            "value": CONTROL_OPERATION_PATH0}
                 self.mq.transmit(message)
+                time.sleep(0.5)
             except Exception as err:
                 error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
                 logger.error(error_message)
@@ -1007,6 +1014,7 @@ class Motor(MotorBase):
             return self.simulator.get_event_status()
         else:
             running_status = self.__read_running_status()
+            print("0x0B05: %s" % running_status)
             return int((running_status & STATUS_INP) == STATUS_INP)
 
     def __read_running_status(self):

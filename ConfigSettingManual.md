@@ -89,13 +89,12 @@ lacc = 140
 
 [VEHICLE] _# 下装移动机构设置_  
 enable = 0 _# 下装工具是否使能_  
+
 - 自研导轨模组  
 model = PLC _# 模组型号_  
 address = {'ip': '192.168.90.6', 'port': 502}  _# 模组通讯地址_  
 vel = 50000 _# PLC模组运动速度，单位步数steps_  
 acc = 1500 _# PLC模组运动加速度，单位时间-加速时间_  
-auto_charge = {'enable': 1, 'charge_need': 45, 'charge_only': 20, 'charged_full': 50, 
-'charged_ok': 40, 'charge_point': 'CP19', 'park_point': 'LM9'} _# 自动充电参数_  
 
 - 仙工AGV  
 model = SEER _# AGV型号_  
@@ -103,6 +102,16 @@ needed_to_locate = 1 _# 是否需要定位_
 address = {'ip': '192.168.193.5'} _# AGV通讯地址_  
 vel = 0.0 _# AGV运行速度_  
 acc = 0.0 _# AGV运行加速度_  
+auto_charge = {'enable': 1, 'charge_need': 45, 'charge_only': 20, 'charged_full': 50, 
+'charged_ok': 40, 'charge_point': 'CP19', 'park_point': 'LM9'} _# 自动充电参数_  
+
+- Omni模块  
+model = Omni_XXXX _# AGV型号_  
+needed_to_locate = 1 _# 是否需要定位_  
+address = {'Modbus': {'port': '/dev/ttyVehicle', 'baudrate': 38400, 
+'bytesize': 8, 'parity': 'N', 'stopbits': 2, 'timeout': 3}} _# Omni模块通讯地址_  
+vel = 100 _# 运动速度，单位mm/s或°/s_  
+acc = 100 _# 运动加速度，单位mm/s2或°/s2_  
 
 [CAMERA] _# 摄像头相关设置_  
 enable = 0 _# 摄像头是否使能_  
@@ -205,6 +214,21 @@ group = {
                         'steps': {'SliderInput': 1053000, 'SliderOutput': 0, 'SliderLock': 200000, 'SliderRelease': 0}
                       }
         }
+```
+
+- 雷赛转台示例
+```
+interfaces = {
+                 'IF1': {
+                            'class': 'Peripheral', 'model': 'Omni-Rotary', 'enable': 1,
+                            'address': {'port': '/dev/ttyRotary', 'baudrate': 38400, 'timeout': 3}
+             }}
+
+group = {
+            'Rotary': {
+                        'type': 'Rotary', 'interface': 'IF1', 'rotary_id': 1, 'timeout': 6,
+                        'steps': {'Forward0': 0, 'Forward90': 90, 'Forward180': 180, 'Forward270': 270}
+        }}
 ```
 
 [SCANNER] _# 扫码器设置_  

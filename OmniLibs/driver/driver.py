@@ -1,11 +1,10 @@
 # -*- coding: utf-8 -*-
 # Thirdparty
 import ast
-
-# Location
 import threading
 import time
 
+# Location
 from OmniLibs.driver.commander import *
 from OmniLibs.driver.context import MotionStatus
 from OmniLibs.driver.kinematics.kinematics import *
@@ -645,6 +644,13 @@ class Driver:
         """
         return self.__statelight
 
+    @property
+    def event(self):
+        """
+            Get current event from context
+        """
+        return self.__commander.context.event
+
     # ///////////////////////////////////////////////////////////
     # Event function declarations
     # ///////////////////////////////////////////////////////////
@@ -984,6 +990,21 @@ class Driver:
     # ///////////////////////////////////////////////////////////
     # Motion control function declarations
     # ///////////////////////////////////////////////////////////
+    @initialized
+    def emergency_stop(self):
+        """
+            Stop the motion and set in emergency stop state.
+
+            :return:
+        """
+        try:
+            self.__commander.stop()
+            self.__motion_status.Error("Emergency stop")
+        except OmniError as err:
+            self.__motion_status.Rollback()
+            logger.error(err.message)
+            raise err
+
     @initialized
     def stop(self):
         """

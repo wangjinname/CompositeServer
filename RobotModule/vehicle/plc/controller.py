@@ -294,6 +294,23 @@ class PLC(object):
     def is_initialized(self):
         return self.__is_initialized
 
+    # 2023.01.19 nyz update
+    @staticmethod
+    def is_support_direction_motion():
+        """
+            下装是否支持 持续的方向运动
+            :return: False
+        """
+        return False
+
+    @staticmethod
+    def get_vehicle_position_type():
+        """
+            下装运动定位类型
+            :return: 数轴型
+        """
+        return VehiclePositionType.NumberAxis
+
     def initialize(self, address, model=None):
         ip = address["ip"]
         port = address["port"]
@@ -412,29 +429,11 @@ class PLC(object):
     def vehicle_home(self):
         self.__servo_interact(PLCServoFunction.ZERO)
 
-    # 2023.01.19 nyz update
-    def is_support_direction_motion(self):
-        """
-            下装是否支持 持续的方向运动
-            :return: False
-        """
-        return False
+    def get_cur_lock(self):
+        return None
 
-    def get_vehicle_position_type(self):
-        """
-            下装运动定位类型
-            :return: 数轴型
-        """
-        return VehiclePositionType.NumberAxis
-
-    def GetCurLock(self):
-        return {'create_on': '', 'locked': False, 'ret_code': 0}
-
-    def GetBattery(self):
-        return {'auto_charge': False, 'battery_cycle': 0, 'battery_level': 0.0,
-                'battery_temp': 0.0, 'battery_user_data': '', 'charging': False,
-                'create_on': '', 'current': 0.0, 'manual_charge': False,
-                'max_charge_current': 0.0, 'max_charge_voltage': 0.0, 'ret_code': 0, 'voltage': 0.0}
+    def get_battery(self):
+        return None
     # 2023.01.19 nyz update end
 
     @_connected

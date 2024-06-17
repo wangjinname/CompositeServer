@@ -389,14 +389,14 @@ class FAO(metaclass=FAOSingleton):
                 "method_des": "机器人开盖",
                 "method_parameters": [
                     {
-                        "name": "uncoverArea",
+                        "name": "uncover_area",
                         "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "开盖位置"
                     },
                     {
-                        "name": "storeLidArea",
+                        "name": "store_lid_area",
                         "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
@@ -423,14 +423,14 @@ class FAO(metaclass=FAOSingleton):
                 "method_des": "机器人关盖",
                 "method_parameters": [
                     {
-                        "name": "storeLidArea",
+                        "name": "store_lid_area",
                         "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填
                         "description": "存盖位置"
                     },
                     {
-                        "name": "coverArea",
+                        "name": "cover_area",
                         "value": "",
                         "type": "string",  # 参数类型:"int/string"
                         "selected": 1,  # 0:非必填 1:必填

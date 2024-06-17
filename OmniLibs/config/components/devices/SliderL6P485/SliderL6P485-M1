@@ -1,0 +1,36 @@
+[DETAIL]
+name                    = SliderL6P485-M1
+id                      = 1
+motor                   = LSL6P750
+type                    = PRISMATIC
+
+lower_angle_limit       = -0.5
+upper_angle_limit       = 600.0
+velocity_limit          = 600
+acceleration_limit      = 1200
+
+kinematics_flip         = 0
+kinematics_offset       = 0.0
+
+motion_complete_limit   = 2
+motion_complete_ratio   = 1.5
+control_error_time      = 3
+
+mounting_direction      = 1
+mechanical_stop         = 1
+mechanical_offset       = 0
+
+host_callback_mode      = 0
+
+calibration_mode        = 1
+calibration_direction   = -1
+calibration_bit         = 3
+calibration_factor      = 0.0
+calibration_isrest      = 0
+calibration_rest        = 0.0
+calibration_vel1        = 10.0
+calibration_acc1        = 10.0
+calibration_vel2        = 10.0
+calibration_acc2        = 15.0
+calibration_vel_rest    = 80.0
+calibration_acc_rest    = 120.0

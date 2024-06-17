@@ -198,21 +198,24 @@ class Poller(threading.Thread):
 
     def auto_charge(self, auto_charge, charge_params):
         if auto_charge and self.__interface.vehicle_enable and \
-                (self.__interface.read_robot_status() != EQUIP_STATUS_TEACHING_READY and self.__interface.read_robot_status() != EQUIP_STATUS_TEACHING_BUSY):
-            cur_battery = self.__interface.vehicle.GetBattery()
+                (self.__interface.read_robot_status() != EQUIP_STATUS_TEACHING_READY
+                 and self.__interface.read_robot_status() != EQUIP_STATUS_TEACHING_BUSY):
+            cur_battery = self.__interface.vehicle.get_battery()
             battery_level = cur_battery['battery_level'] * 100
             charging = cur_battery['charging']
             if self.__access_token.Controller is None:
                 # update by nyz 2024.2.22 state manager
                 if not charging:
                     if battery_level < charge_params["charge_need"]:
-                        if self.__interface.read_robot_status() == EQUIP_STATUS_READY and self.__interface.cache.get_grip() == GripStatus.Empty:
+                        if self.__interface.read_robot_status() == EQUIP_STATUS_READY \
+                                and self.__interface.cache.get_grip() == GripStatus.Empty:
                             self.__interface.set_robot_status(EQUIP_STATUS_BUSY)
                             self.__interface.move_to(charge_params['charge_point'])
                             self.__interface.set_robot_status(EQUIP_STATUS_READY)
                     elif battery_level < charge_params['charge_only']:
                         self.__interface.is_available = False
-                        if self.__interface.read_robot_status() == EQUIP_STATUS_READY and self.__interface.cache.get_grip() == GripStatus.Empty:
+                        if self.__interface.read_robot_status() == EQUIP_STATUS_READY \
+                                and self.__interface.cache.get_grip() == GripStatus.Empty:
                             self.__interface.set_robot_status(EQUIP_STATUS_BUSY)
                             self.__interface.move_to(charge_params['charge_point'])
                     else:

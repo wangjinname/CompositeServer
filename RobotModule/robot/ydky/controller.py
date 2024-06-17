@@ -355,6 +355,8 @@ class YDKY(object):
         self.joint_acceleration = 1.0       # degree/s2
         self.linear_velocity = 100.0        # mm/s
         self.linear_acceleration = 100.0    # mm/s2
+        # Coordinate related
+        self.coordinate = {}
         # Rotate related
         self.rotate = self
         self.move_state = False
@@ -975,7 +977,8 @@ class YDKY(object):
         """
             计算机械臂步进值
 
-            :param steps: 步进距离
+            :param steps: 步进距离, {'joint': [0.0, 0.0, 0.0, 0.0, 0.0],
+                'pos': [0.0005, 0, 0], 'ori': [1.0, 0.0, 0.0, 0.0]}
 
             :return 步进后的目标位置
         """
@@ -1012,3 +1015,30 @@ class YDKY(object):
         """
         self.check_event()
         return self.move_state
+
+    # ///////////////////////////////////////////////////////////
+    # Coordinate function declarations
+    # ///////////////////////////////////////////////////////////
+    # def set_coordinate(self, coordinate):
+    #     """
+    #         设置坐标系
+    #         coordinate = {'name': 'Coordinate name',
+    #                       'coord_type': 'base' or 'tool' or 'user',
+    #                       'pos': [0.0, 0.0, 0.0], # X, Y, Z
+    #                       'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
+    #
+    #         :return
+    #     """
+    #     self.coordinate = coordinate
+    #
+    # def get_coordinate(self):
+    #     """
+    #         获取当前坐标系
+    #         coordinate = {'name': 'Coordinate name',
+    #                       'coord_type': 'base' or 'tool' or 'user',
+    #                       'pos': [0.0, 0.0, 0.0], # X, Y, Z
+    #                       'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
+    #
+    #         :return 当前坐标系
+    #     """
+    #     return self.coordinate

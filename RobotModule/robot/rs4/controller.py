@@ -113,7 +113,7 @@ class Gripper(object):
             :return:
         """
         try:
-            self.robot.emit_EOAT_signal("set_gripper_force", args={"force": force})
+            self.robot.emit_EOAT_signal("set_gripper_force", args={"force": int(force)})
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
 
@@ -129,7 +129,7 @@ class Gripper(object):
         """
         try:
             current_position = self.robot.emit_EOAT_signal("get_gripper_position", args={})
-            self.robot.emit_EOAT_signal("set_gripper_position", args={"position": position})
+            self.robot.emit_EOAT_signal("set_gripper_position", args={"position": int(position)})
             if current_position != position:
                 time.sleep(0.2)
             if block:
@@ -150,7 +150,7 @@ class Gripper(object):
             :return:
         """
         try:
-            self.robot.emit_EOAT_signal("set_gripper_velocity", args={"velocity": velocity})
+            self.robot.emit_EOAT_signal("set_gripper_velocity", args={"velocity": int(velocity)})
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
 
@@ -485,7 +485,7 @@ class RS4(object):
 
     # 2023.11.14 nyz add
     def get_robot_info(self, model):
-        return RobotInfo.__dict__["rs5"]
+        return RobotInfo.__dict__[model]
 
     def check_event(self):
         """
@@ -725,13 +725,19 @@ class RS4(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
+        self.check_event()
         try:
             matrix = OrientationMethod.quaternion_matrix(ori)
+            point = omni.Point3D.fromlist([axis * 1000 for axis in pos])
             euler = OrientationMethod.euler_from_matrix(matrix)
-            self.robot.move_endpos([axis * 1000 for axis in pos],
-                                   euler, self.linear_velocity, self.linear_acceleration, block)
-            # self.robot.movel([axis * 1000 for axis in pos],
-            #                  euler, self.linear_velocity, self.linear_acceleration, block)
+            c_point, c_euler = self.robot.get_endpos()
+            o_point = c_point - point
+            if o_point.module() < 4 or abs(o_point.z) > 4:
+                self.robot.move_endpos([axis * 1000 for axis in pos],
+                                       euler, self.linear_velocity, self.linear_acceleration, block)
+            else:
+                self.robot.movel([axis * 1000 for axis in pos],
+                                 euler, self.linear_velocity, self.linear_acceleration, block)
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
             self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
@@ -877,8 +883,13 @@ class RS4(object):
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        self.robot.stop()
-        self.move_state = False
+        self.check_event()
+        try:
+            self.robot.stop()
+        except omni.OmniError as err:
+            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+        finally:
+            self.move_state = False
 
     # ///////////////////////////////////////////////////////////
     # State function declarations
@@ -954,7 +965,8 @@ class RS4(object):
         """
             计算机械臂步进值
 
-            :param steps: 步进距离
+            :param steps: 步进距离, {'joint': [0.0, 0.0, 0.0, 0.0, 0.0],
+                'pos': [0.0005, 0, 0], 'ori': [1.0, 0.0, 0.0, 0.0]}
 
             :return 步进后的目标位置
         """

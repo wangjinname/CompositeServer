@@ -20,10 +20,10 @@ class ConfigureLoader(object):
     @staticmethod
     def __read_parameter(config_type, config_parameter, config_file):
         if config_type not in config_file:
-            error_message = "Section '%s' could not be read." %str(config_type)
+            error_message = "Section '%s' could not be read." % str(config_type)
             raise Exception(error_message)
         if config_parameter not in config_file[config_type]:
-            error_message = "Parameter '%s' in ['%s'] could not be read." %(str(config_parameter), str(config_type))
+            error_message = "Parameter '%s' in ['%s'] could not be read." % (str(config_parameter), str(config_type))
             raise Exception(error_message)
         return config_file[config_type][config_parameter]
 

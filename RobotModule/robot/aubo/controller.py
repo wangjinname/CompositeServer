@@ -1090,12 +1090,13 @@ class Auboi5Robot:
             rotation_matrix[0][3] = current_waypoint["pos"][0]
             rotation_matrix[1][3] = current_waypoint["pos"][1]
             rotation_matrix[2][3] = current_waypoint["pos"][2]
-            # 坐标系偏移
-            coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
-            coordinate_matrix[0][3] = self.coordinate["pos"][0]
-            coordinate_matrix[1][3] = self.coordinate["pos"][1]
-            coordinate_matrix[2][3] = self.coordinate["pos"][2]
-            rotation_matrix = numpy.dot(coordinate_matrix, rotation_matrix)
+            if self.coordinate:
+                # 坐标系偏移
+                coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
+                coordinate_matrix[0][3] = self.coordinate["pos"][0]
+                coordinate_matrix[1][3] = self.coordinate["pos"][1]
+                coordinate_matrix[2][3] = self.coordinate["pos"][2]
+                rotation_matrix = numpy.dot(coordinate_matrix, rotation_matrix)
             # 步进偏移
             rotation_matrix[0][3] = rotation_matrix[0][3] + steps["pos"][0]
             rotation_matrix[1][3] = rotation_matrix[1][3] + steps["pos"][1]
@@ -1138,29 +1139,29 @@ class Auboi5Robot:
     # ///////////////////////////////////////////////////////////
     # Coordinate function declarations
     # ///////////////////////////////////////////////////////////
-    # def set_coordinate(self, coordinate):
-    #     """
-    #         设置坐标系
-    #         coordinate = {'name': 'Coordinate name',
-    #                       'coord_type': 'base' or 'tool' or 'user',
-    #                       'pos': [0.0, 0.0, 0.0], # X, Y, Z
-    #                       'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
-    #
-    #         :return
-    #     """
-    #     self.coordinate = coordinate
-    #
-    # def get_coordinate(self):
-    #     """
-    #         获取当前坐标系
-    #         coordinate = {'name': 'Coordinate name',
-    #                       'coord_type': 'base' or 'tool' or 'user',
-    #                       'pos': [0.0, 0.0, 0.0], # X, Y, Z
-    #                       'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
-    #
-    #         :return 当前坐标系
-    #     """
-    #     return self.coordinate
+    def set_coordinate(self, coordinate):
+        """
+            设置坐标系
+            coordinate = {'name': 'Coordinate name',
+                          'coord_type': 'base' or 'tool' or 'user',
+                          'pos': [0.0, 0.0, 0.0], # X, Y, Z
+                          'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
+
+            :return
+        """
+        self.coordinate = coordinate
+
+    def get_coordinate(self):
+        """
+            获取当前坐标系
+            coordinate = {'name': 'Coordinate name',
+                          'coord_type': 'base' or 'tool' or 'user',
+                          'pos': [0.0, 0.0, 0.0], # X, Y, Z
+                          'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
+
+            :return 当前坐标系
+        """
+        return self.coordinate
 
 # # 2023.06.13 nyz add
 #     def toRxRyZero(self):

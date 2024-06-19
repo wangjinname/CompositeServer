@@ -24,6 +24,8 @@ class VehicleErrorType:
     VehicleError_Base = 4000
     VehicleError_CONNECT = VehicleError_Base + 1  # 连接错误
     VehicleError_INTERACT = VehicleError_Base + 2  # 交互错误
+    VehicleError_COLLISION = VehicleError_Base + 3  # 碰撞错误
+    VehicleError_ESTOP = VehicleError_Base + 4  # 急停错误
 
     def __init__(self):
         pass
@@ -32,5 +34,9 @@ class VehicleErrorType:
 class VehicleError(Exception):
     def __init__(self, error_type=VehicleErrorType.VehicleError_SUCC, error_code=0, error_msg=''):
         self.error_type = error_type
-        self.error_cdoe = error_code
+        self.error_code = error_code
         self.error_msg = error_msg
+
+    # Add by sjhuang 20240617
+    def __str__(self):
+        return "RobotError type{0} code={1} msg={2}".format(self.error_type, self.error_code, self.error_msg)

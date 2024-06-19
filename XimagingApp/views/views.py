@@ -4623,7 +4623,7 @@ class GoToBase(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            result = fao.goToBase(area)
+            result = fao.GoToBase(area)
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -5016,22 +5016,22 @@ class CommandTransfer(APIView):
             location: form
           - name: vel
             desc: 流程运行速度，速度百分比（1-100）
-            type: string
+            type: integer
             required: false
             location: form
           - name: acc
             desc: 流程运行加速度，加速度百分比（1-100）
-            type: string
+            type: integer
             required: false
             location: form
           - name: wait
             desc: 是否在捷径点等待
-            type: string
+            type: integer
             required: false
             location: form
           - name: covered
             desc: 耗材是否带盖，影响耗材抓取位置
-            type: string
+            type: integer
             required: false
             location: form
           - name: token
@@ -5103,22 +5103,22 @@ class CommandPick(APIView):
             location: form
           - name: vel
             desc: 流程运行速度，速度百分比（1-100）
-            type: string
+            type: integer
             required: false
             location: form
           - name: acc
             desc: 流程运行加速度，加速度百分比（1-100）
-            type: string
+            type: integer
             required: false
             location: form
           - name: wait
             desc: 是否在捷径点等待
-            type: string
+            type: integer
             required: false
             location: form
           - name: covered
             desc: 耗材是否带盖，影响耗材抓取位置
-            type: string
+            type: integer
             required: false
             location: form
           - name: token
@@ -5189,22 +5189,22 @@ class CommandPlace(APIView):
             location: form
           - name: vel
             desc: 流程运行速度，速度百分比（1-100）
-            type: string
+            type: integer
             required: false
             location: form
           - name: acc
             desc: 流程运行加速度，加速度百分比（1-100）
-            type: string
+            type: integer
             required: false
             location: form
           - name: wait
             desc: 是否在捷径点等待
-            type: string
+            type: integer
             required: false
             location: form
           - name: covered
             desc: 耗材是否带盖，影响耗材抓取位置
-            type: string
+            type: integer
             required: false
             location: form
           - name: token
@@ -5275,17 +5275,17 @@ class CommandPerform(APIView):
             location: form
           - name: vel
             desc: 流程运行速度，速度百分比（1-100）
-            type: string
+            type: integer
             required: false
             location: form
           - name: acc
             desc: 流程运行加速度，加速度百分比（1-100）
-            type: string
+            type: integer
             required: false
             location: form
           - name: wait
             desc: 是否在捷径点等待
-            type: string
+            type: integer
             required: false
             location: form
           - name: token
@@ -5331,7 +5331,7 @@ class CommandPerform(APIView):
         return Response(response.dict)
 
 
-class CommandReturnToSafe(APIView):
+class CommandReadyTo(APIView):
     schema = CustomSchema()
 
     def post(self, request):
@@ -5346,6 +5346,21 @@ class CommandReturnToSafe(APIView):
             type: string
             required: true
             location: form
+          - name: vel
+            desc: 流程运行速度，速度百分比（1-100）
+            type: integer
+            required: false
+            location: form
+          - name: acc
+            desc: 流程运行加速度，加速度百分比（1-100）
+            type: integer
+            required: false
+            location: form
+          - name: consumable
+            desc: 耗材类型ID
+            type: string
+            required: false
+            location: form
           - name: token
             desc: 接口令牌
             type: string
@@ -5358,13 +5373,24 @@ class CommandReturnToSafe(APIView):
         try:
             post_data = request.data
             target = post_data.get("target")
+            consumable = post_data.get("consumable")
+            vel = post_data.get("vel")
+            acc = post_data.get("acc")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
-
-            fao.ReturnToSafe(target)
+            if consumable is None:
+                consumable = None
+            if vel is None:
+                vel = None
+            if acc is None:
+                acc = None
+            if vel is not None and acc is not None and (vel < 0 or acc < 0):
+                vel = None
+                acc = None
+            fao.ReadyTo(target, vel, acc, consumable)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))

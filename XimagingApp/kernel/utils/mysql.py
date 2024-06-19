@@ -58,10 +58,15 @@ class Mysql:
         """
         try:
             if self.pool is None:
-                self.pool = PersistentDB(creator=pymysql,
-                                         user=user, passwd=password, db=db,
-                                         host=host, port=port,
-                                         charset=charset)
+                # self.pool = PersistentDB(creator=pymysql,
+                #                          user=user, passwd=password, db=db,
+                #                          host=host, port=port,
+                #                          charset=charset)
+                self.pool = pymysql.connect(host=host,
+                                            port=port,
+                                            user=user,
+                                            password=password,
+                                            database=db)
                 self.conn, self.cursor = self.connect()
                 if self.thread is not None:
                     self.stop()
@@ -75,9 +80,10 @@ class Mysql:
         """
             初始化数据库
         """
-        conn = self.pool.connection(shareable=False)
-        cursor = conn.cursor()
-        return conn, cursor
+        # conn = self.pool.connection(shareable=False)
+        # cursor = conn.cursor()
+        # return conn, cursor
+        return self.pool, self.pool.cursor()
 
     # 提交
     def commit(self, sql, sync=False):

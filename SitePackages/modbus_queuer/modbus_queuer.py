@@ -82,7 +82,7 @@ class ModbusQueuer(threading.Thread):
                         address = msg.message["address"]
                         count = msg.message["count"]
                         response = self.__connection.read_holding_registers(address=address, count=count,
-                                                                            unit=self.__axis_id)
+                                                                            unit=self.__axis_id, timeout=1)
                         if response.isError():
                             raise Exception(response.message)
                         self.__recv_pool[msg.uuid] = response
@@ -91,7 +91,7 @@ class ModbusQueuer(threading.Thread):
                         address = msg.message["address"]
                         value = msg.message["value"]
                         response = self.__connection.write_register(address=address, value=value,
-                                                                    unit=self.__axis_id)
+                                                                    unit=self.__axis_id, timeout=1)
                         if response.isError():
                             raise Exception(response.message)
                         self.__recv_pool[msg.uuid] = response
@@ -100,7 +100,7 @@ class ModbusQueuer(threading.Thread):
                         address = msg.message["address"]
                         values = msg.message["values"]
                         response = self.__connection.write_registers(address=address, values=values,
-                                                                     unit=self.__axis_id)
+                                                                     unit=self.__axis_id, timeout=1)
                         if response.isError():
                             raise Exception(response.message)
                         self.__recv_pool[msg.uuid] = response

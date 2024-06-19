@@ -24,6 +24,9 @@ ADDRESS_ROTARY_STOP = 0x0502  # 旋转停止
 ADDRESS_SET_ROTARY_BLOCK_MODE = 0x0505  # 旋转堵转停转配置
 ADDRESS_RESET_ROTARY_POSITION = 0x0506  # 复位旋转角度
 
+ADDRESS_SET_GRIPPER_INIT_VELOCITY = 0x1402  # 加持初始化速度
+ADDRESS_SET_ROTARY_INIT_VELOCITY = 0x1407  # 旋转初始化速度
+
 # Initialize function params
 # PGI PGE
 ALL_INITIALIZE = 0x01  # 回零位（找单向位置）
@@ -50,7 +53,7 @@ GRIPPER_FORCE_MAX = 100
 
 # Set gripper position function params
 GRIPPER_POSITION_MIN = 0
-GRIPPER_POSITION_MAX = 1000
+GRIPPER_POSITION_MAX = 65535
 
 # Set gripper velocity function params
 GRIPPER_VELOCITY_MIN = 1

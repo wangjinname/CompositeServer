@@ -355,7 +355,6 @@ class RobotDriver(object):
                     error_message = "Robot %s do not have inborn grip" % self.robot_model
                     raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
             # Modify by sjhuang 20231025 end
-
             # 下装移动工具 动态加载
             self.vehicle_enable = int(self.config_loader.get_config("VEHICLE", "enable"))
             self.vehicle_model = self.config_loader.get_config("VEHICLE", "model")
@@ -506,6 +505,10 @@ class RobotDriver(object):
                 logger.info("Start to loading..")
                 # 数据初始化
                 self.area_rotation_records.clear()
+                # Add by sjhuang 20240617
+                # 清除事件
+                self.events.clear()
+                # Add by sjhuang 20240617 end
 
                 # 仿真模式
                 if self.base_mode == OFFLINE:
@@ -519,12 +522,19 @@ class RobotDriver(object):
                         if not self.is_vehicle_connected:
                             try:
                                 self.vehicle.initialize(self.vehicle_address, self.vehicle_model)
-                                logger.info("Connect vehicle with address: %s" % str(self.vehicle_address))
+                                # Add by sjhuang 20240617
+                                # 设置状态回调
+                                self.vehicle.enable_robot_event()
+                                self.vehicle.robot_register_callback(self.vehicle_callback)
+                                # Add by sjhuang 20240617 end
+                                logger.info("Connect vehicle %s with address: %s"
+                                            % (self.vehicle_model, self.vehicle_address))
                                 self.is_vehicle_connected = True
                             except vehicle_defines.VehicleError as err:
-                                logger.warning("Connect vehicle %s failed with error: %s"
-                                               % (self.vehicle_address["ip"], err.message))
-                                raise err
+                                error_message = "Connect vehicle %s failed with error: %s" \
+                                                % (self.vehicle_model, err.error_msg)
+                                logger.error(error_message)
+                                raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
                     else:
                         self.is_vehicle_connected = True
 
@@ -542,12 +552,6 @@ class RobotDriver(object):
                                 self.robot.connect()
                                 # 加载机器人
                                 self.load_robot()
-                                print("设置状态回调")
-                                # 设置状态回调
-                                self.events.clear()
-                                self.robot.enable_robot_event()
-                                self.robot.robot_register_callback(self.robot_callback)
-                                print("设置坐标系")
                                 # 设置坐标系
                                 if callable(getattr(self.robot, 'set_coordinate', None)):
                                     coordinate = self.coordinate.get_coordinate("Base")
@@ -557,17 +561,17 @@ class RobotDriver(object):
                                     ori = ast.literal_eval(coordinate["Ori"])
                                     self.robot.set_coordinate({"name": name, "coord_type": coord_type,
                                                                "pos": pos, "ori": ori})
-                                print("初始化成功")
+                                # 设置状态回调
+                                self.robot.enable_robot_event()
+                                self.robot.robot_register_callback(self.robot_callback)
                             # 初始化成功
                             self.is_robot_connected = True
                         except robot_defines.RobotError as err:
-                            print("清理机械臂加载错误")
                             # 清理机械臂加载错误
                             self.robot.reset_event()
                             error_message = "Connect Robot failed with error: %s" % str(err)
                             logger.error(error_message)
                             raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
-                    print("加载外围设备")
                     # 加载外围设备
                     self.load_peripherals()
                     # 加载抓手
@@ -1296,6 +1300,7 @@ class RobotDriver(object):
             获取捷径
 
             :param area: 捷径关联的工作区域
+
             :return:
         """
         # 正向查询
@@ -1367,27 +1372,84 @@ class RobotDriver(object):
         self.__to_safe(self.cache.get_area(), vel=vel, acc=acc, consumable=consumable)
 
     @_initialized
-    def face(self, target, vel=None, acc=None, consumable=None):
+    def ready_to(self, target, vel=None, acc=None, consumable=None):
         """
-            到目标位置安全位
+            到目标位置安全位，一般为base位
 
             :param target: 目标位置
             :param vel: 速度
             :param acc: 加速度
             :param consumable: 耗材类型
+
             :return:
         """
         # 检查验证
         self.__link_check()  # 捷径区域检查，不在捷径区域才可执行
         target = self.__area_check(target)  # 动作区域检查
+        self.__grip_status_check()  # 抓手状态检查，抓着物体时无法执行
         vel, acc = self.__motion_input_check(vel, acc)
         consumable = self.__consumable_check(consumable)
-        # 检查当前是否在安全位置
-        if not self.cache.get_switch():
-            self.safe(vel=vel, acc=acc, consumable=consumable)
-        # 朝向目标工作区域（屏蔽抓手动作，避免误掉板）
-        if self.cache.get_area() != target:
-            self.__exec_process(target, ProcessType.Safe, vel=vel, acc=acc, consumable=consumable, action=False)
+        # 状态获取
+        source = self.cache.get_area()
+        link = None
+        link_direction_type = LinkDirectionType.FORWARD
+        next_process_type = ProcessType.Work
+
+        while True:
+            # 循环检查
+            self.__loop_check()
+            # 非捷径流程
+            if self.cache.get_process_type() != ProcessType.Link:
+                if not self.cache.get_switch():
+                    self.__exec_process(source, ProcessType.Safe, vel=vel, acc=acc,
+                                        consumable=consumable, action=False)
+                    if self.cache.get_switch():
+                        # 当前动作到目标工作区域是否有捷径
+                        link, link_direction_type = self.__get_link(target)  # 获取当前关联的捷径路线
+                        # 有捷径
+                        if link is not None:
+                            self.__exec_link_process(link, link_direction_type, target_process=ProcessType.Work,
+                                                     vel=vel, acc=acc, consumable=consumable, action=False)
+                            next_process_type = ProcessType.Work
+                else:
+                    # 当前动作到目标工作区域是否有捷径
+                    link, link_direction_type = self.__get_link(target)  # 获取当前关联的捷径路线
+                    # 有捷径
+                    if link is not None:
+                        self.__exec_link_process(link, link_direction_type, target_process=ProcessType.Work,
+                                                 vel=vel, acc=acc, consumable=consumable, action=False)
+                        next_process_type = ProcessType.Work
+                    else:
+                        # 朝向目标工作区域（屏蔽抓手动作，避免误掉板）
+                        if self.cache.get_area() != target:
+                            self.__exec_process(target, ProcessType.Work, vel=vel, acc=acc,
+                                                consumable=consumable, action=False)
+                        else:
+                            break
+            # 捷径流程
+            if self.cache.get_process_type() == ProcessType.Link:
+                # 判断捷径是否规范
+                if link is not None:
+                    # 走捷径流程
+                    self.__exec_link_process(link, link_direction_type, target_process=next_process_type, vel=vel,
+                                             acc=acc, consumable=consumable, action=False)
+                    # 当走到捷径流程的目标工作区域
+                    if link_direction_type == LinkDirectionType.FORWARD:
+                        area_to = link["AreaTo"]
+                        pose_to = link["PoseTo"]
+                    else:
+                        area_to = link["AreaFrom"]
+                        pose_to = link["PoseFrom"]
+                    if self.cache.get_area() == area_to and self.cache.get_pose() == pose_to:
+                        # 回到目标工作区域流程中
+                        self.__exec_link_process(link, link_direction_type,
+                                                 target_process=next_process_type, end=True,
+                                                 vel=vel, acc=acc, consumable=consumable, action=False)
+                else:
+                    error_message = "Illegal link"
+                    logger.error(error_message)
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+            time.sleep(0.01)
 
     @_initialized
     def home(self):
@@ -1440,7 +1502,7 @@ class RobotDriver(object):
             机器人转运
 
             :param area: 目标区域
-            :param process_type: 预备动作类型(pick,place,work)
+
             :return:
         """
         area = self.__area_check(area, [SpecialArea.ROTATION.name])  # 动作区域检查
@@ -1467,6 +1529,8 @@ class RobotDriver(object):
             :param acc: 加速度
             :param consumable: 耗材类型
             :param wait: 是否在捷径点等待
+            :param cover_type: 开关盖动作类型
+            :param covered: 是否带盖
 
             :return:
         """
@@ -1620,9 +1684,14 @@ class RobotDriver(object):
                     # 判断是否处在可链接捷径的动作上，必须满足执行过当前流程动作后（必须是流程的后半段），才可进入捷径流程
                     # Modify by sjhuang 20240603
                     if not is_picked:
-                        # 根据当前可切换状态判断上一个流程是否是wait结束，如果在最终位结束则捷径无意义
-                        if not self.cache.get_switch():
+                        # 该捷径功能依赖流程中的物品抓有设置，
+                        # 类似扫码动作这种没有物品放置的情况，需对应设置好抓有状态，则捷径不需要满足抓取的后半段流程
+                        grip_status = self.cache.get_grip()
+                        if grip_status == GripStatus.InHand:
                             is_picked = True
+                        # # 根据当前可切换状态判断上一个流程是否是wait结束，如果在最终位结束则捷径无意义
+                        # if not self.cache.get_switch():
+                        #     is_picked = True
                     if (self.__is_link(target) or self.__is_link(SpecialArea.ROTATION.name)) and is_picked:
                         if origin != rotation and rotation != RotationType.Adapting:
                             # 当前动作到旋转板位工作区域是否有捷径
@@ -1653,7 +1722,6 @@ class RobotDriver(object):
                     # 执行初始工作区域抓动作流程
                     self.__exec_process(source, ProcessType.Pick, vel=vel, acc=acc, consumable=consumable,
                                         cover_type=cover_type, covered=covered)
-                    is_picked = True
                     # 完成初始工作区域动作
                     if self.cache.get_switch():
                         to_source = True
@@ -1779,7 +1847,8 @@ class RobotDriver(object):
         return info
 
     def __get_tag_waypoints(self, tag_area):
-        wp = self.sql.fetch_one("SELECT Joints, Pos, Ori FROM t_waypoints WHERE Area = '{0}' AND Pose = 'On'".format(tag_area))
+        wp = self.sql.fetch_one("SELECT Joints, Pos, Ori FROM t_waypoints "
+                                "WHERE Area = '{0}' AND Pose = 'On'".format(tag_area))
         return wp
 
     # 2023.11.21 nyz add end
@@ -3012,7 +3081,7 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
 
     @_initialized
-    def get_vehicle_Lock(self):
+    def get_vehicle_lock(self):
         """
             获取当前下装移动工具控制权信息
 
@@ -3728,21 +3797,17 @@ class RobotDriver(object):
             :param cover_type: 是否开关盖动作
             :return:
         """
-        logger.info("exec motion")
         result = None
         process = self.__process(area, process_type)
-        logger.info("get process")
         self.__motion(process, process_type, vel=vel, acc=acc, consumable=consumable, vehicle=vehicle,
                       cover_type=cover_type, covered=covered)
-        logger.info("motion done")
         if action:
             try:
                 if cover_type == CoverType.Normal:
                     result = self.__action(process.action, set_value=rotation, grasp=process.grasp)
                 else:
                     act = self.__get_cover_action(process.action, consumable, process.grasp)
-                    result = self.__action(act, set_value=rotation)
-                logger.info("action done")
+                    result = self.__action(act, set_value=rotation, grasp=process.grasp)
             except ExecuteError as err:
                 if "Close Gripper error" in err.message_text or "Object Falling" in err.message_text or "vision error" in err.message_text:
                     if force_check:
@@ -3755,14 +3820,13 @@ class RobotDriver(object):
                         if peripheral == ActionDeviceType.Gripper.name:
                             self.__gripper_action(action_type, value, 0, False)
                         # update by nyz 2023.07.13 end
-                        self.face(process.area)
+                        self.ready_to(process.area)
                         raise err
                 else:
                     raise err
         self.cache.set_process_type(process.process_type)
         self.cache.set_switch(process.switch)
         self.cache.set_process_id(process.next_process_id)
-        logger.info("exec motion done")
         return result
 
     def __exec_link_process(self, link, link_direction_type, target_process=ProcessType.Safe, end=False,
@@ -3781,13 +3845,10 @@ class RobotDriver(object):
             :param cover_type: 是否开关盖动作
             :return:
         """
-        logger.info("exec link motion")
         result = None
         process = self.__link_process(link, link_direction_type, target_process, end)
-        logger.info("get link process")
         self.__motion(process, process.process_type, vel=vel, acc=acc, consumable=consumable, cover_type=cover_type,
                       covered=covered)
-        logger.info("motion link done")
         if action:
             try:
                 if cover_type == CoverType.Normal:
@@ -3795,7 +3856,6 @@ class RobotDriver(object):
                 else:
                     act = self.__get_cover_action(process.action, consumable, process.grasp)
                     result = self.__action(act, set_value=rotation, grasp=process.grasp)
-                    logger.info("link action done")
             except ExecuteError as err:
                 if "Close Gripper error" in err.message_text or "Object Falling" in err.message_text:
                     if force_check:
@@ -3808,14 +3868,13 @@ class RobotDriver(object):
                         if peripheral == ActionDeviceType.Gripper.name:
                             self.__gripper_action(action_type, value, 0, False)
                         # update by nyz 2023.07.13 end
-                        self.face(process.area)
+                        self.ready_to(process.area)
                         raise err
                 else:
                     raise err
         self.cache.set_process_type(process.process_type)
         self.cache.set_switch(process.switch)
         self.cache.set_process_id(process.next_process_id)
-        logger.info("exec link motion done")
         return result
 
     def __get_cover_action(self, process_action, consumable, grasp):
@@ -5263,6 +5322,38 @@ class RobotDriver(object):
                 # Add by sjhuang 20240105
                 self.state.Error(None)
                 logger.info("set event over")
+
+    # Add sjhuang 20240617
+    def vehicle_callback(self, event):
+        """
+            下装移动设备事件
+
+            :param event: 事件
+            :return:
+        """
+        if event is not None:
+            event_type = event['type']
+            event_code = event['code']
+            event_content = event['content']
+            # 检查事件，清除30天前事件
+            sql_time = self.sql.fetch_one("SELECT MIN(Timestamp) AS timestamp FROM t_events;")['timestamp']
+            before_time = datetime.datetime.now() - datetime.timedelta(days=30)
+            if sql_time is not None:
+                if before_time > sql_time:
+                    self.sql.commit("DELETE FROM t_events WHERE Timestamp < '%s'" % before_time)
+            # 记录事件
+            event_obj = Event(datetime.datetime.now().strftime(TIME_FORMAT), self.robot_model,
+                              ERROR, event_type, event_content)
+            self.sql.commit("INSERT INTO t_events SET "
+                            "Timestamp='%s', Model='%s', Level='%s', Code='%s', Message='%s';"
+                            % (event_obj.timestamp, event_obj.model, event_obj.level,
+                               event_obj.code, pymysql.converters.escape_string(event_obj.message)))
+            logger.info("event_obj :{0}".format(str(event_obj)))
+            self.events[GetUUID()] = str(event_obj)
+            # Add by sjhuang 20240105
+            self.state.Error(None)
+            logger.info("set event over")
+    # Add sjhuang 20240617 end
 
     def logs_record(self, log):
         """

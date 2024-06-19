@@ -187,7 +187,7 @@ urlpatterns = [
     path('command/pick/', CommandPick.as_view()),
     path('command/place/', CommandPlace.as_view()),
     path('command/perform/', CommandPerform.as_view()),
-    path('command/returnToSafe/', CommandReturnToSafe.as_view()),
+    path('command/readyTo/', CommandReadyTo.as_view()),
     path('command/teachArray/', CommandTeachArray.as_view()),
     # 2023.07.06 nyz add
     # 开盖

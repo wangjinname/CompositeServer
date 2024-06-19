@@ -576,8 +576,8 @@ class FAO(metaclass=FAOSingleton):
         self.__driver.switch_eoat(name, vel, acc)
 
     @_checking_equip_status
-    def ReturnToSafe(self, target, vel=None, acc=None, consumable=None, response=None, equip_status=None):
-        self.__driver.face(target, vel, acc, consumable)
+    def ReadyTo(self, target, vel=None, acc=None, consumable=None, response=None, equip_status=None):
+        self.__driver.ready_to(target, vel, acc, consumable)
 
     @_checking_equip_status
     def GripAction(self, action_type, value='', grasp=0, access=False, response=None, equip_status=None):
@@ -643,7 +643,7 @@ class FAO(metaclass=FAOSingleton):
 
     # 2023.07.06 nyz end
     @_checking_equip_status
-    def goToBase(self, area):
+    def GoToBase(self, area):
         return self.__driver.go_to_base(area)
     # 2024.03.26 nyz update
 
@@ -1119,7 +1119,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     def ScriptGetCurLock(self, response=None, equip_status=None):
-        return self.__driver.get_vehicle_Lock()
+        return self.__driver.get_vehicle_lock()
 
     def ScriptGetBattery(self, response=None, equip_status=None):
         return self.__driver.get_vehicle_battery()

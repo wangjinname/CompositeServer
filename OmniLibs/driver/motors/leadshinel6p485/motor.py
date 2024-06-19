@@ -52,14 +52,24 @@ class Motor(MotorBase):
         self.mq.initialize()
 
         # 检查控制模式正确性
-        try:
-            message = {"cmd": "read_holding_registers", "address": CONTROL_MODE_SETTINGS, "count": 1}
-            response = self.mq.transmit(message)
-            control_mode = response.registers[0]
-        except Exception as err:
-            error_message = self.message_filter("failed to read control mode with error: %s" % str(err))
-            logger.error(error_message)
-            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        control_mode = CONTROL_MODE_POSITION
+        attempt = 0
+        while True:
+            try:
+                message = {"cmd": "read_holding_registers", "address": CONTROL_MODE_SETTINGS, "count": 1}
+                response = self.mq.transmit(message)
+                control_mode = response.registers[0]
+                break
+            except Exception as err:
+                if attempt < MAX_ATTEMPT:
+                    time.sleep(0.01)
+                    attempt += 1
+                    logger.warning(self.message_filter("try to read control mode, %s attempt" % attempt))
+                    continue
+                else:
+                    error_message = self.message_filter("failed to read control mode with error: %s" % str(err))
+                    logger.error(error_message)
+                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
         if control_mode != CONTROL_MODE_PR:
             error_message = self.message_filter("can not initialize without PR control mode")
@@ -96,7 +106,7 @@ class Motor(MotorBase):
             return
 
         # 读取错误状态
-        status = self.__read_running_status()
+        status = self.__read_running_status(times=MAX_ATTEMPT)
         if status & STATUS_ERR:
             error_status = self.__read_error_status()
             logger.warning(self.message_filter("in fault status, Error register: %s" % str(error_status)))
@@ -104,14 +114,29 @@ class Motor(MotorBase):
             self.reset_fault_status()
 
         # 读取使能状态
-        status = self.__read_running_status()
+        status = self.__read_running_status(times=MAX_ATTEMPT)
         if not status & STATUS_RUN:
             # 使能电机
+            attempt = 0
+            while True:
+                try:
+                    # SIMULATE_IO value changes base Driver setting
+                    message = {"cmd": "write_register", "address": SIMULATED_IO, "value": 16}
+                    self.mq.transmit(message)
+                    time.sleep(0.1)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to power on motor, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to power on motor with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
             try:
-                # SIMULATE_IO value changes base Driver setting
-                message = {"cmd": "write_register", "address": SIMULATED_IO, "value": 16}
-                self.mq.transmit(message)
-                time.sleep(0.1)
                 start_power_on_time = time.monotonic()
                 while True:
                     if time.monotonic() - start_power_on_time > 3:
@@ -119,7 +144,7 @@ class Motor(MotorBase):
                         logger.error(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
                     # 读取使能状态
-                    status = self.__read_running_status()
+                    status = self.__read_running_status(times=MAX_ATTEMPT)
                     if status & STATUS_RUN:
                         break
                     time.sleep(0.1)
@@ -139,13 +164,28 @@ class Motor(MotorBase):
             return
 
         # 读取使能状态
-        status = self.__read_running_status()
+        status = self.__read_running_status(times=MAX_ATTEMPT)
         if status & STATUS_RUN:
             # 失能电机
+            attempt = 0
+            while True:
+                try:
+                    message = {"cmd": "write_register", "address": SIMULATED_IO, "value": 0}
+                    self.mq.transmit(message)
+                    time.sleep(0.1)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to power off motor, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to power off motor with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
             try:
-                message = {"cmd": "write_register", "address": SIMULATED_IO, "value": 0}
-                self.mq.transmit(message)
-                time.sleep(0.1)
                 start_power_off_time = time.monotonic()
                 while True:
                     if time.monotonic() - start_power_off_time > 3:
@@ -153,7 +193,7 @@ class Motor(MotorBase):
                         logger.error(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
                     # 读取使能状态
-                    status = self.__read_running_status()
+                    status = self.__read_running_status(times=MAX_ATTEMPT)
                     if not status & STATUS_RUN:
                         break
                     time.sleep(0.1)
@@ -200,14 +240,24 @@ class Motor(MotorBase):
         if self.mode == OFFLINE:
             self.simulator.stop()
             return
-        try:
-            # 急停
-            message = {"cmd": "write_register", "address": CONTROL_OPERATION, "value": CONTROL_OPERATION_ESTOP}
-            self.mq.transmit(message)
-        except Exception as err:
-            error_message = self.message_filter("failed to stop motor with error: %s" % str(err))
-            logger.error(error_message)
-            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+        attempt = 0
+        while True:
+            try:
+                # 急停
+                message = {"cmd": "write_register", "address": CONTROL_OPERATION, "value": CONTROL_OPERATION_ESTOP}
+                self.mq.transmit(message)
+                break
+            except Exception as err:
+                if attempt < MAX_ATTEMPT:
+                    time.sleep(0.01)
+                    attempt += 1
+                    logger.warning(self.message_filter("try to stop motor, %s attempt" % attempt))
+                    continue
+                else:
+                    error_message = self.message_filter("failed to stop motor with error: %s" % str(err))
+                    logger.warning(error_message)
+                    # raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
     def calibrate(self):
         """
@@ -247,64 +297,109 @@ class Motor(MotorBase):
         unit_velocity2 = abs(self.deg_to_enc(calibration_vel2))
         unit_velocity2 = self.enc_to_viu(unit_velocity2)
 
-        try:
-            # 设置高速
-            message = {"cmd": "write_register", "address": HIGH_HOMING_VELOCITY, "value": abs(unit_velocity2)}
-            self.mq.transmit(message)
-        except Exception as err:
-            error_message = self.message_filter("failed to set high velocity with error: %s" % str(err))
-            logger.error(error_message)
-            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        attempt = 0
+        while True:
+            try:
+                # 设置高速
+                message = {"cmd": "write_register", "address": HIGH_HOMING_VELOCITY, "value": abs(unit_velocity2)}
+                self.mq.transmit(message)
+                break
+            except Exception as err:
+                if attempt < MAX_ATTEMPT:
+                    time.sleep(0.01)
+                    attempt += 1
+                    logger.warning(self.message_filter("try to set high velocity, %s attempt" % attempt))
+                    continue
+                else:
+                    error_message = self.message_filter("failed to set high velocity with error: %s" % str(err))
+                    logger.error(error_message)
+                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-        try:
-            # 设置低速
-            message = {"cmd": "write_register", "address": LOW_HOMING_VELOCITY, "value": abs(unit_velocity1)}
-            self.mq.transmit(message)
-        except Exception as err:
-            error_message = self.message_filter("failed to set low velocity with error: %s" % str(err))
-            logger.error(error_message)
-            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        attempt = 0
+        while True:
+            try:
+                # 设置低速
+                message = {"cmd": "write_register", "address": LOW_HOMING_VELOCITY, "value": abs(unit_velocity1)}
+                self.mq.transmit(message)
+                break
+            except Exception as err:
+                if attempt < MAX_ATTEMPT:
+                    time.sleep(0.01)
+                    attempt += 1
+                    logger.warning(self.message_filter("try to set low velocity, %s attempt" % attempt))
+                    continue
+                else:
+                    error_message = self.message_filter("failed to set low velocity with error: %s" % str(err))
+                    logger.error(error_message)
+                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-        try:
-            # 设置位置
-            message = {"cmd": "write_registers", "address": ZERO_POSITION_H,
-                       "values": write_dint(unit_position, reverse=True)}
-            self.mq.transmit(message)
-        except Exception as err:
-            error_message = self.message_filter("failed to set zero position with error: %s" % str(err))
-            logger.error(error_message)
-            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        attempt = 0
+        while True:
+            try:
+                # 设置位置
+                message = {"cmd": "write_registers", "address": ZERO_POSITION_H,
+                           "values": write_dint(unit_position, reverse=True)}
+                self.mq.transmit(message)
+                break
+            except Exception as err:
+                if attempt < MAX_ATTEMPT:
+                    time.sleep(0.01)
+                    attempt += 1
+                    logger.warning(self.message_filter("try to set zero position, %s attempt" % attempt))
+                    continue
+                else:
+                    error_message = self.message_filter("failed to set zero position with error: %s" % str(err))
+                    logger.error(error_message)
+                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-        try:
-            # 设置回零模式
-            homing_direction = 1 if calibration_direction == 1 else 0
-            homing_is_rest = 0 << 1
-            homing_mode = calibration_mode << 2
-            homing_z = 0 << 8
-            mode = 0
-            mode |= homing_direction
-            mode |= homing_is_rest
-            mode |= homing_mode
-            mode |= homing_z
-            message = {"cmd": "write_register", "address": HOMING_MODE, "value": mode}
-            self.mq.transmit(message)
-        except Exception as err:
-            error_message = self.message_filter("failed to set set homing mode with error: %s" % str(err))
-            logger.error(error_message)
-            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        attempt = 0
+        while True:
+            try:
+                # 设置回零模式
+                homing_direction = 1 if calibration_direction == 1 else 0
+                homing_is_rest = 0 << 1
+                homing_mode = calibration_mode << 2
+                homing_z = 0 << 8
+                mode = 0
+                mode |= homing_direction
+                mode |= homing_is_rest
+                mode |= homing_mode
+                mode |= homing_z
+                message = {"cmd": "write_register", "address": HOMING_MODE, "value": mode}
+                self.mq.transmit(message)
+                break
+            except Exception as err:
+                if attempt < MAX_ATTEMPT:
+                    time.sleep(0.01)
+                    attempt += 1
+                    logger.warning(self.message_filter("try to set set homing mode, %s attempt" % attempt))
+                    continue
+                else:
+                    error_message = self.message_filter("failed to set set homing mode with error: %s" % str(err))
+                    logger.error(error_message)
+                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-        try:
-            # 触发运动
-            message = {"cmd": "write_register", "address": CONTROL_OPERATION, "value": CONTROL_OPERATION_HOMING}
-            self.mq.transmit(message)
-        except Exception as err:
-            error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
-            logger.error(error_message)
-            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        attempt = 0
+        while True:
+            try:
+                # 触发运动
+                message = {"cmd": "write_register", "address": CONTROL_OPERATION, "value": CONTROL_OPERATION_HOMING}
+                self.mq.transmit(message)
+                break
+            except Exception as err:
+                if attempt < MAX_ATTEMPT:
+                    time.sleep(0.01)
+                    attempt += 1
+                    logger.warning(self.message_filter("try to set motion trigger, %s attempt" % attempt))
+                    continue
+                else:
+                    error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
+                    logger.error(error_message)
+                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
         time.sleep(0.2)
         while True:
-            running_status = self.__read_running_status()
+            running_status = self.__read_running_status(times=MAX_ATTEMPT)
             if running_status & STATUS_INP and running_status & STATUS_HOME_OK:
                 break
             time.sleep(0.1)
@@ -367,55 +462,101 @@ class Motor(MotorBase):
 
             print(unit_position, unit_velocity, unit_acceleration)
 
-            try:
-                # 设置位置控制
-                message = {"cmd": "write_register", "address": PR_PATH0_MOTION_MODE,
-                           "value": MOTION_MODE_TYPE_POSITION}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set position control mode with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # 设置位置控制
+                    message = {"cmd": "write_register", "address": PR_PATH0_MOTION_MODE,
+                               "value": MOTION_MODE_TYPE_POSITION}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set position control mode, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set position control mode "
+                                                            "with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-            try:
-                # 设置位置
-                message = {"cmd": "write_registers", "address": PR_PATH0_POSITION_H,
-                           "values": write_dint(unit_position, reverse=True)}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set position with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # 设置位置
+                    message = {"cmd": "write_registers", "address": PR_PATH0_POSITION_H,
+                               "values": write_dint(unit_position, reverse=True)}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set position, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set position with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-            try:
-                # 设置速度
-                message = {"cmd": "write_register", "address": PR_PATH0_VELOCITY,
-                           "value": unit_velocity}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # 设置速度
+                    message = {"cmd": "write_register", "address": PR_PATH0_VELOCITY,
+                               "value": unit_velocity}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set velocity, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-            try:
-                # 设置加速度
-                message = {"cmd": "write_register", "address": PR_PATH0_ACCELERATION,
-                           "value": unit_acceleration}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # 设置加速度
+                    message = {"cmd": "write_register", "address": PR_PATH0_ACCELERATION,
+                               "value": unit_acceleration}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set acceleration, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-            try:
-                # 设置减速度
-                message = {"cmd": "write_register", "address": PR_PATH0_DECELERATION,
-                           "value": unit_acceleration}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # 设置减速度
+                    message = {"cmd": "write_register", "address": PR_PATH0_DECELERATION,
+                               "value": unit_acceleration}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set deceleration, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
         # Set motion event variables
         self.motion_time = motion_time
@@ -424,16 +565,25 @@ class Motor(MotorBase):
 
     def run_position_trigger(self):
         if self.mode != OFFLINE:
-            try:
-                # Trigger Path 0 motion
-                message = {"cmd": "write_register", "address": CONTROL_OPERATION,
-                           "value": CONTROL_OPERATION_PATH0}
-                self.mq.transmit(message)
-                time.sleep(0.5)
-            except Exception as err:
-                error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # Trigger Path 0 motion
+                    message = {"cmd": "write_register", "address": CONTROL_OPERATION,
+                               "value": CONTROL_OPERATION_PATH0}
+                    self.mq.transmit(message)
+                    time.sleep(0.1)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set motion trigger, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
         self.motion_start_time = time.monotonic()
 
@@ -474,59 +624,106 @@ class Motor(MotorBase):
             self.simulator.move_velocity(unit_velocity, unit_acceleration)
             self.motion_mode = MOTION_PV
         else:
-            try:
-                # 设置速度模式
-                message = {"cmd": "write_register", "address": PR_PATH0_MOTION_MODE,
-                           "value": MOTION_MODE_TYPE_VELOCITY}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set velocity control mode with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # 设置速度模式
+                    message = {"cmd": "write_register", "address": PR_PATH0_MOTION_MODE,
+                               "value": MOTION_MODE_TYPE_VELOCITY}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set velocity control mode, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set velocity control mode "
+                                                            "with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-            try:
-                # 设置速度
-                builder = BinaryPayloadBuilder(byteorder=Endian.Big, wordorder=Endian.Big)
-                builder.reset()
-                builder.add_16bit_int(unit_velocity)
-                payload = builder.to_registers()
-                message = {"cmd": "write_register", "address": PR_PATH0_VELOCITY,
-                           "value": payload[0]}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set velocity with error: %s" % repr(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # 设置速度
+                    builder = BinaryPayloadBuilder(byteorder=Endian.Big, wordorder=Endian.Big)
+                    builder.reset()
+                    builder.add_16bit_int(unit_velocity)
+                    payload = builder.to_registers()
+                    message = {"cmd": "write_register", "address": PR_PATH0_VELOCITY,
+                               "value": payload[0]}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set velocity, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-            try:
-                # 设置加速度
-                message = {"cmd": "write_register", "address": PR_PATH0_ACCELERATION,
-                           "value": unit_acceleration}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # 设置加速度
+                    message = {"cmd": "write_register", "address": PR_PATH0_ACCELERATION,
+                               "value": unit_acceleration}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set acceleration, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-            try:
-                # 设置减速度
-                message = {"cmd": "write_register", "address": PR_PATH0_DECELERATION,
-                           "value": unit_acceleration}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # 设置减速度
+                    message = {"cmd": "write_register", "address": PR_PATH0_DECELERATION,
+                               "value": unit_acceleration}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set deceleration, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-            try:
-                # 触发运动
-                message = {"cmd": "write_register", "address": CONTROL_OPERATION,
-                           "value": CONTROL_OPERATION_PATH0}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # 触发运动
+                    message = {"cmd": "write_register", "address": CONTROL_OPERATION,
+                               "value": CONTROL_OPERATION_PATH0}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set motion trigger, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
         self.motion_mode = MOTION_PV
 
     def wait_for_motor(self, io_bit=None, io_status=None):
@@ -584,15 +781,24 @@ class Motor(MotorBase):
         if self.mode == OFFLINE:
             return
         else:
-            try:
-                # 清除错误
-                message = {"cmd": "write_register", "address": AUXILIARY_FUNCTION,
-                           "value": AUXILIARY_FUNCTION_RESET_CURRENT_ERROR}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to clear error with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # 清除错误
+                    message = {"cmd": "write_register", "address": AUXILIARY_FUNCTION,
+                               "value": AUXILIARY_FUNCTION_RESET_CURRENT_ERROR}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to clear error, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to clear error with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
             time.sleep(2)
             # 重新检查驱动器错误
@@ -608,15 +814,24 @@ class Motor(MotorBase):
         if self.mode == OFFLINE:
             self.simulator.update_motion()
         else:
-            try:
-                # Trigger Path 0 motion
-                message = {"cmd": "write_register", "address": CONTROL_OPERATION,
-                           "value": CONTROL_OPERATION_PATH0}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # Trigger Path 0 motion
+                    message = {"cmd": "write_register", "address": CONTROL_OPERATION,
+                               "value": CONTROL_OPERATION_PATH0}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set motion trigger, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
     def set_up_pvt_motion(self, initial_position, position, velocity, duration):
         """
@@ -651,77 +866,135 @@ class Motor(MotorBase):
             # unit_duration = self.sec_to_tiu(duration)
             self.set_buffer_status(0)
             for i in range(self.MAX_PVT_COUNT):
-                try:
-                    # Set Path motion mode
-                    motion_mde = 0
-                    # Position Type
-                    motion_mde |= MOTION_MODE_TYPE_POSITION
-                    # No interrupt
-                    motion_mde |= MOTION_MODE_NO_INS
-                    # OVLP
-                    motion_mde |= MOTION_MODE_OVLP
-                    # Absolution position
-                    motion_mde |= MOTION_MODE_ABSOLUTE
-                    # Path Jump
-                    motion_mde |= ((i + 1) << 8) % self.MAX_PVT_COUNT
-                    motion_mde |= MOTION_MODE_JUMP
-                    message = {"cmd": "write_register", "address": PR_PATH0_MOTION_MODE + i * 8,
-                               "value": motion_mde}
-                    self.mq.transmit(message)
-                except Exception as err:
-                    error_message = self.message_filter("failed to set position control mode with error: %s" % str(err))
-                    logger.error(error_message)
-                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                attempt = 0
+                while True:
+                    try:
+                        # Set Path motion mode
+                        motion_mde = 0
+                        # Position Type
+                        motion_mde |= MOTION_MODE_TYPE_POSITION
+                        # No interrupt
+                        motion_mde |= MOTION_MODE_NO_INS
+                        # OVLP
+                        motion_mde |= MOTION_MODE_OVLP
+                        # Absolution position
+                        motion_mde |= MOTION_MODE_ABSOLUTE
+                        # Path Jump
+                        motion_mde |= ((i + 1) << 8) % self.MAX_PVT_COUNT
+                        motion_mde |= MOTION_MODE_JUMP
+                        message = {"cmd": "write_register", "address": PR_PATH0_MOTION_MODE + i * 8,
+                                   "value": motion_mde}
+                        self.mq.transmit(message)
+                        break
+                    except Exception as err:
+                        if attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning(self.message_filter("try to set position control mode, "
+                                                               "%s attempt" % attempt))
+                            continue
+                        else:
+                            error_message = self.message_filter(
+                                "failed to set position control mode with error: %s" % str(err))
+                            logger.error(error_message)
+                            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-                try:
-                    # Set path target position
-                    message = {"cmd": "write_registers", "address": PR_PATH0_POSITION_H + i * 8,
-                               "values": write_dint(unit_position, reverse=True)}
-                    self.mq.transmit(message)
-                except Exception as err:
-                    error_message = self.message_filter("failed to set position with error: %s" % str(err))
-                    logger.error(error_message)
-                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                attempt = 0
+                while True:
+                    try:
+                        # Set path target position
+                        message = {"cmd": "write_registers", "address": PR_PATH0_POSITION_H + i * 8,
+                                   "values": write_dint(unit_position, reverse=True)}
+                        self.mq.transmit(message)
+                        break
+                    except Exception as err:
+                        if attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning(self.message_filter("try to set position, "
+                                                               "%s attempt" % attempt))
+                            continue
+                        else:
+                            error_message = self.message_filter("failed to set position with error: %s" % str(err))
+                            logger.error(error_message)
+                            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-                try:
-                    # Set velocity
-                    message = {"cmd": "write_register", "address": PR_PATH0_VELOCITY + i * 8,
-                               "value": unit_velocity}
-                    self.mq.transmit(message)
-                except Exception as err:
-                    error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
-                    logger.error(error_message)
-                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                attempt = 0
+                while True:
+                    try:
+                        # Set velocity
+                        message = {"cmd": "write_register", "address": PR_PATH0_VELOCITY + i * 8,
+                                   "value": unit_velocity}
+                        self.mq.transmit(message)
+                        break
+                    except Exception as err:
+                        if attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning(self.message_filter("try to set velocity, %s attempt" % attempt))
+                            continue
+                        else:
+                            error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
+                            logger.error(error_message)
+                            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-                try:
-                    # Set acceleration
-                    message = {"cmd": "write_register", "address": PR_PATH0_ACCELERATION + i * 8,
-                               "value": unit_velocity * 1.5}
-                    self.mq.transmit(message)
-                except Exception as err:
-                    error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
-                    logger.error(error_message)
-                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                attempt = 0
+                while True:
+                    try:
+                        # Set acceleration
+                        message = {"cmd": "write_register", "address": PR_PATH0_ACCELERATION + i * 8,
+                                   "value": unit_velocity * 1.5}
+                        self.mq.transmit(message)
+                        break
+                    except Exception as err:
+                        if attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning(self.message_filter("try to set acceleration, %s attempt" % attempt))
+                            continue
+                        else:
+                            error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
+                            logger.error(error_message)
+                            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-                try:
-                    # Set deceleration
-                    message = {"cmd": "write_register", "address": PR_PATH0_DECELERATION + i * 8,
-                               "value": unit_velocity * 1.5}
-                    self.mq.transmit(message)
-                except Exception as err:
-                    error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
-                    logger.error(error_message)
-                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                attempt = 0
+                while True:
+                    try:
+                        # Set deceleration
+                        message = {"cmd": "write_register", "address": PR_PATH0_DECELERATION + i * 8,
+                                   "value": unit_velocity * 1.5}
+                        self.mq.transmit(message)
+                        break
+                    except Exception as err:
+                        if attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning(self.message_filter("try to set deceleration, %s attempt" % attempt))
+                            continue
+                        else:
+                            error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
+                            logger.error(error_message)
+                            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-                try:
-                    # Set delay time, no delay
-                    message = {"cmd": "write_register", "address": PR_PATH0_DELAY + i * 8,
-                               "value": 0}
-                    self.mq.transmit(message)
-                except Exception as err:
-                    error_message = self.message_filter("failed to set delay with error: %s" % str(err))
-                    logger.error(error_message)
-                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                attempt = 0
+                while True:
+                    try:
+                        # Set delay time, no delay
+                        message = {"cmd": "write_register", "address": PR_PATH0_DELAY + i * 8,
+                                   "value": 0}
+                        self.mq.transmit(message)
+                        break
+                    except Exception as err:
+                        if attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning(self.message_filter("try to set delay, %s attempt" % attempt))
+                            continue
+                        else:
+                            error_message = self.message_filter("failed to set delay with error: %s" % str(err))
+                            logger.error(error_message)
+                            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
             self.motion_mode = MOTION_IP
         # Set initial position and path loop success
         self.point_count = (self.point_count + 1) % self.MAX_PVT_COUNT
@@ -759,66 +1032,113 @@ class Motor(MotorBase):
             # unit_duration = self.sec_to_tiu(duration)
 
             if last:
+                attempt = 0
+                while True:
+                    try:
+                        # Set Path motion mode
+                        motion_mde = 0
+                        # Position Type
+                        motion_mde |= MOTION_MODE_TYPE_POSITION
+                        # No interrupt
+                        motion_mde |= MOTION_MODE_NO_INS
+                        # OVLP
+                        motion_mde |= MOTION_MODE_OVLP
+                        # Absolution position
+                        motion_mde |= MOTION_MODE_ABSOLUTE
+                        # Path Jump
+                        motion_mde |= MOTION_MODE_NO_JUMP
+                        message = {"cmd": "write_register", "address": PR_PATH0_MOTION_MODE + self.point_count * 8,
+                                   "value": motion_mde}
+                        self.mq.transmit(message)
+                        break
+                    except Exception as err:
+                        if attempt < MAX_ATTEMPT:
+                            time.sleep(0.01)
+                            attempt += 1
+                            logger.warning(self.message_filter("try to set position control mode, "
+                                                               "%s attempt" % attempt))
+                            continue
+                        else:
+                            error_message = self.message_filter("failed to set position control mode "
+                                                                "with error: %s" % str(err))
+                            logger.error(error_message)
+                            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+            attempt = 0
+            while True:
                 try:
-                    # Set Path motion mode
-                    motion_mde = 0
-                    # Position Type
-                    motion_mde |= MOTION_MODE_TYPE_POSITION
-                    # No interrupt
-                    motion_mde |= MOTION_MODE_NO_INS
-                    # OVLP
-                    motion_mde |= MOTION_MODE_OVLP
-                    # Absolution position
-                    motion_mde |= MOTION_MODE_ABSOLUTE
-                    # Path Jump
-                    motion_mde |= MOTION_MODE_NO_JUMP
-                    message = {"cmd": "write_register", "address": PR_PATH0_MOTION_MODE + self.point_count * 8,
-                               "value": motion_mde}
+                    # Set path target position
+                    message = {"cmd": "write_registers", "address": PR_PATH0_POSITION_H + self.point_count * 8,
+                               "values": write_dint(unit_position, reverse=True)}
                     self.mq.transmit(message)
+                    break
                 except Exception as err:
-                    error_message = self.message_filter("failed to set position control mode with error: %s" % str(err))
-                    logger.error(error_message)
-                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set position, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set position with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-            try:
-                # Set path target position
-                message = {"cmd": "write_registers", "address": PR_PATH0_POSITION_H + self.point_count * 8,
-                           "values": write_dint(unit_position, reverse=True)}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set position with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # Set velocity
+                    message = {"cmd": "write_register", "address": PR_PATH0_VELOCITY + self.point_count * 8,
+                               "value": unit_velocity}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set velocity, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-            try:
-                # Set velocity
-                message = {"cmd": "write_register", "address": PR_PATH0_VELOCITY + self.point_count * 8,
-                           "value": unit_velocity}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set velocity with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # Set acceleration
+                    message = {"cmd": "write_register", "address": PR_PATH0_ACCELERATION + self.point_count * 8,
+                               "value": unit_velocity * 1.5}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set acceleration, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-            try:
-                # Set acceleration
-                message = {"cmd": "write_register", "address": PR_PATH0_ACCELERATION + self.point_count * 8,
-                           "value": unit_velocity * 1.5}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set acceleration with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-
-            try:
-                # Set deceleration
-                message = {"cmd": "write_register", "address": PR_PATH0_DECELERATION + self.point_count * 8,
-                           "value": unit_velocity * 1.5}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # Set deceleration
+                    message = {"cmd": "write_register", "address": PR_PATH0_DECELERATION + self.point_count * 8,
+                               "value": unit_velocity * 1.5}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set deceleration, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set deceleration with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
         # Set next path variables
         self.point_count = (self.point_count + 1) % self.MAX_PVT_COUNT
@@ -845,15 +1165,24 @@ class Motor(MotorBase):
             self.simulator.set_position(unit_position)
         else:
             # unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
-            try:
-                # 设置当前位置为零位
-                message = {"cmd": "write_register", "address": CONTROL_OPERATION,
-                           "value": CONTROL_OPERATION_MANUAL_HOMING}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set position to zero with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    # 设置当前位置为零位
+                    message = {"cmd": "write_register", "address": CONTROL_OPERATION,
+                               "value": CONTROL_OPERATION_MANUAL_HOMING}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set position to zero, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set position to zero with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
     def set_buffer_status(self, buffer_status):
         """
@@ -885,14 +1214,23 @@ class Motor(MotorBase):
         if self.mode == OFFLINE:
             return
         else:
-            try:
-                message = {"cmd": "write_register", "address": SIMULATED_IO,
-                           "value": signal}
-                self.mq.transmit(message)
-            except Exception as err:
-                error_message = self.message_filter("failed to set output signal with error: %s" % str(err))
-                logger.error(error_message)
-                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            attempt = 0
+            while True:
+                try:
+                    message = {"cmd": "write_register", "address": SIMULATED_IO,
+                               "value": signal}
+                    self.mq.transmit(message)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to set output signal, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to set output signal with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
     # ///////////////////////////////////////////////////////////
     # Reading function declarations
@@ -1017,25 +1355,41 @@ class Motor(MotorBase):
             print("0x0B05: %s" % running_status)
             return int((running_status & STATUS_INP) == STATUS_INP)
 
-    def __read_running_status(self):
-        try:
-            message = {"cmd": "read_holding_registers", "address": DRIVER_OPERATION_STATUS, "count": 1}
-            response = self.mq.transmit(message)
-            return response.registers[0]
-        except Exception as err:
-            error_message = self.message_filter("failed to read running status with error: %s" % str(err))
-            logger.error(error_message)
-            raise CommError(XIMAGING_ERROR_DRIVER_COMM, error_message)
+    def __read_running_status(self, times=0):
+        attempt = 0
+        while True:
+            try:
+                message = {"cmd": "read_holding_registers", "address": DRIVER_OPERATION_STATUS, "count": 1}
+                response = self.mq.transmit(message)
+                return response.registers[0]
+            except Exception as err:
+                if attempt < times:
+                    time.sleep(0.01)
+                    attempt += 1
+                    logger.warning(self.message_filter("try to read running status, %s attempt" % attempt))
+                    continue
+                else:
+                    error_message = self.message_filter("failed to read running status with error: %s" % str(err))
+                    logger.error(error_message)
+                    raise CommError(XIMAGING_ERROR_DRIVER_COMM, error_message)
 
-    def __read_error_status(self):
-        try:
-            message = {"cmd": "read_holding_registers", "address": CURRENT_ALARM, "count": 1}
-            response = self.mq.transmit(message)
-            return response.registers[0]
-        except Exception as err:
-            error_message = self.message_filter("failed to read error status with error: %s" % repr(err))
-            logger.error(error_message)
-            raise CommError(XIMAGING_ERROR_DRIVER_COMM, error_message)
+    def __read_error_status(self, times=0):
+        attempt = 0
+        while True:
+            try:
+                message = {"cmd": "read_holding_registers", "address": CURRENT_ALARM, "count": 1}
+                response = self.mq.transmit(message)
+                return response.registers[0]
+            except Exception as err:
+                if attempt < times:
+                    time.sleep(0.01)
+                    attempt += 1
+                    logger.warning(self.message_filter("try to read error status, %s attempt" % attempt))
+                    continue
+                else:
+                    error_message = self.message_filter("failed to read error status with error: %s" % repr(err))
+                    logger.error(error_message)
+                    raise CommError(XIMAGING_ERROR_DRIVER_COMM, error_message)
 
     def __check_error_status(self):
         status = self.__read_error_status()

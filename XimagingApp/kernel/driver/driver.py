@@ -4759,21 +4759,22 @@ class RobotDriver(object):
                     error_message = "'Encap' is not supported in Gripper type %s" % self.grip_type.name
                     logger.error(error_message)
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-            # Encap
-            try:
-                position = int(value) * 3600
-                self.grip.set_rotary_position(int(position))
-            except Exception as err:
-                error_message = "Execute rotary action failed with error: %s" % repr(err)
-                logger.error(error_message)
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-            # Reset Position
-            try:
-                self.grip.reset_rotary_position()
-            except Exception as err:
-                error_message = "Execute reset rotary position failed with error: %s" % repr(err)
-                logger.error(error_message)
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+
+                # Encap
+                try:
+                    position = int(value) * 3600
+                    self.grip.set_rotary_position(int(position))
+                except Exception as err:
+                    error_message = "Execute rotary action failed with error: %s" % repr(err)
+                    logger.error(error_message)
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+                # Reset Position
+                try:
+                    self.grip.reset_rotary_position()
+                except Exception as err:
+                    error_message = "Execute reset rotary position failed with error: %s" % repr(err)
+                    logger.error(error_message)
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
         # 开盖
         elif action_type == GripperActionType.Decap:
             if self.grip_enable:
@@ -4781,26 +4782,32 @@ class RobotDriver(object):
                     error_message = "'Decap' is not supported in Gripper type %s" % self.grip_type.name
                     logger.error(error_message)
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-            # Decap
-            try:
-                position = int(value) * 3600
-                self.grip.set_rotary_position(int(position))
-            except Exception as err:
-                error_message = "Execute rotary action failed with error: %s" % repr(err)
-                logger.error(error_message)
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-            # Reset Position
-            try:
-                self.grip.reset_rotary_position()
-            except Exception as err:
-                error_message = "Execute reset rotary position failed with error: %s" % repr(err)
-                logger.error(error_message)
-                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+
+                # Decap
+                try:
+                    position = int(value) * 3600
+                    self.grip.set_rotary_position(int(position))
+                except Exception as err:
+                    error_message = "Execute rotary action failed with error: %s" % repr(err)
+                    logger.error(error_message)
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+                # Reset Position
+                try:
+                    self.grip.reset_rotary_position()
+                except Exception as err:
+                    error_message = "Execute reset rotary position failed with error: %s" % repr(err)
+                    logger.error(error_message)
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
         # Add by sjhuang 20240508 end
         # Add by sjhuang 20240621
         # 旋转速度控制
         elif action_type == GripperActionType.RotaryVelocity:
             if self.grip_enable:
+                if self.grip_type != GripperType.Rotary:
+                    error_message = "'Rotary' is not supported in Gripper type %s" % self.grip_type.name
+                    logger.error(error_message)
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+
                 try:
                     self.grip.set_rotary_velocity(int(value))
                 except Exception as err:

@@ -289,6 +289,9 @@ class PLC(object):
         self.__master = None
         self.__listener = None
         self.__is_initialized = False
+        # Add by sjhuang 20240617
+        # Callback handle
+        self.callback = None
 
     @property
     def is_initialized(self):
@@ -579,6 +582,45 @@ class PLC(object):
     @_connected
     def read_safety_reset(self):
         return self.__listener.get_status(Listener.SAFETY_RESET)
+
+    # ///////////////////////////////////////////////////////////
+    # Callback function declarations
+    # ///////////////////////////////////////////////////////////
+    # Add by sjhuang 20240617
+    def enable_robot_event(self):
+        """
+            使能事件回调
+
+            :return
+        """
+        pass
+
+    def robot_event_callback(self, event):
+        """
+            回调事件，调用注册的回调函数
+        """
+        pass
+        # callback_event = {
+        #     'type': event["event_type"],
+        #     'code': event["error_code"],
+        #     'content': event["content"]
+        # }
+        # if callback_event['type'] == omni.EVENT_COLLISION:
+        #     callback_event['type'] = VehicleErrorType.VehicleError_COLLISION
+        # if callback_event['type'] == omni.EVENT_DISCONNECTED:
+        #     callback_event['type'] = VehicleErrorType.VehicleError_CONNECT
+        # if callback_event['type'] == omni.EVENT_ESTOP:
+        #     callback_event['type'] = VehicleErrorType.VehicleError_ESTOP
+        # # 外部回调
+        # if callable(self.callback):
+        #     self.callback(callback_event)
+
+    def robot_register_callback(self, callback):
+        """
+            注册事件回调
+        """
+        self.callback = callback
+    # Add by sjhuang 20240617 end
 
     ####################################################################################################################
     # 工具

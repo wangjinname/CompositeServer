@@ -41,9 +41,12 @@ class SEER(object):
         self.__seer_control = SEERControl()
         self.__seer_config = SEERConfig()
         self.__motion_thread = None
-        self.__AgvControl_flg = False
+        self.__control_flg = False
         self.__is_connected = False
         self.__start_time = time.time()
+        # Add by sjhuang 20240617
+        # Callback handle
+        self.callback = None
 
     @property
     def is_connected(self):
@@ -70,7 +73,7 @@ class SEER(object):
         if position is None or position == 0 or position == "":
             return True
 
-        cur_lock = self.GetCurLock()
+        cur_lock = self.get_cur_lock()
         if cur_lock["locked"] and cur_lock["type"] != CURRENT_LOCK_RDS_CORE:
             raise VehicleError(VehicleErrorType.VehicleError_INTERACT, -1,
                                "No control, Please obtain control by RoboshopPro.")
@@ -126,35 +129,35 @@ class SEER(object):
 
     # 2023.01.19 nyz update
     def vehicle_home(self):
-        if self.GetReloc() != RELOC_STATUS_SUCCESS:
+        if self.get_reloc() != RELOC_STATUS_SUCCESS:
             error_message = "Vehicle is not relocated."
             logger.error(error_message)
             raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
 
     # 2023.01.19 nyz update end
 
-    def Reloc(self, x=None, y=None, angle=None, length=None, home=None):
+    def reloc(self, x=None, y=None, angle=None, length=None, home=None):
         self.__seer_control.robot_control_reloc(x, y, angle, length, home)
         while True:
-            status = self.GetReloc()
+            status = self.get_reloc()
             if status == RELOC_STATUS_RELOCING:
                 time.sleep(1)
             elif status == RELOC_STATUS_COMPLETED:
                 time.sleep(0.5)
-                self.ConfirmLoc()
+                self.confirm_loc()
             elif status == RELOC_STATUS_FAILED:
                 raise ExecuteError(XIMAGING_ERROR_SEER_API_CTRL_RELOC_FAILED, "Reloc failed")
             else:
                 raise ExecuteError(XIMAGING_ERROR_SEER_API_CTRL_RELOC_UNEXPECTED, "Unexpected Reloc status")
 
-    def ConfirmLoc(self):
+    def confirm_loc(self):
         return self.__seer_control.robot_control_confirmloc()
 
     def get_vehicle_location(self):
         response = self.__seer_status.robot_status_loc()
         return response["current_station"]
 
-    def GetReloc(self):
+    def get_reloc(self):
         response = self.__seer_status.robot_status_reloc()
         return response["reloc_status"]
 
@@ -179,15 +182,15 @@ class SEER(object):
 
     # 2023.01.19 nyz update end
 
-    def GetCurLock(self):
+    def get_cur_lock(self):
         response = self.__seer_status.robot_status_current_lock()
         return response
 
-    def GetStations(self):
+    def get_stations(self):
         response = self.__seer_status.robot_status_station()
         return response["stations"]
 
-    def GetBattery(self):
+    def get_battery(self):
         response = self.__seer_status.robot_status_battery()
         return response
 
@@ -195,8 +198,8 @@ class SEER(object):
         response = self.__seer_status.robot_status_map()
         return response
 
-    def get_map_data(self, map):
-        response = self.__seer_config.robot_config_downloadmap(map)
+    def get_map_data(self, map_name):
+        response = self.__seer_config.robot_config_downloadmap(map_name)
         # update by nyz 2024.2.2 download map
         with open(os.path.join(DATA_PATH, 'map.txt'), 'w') as file:
             file.write(str(response).replace("False", "0").replace("True", "1"))
@@ -206,7 +209,7 @@ class SEER(object):
     def vehicle_direction_motion(self, vx, vy, vw):
         self.__start_time = time.time()
         while True:
-            if self.__AgvControl_flg:
+            if self.__control_flg:
                 if time.time() - self.__start_time < 1.0:
                     self.__seer_control.robot_control_motion(vx, vy, vw)
                     time.sleep(0.2)
@@ -224,7 +227,7 @@ class SEER(object):
             except Exception as err:
                 pass
 
-            self.__AgvControl_flg = True
+            self.__control_flg = True
             self.__motion_thread = threading.Thread(target=self.vehicle_direction_motion, args=(vx, vy, vw,))
             self.__motion_thread.setDaemon(True)
             self.__motion_thread.start()
@@ -237,7 +240,7 @@ class SEER(object):
         return True
 
     def vehicle_direction_motion_stop(self):
-        self.__AgvControl_flg = False
+        self.__control_flg = False
         try:
             self.__seer_control.robot_control_stop()
             self.__motion_thread.join()
@@ -245,7 +248,7 @@ class SEER(object):
         except Exception as err:
             raise VehicleError(VehicleErrorType.VehicleError_INTERACT, -2, "AGV Stop Error: " % str(err))
 
-    def RobotLock(self):
+    def robot_lock(self):
         return self.__seer_config.robot_config_lock()
 
     def is_support_direction_motion(self):
@@ -255,6 +258,45 @@ class SEER(object):
         """
         return True
     # 2024.1.11 nyz update end
+
+    # ///////////////////////////////////////////////////////////
+    # Callback function declarations
+    # ///////////////////////////////////////////////////////////
+    # Add by sjhuang 20240617
+    def enable_robot_event(self):
+        """
+            使能事件回调
+
+            :return
+        """
+        pass
+
+    def robot_event_callback(self, event):
+        """
+            回调事件，调用注册的回调函数
+        """
+        pass
+        # callback_event = {
+        #     'type': event["event_type"],
+        #     'code': event["error_code"],
+        #     'content': event["content"]
+        # }
+        # if callback_event['type'] == omni.EVENT_COLLISION:
+        #     callback_event['type'] = VehicleErrorType.VehicleError_COLLISION
+        # if callback_event['type'] == omni.EVENT_DISCONNECTED:
+        #     callback_event['type'] = VehicleErrorType.VehicleError_CONNECT
+        # if callback_event['type'] == omni.EVENT_ESTOP:
+        #     callback_event['type'] = VehicleErrorType.VehicleError_ESTOP
+        # # 外部回调
+        # if callable(self.callback):
+        #     self.callback(callback_event)
+
+    def robot_register_callback(self, callback):
+        """
+            注册事件回调
+        """
+        self.callback = callback
+    # Add by sjhuang 20240617 end
 
 
 class SEERStatus(object):

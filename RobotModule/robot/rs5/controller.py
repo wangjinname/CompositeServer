@@ -732,12 +732,14 @@ class RS5(object):
             euler = OrientationMethod.euler_from_matrix(matrix)
             c_point, c_euler = self.robot.get_endpos()
             o_point = c_point - point
-            if o_point.module() < 4 or abs(o_point.z) > 4:
-                self.robot.move_endpos([axis * 1000 for axis in pos],
-                                       euler, self.linear_velocity, self.linear_acceleration, block)
-            else:
-                self.robot.movel([axis * 1000 for axis in pos],
-                                 euler, self.linear_velocity, self.linear_acceleration, block)
+            self.robot.move_endpos([axis * 1000 for axis in pos],
+                                   euler, self.linear_velocity, self.linear_acceleration, block)
+            # if o_point.module() < 4 or abs(o_point.z) > 4:
+            #     self.robot.move_endpos([axis * 1000 for axis in pos],
+            #                            euler, self.linear_velocity, self.linear_acceleration, block)
+            # else:
+            #     self.robot.movel([axis * 1000 for axis in pos],
+            #                      euler, self.linear_velocity, self.linear_acceleration, block)
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
             self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)

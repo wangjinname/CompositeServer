@@ -253,10 +253,12 @@ class GripperActionType(int, BaseEnum):
     Close = 2
     Position = 3
     Force = 4
+    Velocity = 5
 
     Rotary = 11
     Encap = 12
     Decap = 13
+    RotaryVelocity = 14
 
 
 # 外围设备-IO控制

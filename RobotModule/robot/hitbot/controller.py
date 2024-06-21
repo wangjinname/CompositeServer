@@ -691,6 +691,7 @@ class Hitbot:
             :prams joints: 关节目标
             :prams pos: 位置目标[x, y, z]
             :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :prams handtype_match: 解算手系匹配
 
             :return 解算后的位姿信息，
                 六个关节角 {'joint': [],

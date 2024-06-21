@@ -160,35 +160,36 @@ upper = {'Force': 1000, 'Position': 1000, 'Rotary': 5242880} _# 上限_
 lower = {'Force': 1, 'Position': 0, 'Rotary': -5242880} _# 下限_  
 
 
-[ROTARY] _# 转板位相关设置_  
-enable = 1 _# 转板位是否使能_  
-- PLC运动点对应控制模式  
-model = ModbusTCP-Match _# 转板位控制模式_  
-ip = 192.168.80.112 _# 转板位控制IP_  
-port = 502 _# 转板位控制端口_  
-timeout = 8 _# 转板位动作超时时间_  
-map = {'Home': 2600, 'HomeDone': 2700, 'Forward0': 2603,
+[~~ROTARY~~] _# 转板位相关设置_  
+~~enable = 1~~ _# 转板位是否使能_  
+- ~~PLC运动点对应控制模式~~  
+~~model = ModbusTCP-Match~~ _# 转板位控制模式_  
+~~ip = 192.168.80.112~~ _# 转板位控制IP_  
+~~port = 502~~ _# 转板位控制端口_  
+~~timeout = 8~~ _# 转板位动作超时时间_  
+~~map = {'Home': 2600, 'HomeDone': 2700, 'Forward0': 2603,
 'Forward0Done': 2703, 'Forward90': 2601, 'Forward90Done': 2701, 
 'Forward180': 2602, 'Forward180Done': 2702,  
-'Forward270': 2604, 'Forward270Done': 2704}  _# 转板动作Modbus地址表_  
+'Forward270': 2604, 'Forward270Done': 2704}~~  _# 转板动作Modbus地址表_  
 
-- PLC动作状态控制模式  
-model = ModbusTCP-Action _# 转板位控制模式_  
-ip = 10.86.81.91 _# 转板位控制IP_  
-port = 502 _# 转板位控制端口_  
-timeout = 15 _# 转板位动作超时时间_  
-map = {'Action': 46488, 'HomeDone': 2700, 'ActionDone': 2701}  _# 转板动作Modbus地址表_  
-steps = {'Zero': 1, 'Forward0': 11, 'Forward90': 12, 'Forward180': 13, 'Forward270': 14}  _# 转板动作写入值_  
+- ~~PLC动作状态控制模式~~  
+~~model = ModbusTCP-Action~~ _# 转板位控制模式_  
+~~ip = 10.86.81.91~~ _# 转板位控制IP_  
+~~port = 502~~ _# 转板位控制端口_  
+~~timeout = 15~~ _# 转板位动作超时时间_  
+~~map = {'Action': 46488, 'HomeDone': 2700, 'ActionDone': 2701}~~  _# 转板动作Modbus地址表_  
+~~steps = {'Zero': 1, 'Forward0': 11, 'Forward90': 12, 'Forward180': 13, 'Forward270': 14}~~  _# 转板动作写入值_  
 
-- 自研嵌入式控制板  
-model = Self-ModbusRTU _# 转板位控制模式_ 
-port = /dev/ttyRotary _# 转板位控制端口_  
-baudrate = 115200 _# 转板位控制端口波特率_  
-timeout = 3  _# 转板位动作超时时间_  
-rotary_id = 0  _# 转板位设备ID_  
-rotary_have_lock = 0  _# 转板位是否带紧锁装置_  
-rotary_lock_id = 0  _# 转板位是否带紧锁装置ID_  
-steps = {'Forward0': -250, 'Forward90': 12550, 'Forward180': 25350, 'Forward270': 38150, 'RotaryLock': 170000, 'RotaryRelease': 0}  _# 转板位控制步数表_  
+- ~~自研嵌入式控制板~~  
+~~model = Self-ModbusRTU~~ _# 转板位控制模式_ 
+~~port = /dev/ttyRotary~~ _# 转板位控制端口_  
+~~baudrate = 115200~~ _# 转板位控制端口波特率_  
+~~timeout = 3~~  _# 转板位动作超时时间_  
+~~rotary_id = 0~~  _# 转板位设备ID_  
+~~rotary_have_lock = 0~~  _# 转板位是否带紧锁装置_  
+~~rotary_lock_id = 0~~  _# 转板位是否带紧锁装置ID_  
+~~steps = {'Forward0': -250, 'Forward90': 12550, 'Forward180': 25350, 'Forward270': 38150, 
+'RotaryLock': 170000, 'RotaryRelease': 0}~~  _# 转板位控制步数表_  
 
 - ~~机械臂IO控制~~
 
@@ -222,24 +223,42 @@ interfaces = {
                  'IF1': {
                             'class': 'Peripheral', 'model': 'Omni-Rotary', 'enable': 1,
                             'address': {'port': '/dev/ttyRotary', 'baudrate': 38400, 'timeout': 3}
-             }}
+                }
+             }
 
 group = {
             'Rotary': {
                         'type': 'Rotary', 'interface': 'IF1', 'rotary_id': 1, 'timeout': 6,
                         'steps': {'Forward0': 0, 'Forward90': 90, 'Forward180': 180, 'Forward270': 270}
-        }}
+            }
+        }
 ```
 
-[SCANNER] _# 扫码器设置_  
-enable = 0 _# 扫码器是否使能_  
-standalone = 1 _# 扫码器是否独立放置_ 
-- ScanHome扫码器  
-model = RS232 _# 扫码器通讯模式_  
-port = /dev/ttyS0 _# 扫码器端口_  
-baudrate = 115200 _# 扫码器波特率_  
-timeout = 3 _# 扫码通讯超时时间_  
-scan_timeout = 3 _# 读码超时时间_  
+- 扫码器示例
+```
+interfaces = {
+                 'IF1': {
+                            'class': 'ScanCode', 'model': 'RS232', 'enable': 1, 'working_type': 0,
+                            'address': {'port': '/dev/ttyScan', 'baudrate': 115200, 'timeout': 3}
+                 }
+             }
+
+group = {
+            'Scanner': {
+                        'type': 'Scanner', 'interface': 'IF1', 'standalone': 1, 'scan_timeout': 4
+            }
+        }
+```
+
+[~~SCANNER~~] _# 扫码器设置_  
+~~enable = 0~~ _# 扫码器是否使能_  
+~~standalone = 1~~ _# 扫码器是否独立放置_ 
+- ~~ScanHome扫码器~~  
+~~model = RS232~~ _# 扫码器通讯模式_  
+~~port = /dev/ttyS0~~ _# 扫码器端口_  
+~~baudrate = 115200~~ _# 扫码器波特率_  
+~~timeout = 3~~ _# 扫码通讯超时时间_  
+~~scan_timeout = 3~~ _# 读码超时时间_  
 
 [STATELIGHT] _# 状态灯设置_  
 address = {"id": 1, "port": "/dev/ttyLight", "baudrate": 9600, 

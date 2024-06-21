@@ -143,7 +143,8 @@ class DahengLocalization(object):
 
         current = self.get_location(timeout)
         if current is None:
-            raise ExecuteError(XIMAGING_ERROR_LOC_CALIBRATE, "vision error: Get Daheng Apriltags Localization Offset failed.")
+            raise ExecuteError(XIMAGING_ERROR_LOC_CALIBRATE,
+                               "vision error: Get Daheng Apriltags Localization Offset failed.")
 
         location_data = self.__db.fetch_one("SELECT * FROM t_location WHERE Area='%s';" % area)
         if location_data is None:
@@ -154,6 +155,7 @@ class DahengLocalization(object):
 
     # 2023.11.21 nyz add
     def get_camera_jpg(self):
+        numpy_image = None
         try:
             # 获取未加工图像
             raw_image = self.__cam.data_stream[0].get_image()
@@ -163,6 +165,7 @@ class DahengLocalization(object):
             numpy_image = raw_image.get_numpy_array()
         except Exception as err:
             logger.warning("Getting Daheng frames failed with error: %s" % repr(err))
+
         # TODO
         if numpy_image:
             image = cv2.cvtColor(numpy.asarray(numpy_image), cv2.COLOR_GRAY2BGR)
@@ -175,6 +178,7 @@ class DahengLocalization(object):
 
     # 2024.03.29 auto teaching by NYZ start
     def get_image(self):
+        numpy_image = None
         try:
             # 获取未加工图像
             raw_image = self.__cam.data_stream[0].get_image()
@@ -184,6 +188,7 @@ class DahengLocalization(object):
             numpy_image = raw_image.get_numpy_array()
         except Exception as err:
             logger.warning("Getting Daheng frames failed with error: %s" % repr(err))
+
         if numpy_image:
             image = cv2.cvtColor(numpy.asarray(numpy_image), cv2.COLOR_GRAY2BGR)
             return image
@@ -303,10 +308,3 @@ class DahengLocalization(object):
         distCoeffs = numpy.array([0.0, 0.0, 0.0, 0.0, 0.0])
         return intrinsics_matrix, distCoeffs
     # 2024.03.29 auto teaching by NYZ end
-
-
-if __name__ == "__main__":
-    ap = DahengLocalization(ONLINE, {"port": "/dev/ttyRanging", "baudrate": 115200, "timeout": 3})
-    ap.initialize()
-    print(ap.get_location(5))
-    ap.finalize()

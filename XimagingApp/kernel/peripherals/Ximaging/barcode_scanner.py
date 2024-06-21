@@ -9,6 +9,10 @@ from Utils.defines import OFFLINE, ONLINE
 from Utils.tools import *
 
 
+WORKING_TYPE_PASSIVE = 0
+WORKING_TYPE_ACTIVE = 1
+
+
 class Communication(threading.Thread):
     __buffer_lock = False
 
@@ -73,6 +77,7 @@ class Communication(threading.Thread):
 
 class ScanCode(object):
     def __init__(self):
+        self.__working_type = WORKING_TYPE_PASSIVE
         self.__model = None
         self.__address = None
         self.__mode = OFFLINE
@@ -84,7 +89,7 @@ class ScanCode(object):
     def is_initialize(self):
         return self.__is_comm
 
-    def initialize(self, model, address, mode=ONLINE):
+    def initialize(self, model, address, working_type=WORKING_TYPE_PASSIVE, mode=ONLINE):
         if not self.__comm:
             self.__model = model
             # RS232通讯
@@ -97,6 +102,7 @@ class ScanCode(object):
                     time.sleep(0.5)
             else:
                 raise Exception("Unrecognized ScanCode model.")
+            self.__working_type = working_type
             self.__address = address
             self.__mode = mode
             self.__is_comm = True
@@ -116,17 +122,17 @@ class ScanCode(object):
             time.sleep(1)
             return ""
 
-        if not self.__is_scan:
-            self.__comm.recv(clear=True)
+        self.__comm.recv(clear=True)
+        if self.__working_type == WORKING_TYPE_ACTIVE:
             self.__comm.send("04E40400FF14")
             time.sleep(0.1)
             self.__is_scan = True
-            if block:
-                barcode = self.get_scan(timeout)
-                self.stop_scan()
-                return barcode
-            else:
-                return ""
+        if block:
+            barcode = self.get_scan(timeout)
+            self.stop_scan()
+            return barcode
+        else:
+            return ""
 
     def get_scan(self, timeout=5):
         if self.__mode == OFFLINE:
@@ -136,15 +142,20 @@ class ScanCode(object):
                                              random.randint(0, 9), random.randint(0, 9))
             return barcode
 
-        if not self.__is_scan:
-            return ""
+        # if not self.__is_scan:
+        #     return ""
 
-        recv = ""
+        data = ""
         length = 0
         start = time.monotonic()
-        while self.__is_comm and self.__is_scan:
+        while self.__is_comm:
             if time.monotonic() - start > timeout:
                 return ""
+
+            if self.__working_type == WORKING_TYPE_ACTIVE:
+                if not self.__is_scan:
+                    data = self.__comm.recv(clear=True)
+                    break
 
             data = self.__comm.recv()
             if data != "":
@@ -153,12 +164,18 @@ class ScanCode(object):
                     time.sleep(0.1)
                 else:
                     data = self.__comm.recv(clear=True)
-                    if "5c7830345c7864305c7830305c7830305c7866662c" in data:
-                        data = data.replace("5c7830345c7864305c7830305c7830305c7866662c", "")
-                    recv = HEXS2STR(data)
-                    recv = recv.strip()
                     break
             time.sleep(0.01)
+
+        if "5c7830345c7864305c7830305c7830305c7866662c" in data:
+            data = data.replace("5c7830345c7864305c7830305c7830305c7866662c", "")
+        data = HEXS2STR(data)
+        data = data.strip()
+        if '\r' in data:
+            barcode_data = data.split("\r")
+            recv = barcode_data[-1]
+        else:
+            recv = data
         return recv
 
     def stop_scan(self):
@@ -166,18 +183,6 @@ class ScanCode(object):
             time.sleep(1)
             return
 
-        if self.__is_scan:
+        if self.__is_scan and self.__working_type == WORKING_TYPE_ACTIVE:
             self.__is_scan = False
             self.__comm.send("04E50400FF13")
-
-
-if __name__ == "__main__":
-    sc = ScanCode()
-    sc.initialize("RS232", {"port": "/dev/ttyS0", "baudrate": 115200, "timeout": 3})
-    time.sleep(1)
-    sc.scan()
-    print(sc.get_scan(timeout=4))
-    sc.stop_scan()
-    time.sleep(1)
-    sc.finalize()
-

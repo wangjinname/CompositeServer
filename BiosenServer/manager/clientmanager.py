@@ -150,7 +150,7 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
                 try:
                     if self.__isLogin:
                         for i in self.__socket.keys():
-                            # self.__socket[i].shutdown(2)
+                            self.__socket[i].shutdown(2)
                             self.__socket[i].close()
                 except Exception as e:
                     logger.warning("Client shutdown error: %s" % repr(e))
@@ -160,7 +160,7 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
                 try:
                     if index in self.__socket.keys():
                         socket = self.__socket[index]
-                        # socket.shutdown(2)
+                        socket.shutdown(2)
                         socket.close()
                 except Exception as e:
                     logger.warning("%s Client shutdown error: %s" % (index, repr(e)))
@@ -170,7 +170,7 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
                 try:
                     if self.__debug_isLogin:
                         for i in self.__debug.keys():
-                            # self.__debug[i].shutdown(2)
+                            self.__debug[i].shutdown(2)
                             self.__debug[i].close()
                 except Exception as e:
                     logger.warning("Client shutdown error: %s" % repr(e))
@@ -180,7 +180,7 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
                 try:
                     if index in self.__debug.keys():
                         socket = self.__debug[index]
-                        # socket.shutdown(2)
+                        socket.shutdown(2)
                         socket.close()
                 except Exception as e:
                     logger.warning("%s Client shutdown error: %s" % (index, repr(e)))

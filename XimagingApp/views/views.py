@@ -16,7 +16,7 @@ from .utils.accesstoken import AccessToken
 from .utils.network import Network
 from .utils.version import *
 
-from BiosenServer.biosen_server import BiosenServer, BiosenDebug
+from BiosenServer.biosen_server import BiosenServer
 from XimagingApp.kernel.FAO import FAO
 from Utils.logger import LoggerManager
 
@@ -30,10 +30,6 @@ fao = FAO()
 biosen_server = BiosenServer()
 if not biosen_server.isAlive:
     biosen_server.start()
-
-biosen_debug = BiosenDebug()
-if not biosen_debug.isAlive:
-    biosen_debug.start()
 
 
 # Using APIView.

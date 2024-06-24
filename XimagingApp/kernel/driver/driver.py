@@ -4029,7 +4029,8 @@ class RobotDriver(object):
                 process_id = min(list(processes.keys()))
                 logger.info(str(processes[process_id]))
                 return processes[process_id]
-            # 当前区域与目标区域匹配，但流程不匹配 TODO 由于某个BUG注释掉该代码。目前放开
+            # 当前区域与目标区域匹配，但流程不匹配 (当流程中存在另外一个流程无法查询到的点位时，从流程的第一个动作开始执行)
+            # TODO 需要讨论是否有必要从相同的动作接续？
             elif current_area == area and current_process_type != process_type:
                 print(current_area, area, current_process_type, process_type)
                 # 查找目标区域流程中匹配动作的第一个位置开始执行
@@ -4037,9 +4038,14 @@ class RobotDriver(object):
                 for process in processes:
                     if current_pose == processes[process].pose:
                         target_processes[processes[process].process_id] = processes[process]
-                min_process_id = min(list(target_processes.keys()))
-                logger.info(str(target_processes[min_process_id]))
-                return target_processes[min_process_id]
+                if not target_processes:
+                    process_id = min(list(processes.keys()))
+                    logger.info(str(processes[process_id]))
+                    return processes[process_id]
+                else:
+                    min_process_id = min(list(target_processes.keys()))
+                    logger.info(str(target_processes[min_process_id]))
+                    return target_processes[min_process_id]
             # 根据process_id执行
             else:
                 pid = current_process_id

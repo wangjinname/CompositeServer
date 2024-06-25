@@ -82,8 +82,9 @@ class RobotInfo:
     i20["upper"] = '[359.9, 174.9, 174.9, 174.9, 174.9, 359.9]'
     i20["work_radius"] = '1.65'
 
+
 # /********************************************************************************************************************/
-# /*******************************************      Aubo new Robot Controller      ****************************************/
+# /*****************************************      Aubo New Robot Controller      **************************************/
 # /********************************************************************************************************************/
 class Auboi5RobotNew:
     # 客户端个数
@@ -106,11 +107,10 @@ class Auboi5RobotNew:
         # Coordinate related
         self.coordinate = {}
         # 2023.04.11 nyz add
-        self.motionQueue = Queue()
-        self.motionProcess = multiprocessing.Process(target=self.teach_motion, args=(self.motionQueue,))
-        self.motionProcess.daemon = True
-        self.motionRobotJoints = (0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000)
-        self.rotate = None
+        self.motion_queue = Queue()
+        self.motion_process = multiprocessing.Process(target=self.teach_motion, args=(self.motion_queue,))
+        self.motion_process.daemon = True
+        self.motion_target = None
         self.move_state = False
         # 2023.04.11 nyz add end
 
@@ -199,9 +199,7 @@ class Auboi5RobotNew:
             if not self.connected:
                 if libpyauboi5.login(self.rshd, ip, port) == 0:
                     self.connected = True
-                    time.sleep(0.5)
-                    self.rotate = RotateProcess(ip, port)
-                    self.rotate.ProcessStart()
+                    time.sleep(0.1)
                     return RobotErrorType.RobotError_SUCC
                 else:
                     logger.error("login failed!")
@@ -259,7 +257,8 @@ class Auboi5RobotNew:
         if not self.connected:
             ret = self.connect()
             if ret != RobotErrorType.RobotError_SUCC:
-                raise Exception("Robot connect error. Please check the RobotControlBox and network, then try again later.")
+                raise Exception("Robot connect error. Please check the "
+                                "RobotControlBox and network, then try again later.")
         # update by nyz 2024.2.1 end
 
         self.check_event()
@@ -348,10 +347,6 @@ class Auboi5RobotNew:
             回调事件，调用注册的回调函数
         """
         print("error={0}".format(event))
-        # 2023.04.11 nyz add
-        if self.rotate.is_move() and event['type'] == 1010:
-            logger.info("robot_event_controller isMove type 1010")
-            return
         # 2023.04.11 nyz add end
         if event['type'] == RobotEventType.RobotEvent_softEmergency \
                 or (event['type'] == 2403 and event['content'] == "Robot teachpendant emergency stop") \
@@ -852,14 +847,11 @@ class Auboi5RobotNew:
              成功返回: RobotErrorType.RobotError_SUCC
              失败返回: 其他
          """
-        if self.rotate.is_move():
-            self.rotate.stop()
-        else:
-            self.move_pause()
-            self.move_stop()
-            if self.motionProcess is not None:
-                self.motionProcess.terminate()
-            self.move_state = False
+        self.move_pause()
+        self.move_stop()
+        if self.motion_process is not None:
+            self.motion_process.terminate()
+        self.move_state = False
         return True
 
     def teach_motion_start(self, move_type, joints, pos, ori, index=None):
@@ -876,13 +868,13 @@ class Auboi5RobotNew:
             成功返回: RobotErrorType.RobotError_SUCC
             失败返回: 其他
         """
-        self.motionRobotJoints = joints
-        self.motionProcess = multiprocessing.Process(target=self.teach_motion, args=(self.motionQueue,))
-        self.motionProcess.daemon = True
-        self.motionQueue.empty()
-        self.motionProcess.start()
+        self.motion_target = {'joint': joints, 'pos': pos, 'ori': ori}
+        self.motion_process = multiprocessing.Process(target=self.teach_motion, args=(self.motion_queue,))
+        self.motion_process.daemon = True
+        self.motion_queue.empty()
+        self.motion_process.start()
         self.move_state = True
-        self.motionQueue.put(move_type)
+        self.motion_queue.put(move_type)
 
     def teach_motion(self, queue):
         """
@@ -892,12 +884,14 @@ class Auboi5RobotNew:
         """
         while True:
             msg = queue.get()
-            if msg == "MoveL":
-                self.move_line(self.motionRobotJoints, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0])
-            elif msg == "MoveJ":
-                self.move_joint(self.motionRobotJoints, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0])
-            elif msg == "MoveRotate":
-                self.move_joint(self.motionRobotJoints, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0])
+            if self.motion_target is not None:
+                if msg == "MoveL":
+                    self.move_line(self.motion_target['joint'], self.motion_target['pos'], self.motion_target['ori'])
+                elif msg == "MoveJ":
+                    self.move_joint(self.motion_target['joint'], self.motion_target['pos'], self.motion_target['ori'])
+                elif msg == "MoveRotate":
+                    print(self.motion_target)
+                    # self.move_joint(self.motion_robot_joints, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0])
 
     def motion_process_is_alive(self):
         return self.move_state
@@ -1074,7 +1068,55 @@ class Auboi5RobotNew:
                         'pos': [current_wp['pos'][0], current_wp['pos'][1], current_wp['pos'][2]],
                         'ori': current_wp['ori']}
         else:
-            return None
+            # Get value
+            rotation = numpy.identity(4)
+            if direction == "rx+":
+                rotation = OrientationMethod.euler_matrix(179.5, 0.0, 0.0)
+            elif direction == "rx-":
+                rotation = OrientationMethod.euler_matrix(-179.5, 0.0, 0.0)
+            elif direction == "ry+":
+                rotation = OrientationMethod.euler_matrix(0.0, 179.5, 0.0)
+            elif direction == "ry-":
+                rotation = OrientationMethod.euler_matrix(0.0, -179.5, 0.0)
+            elif direction == "rz+":
+                rotation = OrientationMethod.euler_matrix(0.0, 0.0, 179.5)
+            elif direction == "rz-":
+                rotation = OrientationMethod.euler_matrix(0.0, 0.0, -179.5)
+
+            current_wp = self.get_current_waypoint()
+            current_matrix = OrientationMethod.quaternion_matrix(current_wp['ori'])
+            current_matrix[0][3] = current_wp["pos"][0]
+            current_matrix[1][3] = current_wp["pos"][1]
+            current_matrix[2][3] = current_wp["pos"][2]
+
+            if not self.coordinate or self.coordinate['coord_type'] == RobotCoordType.Base_Coordinate:
+                if self.coordinate:
+                    coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
+                    coordinate_matrix[0][3] = self.coordinate["pos"][0]
+                    coordinate_matrix[1][3] = self.coordinate["pos"][1]
+                    coordinate_matrix[2][3] = self.coordinate["pos"][2]
+                    current_matrix = numpy.dot(coordinate_matrix, current_matrix)
+                target_matrix = numpy.dot(rotation, current_matrix)
+            else:
+                coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
+                coordinate_matrix[0][3] = self.coordinate["pos"][0]
+                coordinate_matrix[1][3] = self.coordinate["pos"][1]
+                coordinate_matrix[2][3] = self.coordinate["pos"][2]
+                target_matrix = numpy.dot(current_matrix, coordinate_matrix)
+                target_matrix = numpy.dot(target_matrix, rotation)
+            print(target_matrix)
+            pos = [target_matrix[0][3], target_matrix[1][3], target_matrix[2][3]]
+            matrix = [target_matrix[0][:3], target_matrix[1][:3], target_matrix[2][:3]]
+            quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+            print(current_wp['joint'], pos, quaternion)
+            ik_result = self.inverse_kin(current_wp['joint'], pos, quaternion)
+            print(ik_result)
+            if ik_result is not None:
+                return {'joint': ik_result["joint"], 'pos': pos, 'ori': quaternion}
+            else:
+                return {'joint': current_wp["joint"],
+                        'pos': [current_wp['pos'][0], current_wp['pos'][1], current_wp['pos'][2]],
+                        'ori': current_wp['ori']}
 
     def get_stepping_value(self, steps):
         """

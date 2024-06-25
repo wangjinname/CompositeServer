@@ -47,15 +47,15 @@ class RobotInfo:
     zarm2442 = dict()
     zarm2442["axis_number"] = '4'
     zarm2442["axis_type"] = "['prismatic', 'revolute', 'revolute', 'revolute']"
-    zarm2442["lower"] = '[-0.240, -90.0, -164.0, -175.0]'
-    zarm2442["upper"] = '[0.0005, 90.0, 164.0, 175.0]'
+    zarm2442["lower"] = '[-0.240, -91.0, -164.0, -175.0]'
+    zarm2442["upper"] = '[0.0005, 91.0, 164.0, 175.0]'
     zarm2442["work_radius"] = '0.42'
     zarm2442["dh_table"] = {'link1': {'alpha': 0.0, 'a': 0.0, 'd': 0.0, 'theta': 0.0},
                             'link2': {'alpha': 0.0, 'a': 0.0, 'd': 0.0, 'theta': 0.0},
                             'link3': {'alpha': 0.0, 'a': 220.0, 'd': 0.0, 'theta': 0.0},
                             'link4': {'alpha': 0.0, 'a': 200.0, 'd': 0.0, 'theta': 0.0},
                             'joint1': {'lower': -240, 'upper': 0.0005, 'flip': 0, 'offset': 0.0, 'type': 'PRISMATIC'},
-                            'joint2': {'lower': -90.0, 'upper': 90.0, 'flip': 0, 'offset': 0.0, 'type': 'REVOLUTE'},
+                            'joint2': {'lower': -91.0, 'upper': 91.0, 'flip': 0, 'offset': 0.0, 'type': 'REVOLUTE'},
                             'joint3': {'lower': -164.0, 'upper': 164.0, 'flip': 0, 'offset': 0.0, 'type': 'REVOLUTE'},
                             'joint4': {'lower': -175.0, 'upper': 175.0, 'flip': 0, 'offset': 0.0, 'type': 'REVOLUTE'}}
 

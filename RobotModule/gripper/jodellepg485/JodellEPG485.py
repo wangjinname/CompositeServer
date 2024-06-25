@@ -193,7 +193,7 @@ class JodellEPGCAN(object):
                 try:
                     value = self.__velocity | (self.__torque << 8)
                     message = {"cmd": "write_register", "address": ADDRESS_VELOCITY_AND_TORQUE_REGISTER,
-                               "value": write_int(value, 8)}
+                               "value": value}
                     self.__mq.transmit(message)
                     break
                 except Exception as err:
@@ -212,7 +212,7 @@ class JodellEPGCAN(object):
                 try:
                     value = abs(position - POSITION_MAX) << 8
                     message = {"cmd": "write_register", "address": ADDRESS_POSITION_REGISTER,
-                               "value": write_int(value, 8)}
+                               "value": value}
                     self.__mq.transmit(message)
                     break
                 except Exception as err:
@@ -249,7 +249,7 @@ class JodellEPGCAN(object):
             if block:
                 while True:
                     status = self.get_gripper_status()
-                    if status != STATUS_REGISTER_OBJ_TARGETING:
+                    if status != STATUS_GRIPING:
                         break
                     time.sleep(0.01)
 
@@ -309,7 +309,7 @@ class JodellEPGCAN(object):
             try:
                 message = {"cmd": "read_holding_registers", "address": ADDRESS_ERROR_AND_POSITION_REGISTER, "count": 1}
                 response = self.__mq.transmit(message)
-                return read_int(response.registers[0], 16)
+                return POSITION_MAX - (response.registers[0] >> 8)
             except Exception as err:
                 if attempt < MAX_ATTEMPT:
                     time.sleep(0.01)

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import binascii
-import copy
+import re
 import struct
 import datetime
 import uuid

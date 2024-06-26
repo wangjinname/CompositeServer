@@ -262,6 +262,7 @@ class Mysql:
             conn = self.conn
             cursor = self.cursor
         try:
+            conn.ping(reconnect=True)
             cursor.execute(sql)
             conn.commit()
         except Exception as err:
@@ -298,6 +299,7 @@ class Mysql:
             conn = self.conn
             cursor = self.cursor
         try:
+            conn.ping(reconnect=True)
             for sql in sql_list:
                 cursor.execute(sql)
             conn.commit()
@@ -333,6 +335,7 @@ class Mysql:
             conn = self.conn
             cursor = self.cursor
         try:
+            conn.ping(reconnect=True)
             cursor.execute(sql)
             result = cursor.fetchone()
             if result is not None:
@@ -365,6 +368,7 @@ class Mysql:
             conn = self.conn
             cursor = self.cursor
         try:
+            conn.ping(reconnect=True)
             cursor.execute(sql)
             result = cursor.fetchall()
             description = cursor.description

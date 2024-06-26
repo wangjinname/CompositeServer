@@ -39,6 +39,12 @@ class RobotInfo:
     zu5["lower"] = '[-359.9, -84.9, -174.9, -84.9, -359.9, -359.9]'
     zu5["upper"] = '[359.9, 264.9, 174.9, 264.9, 359.9, 359.9]'
     zu5["work_radius"] = '0.954'
+    c5 = dict()
+    c5["axis_number"] = '6'
+    c5["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    c5["lower"] = '[-359.9, -84.9, -174.9, -84.9, -359.9, -359.9]'
+    c5["upper"] = '[359.9, 264.9, 174.9, 264.9, 359.9, 359.9]'
+    c5["work_radius"] = '0.819'
     c7 = dict()
     c7["axis_number"] = '6'
     c7["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"

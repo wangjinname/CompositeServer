@@ -9,8 +9,8 @@ from Utils.defines import OFFLINE, ONLINE
 from Utils.tools import *
 
 
-WORKING_TYPE_PASSIVE = 0
-WORKING_TYPE_ACTIVE = 1
+WORKING_TYPE_PASSIVE = 0  # 被动模式
+WORKING_TYPE_ACTIVE = 1  # 主动模式
 
 
 class Communication(threading.Thread):
@@ -169,6 +169,9 @@ class ScanCode(object):
 
         if "5c7830345c7864305c7830305c7830305c7866662c" in data:
             data = data.replace("5c7830345c7864305c7830305c7830305c7866662c", "")
+        if "04d00000ff2c" in data:
+            data = data.replace("04d00000ff2c", "")
+        print(data)
         data = HEXS2STR(data)
         data = data.strip()
         if '\r' in data:

@@ -12,6 +12,7 @@ import logging
 import threading
 import time
 import warnings
+import datetime
 
 log = logging.getLogger('can.bcm')
 
@@ -129,6 +130,7 @@ class ThreadBasedCyclicSendTask(ModifiableCyclicTaskABC,
         self.stopped = False
         if self.thread is None or not self.thread.is_alive():
             name = "Cyclic send task for 0x%X" % self.message.arbitration_id
+            print(name, self.period, self.duration)
             self.thread = threading.Thread(target=self._run, name=name)
             self.thread.daemon = True
             self.thread.start()
@@ -159,19 +161,22 @@ class ThreadBasedCyclicSendTask(ModifiableCyclicTaskABC,
     def _run(self):
         while not self.stopped:
             # Prevent calling bus.send from multiple threads
-            with self.lock:
-                self.start_time = time.monotonic()
-                try:
-                    with self.cond:
-                        self.bus.send(self.message)
-                        self.cond.notify_all()
-                except Exception as exc:
-                    log.exception(exc)
-                    break
+            # with self.lock:
+            self.start_time = time.perf_counter()
+            try:
+                with self.cond:
+                    self.bus.send(self.message)
+                    # print("Sync: %s" % datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f'))
+                    self.cond.notify_all()
+                # self.bus.send(self.message)
+            except Exception as exc:
+                log.exception(exc)
+                break
             if self.end_time is not None and time.monotonic() >= self.end_time:
                 break
             # Compensate for the time it takes to send the message
-            delay = self.period - (time.monotonic() - self.start_time)
+            # print("Sync: %s" % (datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')))
+            delay = self.period - (time.perf_counter() - self.start_time)
             time.sleep(max(0.0, delay))
 
 

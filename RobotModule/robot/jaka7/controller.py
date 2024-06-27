@@ -46,7 +46,7 @@ class RobotInfo:
     c5["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
     c5["lower"] = '[-359.9, -84.9, -174.9, -84.9, -359.9, -359.9]'
     c5["upper"] = '[359.9, 264.9, 174.9, 264.9, 359.9, 359.9]'
-    c5["work_radius"] = '0.819'
+    c5["work_radius"] = '0.954'
 
 
 class JakaRobot7(object):

@@ -103,7 +103,7 @@ def format_parameters(func):
 
 
 class PVTMotion(threading.Thread):
-    def __init__(self, commander):
+    def __init__(self, commander, joint_ids):
         threading.Thread.__init__(self)
         self.setDaemon(True)
         # Command handle
@@ -121,6 +121,11 @@ class PVTMotion(threading.Thread):
         # Flag
         self.__running = False
         self.__actived = False
+        # IDs
+        if joint_ids is not None:
+            self.__joint_ids = joint_ids
+        else:
+            self.__joint_ids = self.__commander.get_joint_ids()
 
     @property
     def actived(self):
@@ -151,56 +156,54 @@ class PVTMotion(threading.Thread):
                 raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, "Invalid Commander")
             if not self.__commander.enabled:
                 raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, "Commander is not enabled")
-            # Get joint ids
-            joint_ids = self.__commander.get_joint_ids()
             # Set PVT Motion buffer size
             function_arguments = dict()
-            for aid in joint_ids:
+            for aid in self.__joint_ids:
                 function_arguments[aid] = (PVT_BUFFER_SIZE_DEFAULT,)
-            self.__commander.append_command(set(joint_ids), 'set_buffer_status', function_arguments, sync=False)
+            self.__commander.append_command(set(self.__joint_ids), 'set_buffer_status', function_arguments, sync=False)
             # Get initialized node
             point = self.__pvt_points.get()
             self.__pvt_cache.append(point)
             self.__ncount += 1
             # Send initialized node
             function_arguments = dict()
-            for aid in joint_ids:
+            for aid in self.__joint_ids:
                 function_arguments[aid] = (0.0, point[0][aid], point[1][aid], point[2])
-            self.__commander.append_command(set(joint_ids), 'set_up_pvt_motion', function_arguments, sync=False)
+            self.__commander.append_command(set(self.__joint_ids), 'set_up_pvt_motion', function_arguments, sync=False)
             self.__cindex += 1
             # Add primary nodes, until queue is full
             # while self.__actived:
             #     # # Get buffer status directly
             #     # buffer_status = {}
-            #     # for aid in set(joint_ids):
+            #     # for aid in set(self.__joint_ids):
             #     #     # self.__commander.joints[aid].check_unrequested_messages()
             #     #     buffer_status[aid] = self.__commander.joints[aid].read_buffer_status()
             #     # # Check buffer status, check queue is full or not
-            #     # if not self.check_buffer(joint_ids, buffer_status, PVT_BUFFER_FULL, 0):
+            #     # if not self.check_buffer(self.__joint_ids, buffer_status, PVT_BUFFER_FULL, 0):
             #     #     break
             #     # Update PVT point to motor
-            #     if not self.update(joint_ids):
+            #     if not self.update(self.__joint_ids):
             #         break
             #     time.sleep(0.001)
             for i in range(PVT_BUFFER_SIZE_DEFAULT):
-                self.update(joint_ids)
+                self.update(self.__joint_ids)
                 time.sleep(0.001)
             # Update PVT Motion
-            self.__commander.append_command(set(joint_ids), 'update_motion', sync=False)
+            self.__commander.append_command(set(self.__joint_ids), 'update_motion', sync=False)
             logger.info("Update Motion")
             self.__running = True
             while self.__actived:
                 # Wait for chance to update PVT point
                 # Get buffer status directly
                 buffer_status = {}
-                for aid in set(joint_ids):
+                for aid in set(self.__joint_ids):
                     self.__commander.joints[aid].check_unrequested_messages()
                     buffer_status[aid] = self.__commander.joints[aid].read_buffer_status()
                 # All of buffer is full
-                if self.check_buffer(joint_ids, buffer_status, PVT_BUFFER_FULL, 1):
+                if self.check_buffer(self.__joint_ids, buffer_status, PVT_BUFFER_FULL, 1):
                     # # Synchronization
                     # index = list()
-                    # for aid in joint_ids:
+                    # for aid in self.__joint_ids:
                     #     index.append(buffer_status[aid] & MAX_PVT_COUNT)
                     # count = min(index)
                     # cur = self.__cindex % (MAX_PVT_COUNT + 1)
@@ -211,7 +214,7 @@ class PVTMotion(threading.Thread):
                     time.sleep(0.001)
                     continue
                 # One of buffer is empty
-                if not self.check_buffer(joint_ids, buffer_status, PVT_BUFFER_EMPTY, 0):
+                if not self.check_buffer(self.__joint_ids, buffer_status, PVT_BUFFER_EMPTY, 0):
                     if not self.__pvt_points.empty():
                         logger.warning("PVT motion ran out of points")
                         self.__err = AssertError(XIMAGING_ERROR_DRIVER_EXECUTE, "PVT motion ran out of points")
@@ -225,7 +228,7 @@ class PVTMotion(threading.Thread):
                 if not self.__actived or self.__err is not None:
                     break
                 # Update PVT point to motor
-                self.update(joint_ids)
+                self.update(self.__joint_ids)
                 time.sleep(0.001)
             self.__running = False
         except OmniError as err:
@@ -1674,9 +1677,11 @@ class Commander:
     # PVT Motion function declarations
     # ///////////////////////////////////////////////////////////
     @check_context
-    def create_pvt_motion(self):
+    def create_pvt_motion(self, joint_ids=None):
         """
             Create the PVT motion
+
+            :param joint_ids: Execute for the following joint ids.
 
             :return:
         """
@@ -1692,7 +1697,7 @@ class Commander:
                 logger.warning("PVT Motion is actived, wait for stopping")
                 self.__pvt_motion.join()
                 self.__pvt_motion = None
-        self.__pvt_motion = PVTMotion(self)
+        self.__pvt_motion = PVTMotion(self, joint_ids)
         self.__pvt_motion.start()
         time.sleep(0.1)
         self.__context.add_parameters_to_discover("event_status")
@@ -1771,3 +1776,11 @@ class Commander:
                     if self.__pvt_motion.err is not None:
                         raise self.__pvt_motion.err
             time.sleep(0.1)
+
+    # ///////////////////////////////////////////////////////////
+    # Test function declarations
+    # ///////////////////////////////////////////////////////////
+    def move_robot_j(self, joint_id, pvts):
+        function_arguments = dict()
+        function_arguments[str(joint_id)] = (pvts,)
+        self.append_command(set(str(joint_id)), 'move_robot_j', function_arguments, sync=False)

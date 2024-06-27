@@ -51,6 +51,9 @@ class PVT(threading.Thread):
         """
             Main simulation loop
         """
+        (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
+        (cw_index, cw_subindex) = ODZeroErr.OD_CONTROL_WORD
+
         self.active = True
         while self.active:
             if self.pvt_start:
@@ -68,20 +71,17 @@ class PVT(threading.Thread):
                     if point is not None:
                         position = point[0]
                         # velocity = point[1]
-                        # duration = point[2]
+                        duration = point[2]
                         # last = point[3]
                         # Wait for sync
-                        self.motor.canopen.sync.wait_for_reception()
+                        self.motor.canopen.sync.wait_for_reception(duration * 1.1)
                         # Set value to CSP rpdo
-                        (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
                         self.motor.node.rpdo[1][target_index].raw = position
-                        # (velocity_index, velocity_subindex) = ODZeroErr.OD_VELOCITY_OFFSET
-                        # self.motor.node.rpdo[2][velocity_index].raw = velocity
-                        self.motor.node.controlword = StateZeroErr.CW_OPERATION_ENABLED \
+                        self.motor.node.rpdo[1][cw_index].raw = StateZeroErr.CW_OPERATION_ENABLED \
                             | StateZeroErr.CW_PP_NEW_SET_POINT
                         # time.sleep(duration)
                         # if not self.motor.node.rpdo[1].is_periodic:
-                        #     self.motor.node.rpdo[1].transmit()
+                        self.motor.node.rpdo[1].transmit()
                         if self.motor.node.state != "OPERATION ENABLED":
                             self.stop()
                         # if self.queue_size >= self.buffer_size:
@@ -1375,8 +1375,8 @@ class Motor(MotorBase):
                 self.node.rpdo[1].add_variable(index)
                 (index, subindex) = ODZeroErr.OD_TARGET_POSITION
                 self.node.rpdo[1].add_variable(index)
-                self.node.rpdo[1].trans_type = 0x01
-                self.node.rpdo[1].event_timer = 0
+                self.node.rpdo[1].trans_type = 0xFF
+                # self.node.rpdo[1].event_timer = 0
                 self.node.rpdo[1].enabled = True
                 # Re-map RxPDO2
                 self.node.rpdo[2].clear()
@@ -1403,15 +1403,21 @@ class Motor(MotorBase):
                 # Clear target torque
                 (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
                 self.node.sdo[index].raw = 0
+                (index, subindex) = ODZeroErr.OD_PROFILE_VELOCITY
+                self.node.sdo[index].raw = 262144
+                (index, subindex) = ODZeroErr.OD_PROFILE_ACCELERATION
+                self.node.sdo[index].raw = 262144
+                (index, subindex) = ODZeroErr.OD_PROFILE_DECELERATION
+                self.node.sdo[index].raw = 262144
                 # Set Initial value to CSP rpdo
                 self.node.rpdo[1][target_index].raw = actual_value
                 # (velocity_index, velocity_subindex) = ODZeroErr.OD_VELOCITY_OFFSET
                 # self.node.rpdo[2][velocity_index].raw = 0
                 # Make sure to load SYNC data
-                self.node.tpdo[1].wait_for_reception()
+                # self.node.tpdo[1].wait_for_reception()
                 # Start rpdo
-                self.node.rpdo[1].start()
-                time.sleep(0.01)
+                # self.node.rpdo[1].start()
+                # time.sleep(0.01)
                 # Switch operation mode in the CYCLIC SYNCHRONOUS POSITION mode
                 self.node.op_mode = 'CYCLIC SYNCHRONOUS POSITION'
                 # # Make sure switching in the OPERATION ENABLED state
@@ -1552,3 +1558,42 @@ class Motor(MotorBase):
         """
         value *= self.config.get('mounting_direction')
         return int(value)
+
+    # ///////////////////////////////////////////////////////////
+    # Test function declarations
+    # ///////////////////////////////////////////////////////////
+    def move_robot_j(self, pvts):
+        import datetime
+
+        if self.mode == ONLINE:
+            # Change Operation mode
+            self.set_op_mode(MOTION_CSP)
+            # Check Power State
+            # if self.node.state != 'OPERATION ENABLED':
+            self.power_on(set_mode=False)
+
+        for point in pvts:
+            position = point[0]
+            velocity = point[1]
+            duration = point[2]
+
+            unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
+            unit_velocity = self.deg_to_enc(velocity)
+            unit_velocity = self.enc_to_viu(unit_velocity)
+            unit_duration = self.sec_to_tiu(duration)
+
+            if self.mode == ONLINE:
+                # Wait for sync
+                self.canopen.sync.wait_for_reception()
+                # Set value to CSP rpdo
+                (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
+                self.node.rpdo[1][target_index].raw = unit_position
+                (cw_index, cw_subindex) = ODZeroErr.OD_CONTROL_WORD
+                self.node.rpdo[1][cw_index].raw = StateZeroErr.CW_OPERATION_ENABLED | StateZeroErr.CW_PP_NEW_SET_POINT
+                # self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED | StateZeroErr.CW_PP_NEW_SET_POINT
+                # if not self.node.rpdo[1].is_periodic:
+                self.node.rpdo[1].transmit()
+                # if self.node.state != "OPERATION ENABLED":
+                #     print("节点状态错误：%s" % self.node.state)
+                #     break
+                print(datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f'))

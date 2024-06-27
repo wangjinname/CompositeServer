@@ -1369,20 +1369,21 @@ class Driver:
                     % (joint_ids, joints, velocity, acceleration))
 
         try:
-            jmove = Trajectory("joints")
-            jmove.load({"joint_ids": self.get_joint_ids()})
-            # current = self.get_joints(self.get_joint_ids(), indeed=True)
-            current = self.get_joints(self.get_joint_ids())
-            target_joints = copy.deepcopy(current)
             ids = self.get_joint_ids()
+            jmove = Trajectory("joints")
+            jmove.load({"joint_ids": ids})
+            # current = self.get_joints(self.get_joint_ids(), indeed=True)
+            current = self.get_joints(ids)
+            target_joints = copy.deepcopy(current)
             for i in range(len(ids)):
                 for j in range(len(joint_ids)):
                     if str(ids[i]) == str(joint_ids[j]):
                         target_joints[i] = joints[j]
             points = [current, target_joints]
-            jmove.set(points, velocity * 10, acceleration * 20, PVT_DURATION / 10, 1, False)
+            # jmove.set(points, velocity, acceleration, PVT_DURATION, 1, False)
+            jmove.set(points, velocity * 10, acceleration * 10, PVT_DURATION / 10, 1, False)
             # Start thread
-            move_thread = threading.Thread(target=self.move_process, args=(None, None, None,
+            move_thread = threading.Thread(target=self.move_process, args=(joint_ids, None, None, None,
                                                                            jmove, 'movej', ))
             move_thread.setDaemon(True)
             move_thread.start()
@@ -1457,9 +1458,10 @@ class Driver:
             current_joints = self.get_joints(joint_ids)
             cur_point, cur_euler = self.__kinematics.forward(current_joints)
             points = [[cur_point, cur_euler], [point, euler]]
-            lmove.set(points, velocity * 10, acceleration * 20, PVT_DURATION / 10, 1, False)
+            # lmove.set(points, velocity, acceleration, PVT_DURATION, 1, False)
+            lmove.set(points, velocity * 10, acceleration * 10, PVT_DURATION / 10, 1, False)
             # Start thread
-            move_thread = threading.Thread(target=self.move_process, args=(point, euler, current_joints,
+            move_thread = threading.Thread(target=self.move_process, args=(joint_ids, point, euler, current_joints,
                                                                            lmove, 'movel', ))
             move_thread.setDaemon(True)
             move_thread.start()
@@ -1478,10 +1480,11 @@ class Driver:
             raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
 
     @initialized
-    def move_process(self, point, euler, previews, trajectory, trajectory_type='movej'):
+    def move_process(self, joint_ids, point, euler, previews, trajectory, trajectory_type='movej'):
         """
             Force the robot to move along the planned route in PVT mode.
 
+            :param joint_ids: Execute for the following joint ids.
             :param point: Target point
             :param euler: Target euler
             :param previews: Current joints
@@ -1493,7 +1496,7 @@ class Driver:
         try:
             if trajectory_type == 'movej':
                 # Get joint ids
-                joint_ids = self.get_joint_ids()
+                ids = self.get_joint_ids()
                 # Add trajectory points into pvt motion
                 pvts = list()
                 last_flag = list()
@@ -1506,14 +1509,16 @@ class Driver:
                     if pvt is not None:
                         p = list()
                         v = list()
-                        for i in range(len(joint_ids)):
-                            p.append(pvt[i].position)
-                            v.append(pvt[i].velocity)
+                        for i in range(len(ids)):
+                            for j in range(len(joint_ids)):
+                                if ids[i] == joint_ids[j]:
+                                    p.append(pvt[i].position)
+                                    v.append(pvt[i].velocity)
                         pvts.append([p, v, PVT_DURATION])
                         last_flag.append(False)
                         if send_count == 0:
                             # Create PVT
-                            self.__commander.create_pvt_motion()
+                            self.__commander.create_pvt_motion(joint_ids)
                         # Set PVT Points
                         position = dict(zip(joint_ids, pvts[send_count][0]))
                         velocity = dict(zip(joint_ids, pvts[send_count][1]))
@@ -1583,7 +1588,7 @@ class Driver:
                             pvts[-2][1] = this_velocity
                             pvts[-1][1] = [0] * joint_size
                             # Create PVT
-                            self.__commander.create_pvt_motion()
+                            self.__commander.create_pvt_motion(joint_ids)
                         if len(pvts) > 1:
                             second_last_point = pvts[-2].copy()
                         last_point = pvts[-1].copy()
@@ -2191,3 +2196,42 @@ class Driver:
     @staticmethod
     def wait(timesecond):
         time.sleep(timesecond)
+
+    # ///////////////////////////////////////////////////////////
+    # Test function declarations
+    # ///////////////////////////////////////////////////////////
+    def move_robot_j(self, joint_id, target, velocity, acceleration):
+        try:
+            jmove = Trajectory("joints")
+            jmove.load({"joint_ids": self.get_joint_ids()})
+            current = self.get_joints(self.get_joint_ids())
+            target_joints = copy.deepcopy(current)
+            ids = self.get_joint_ids()
+            for i in range(len(ids)):
+                if str(ids[i]) == str(joint_id):
+                    target_joints[i] = target
+            points = [current, target_joints]
+            jmove.set(points, velocity, acceleration, PVT_DURATION / 5, 1, False)
+            pvts = []
+            while True:
+                pvt, info = jmove.get()
+                if pvt is not None:
+                    for i in range(len(ids)):
+                        if str(ids[i]) == str(joint_id):
+                            pvts.append([pvt[i].position, pvt[i].velocity, PVT_DURATION])
+                if not info.success:
+                    break
+            # print(pvts)
+            # Wait for motion stopping
+            self.__commander.move_robot_j(joint_id, pvts)
+        except OmniError as e:
+            logger.error(e.message_text)
+            raise e
+        except Exception as err:
+            error_message = "Can not generate PVT trajectory with error: %s" % str(err)
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+
+
+
+

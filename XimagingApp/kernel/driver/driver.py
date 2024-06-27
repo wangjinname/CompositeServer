@@ -2757,8 +2757,8 @@ class RobotDriver(object):
     @_initialized
     def align_location(self, area):
         try:
-            r_range = 0.6
-            p_range = 0.15
+            r_range = 0.6  # TODO 可能会导致调整次数过多
+            p_range = 0.15  # TODO 可能会导致调整次数过多
             camera_dis = 143
             max_align_times = 6
             align_times = 0
@@ -3285,7 +3285,16 @@ class RobotDriver(object):
             self.robot.set_joint_vel(jvel)
             # 设置关节最大加速度
             self.robot.set_joint_acc(jacc)
-            self.robot.move_joint(joints, waypoint['pos'], waypoint['ori'], block=block, index=joint_index)
+            params = dict()
+            params['joints'] = joints
+            params['pos'] = waypoint['pos']
+            params['ori'] = waypoint['ori']
+            params['block'] = block
+            params['index'] = joint_index
+            params['stepping'] = True
+            func = getattr(self.robot, 'move_joint')
+            func(**params)
+            # self.robot.move_joint(joints, waypoint['pos'], waypoint['ori'], block=block, index=joint_index)
 
     @_initialized
     def set_pose_stepping(self, steps, velocity, acceleration, block=True):
@@ -4553,6 +4562,7 @@ class RobotDriver(object):
         action_type = GripperActionType.check(action_type)  # 检查类型
         cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
         cur_grip_status = GripStatus.check(self.cache.get_grip())  # 获取当前抓手状态
+        logger.info("Gripper action: %s, %s, %s" % (action_type, value, grasp))
         # 掉板检测（力控）
         if self.grip_enable and grasp and not access and self.grip_force_induction != 0:
             pass

@@ -677,7 +677,7 @@ class RS5(object):
         self.linear_velocity = maxvel
         return RobotErrorType.RobotError_SUCC
 
-    def move_joint(self, joints, pos, ori, block=True, index=None):
+    def move_joint(self, joints, pos, ori, block=True, index=None, stepping=False):
         """
             机械臂轴动
 
@@ -686,6 +686,7 @@ class RS5(object):
             :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
             :params block: 运动是否阻塞
             :params index: 关节序号
+            :params stepping: 是否步进运动
 
             :return
             成功返回: RobotErrorType.RobotError_SUCC
@@ -706,8 +707,14 @@ class RS5(object):
                     if abs(index[i]):
                         joint_ids_avaliable.append(joint_ids[i])
                         joints_avaliable.append(joints[i])
-                self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
-                                       self.joint_velocity, self.joint_acceleration, block)
+                # self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
+                #                        self.joint_velocity, self.joint_acceleration, block)
+                if '2' in joint_ids_avaliable or stepping:
+                    self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
+                                           self.joint_velocity, self.joint_acceleration, block)
+                else:
+                    self.robot.movej(joint_ids_avaliable, joints_avaliable,
+                                     self.joint_velocity, self.joint_acceleration, block)
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
             self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
@@ -732,14 +739,17 @@ class RS5(object):
             euler = OrientationMethod.euler_from_matrix(matrix)
             c_point, c_euler = self.robot.get_endpos()
             o_point = c_point - point
-            self.robot.move_endpos([axis * 1000 for axis in pos],
-                                   euler, self.linear_velocity, self.linear_acceleration, block)
-            # if o_point.module() < 4 or abs(o_point.z) > 4:
-            #     self.robot.move_endpos([axis * 1000 for axis in pos],
-            #                            euler, self.linear_velocity, self.linear_acceleration, block)
-            # else:
-            #     self.robot.movel([axis * 1000 for axis in pos],
-            #                      euler, self.linear_velocity, self.linear_acceleration, block)
+            # self.robot.move_endpos([axis * 1000 for axis in pos],
+            #                        euler, self.linear_velocity, self.linear_acceleration, block)
+            if o_point.module() < 2 or abs(o_point.z) > 2:
+                self.robot.move_endpos([axis * 1000 for axis in pos],
+                                       euler, self.linear_velocity, self.linear_acceleration, block)
+            else:
+                self.robot.movel([axis * 1000 for axis in pos],
+                                 euler, self.linear_velocity, self.linear_acceleration, block)
+            # joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2]),
+            #           math.degrees(joints[3]), math.degrees(joints[4])]
+            # self.robot.movej(self.robot.get_joint_ids(), joints, self.joint_velocity, self.joint_acceleration, block)
             return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
             self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)

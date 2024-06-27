@@ -13,13 +13,13 @@ from SitePackages.modbus_queuer.modbus_queuer import ModbusQueuer
 from Utils.error import *
 from Utils.tools import write_int, read_int
 from Utils.logger import LoggerManager
-logger = LoggerManager().getLogger('DH485')
+logger = LoggerManager().getLogger('JodellEPG485')
 
 
 # /********************************************************************************************************************/
 # /***************************************      Jodell EPG 485 module EOAT      ***************************************/
 # /********************************************************************************************************************/
-class JodellEPGCAN(object):
+class JodellEPG485(object):
     def __init__(self, bus, config, connections):
         self.__slave_id = config['id']
         self.__config = config

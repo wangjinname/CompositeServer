@@ -85,7 +85,7 @@ class FAO(metaclass=FAOSingleton):
     ####################################################################################################################
     block_function = ["initialize", "finalize", "ResetRobot",
                       "Home", "Transfer", "Perform", "Pick", "Place", "Move",
-                      "BarcodeScan", "BarcodeScanEx", "Scan", "SwitchEOAT", "Uncover", "Cover", "GetMethods",
+                      "BarcodeScan", "BarcodeScanEx", "Scan", "SwitchEOAT", "Uncover", "Cover", "GetMethods", "move_circular_8",
                       "ReturnToSafe", "GripAction", "PeripheralAction",
                       "VehicleHome", "VehicleSetPosition", "VehicleReset",
                       "ExecScript", "ExecScriptByName", "StopScript", "SaveScript", "DeleteScript",
@@ -642,6 +642,13 @@ class FAO(metaclass=FAOSingleton):
         self.__driver.cover(store_lid_area, cover_area, consumable, vel, acc, wait)
 
     # 2023.07.06 nyz end
+
+    # add by NYZ 机器人末端圆弧运动 2024.06.19
+    # @_checking_equip_status
+    # def move_circular_8(self, area_name, vel, acc, cnt=1, mode=0, response=None, equip_status=None):
+    #     self.__driver.move_circular_8(area_name, vel, acc, cnt, mode)
+    # add end
+
     @_checking_equip_status
     def GoToBase(self, area):
         return self.__driver.go_to_base(area)

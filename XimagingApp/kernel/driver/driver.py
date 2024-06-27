@@ -7,6 +7,8 @@ import importlib
 import ast
 
 # 2024.03.29 auto teaching by NYZ start
+import numpy
+
 from .autoteaching import AutoTeaching
 # 2024.03.29 auto teaching by NYZ end
 from .listener import StatusListener
@@ -4503,6 +4505,48 @@ class RobotDriver(object):
         print("__calc_rotation_pos robot_new_wp : {0}".format(robot_new_wp))
         return robot_new_wp
 
+
+    # 获取两单位向量间的旋转矩阵
+    def get_transformation_matrix_by_vector(self, vec1, vec2):
+        c = numpy.dot(vec1, vec2)
+        n_vector = numpy.cross(vec1, vec2)
+        s = numpy.linalg.norm(n_vector)
+        n_vector_invert = numpy.array((
+            [0, -n_vector[2], n_vector[1]],
+            [n_vector[2], 0, -n_vector[0]],
+            [-n_vector[1], n_vector[0], 0]
+        ))
+        I = numpy.eye(3)
+        r_w2c = I + n_vector_invert + numpy.dot(n_vector_invert, n_vector_invert) / (1 + c)
+        return r_w2c
+
+    # 向量归一化
+    def vector_unit(self, vec):
+        return vec / numpy.linalg.norm(vec)
+
+    # 挑菌用：
+    # 根据瓶口和瓶底的路点(pw_bottle_mouth, pw_bottle_bottom 位姿)，和菌落目标点的位置(position_target [x,y,z])
+    # 获得新的瓶口调整位姿数据
+    def get_new_waypoint_pick_bacteria(self, pw_bottle_mouth, pw_bottle_bottom, position_target):
+        pos_mouth = eval(pw_bottle_mouth["Pos"])
+        pos_bottom = eval(pw_bottle_bottom["Pos"])
+        pos_target = eval(position_target)
+        vec_mouth2bottom = numpy.array([pos_bottom[0] - pos_mouth[0], pos_bottom[1] - pos_mouth[1], pos_bottom[2] - pos_mouth[2]])
+        unit_vec_mouth2bottom = self.vector_unit(vec_mouth2bottom)
+        vec_mouth2target = numpy.array([pos_target[0] - pos_mouth[0], pos_target[1] - pos_mouth[1], pos_target[2] - pos_mouth[2]])
+        unit_vec_mouth2target = self.vector_unit(vec_mouth2target)
+        transformation_matrix_2vector = self.get_transformation_matrix_by_vector(unit_vec_mouth2bottom, unit_vec_mouth2target)
+        transformation_matrix_2vector = numpy.pad(transformation_matrix_2vector, (0, 1), mode='constant', constant_values=0)
+        matrix_bottle_mouth = OrientationMethod.quaternion_matrix(eval(pw_bottle_mouth["Ori"]))
+        matrix_bottle_mouth[0][3] = pos_mouth[0]
+        matrix_bottle_mouth[1][3] = pos_mouth[1]
+        matrix_bottle_mouth[2][3] = pos_mouth[2]
+        new_transformation_matrix = numpy.dot(transformation_matrix_2vector, matrix_bottle_mouth)
+        new_wp = {'joint': eval(pw_bottle_mouth["Joints"]), 'pos': pw_bottle_mouth["Pos"], 'ori': OrientationMethod.quaternion_from_matrix(new_transformation_matrix)}
+        new_wp = self.robot.inverse_kin(new_wp["joint"], new_wp["pos"], new_wp["ori"])
+        return new_wp
+
+
     def __action(self, action, set_value=None, grasp=0, access=False):
         """
             拆分设备动作，并执行
@@ -4616,19 +4660,20 @@ class RobotDriver(object):
                             error_message = ""
                             status = self.grip.get_gripper_status()
                             if status == gripper_defines.STATUS_GRIP_NO_CATCH:
-                                cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
-                                # 纵板
-                                if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:
-                                    error_message = "Close Gripper error：Grip catch nothing"
-                                else:
-                                    error_message = "Close Gripper error：The direction of the plate is incorrect. " \
-                                                    "Or Grip catch nothing"
-                            if status == gripper_defines.STATUS_GRIP_CATCH:
-                                position_now = self.grip.get_gripper_position()
-                                if position_now - int(self.grip_position["VClose"]) > 200:
-                                    error_message = "Close Gripper error：The direction of the plate is incorrect."
+                                error_message = "Close Gripper error：Grip catch nothing"
+                                # cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
+                                # # 纵板
+                                # if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:
+                                #     error_message = "Close Gripper error：Grip catch nothing"
+                                # else:
+                                #     error_message = "Close Gripper error：The direction of the plate is incorrect. " \
+                                #                     "Or Grip catch nothing"
+                            # if status == gripper_defines.STATUS_GRIP_CATCH:
+                            #     position_now = self.grip.get_gripper_position()
+                            #     if position_now - int(self.grip_position["VClose"]) > 200:
+                            #         error_message = "Close Gripper error：The direction of the plate is incorrect."
                             if status == gripper_defines.STATUS_GRIP_FALL:
-                                error_message = "Close Gripper error：The plate Dropped."
+                                error_message = "Close Gripper error：Dropped from the gripper."
                             if error_message != "":
                                 logger.error(error_message)
                                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
@@ -4651,19 +4696,20 @@ class RobotDriver(object):
                             error_message = ""
                             status = self.grip.get_gripper_status()
                             if status == gripper_defines.STATUS_GRIP_NO_CATCH:
-                                cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
-                                # 纵板
-                                if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:
-                                    error_message = "Close Gripper error：Grip catch nothing"
-                                else:
-                                    error_message = "Close Gripper error：The direction of the plate is incorrect. " \
-                                                    "Or Grip catch nothing"
-                            if status == gripper_defines.STATUS_GRIP_CATCH:
-                                position_now = self.grip.get_gripper_position()
-                                if position_now - int(self.grip_position["HClose"]) > 200:
-                                    error_message = "Close Gripper error：The direction of the plate is incorrect."
+                                error_message = "Close Gripper error：Grip catch nothing"
+                                # cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
+                                # # 纵板
+                                # if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:
+                                #     error_message = "Close Gripper error：Grip catch nothing"
+                                # else:
+                                #     error_message = "Close Gripper error：The direction of the plate is incorrect. " \
+                                #                     "Or Grip catch nothing"
+                            # if status == gripper_defines.STATUS_GRIP_CATCH:
+                            #     position_now = self.grip.get_gripper_position()
+                            #     if position_now - int(self.grip_position["HClose"]) > 200:
+                            #         error_message = "Close Gripper error：The direction of the plate is incorrect."
                             if status == gripper_defines.STATUS_GRIP_FALL:
-                                error_message = "Close Gripper error：The plate Dropped."
+                                error_message = "Close Gripper error：Dropped from the gripper."
                             if error_message != "":
                                 logger.error(error_message)
                                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
@@ -4709,19 +4755,20 @@ class RobotDriver(object):
                         error_message = ""
                         status = self.grip.get_gripper_status()
                         if status == gripper_defines.STATUS_GRIP_NO_CATCH:
-                            cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
-                            # 纵板
-                            if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:
-                                error_message = "Close Gripper error：Grip catch nothing"
-                            else:
-                                error_message = "Close Gripper error：The direction of the plate is incorrect. " \
-                                                "Or Grip catch nothing"
-                        if status == gripper_defines.STATUS_GRIP_CATCH:
-                            position_now = self.grip.get_gripper_position()
-                            if position_now - int(value) > 200:
-                                error_message = "Close Gripper error：The direction of the plate is incorrect."
+                            error_message = "Close Gripper error：Grip catch nothing"
+                            # cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
+                            # # 纵板
+                            # if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:
+                            #     error_message = "Close Gripper error：Grip catch nothing"
+                            # else:
+                            #     error_message = "Close Gripper error：The direction of the plate is incorrect. " \
+                            #                     "Or Grip catch nothing"
+                        # if status == gripper_defines.STATUS_GRIP_CATCH:
+                        #     position_now = self.grip.get_gripper_position()
+                        #     if position_now - int(value) > 200:
+                        #         error_message = "Close Gripper error：The direction of the plate is incorrect."
                         if status == gripper_defines.STATUS_GRIP_FALL:
-                            error_message = "Close Gripper error：The plate Dropped."
+                            error_message = "Close Gripper error：Dropped from the gripper."
                         if error_message != "":
                             logger.error(error_message)
                             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
@@ -5632,6 +5679,77 @@ class RobotDriver(object):
 
     # endregion
     # Modify by sjhuang 20230920 end
+
+    # add by NYZ 机器人末端圆弧运动 2024.06.19
+    # def move_circular_8(self, area_name, vel=30, acc=30, cnt=1, mode=0):
+    #     # 去到base位
+    #     print("#### move_circular go_to_base")
+    #     self.go_to_base(area_name)
+    #     print("#### move_circular get wp1~5")
+    #     # 获取wp1~5
+    #     wp1 = self.sql.fetch_one("SELECT Joints AS joint, Pos AS pos, Ori AS ori FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (area_name, "On1"))
+    #     if wp1 is None:
+    #         raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find waypoint of '%s' Area and Pose 'On1' " % area_name)
+    #     wp1['joint'] = ast.literal_eval(wp1['joint'])
+    #     wp1['pos'] = ast.literal_eval(wp1['pos'])
+    #     wp1['ori'] = ast.literal_eval(wp1['ori'])
+    #
+    #     wp2 = self.sql.fetch_one("SELECT Joints AS joint, Pos AS pos, Ori AS ori FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (area_name, "On2"))
+    #     if wp2 is None:
+    #         raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find waypoint of '%s' Area and Pose 'On2' " % area_name)
+    #     wp2['joint'] = ast.literal_eval(wp2['joint'])
+    #     wp2['pos'] = ast.literal_eval(wp2['pos'])
+    #     wp2['ori'] = ast.literal_eval(wp2['ori'])
+    #
+    #     wp3 = self.sql.fetch_one("SELECT Joints AS joint, Pos AS pos, Ori AS ori FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (area_name, "On3"))
+    #     if wp3 is None:
+    #         raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find waypoint of '%s' Area and Pose 'On3' " % area_name)
+    #     wp3['joint'] = ast.literal_eval(wp3['joint'])
+    #     wp3['pos'] = ast.literal_eval(wp3['pos'])
+    #     wp3['ori'] = ast.literal_eval(wp3['ori'])
+    #
+    #     wp4 = self.sql.fetch_one("SELECT Joints AS joint, Pos AS pos, Ori AS ori FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (area_name, "On4"))
+    #     if wp4 is None:
+    #         raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find waypoint of '%s' Area and Pose 'On4' " % area_name)
+    #     wp4['joint'] = ast.literal_eval(wp4['joint'])
+    #     wp4['pos'] = ast.literal_eval(wp4['pos'])
+    #     wp4['ori'] = ast.literal_eval(wp4['ori'])
+    #
+    #     wp5 = self.sql.fetch_one("SELECT Joints AS joint, Pos AS pos, Ori AS ori FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (area_name, "On5"))
+    #     if wp5 is None:
+    #         raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find waypoint of '%s' Area and Pose 'On5' " % area_name)
+    #     wp5['joint'] = ast.literal_eval(wp5['joint'])
+    #     wp5['pos'] = ast.literal_eval(wp5['pos'])
+    #     wp5['ori'] = ast.literal_eval(wp5['ori'])
+    #
+    #     print("#### move_circular move to wp1 ")
+    #     jvel = self.jvel * (vel / 100)
+    #     jacc = self.jacc * (acc / 100)
+    #     self.robot.set_joint_vel(jvel)
+    #     self.robot.set_joint_acc(jacc)
+    #     self.robot.move_joint(wp1['joint'], wp1['pos'], wp1['ori'])
+    #
+    #     lvel = self.lvel * (vel / 100)
+    #     lacc = self.lacc * (acc / 100)
+    #     self.robot.set_line_vel(lvel)
+    #     self.robot.set_line_acc(lacc)
+    #     for i in range(cnt):
+    #         self.robot.move_circular(wp2, wp3)
+    #         self.robot.move_joint(wp1['joint'], wp1['pos'], wp1['ori'])
+    #         # time.sleep(1)
+    #         self.robot.move_circular(wp4, wp5)
+    #         self.robot.move_joint(wp1['joint'], wp1['pos'], wp1['ori'])
+    #     bp = self.sql.fetch_one("SELECT Joints AS joint, Pos AS pos, Ori AS ori FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (area_name, "Base"))
+    #     if bp is None:
+    #         raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Can not find waypoint of '%s' Area and Pose 'Base' " % area_name)
+    #     bp['joint'] = ast.literal_eval(bp['joint'])
+    #     bp['pos'] = ast.literal_eval(bp['pos'])
+    #     bp['ori'] = ast.literal_eval(bp['ori'])
+    #     self.robot.move_joint(bp['joint'], bp['pos'], bp['ori'])
+    #     self.cache.set_switch(1)
+    #     self.cache.set_process_id(0)
+    #     return True
+    # add end
 
     ####################################################################################################################
     # region 外部控制接口

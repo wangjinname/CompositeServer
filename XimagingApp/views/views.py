@@ -4632,6 +4632,69 @@ class GoToBase(APIView):
 # 2024.03.26 nyz update end
 
 
+# 2024.06.19 军科院离心机 jaka专用 画8字接口（研磨糊状试剂） NYZ
+# class CommandCircular8(APIView):
+#     schema = CustomSchema()
+#
+#     def post(self, request):
+#         """
+#         ---
+#         desc: |
+#             特殊区域 画8字
+#
+#         input:
+#           - name: area_name
+#             desc: 目标区域名
+#             type: string
+#             required: true
+#             location: form
+#           - name: vel
+#             desc: 速度
+#             type: string
+#             required: true
+#             location: form
+#           - name: acc
+#             desc: 加速度
+#             type: string
+#             required: true
+#             location: form
+#           - name: cnt
+#             desc: 重复次数
+#             type: string
+#             required: true
+#             location: form
+#           - name: token
+#             desc: 接口令牌
+#             type: string
+#             required: true
+#             location: form
+#         """
+#         response = XimagingRes()
+#         data = {}
+#         try:
+#             post_data = request.data
+#             area_name = post_data.get("area_name")
+#             vel = post_data.get("vel")
+#             acc = post_data.get("acc")
+#             cnt = post_data.get("cnt")
+#             token = post_data.get("token")
+#             access_token = AccessToken()
+#             if not access_token.isController(token):
+#                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+#                 return Response(response.dict)
+#
+#             result = fao.move_circular_8(area_name, vel, acc, cnt=cnt)
+#             data['result'] = result
+#             response.Success(data=data)
+#         except BaseError as err:
+#             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+#             response.Failure(err.message_code, err.message_text, data)
+#         except Exception as err:
+#             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+#             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+#         return Response(response.dict)
+
+
 # 2024.04.15 nyz add
 class SaveProgramXmlTxt (APIView):
     schema = CustomSchema()

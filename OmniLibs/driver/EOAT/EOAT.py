@@ -62,7 +62,7 @@ class EOATConfig:
 
     def __load_components(self):
         try:
-            config_file = configparser.ConfigParser()
+            config_file = configparser.ConfigParser(inline_comment_prefixes=('#', ';'))
             config_file.read(self.__file_path)
             self.__read_connection(config_file)
             self.__read_parameters(config_file)

@@ -1421,7 +1421,7 @@ class Motor(MotorBase):
         ivalue = int(value)
         if abs(ivalue) < 1:
             ivalue = 1 * value / abs(value)
-        return ivalue
+        return int(ivalue)
 
     # Acceleration/Deceleration unit conversion
     def enc_to_aiu(self, value):

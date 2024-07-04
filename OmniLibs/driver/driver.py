@@ -133,7 +133,7 @@ class RobotConfig:
         file_name = self.__name
         try:
             model_path = os.path.normpath(os.path.join(self.__file_path, file_name))
-            model_config_file = configparser.ConfigParser()
+            model_config_file = configparser.ConfigParser(inline_comment_prefixes=('#', ';'))
             model_config_file.read(model_path)
             self.__read_motor_parameters(model_config_file)
             self.__read_kinematics(model_config_file)
@@ -165,7 +165,7 @@ class RobotConfig:
         file_name = 'default'
         try:
             model_path = os.path.normpath(os.path.join(self.__file_path, file_name))
-            default_params_file = configparser.ConfigParser()
+            default_params_file = configparser.ConfigParser(inline_comment_prefixes=('#', ';'))
             default_params_file.read(model_path)
             self.__read_default_parameters(default_params_file)
         except Exception as err:
@@ -432,7 +432,7 @@ class RobotConfig:
         file_name = self.__name
         try:
             model_path = os.path.normpath(os.path.join(self.__file_path, file_name))
-            model_config_file = configparser.ConfigParser()
+            model_config_file = configparser.ConfigParser(inline_comment_prefixes=('#', ';'))
             model_config_file.read(model_path)
             self.write_parameter(config_type, config_parameter, config_value, model_config_file)
             model_config_file.write(open(model_path, "w"))

@@ -944,7 +944,7 @@ class Motor(MotorBase):
         ivalue = int(value)
         if abs(ivalue) < 1:
             ivalue = 1 * value / abs(value)
-        return ivalue
+        return int(ivalue)
 
     # Acceleration/Deceleration unit conversion
     def enc_to_aiu(self, value):
@@ -959,7 +959,7 @@ class Motor(MotorBase):
         ivalue = int(value)
         if abs(ivalue) < 1:
             ivalue = 1 * value / abs(value)
-        return ivalue
+        return int(ivalue)
 
     # Current/Torque unit conversion
     def ciu_to_amp(self, value):

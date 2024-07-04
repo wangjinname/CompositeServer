@@ -23,7 +23,7 @@ class ConfigureLoader(object, metaclass=ConfigureLoaderSingleton):
         """
             Biosen驱动配置加载器
         """
-        self.__configure_file = configparser.ConfigParser()
+        self.__configure_file = configparser.ConfigParser(inline_comment_prefixes=('#', ';'))
         self.__configure_file.read(os.path.join(resources.BIOSEN_CONFIG_PATH, "config.ini"))
 
     @staticmethod

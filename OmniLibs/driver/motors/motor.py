@@ -358,7 +358,7 @@ class MotorConfig:
         # Load joint parameters
         try:
             model_path = os.path.normpath(os.path.join(self.__robot_config_path, self.__name))
-            model_config_file = configparser.ConfigParser()
+            model_config_file = configparser.ConfigParser(inline_comment_prefixes=('#', ';'))
             model_config_file.read(model_path)
             self.__read_base_parameters(model_config_file)
         except Exception as err:
@@ -379,7 +379,7 @@ class MotorConfig:
                                              self.__parameters['motor'], self.__parameters['motor'] + '.t.zip')
             motor_path = os.path.normpath(os.path.join(self.__motor_config_path,
                                                        self.__parameters['motor'], 'config'))
-            motor_config_file = configparser.ConfigParser()
+            motor_config_file = configparser.ConfigParser(inline_comment_prefixes=('#', ';'))
             motor_config_file.read(motor_path)
             self.__read_motor_parameters(motor_config_file)
         except Exception as err:

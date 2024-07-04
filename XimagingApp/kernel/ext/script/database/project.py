@@ -177,7 +177,7 @@ class Project:
         # create info file
         info_file = os.path.join(dir, const.INFO_FILE)
 
-        conf = configparser.ConfigParser()  # 实例化
+        conf = configparser.ConfigParser(inline_comment_prefixes=('#', ';'))  # 实例化
         conf.read(info_file)  # 打开conf
         conf.add_section('INFO')
         conf.set('INFO', 'project', name)

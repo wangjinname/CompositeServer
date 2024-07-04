@@ -29,15 +29,15 @@ mechanical_offset       = 0.0
 
 host_callback_mode      = 1
 
-calibration_mode        = 0
-calibration_direction   = -1
-calibration_bit         = 3
-calibration_factor      = 0.0
-calibration_isrest      = 0
-calibration_rest        = 0.0
-calibration_vel1        = 15.0
+calibration_mode        = 11
+calibration_direction   = -1  # nonsense
+calibration_bit         = 3  # nonsense
+calibration_factor      = 0.0  # 3.231
+calibration_isrest      = 1
+calibration_rest        = -3.231
+calibration_vel1        = 10.0
 calibration_acc1        = 30.0
-calibration_vel2        = 5.0
-calibration_acc2        = 30.0
-calibration_vel_rest    = 80.0
-calibration_acc_rest    = 120.0
+calibration_vel2        = 10.0  # nonsense
+calibration_acc2        = 20.0  # nonsense
+calibration_vel_rest    = 40.0
+calibration_acc_rest    = 60.0

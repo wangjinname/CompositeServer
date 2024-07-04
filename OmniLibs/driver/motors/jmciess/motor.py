@@ -608,7 +608,7 @@ class Motor(MotorBase):
         """
         calibration_mode = self.config.get('calibration_mode')
         # calibration_direction = self.config.get('calibration_direction')
-        # calibration_factor = self.config.get('calibration_factor')
+        calibration_factor = self.config.get('calibration_factor')
         calibration_vel1 = self.config.get('calibration_vel1')
         # calibration_vel2 = self.config.get('calibration_vel2')
 
@@ -633,7 +633,8 @@ class Motor(MotorBase):
             self.motion_mode = MOTION_HOMING
             return
 
-        # unit_position = int(round(self.deg_to_enc(calibration_factor)))
+        unit_position = int(round(self.deg_to_enc(calibration_factor)))
+        print(unit_position)
         unit_velocity1 = abs(self.deg_to_enc(calibration_vel1))
         unit_velocity1 = self.enc_to_viu(unit_velocity1)
         # unit_velocity2 = abs(self.deg_to_enc(calibration_vel2))
@@ -645,6 +646,9 @@ class Motor(MotorBase):
             self.power_on(set_mode=False)
         # Clear Command Trigger
         self.node.controlword = StateJMCIESS.CW_OPERATION_ENABLED
+        # # Set Homing offset
+        (index, subindex) = ODJMCIESS.OD_HOME_OFFSET
+        self.node.sdo[index].raw = unit_position
         # Set Homing mechanical origin speed
         (index, subindex) = ODJMCIESS.OD_HOMING_MECHANICAL_ORIGIN_VELOCITY
         self.node.sdo[index][subindex].raw = unit_velocity1
@@ -1364,7 +1368,7 @@ class Motor(MotorBase):
         ivalue = int(value * self.config.get('ts_s'))
         if abs(ivalue) < 1:
             ivalue = 1 * value / abs(value)
-        return ivalue  # °/s to rps * 0.1
+        return int(ivalue)  # °/s to rps * 0.1
 
     # Acceleration/Deceleration unit conversion
     def enc_to_aiu(self, value):
@@ -1381,7 +1385,7 @@ class Motor(MotorBase):
         ivalue = int(value * self.config.get('ts_s'))
         if abs(ivalue) < 1:
             ivalue = 1 * value / abs(value)
-        return ivalue  # °/s to rps * 0.1
+        return int(ivalue)  # °/s to rps * 0.1
 
     # Current/Torque unit conversion
     def ciu_to_amp(self, value):

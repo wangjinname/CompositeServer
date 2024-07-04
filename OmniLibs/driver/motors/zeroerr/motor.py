@@ -79,9 +79,9 @@ class PVT(threading.Thread):
                         self.motor.node.rpdo[1][target_index].raw = position
                         self.motor.node.rpdo[1][cw_index].raw = StateZeroErr.CW_OPERATION_ENABLED \
                             | StateZeroErr.CW_PP_NEW_SET_POINT
-                        # time.sleep(duration)
                         # if not self.motor.node.rpdo[1].is_periodic:
                         self.motor.node.rpdo[1].transmit()
+                        # time.sleep(duration)
                         if self.motor.node.state != "OPERATION ENABLED":
                             self.stop()
                         # if self.queue_size >= self.buffer_size:
@@ -94,7 +94,6 @@ class PVT(threading.Thread):
                             self.status = self.count | PVT_BUFFER_LOW
                         else:
                             self.status = self.count
-                        continue
                     else:
                         # self.status = self.count | PVT_BUFFER_EMPTY
                         self.pvt_start = False

@@ -5,10 +5,9 @@ import numbers
 import re
 import importlib
 import ast
-
-# 2024.03.29 auto teaching by NYZ start
 import numpy
 
+# 2024.03.29 auto teaching by NYZ start
 from .autoteaching import AutoTeaching
 # 2024.03.29 auto teaching by NYZ end
 from .listener import StatusListener
@@ -2759,9 +2758,8 @@ class RobotDriver(object):
     @_initialized
     def align_location(self, area):
         try:
-            r_range = 0.6  # TODO 可能会导致调整次数过多
-            p_range = 0.15  # TODO 可能会导致调整次数过多
-            camera_dis = 143
+            r_range = 0.8  # TODO 可能会导致调整次数过多
+            p_range = 0.4  # TODO 可能会导致调整次数过多
             max_align_times = 6
             align_times = 0
             while True:
@@ -2808,7 +2806,7 @@ class RobotDriver(object):
                                                        new_target["ori"])
                     print("位置偏移-逆解后姿态: %s" % waypoints)
                     self.robot.move_line(waypoints["joint"], waypoints["pos"], waypoints["ori"])
-                    time.sleep(1)
+                    time.sleep(2)
                 # 再修正rz偏移
                 offset = self.get_location_offset(area)
                 if abs(offset[2]) < r_range and abs(offset[0]) < p_range and abs(offset[1]) < p_range:
@@ -2845,13 +2843,14 @@ class RobotDriver(object):
                                                        new_target["ori"])
                     print("位置偏移-逆解后姿态: %s" % waypoints)
                     self.robot.move_joint(waypoints["joint"], waypoints["pos"], waypoints["ori"], block=True)
-                    time.sleep(1)
+                    time.sleep(2)
                 if align_times >= max_align_times:
                     logger.warning("Too much align times")
-                    if abs(offset[2]) < (r_range*2) and abs(offset[0]) < (p_range*2) and abs(offset[1]) < (p_range*2):
-                        break
-                    else:
-                        raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "vision error: Too much align times")
+                    # if abs(offset[2]) < (r_range*2) and abs(offset[0]) < (p_range*2) and abs(offset[1]) < (p_range*2):
+                    #     break
+                    # else:
+                    #     raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "vision error: Too much align times")
+                    raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "vision error: Too much align times")
         except BaseError as err:
             raise err
         except Exception as err:
@@ -4659,6 +4658,7 @@ class RobotDriver(object):
                                 and self.cache.get_eoat() == self.DEFAULT_EOAT:
                             error_message = ""
                             status = self.grip.get_gripper_status()
+                            # TODO 力控打开后存在一定的处理问题
                             if status == gripper_defines.STATUS_GRIP_NO_CATCH:
                                 error_message = "Close Gripper error：Grip catch nothing"
                                 # cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
@@ -4695,6 +4695,7 @@ class RobotDriver(object):
                         if self.grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
                             error_message = ""
                             status = self.grip.get_gripper_status()
+                            # TODO 力控打开后存在一定的处理问题
                             if status == gripper_defines.STATUS_GRIP_NO_CATCH:
                                 error_message = "Close Gripper error：Grip catch nothing"
                                 # cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
@@ -4754,6 +4755,7 @@ class RobotDriver(object):
                     if self.grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
                         error_message = ""
                         status = self.grip.get_gripper_status()
+                        # TODO 力控打开后存在一定的处理问题
                         if status == gripper_defines.STATUS_GRIP_NO_CATCH:
                             error_message = "Close Gripper error：Grip catch nothing"
                             # cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度

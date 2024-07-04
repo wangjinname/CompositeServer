@@ -940,10 +940,11 @@ class Motor(MotorBase):
             :return : The value after convert
         """
         value = self.config.get('transmission_ratio') * self.enc_to_deg(value) / 6  # °/s to rpm
-        if 0 < abs(value) < 1:
-            value = 1 * value / abs(value)
         value *= self.config.get('mounting_direction')
-        return int(value)
+        ivalue = int(value)
+        if abs(ivalue) < 1:
+            ivalue = 1 * value / abs(value)
+        return ivalue
 
     # Acceleration/Deceleration unit conversion
     def enc_to_aiu(self, value):
@@ -954,10 +955,11 @@ class Motor(MotorBase):
             :return : The value after convert
         """
         value = self.config.get('transmission_ratio') * self.enc_to_deg(value) / 6  # °/s2 to rpm/2
-        if 0 < abs(value) < 1:
-            value = 1 * value / abs(value)
         value *= self.config.get('mounting_direction')
-        return int(value)
+        ivalue = int(value)
+        if abs(ivalue) < 1:
+            ivalue = 1 * value / abs(value)
+        return ivalue
 
     # Current/Torque unit conversion
     def ciu_to_amp(self, value):

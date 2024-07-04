@@ -1,0 +1,46 @@
+[MODEL]
+name    = RS4Lite
+
+[MOTORS]
+count   = 4
+motor1  = RS4Lite-M1
+motor2  = RS4Lite-M2
+motor3  = RS4Lite-M3
+motor4  = RS4Lite-M4
+
+[KINEMATICS]
+model = wsww
+type = FREE
+
+[BASEOFFSET]
+offset = {"x": 0.0, "y": 0.0, "z": 0.0, "roll": 0.0, "pitch": 0.0, "yaw": 0.0}
+
+[LINK]
+link1 = {'alpha': 0.0, 'a': 0.0, 'd': 70.0, 'theta': 0.0}
+link2 = {'alpha': 0.0, 'a': 0.0, 'd': 0.0, 'theta': 0.0}
+link3 = {'alpha': 0.0, 'a': 292.0, 'd': 0.0, 'theta': 0.0}
+link4 = {'alpha': 0.0, 'a': 250.0, 'd': 0.0, 'theta': 0.0}
+
+[DYNAMICS]
+model = wsww
+
+# [COLLISION]
+# model = rs4lite
+# identification = {'upper': {'1': 2392.0, '2': 338.0, '3': 1879.0}, 'lower': {'1': -2535.0, '2': -50.0, '3': -1879.0}}
+
+# [TEACHING]
+# model = rs4lite
+# identification = {
+#     'ratio': {'1': 1.0, '2': 3.013646023957941, '3': 1.0},
+#     'lower_ratio': {'1': 1.0, '2': 2.461988740340695, '3': 1.0},
+#     'upper_ratio': {'1': 1.0, '2': 5.744640394128289, '3': 1.0},
+#     'lower_torque': {'1': -877.5, '2': 90.0, '3': -495.0},
+#     'upper_torque': {'1': 870.0, '2': 210.0, '3': 517.5},
+#     'near': {'1': 15.0, '2': 25.0, '3': 15.0},
+#     'Kp': {'1': 0.0, '2': 0.0, '3': 0.1},
+#     'Ki': {'1': 0.0, '2': 0.0, '3': 0.0},
+#     'Kd': {'1': 0.0, '2': 0.0, '3': 0.05},
+#     'st_Kp': 0.001,
+#     'st_Ki': 0.0,
+#     'st_Kd': 0.0
+#     }

@@ -260,13 +260,13 @@ class Motor(MotorBase):
                          "All data exchanges including SDOs and PDOs are allowed."
                          % (self.axis_id, self.node.nmt.state))
 
-            # # Check Error Code
-            # (index, subindex) = ODJMCIESS.OD_ERROR_CODE
-            # error_code = self.node.sdo[index].raw
-            # if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
-            #     logger.warning(self.message_filter("Errorcode Register(0x603F) is %s" % error_code))
-            #     self.node.reset_from_fault()
-            #     logger.info(self.message_filter("reset from fault state"))
+            # Check Error Code
+            (index, subindex) = ODJMCIESS.OD_ERROR_REGISTER
+            error_code = self.node.sdo[index].raw & 0x7F  # bit0~6 valid
+            if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
+                logger.warning(self.message_filter("Errorcode Register(0x1001) is %s" % error_code))
+                self.node.reset_from_fault()
+                logger.info(self.message_filter("reset from fault state"))
 
             # Load eds configuration
             self.node.load_configuration()
@@ -367,12 +367,13 @@ class Motor(MotorBase):
                 time.sleep(0.1)
                 return
 
-            # (index, subindex) = ODJMCIESS.OD_ERROR_CODE
-            # error_code = self.node.sdo[index].raw
-            # if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
-            #     logger.warning(self.message_filter("Errorcode Register(0x603F) is %s" % error_code))
-            #     self.node.reset_from_fault()
-            #     logger.info(self.message_filter("reset from fault state"))
+            # Check Error Code
+            (index, subindex) = ODJMCIESS.OD_ERROR_REGISTER
+            error_code = self.node.sdo[index].raw & 0x7F  # bit0~6 valid
+            if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
+                logger.warning(self.message_filter("Errorcode Register(0x1001) is %s" % error_code))
+                self.node.reset_from_fault()
+                logger.info(self.message_filter("reset from fault state"))
 
             # Power on
             self.node.state = 'OPERATION ENABLED'
@@ -494,6 +495,11 @@ class Motor(MotorBase):
                         error_message = self.message_filter("in fault state")
                         logger.error(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                    (mask, bits) = StateJMCIESS.SW_MASK['FAULT REACTION ACTIVE']
+                    if statusword & mask == bits:
+                        error_message = self.message_filter("in fault reaction active state")
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
                     (mask, bits) = StateJMCIESS.SW_MASK['MOTION COMPLETED']
                     if statusword & mask == bits:
                         break
@@ -535,6 +541,11 @@ class Motor(MotorBase):
                         error_message = self.message_filter("in fault state")
                         logger.error(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                    (mask, bits) = StateJMCIESS.SW_MASK['FAULT REACTION ACTIVE']
+                    if statusword & mask == bits:
+                        error_message = self.message_filter("in fault reaction active state")
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
                     (mask, bits) = StateJMCIESS.SW_MASK['MOTION RUNNING']
                     if bool(statusword & mask != bits):
                         break
@@ -569,6 +580,11 @@ class Motor(MotorBase):
                 (mask, bits) = StateJMCIESS.SW_MASK['FAULT']
                 if statusword & mask == bits:
                     error_message = self.message_filter("in fault state")
+                    logger.error(error_message)
+                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                (mask, bits) = StateJMCIESS.SW_MASK['FAULT REACTION ACTIVE']
+                if statusword & mask == bits:
+                    error_message = self.message_filter("in fault reaction active state")
                     logger.error(error_message)
                     raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
                 (mask, bits) = StateJMCIESS.SW_MASK['MOTION COMPLETED']
@@ -641,25 +657,15 @@ class Motor(MotorBase):
         # Set Homing mode
         (index, subindex) = ODJMCIESS.OD_HOMING_METHOD
         self.node.sdo[index].raw = calibration_mode
-        # Set to homing mode
-        self.node.controlword = StateJMCIESS.CW_OPERATION_ENABLED | StateJMCIESS.CW_HOMING_START
-        time.sleep(0.01)
-        self.node.controlword = StateJMCIESS.CW_OPERATION_ENABLED
-        time.sleep(0.01)
+        # # Set to homing mode
+        # self.node.controlword = StateJMCIESS.CW_OPERATION_ENABLED | StateJMCIESS.CW_HOMING_START
+        # time.sleep(0.01)
+        # self.node.controlword = StateJMCIESS.CW_OPERATION_ENABLED
+        # time.sleep(0.01)
         # Start homing
         self.node.controlword = StateJMCIESS.CW_OPERATION_ENABLED | StateJMCIESS.CW_HOMING_START
         time.sleep(0.01)
-        # Wait for MOTION COMPLETE reset
-        start = time.monotonic()
-        while True:
-            statusword = self.node.check_statusword()
-            (mask, bits) = StateJMCIESS.SW_MASK['MOTION COMPLETED']
-            if statusword & mask == 0x00:
-                break
-            if time.monotonic() - start > 0.1:
-                break
-            time.sleep(0.01)
-        # Wait for MOTION COMPLETE
+        # Wait for HOMING COMPLETE
         while True:
             statusword = self.node.check_statusword()
             (mask, bits) = StateJMCIESS.SW_MASK['FAULT']
@@ -667,8 +673,18 @@ class Motor(MotorBase):
                 error_message = self.message_filter("in fault state")
                 logger.error(error_message)
                 raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-            event_status = self.read("read_event_status")
-            if event_status:
+            (mask, bits) = StateJMCIESS.SW_MASK['FAULT REACTION ACTIVE']
+            if statusword & mask == bits:
+                error_message = self.message_filter("in fault reaction active state")
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            (mask, bits) = StateJMCIESS.SW_MASK['HOMING ERROR']
+            if statusword & mask == bits:
+                error_message = self.message_filter("homing error")
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            (mask, bits) = StateJMCIESS.SW_MASK['HOMING COMPLETED']
+            if bool(self.node.check_statusword() & mask == bits):
                 break
             time.sleep(0.1)
 
@@ -720,7 +736,7 @@ class Motor(MotorBase):
                 unit_velocity = self.enc_to_viu(unit_velocity)
                 unit_acceleration = self.deg_to_enc(acceleration)
                 unit_acceleration = abs(self.enc_to_aiu(unit_acceleration))
-                print(unit_position, unit_velocity, unit_acceleration)
+                print("Motor %s, p: %s, v: %s, a: %s" % (self.axis_id, unit_position, unit_velocity, unit_acceleration))
                 # Change Operation mode
                 self.set_op_mode(MOTION_PP)
                 # Check Power State
@@ -830,6 +846,11 @@ class Motor(MotorBase):
                     (mask, bits) = StateJMCIESS.SW_MASK['FAULT']
                     if statusword & mask == bits:
                         error_message = self.message_filter("in fault state")
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                    (mask, bits) = StateJMCIESS.SW_MASK['FAULT REACTION ACTIVE']
+                    if statusword & mask == bits:
+                        error_message = self.message_filter("in fault reaction active state")
                         logger.error(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
                     (mask, bits) = StateJMCIESS.SW_MASK['MOTION COMPLETED']
@@ -1340,10 +1361,10 @@ class Motor(MotorBase):
         """
         value = self.config.get('transmission_ratio') * self.enc_to_deg(value) / 360
         value *= self.config.get('mounting_direction')
-        value = int(value * self.config.get('ts_s'))
-        if 0 < abs(value) < 1:
-            value = 1 * value / abs(value)
-        return value  # °/s to rps * 0.1
+        ivalue = int(value * self.config.get('ts_s'))
+        if abs(ivalue) < 1:
+            ivalue = 1 * value / abs(value)
+        return ivalue  # °/s to rps * 0.1
 
     # Acceleration/Deceleration unit conversion
     def enc_to_aiu(self, value):
@@ -1357,10 +1378,10 @@ class Motor(MotorBase):
         """
         value = self.config.get('transmission_ratio') * self.enc_to_deg(value) / 360
         value *= self.config.get('mounting_direction')
-        value = int(value * self.config.get('ts_s'))
-        if 0 < abs(value) < 1:
-            value = 1 * value / abs(value)
-        return value  # °/s2 to rps/s * 0.1
+        ivalue = int(value * self.config.get('ts_s'))
+        if abs(ivalue) < 1:
+            ivalue = 1 * value / abs(value)
+        return ivalue  # °/s to rps * 0.1
 
     # Current/Torque unit conversion
     def ciu_to_amp(self, value):

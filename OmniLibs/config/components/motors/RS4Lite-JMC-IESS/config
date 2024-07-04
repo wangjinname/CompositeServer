@@ -1,0 +1,20 @@
+[DETAIL]
+name                = RS4Lite-JMC-IESS
+version             = JMCIESS
+
+loop_control        = CLOSE
+
+# (ratio = 360 / (helical pitch * motor ratio)) in SLIDE
+# (ratio = 360 / (pitch line * motor ratio)) in SLIDE
+transmission_ratio  = 10
+resolution          = 4000
+
+encoder_type        = ABSOLUTE
+encoder_resolution  = 4000
+encoder_direction   = 1
+
+current_limit       = 1.2
+
+# 0.1% of rated torque
+i_max_ps            = 1
+ts_s                = 10

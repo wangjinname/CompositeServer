@@ -771,9 +771,9 @@ class BaseNodeJMCIESS(RemoteNode):
 
             :return:
         """
-        if self.state == 'FAULT':
+        if self.state == 'FAULT' or self.state == "FAULT REACTION ACTIVE":
             # Resets the Fault Reset bit (rising edge 0 -> 1)
-            self.controlword = StateJMCIESS.CW_DISABLE_VOLTAGE
+            self.controlword = StateJMCIESS.CW_SWITCH_ON_DISABLED
             # FIXME! The rising edge happens with the transitions toward OPERATION
             # ENABLED below, but until then the loop will always reach the timeout!
             timeout = time.monotonic() + self.TIMEOUT_RESET_FAULT
@@ -790,7 +790,14 @@ class BaseNodeJMCIESS(RemoteNode):
             :return: True or False
         """
         bitmask, bits = StateJMCIESS.SW_MASK['FAULT']
-        return self.statusword & bitmask == bits
+        fault = self.statusword & bitmask == bits
+        if fault:
+            return fault
+
+        bitmask, bits = StateJMCIESS.SW_MASK['FAULT REACTION ACTIVE']
+        fault = self.statusword & bitmask == bits
+        if fault:
+            return fault
 
     def __setup_pdos(self, upload=True):
         """

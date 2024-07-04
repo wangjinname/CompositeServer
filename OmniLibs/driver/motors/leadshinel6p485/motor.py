@@ -453,14 +453,8 @@ class Motor(MotorBase):
             unit_position = int(round(self.deg_to_enc(position + self.config.get('mechanical_offset'))))
             unit_velocity = self.deg_to_enc(velocity)
             unit_velocity = abs(self.enc_to_viu(unit_velocity))
-            if unit_velocity < 50:
-                unit_velocity = 50
             unit_acceleration = self.deg_to_enc(acceleration)
             unit_acceleration = abs(self.enc_to_aiu(unit_acceleration))
-            if unit_acceleration < 50:
-                unit_acceleration = 50
-
-            print(unit_position, unit_velocity, unit_acceleration)
 
             attempt = 0
             while True:
@@ -1423,10 +1417,11 @@ class Motor(MotorBase):
             :return : The value after convert
         """
         value = self.config.get('transmission_ratio') * self.enc_to_deg(value) / 6      # °/s to rpm
-        if 0 < abs(value) < 1:
-            value = 1 * value / abs(value)
         value *= self.config.get('mounting_direction')
-        return int(value)
+        ivalue = int(value)
+        if abs(ivalue) < 1:
+            ivalue = 1 * value / abs(value)
+        return ivalue
 
     # Acceleration/Deceleration unit conversion
     def enc_to_aiu(self, value):

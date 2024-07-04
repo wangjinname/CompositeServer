@@ -819,7 +819,8 @@ class Commander:
                                       {str(aid): calibration_acc_rest})
                     self.wait_for_motors([str(aid)])
                 logger.info("Joint %s calibration completed" % aid)
-            elif version == LEADSHINECL2C485 or version == LEADSHINEL6P485 or version == LEADSHINELD2CAN7010:
+            elif version == LEADSHINECL2C485 or version == LEADSHINEL6P485 or version == LEADSHINELD2CAN7010 \
+                    or version == JMCIESS or version == JMCIHSS57:
                 calibration_isrest = self.__joints[str(aid)].config.get('calibration_isrest')
                 calibration_rest = self.__joints[str(aid)].config.get('calibration_rest')
                 calibration_vel_rest = self.__joints[str(aid)].config.get('calibration_vel_rest')
@@ -835,6 +836,9 @@ class Commander:
                                       {str(aid): calibration_acc_rest})
                     self.wait_for_motors([str(aid)])
                 logger.info("Joint %s calibration completed" % aid)
+            else:
+                error_message = "Calibrate is not supported in %s" % version
+                raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
 
     @check_context
     @format_parameters

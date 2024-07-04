@@ -107,6 +107,7 @@ class ThreadBasedCyclicSendTask(ModifiableCyclicTaskABC,
                                 LimitedDurationCyclicSendTaskABC,
                                 RestartableCyclicTaskABC):
     """Fallback cyclic send task using thread."""
+    RATIO = 1
 
     def __init__(self, bus, lock, message, period, duration=None, rebase=None):
         super(ThreadBasedCyclicSendTask, self).__init__(message, period, duration)
@@ -115,13 +116,17 @@ class ThreadBasedCyclicSendTask(ModifiableCyclicTaskABC,
         self.lock = lock
         self.stopped = True
         self.thread = None
-        self.start_time = time.monotonic()
-        self.end_time = time.monotonic() + duration if duration else None
+        self.start_time = int(time.perf_counter() * self.RATIO)
+        self.end_time = int(time.perf_counter() * self.RATIO) + duration \
+            if duration else None
         # Rebase
         self.rebase = rebase
         # Condition
         self.cond = threading.Condition()
         self.start()
+
+        # past
+        self.past_time = time.monotonic()
 
     def stop(self):
         self.stopped = True
@@ -159,25 +164,61 @@ class ThreadBasedCyclicSendTask(ModifiableCyclicTaskABC,
                 return self.cond.wait(self.period * 1.5)
 
     def _run(self):
+        dperiod = self.period * 1.5
         while not self.stopped:
             # Prevent calling bus.send from multiple threads
             # with self.lock:
+            # past = time.perf_counter() - self.start_time
+            # if past > dperiod:
+            #     print("Sync: %s, duration: %s" % (datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f'),
+            #                                       time.perf_counter() - self.start_time))
             self.start_time = time.perf_counter()
             try:
+                self.bus.send(self.message)
                 with self.cond:
-                    self.bus.send(self.message)
-                    # print("Sync: %s" % datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f'))
                     self.cond.notify_all()
                 # self.bus.send(self.message)
             except Exception as exc:
                 log.exception(exc)
                 break
-            if self.end_time is not None and time.monotonic() >= self.end_time:
+            if self.end_time is not None and time.perf_counter() >= self.end_time:
                 break
             # Compensate for the time it takes to send the message
-            # print("Sync: %s" % (datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')))
             delay = self.period - (time.perf_counter() - self.start_time)
-            time.sleep(max(0.0, delay))
+            if delay > 0:
+                time.sleep(delay)
+
+        # i = 0
+        # self.start_time = int(time.perf_counter() * self.RATIO)
+        # while not self.stopped:
+        #     with self.lock:
+        #         i += 1
+        #         now = int(time.perf_counter() * self.RATIO)
+        #         try:
+        #             self.bus.send(self.message)
+        #             with self.cond:
+        #                 self.cond.notify_all()
+        #             self.past()
+        #         except Exception as exc:
+        #             log.exception(exc)
+        #             break
+        #
+        #         sleep_ms = i * self.period - (now - self.start_time)
+        #         if sleep_ms > 0:
+        #             time.sleep(sleep_ms / self.RATIO)
+        #
+        #         # if i > (1 / self.period):
+        #         #     self.start_time = int(time.perf_counter() * self.RATIO)
+        #         #     i = 0
+        #         if self.end_time is not None and time.perf_counter() >= self.end_time:
+        #             break
+
+    def past(self):
+        past = time.monotonic() - self.past_time
+        gap = abs(past - self.period)
+        # if abs(past - self.period) > self.period * 1.1:
+        print('dt={dt}'.format(dt=round(gap, 4)))
+        self.past_time = time.monotonic()
 
 
 def send_periodic(bus, message, period, *args, **kwargs):

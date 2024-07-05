@@ -3110,6 +3110,46 @@ class DatabaseGetCacheAreaPose(APIView):
         return Response(response.dict)
 
 
+# 2024.06.28 update by NYZ start
+class GetCurrentEndPosView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            获取当前末端坐标。
+
+        input:
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data["pos"] = fao.GetCurrentEndPos()
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# 2024.06.28 update by NYZ end
+
+
 # 2023.02.23 nyz add
 class DatabaseGetCurrentWaypoint(APIView):
     schema = CustomSchema()
@@ -4631,6 +4671,74 @@ class GoToBase(APIView):
         return Response(response.dict)
 # 2024.03.26 nyz update end
 
+# 2024.06.28 update by NYZ start
+class PickBacteriaView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            挑菌
+
+        input:
+          - name: target
+            desc: 目标区域名
+            type: string
+            required: true
+            location: form
+          - name: point_list
+            desc: 挑菌点list
+            type: string
+            required: true
+            location: form
+          - name: vel
+            desc: 流程运行速度，速度百分比（1-100）
+            type: integer
+            required: false
+            location: form
+          - name: acc
+            desc: 流程运行加速度，加速度百分比（1-100）
+            type: integer
+            required: false
+            location: form
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            target = post_data.get("target")
+            vel = post_data.get("vel")
+            acc = post_data.get("acc")
+            point_list = post_data.get("point_list")
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+            if vel is None:
+                vel = None
+            if acc is None:
+                acc = None
+            if vel is not None and acc is not None and (vel < 0 or acc < 0):
+                vel = None
+                acc = None
+            result = fao.PickBacteria(target, point_list, vel, acc)
+            data['result'] = result
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# 2024.06.28 update by NYZ end
 
 # 2024.06.19 军科院离心机 jaka专用 画8字接口（研磨糊状试剂） NYZ
 # class CommandCircular8(APIView):

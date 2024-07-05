@@ -106,6 +106,9 @@ urlpatterns = [
     path('robotControl/findBoardGetPose/', RobotControlFindBoardGetPoseView.as_view()),
     path('robotControl/p2BoardGetPose/', RobotControlP2BoardGetPoseView.as_view()),
     # 2024.03.29 auto teaching by NYZ end
+    # 2024.06.28 update by NYZ start
+    path('robotControl/getCurrentEndPos/', GetCurrentEndPosView.as_view()),
+    # 2024.06.28 update by NYZ end
 
     ######################################################################
     # 2023.02.09 sjhunag add
@@ -200,6 +203,10 @@ urlpatterns = [
     # 2024.03.26 nyz update end
     # 2024.06.19 军科院离心机 jaka专用 画8字接口（研磨糊状试剂） NYZ
     # path('command/circular8/', CommandCircular8.as_view()),
+
+    # 2024.06.28 update by NYZ start
+    path('command/pickBacteria/', PickBacteriaView.as_view()),
+    # 2024.06.28 update by NYZ end
 
     # 2024.05.22 sjhuang update
     path('command/emergencyStop/', CommandEmergencyStop.as_view()),

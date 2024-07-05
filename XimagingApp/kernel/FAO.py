@@ -550,6 +550,16 @@ class FAO(metaclass=FAOSingleton):
         result = self.__driver.execute(target, ProcessType.Work, vel, acc, consumable, wait, covered=covered)
         return {"result": result}
 
+    # 2024.06.28 update by NYZ start
+    @_checking_equip_status
+    def PickBacteria(self, target, point_list, vel=None, acc=None, response=None, equip_status=None):
+        # {"point_list":[[[1,2,3], [4,5,6], [7,8,9]], [[1, 1, 1], [2, 2, 2], [3, 3, 3]], ...... ]}
+        self.__driver.set_bacteria_point_list(point_list)
+        result = self.__driver.execute(target, ProcessType.Work, vel, acc)
+        return {"result": result}
+
+    # 2024.06.28 update by NYZ end
+
     @_checking_equip_status
     def BarcodeScan(self, target, barcode, error_target, vel=None, acc=None, consumable=None, covered=0, response=None,
                     equip_status=None):
@@ -749,6 +759,12 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def RobotControlShutdown(self, response=None, equip_status=None):
         return self.__driver.robot_shutdown()
+
+    # 2024.06.28 update by NYZ start
+    def GetCurrentEndPos(self):
+        return self.__driver.GetCurrentEndPos()
+    # 2024.06.28 update by NYZ end
+
 
     # 自动调水平接口
     # @_checking_equip_status

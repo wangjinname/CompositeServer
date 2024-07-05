@@ -347,6 +347,9 @@ class OtherActionType(int, BaseEnum):
     Inaction = 0
     # 2024.05.09 fast by NYZ end
     Wait = 1
+# 2024.06.28 update by NYZ start
+    PickBacteria = 2
+# 2024.06.28 update by NYZ end
 
 
 # 暂存位板架点位计算类型枚举

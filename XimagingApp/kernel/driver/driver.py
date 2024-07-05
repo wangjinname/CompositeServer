@@ -2672,6 +2672,25 @@ class RobotDriver(object):
 
     # endregion
 
+    # 2024.06.28 update by NYZ start
+    def GetCurrentEndPos(self):
+        """
+            获取末端Pos坐标（x, y, z）
+
+            :return 当前路点信息
+        """
+        position = self.get_current_position()
+        matrix_current = OrientationMethod.quaternion_matrix(position["ori"])
+        matrix_current[0][3] = position["pos"][0]
+        matrix_current[1][3] = position["pos"][1]
+        matrix_current[2][3] = position["pos"][2]
+        print("#### grip_mounting_matrix : {0}".format(self.grip_mounting_matrix))
+        matrix_end = numpy.dot(matrix_current, self.grip_mounting_matrix)
+
+        pos = [matrix_end[0][3], matrix_end[1][3], matrix_end[2][3]]
+        return pos
+    # 2024.06.28 update by NYZ end
+
     # region 定位相关
     @_initialized
     def calibrate_location(self, location):
@@ -4524,26 +4543,59 @@ class RobotDriver(object):
         return vec / numpy.linalg.norm(vec)
 
     # 挑菌用：
-    # 根据瓶口和瓶底的路点(pw_bottle_mouth, pw_bottle_bottom 位姿)，和菌落目标点的位置(position_target [x,y,z])
-    # 获得新的瓶口调整位姿数据
-    def get_new_waypoint_pick_bacteria(self, pw_bottle_mouth, pw_bottle_bottom, position_target):
-        pos_mouth = eval(pw_bottle_mouth["Pos"])
-        pos_bottom = eval(pw_bottle_bottom["Pos"])
-        pos_target = eval(position_target)
-        vec_mouth2bottom = numpy.array([pos_bottom[0] - pos_mouth[0], pos_bottom[1] - pos_mouth[1], pos_bottom[2] - pos_mouth[2]])
-        unit_vec_mouth2bottom = self.vector_unit(vec_mouth2bottom)
-        vec_mouth2target = numpy.array([pos_target[0] - pos_mouth[0], pos_target[1] - pos_mouth[1], pos_target[2] - pos_mouth[2]])
-        unit_vec_mouth2target = self.vector_unit(vec_mouth2target)
-        transformation_matrix_2vector = self.get_transformation_matrix_by_vector(unit_vec_mouth2bottom, unit_vec_mouth2target)
-        transformation_matrix_2vector = numpy.pad(transformation_matrix_2vector, (0, 1), mode='constant', constant_values=0)
-        matrix_bottle_mouth = OrientationMethod.quaternion_matrix(eval(pw_bottle_mouth["Ori"]))
-        matrix_bottle_mouth[0][3] = pos_mouth[0]
-        matrix_bottle_mouth[1][3] = pos_mouth[1]
-        matrix_bottle_mouth[2][3] = pos_mouth[2]
-        new_transformation_matrix = numpy.dot(transformation_matrix_2vector, matrix_bottle_mouth)
-        new_wp = {'joint': eval(pw_bottle_mouth["Joints"]), 'pos': pw_bottle_mouth["Pos"], 'ori': OrientationMethod.quaternion_from_matrix(new_transformation_matrix)}
-        new_wp = self.robot.inverse_kin(new_wp["joint"], new_wp["pos"], new_wp["ori"])
-        return new_wp
+    # 根据瓶口和瓶底的路点(pw_mouth, pw_bottom 位姿 "Pos" "Ori")，和菌落目标点的位置(position_target [x,y,z])
+    # 计算并返回目标点的机器人位姿矩阵
+    def get_new_matrix_pick_bacteria(self, pw_mouth, pw_bottom, position_target):
+        # 瓶口位姿 转 瓶口矩阵
+        matrix_mouth = OrientationMethod.quaternion_matrix(eval(pw_mouth["Ori"]))
+        matrix_mouth[0][3] = eval(pw_mouth["Pos"])[0]
+        matrix_mouth[1][3] = eval(pw_mouth["Pos"])[1]
+        matrix_mouth[2][3] = eval(pw_mouth["Pos"])[2]
+        # 转成 瓶口工具末端矩阵
+        matrix_tool_mouth = numpy.dot(matrix_mouth, self.grip_mounting_matrix)
+
+        euler_mouth = OrientationMethod.euler_from_matrix(matrix_tool_mouth)
+        # 瓶口 工具末端 位置
+        p_tool_mouth = numpy.array([matrix_tool_mouth[0][3], matrix_tool_mouth[1][3], matrix_tool_mouth[2][3]])
+
+        # 瓶底位姿 转 瓶底矩阵
+        matrix_bottom = OrientationMethod.quaternion_matrix(eval(pw_bottom["Ori"]))
+        matrix_bottom[0][3] = eval(pw_bottom["Pos"])[0]
+        matrix_bottom[1][3] = eval(pw_bottom["Pos"])[1]
+        matrix_bottom[2][3] = eval(pw_bottom["Pos"])[2]
+        # 转成 瓶底工具末端矩阵
+        matrix_tool_bottom = numpy.dot(matrix_bottom, self.grip_mounting_matrix)
+        # 瓶底 工具末端 位置
+        p_tool_bottom = numpy.array([matrix_tool_bottom[0][3], matrix_tool_bottom[1][3], matrix_tool_bottom[2][3]])
+
+        # 工具末端 瓶口到瓶底的向量
+        vector_tool_mouth2bottom = numpy.array([p_tool_bottom[0] - p_tool_mouth[0],
+                                                p_tool_bottom[1] - p_tool_mouth[1],
+                                                p_tool_bottom[2] - p_tool_mouth[2]])
+        # 工具末端 瓶口到瓶底的 单位向量
+        vector_unit_tool_mouth2bottom = self.vector_unit(vector_tool_mouth2bottom)
+
+        # 工具末端 瓶口到目标点的向量
+        vector_tool_mouth2target = numpy.array([position_target[0] - p_tool_mouth[0],
+                                                position_target[1] - p_tool_mouth[1],
+                                                position_target[2] - p_tool_mouth[2]])
+        # 工具末端 瓶口到目标点的 单位向量
+        vector_unit_tool_mouth2target = self.vector_unit(vector_tool_mouth2target)
+
+        # 计算两向量间的变化矩阵
+        matrix_2vector = self.get_transformation_matrix_by_vector(vector_unit_tool_mouth2bottom, vector_unit_tool_mouth2target)
+        matrix_2vector = numpy.pad(matrix_2vector, (0, 1), mode='constant', constant_values=0)
+        matrix_2vector[3][3] = 1
+
+        # 计算目标点的矩阵 (使用瓶口的矩阵计算姿态)
+        new_matrix_tool_target = numpy.dot(matrix_2vector, matrix_tool_mouth)
+        new_matrix_tool_target[0][3] = position_target[0]
+        new_matrix_tool_target[1][3] = position_target[1]
+        new_matrix_tool_target[2][3] = position_target[2]
+
+        # 转成机器人末端
+        new_matrix_robot_target = numpy.dot(new_matrix_tool_target, numpy.linalg.pinv(self.grip_mounting_matrix))
+        return new_matrix_robot_target
 
 
     def __action(self, action, set_value=None, grasp=0, access=False):
@@ -4577,6 +4629,52 @@ class RobotDriver(object):
                 elif action_type == OtherActionType.Inaction.name:
                     return
                 # 2024.05.09 fast by NYZ end
+                # 2024.06.28 update by NYZ start
+                elif action_type == OtherActionType.PickBacteria.name:
+                    value = json.loads(self.cache.get_location_offset(), strict=False)["point_list"]
+                    if isinstance(value, list):
+                        now_area = self.cache.get_area()
+                        now_pose = self.cache.get_pose()
+                        pw_bottle_mouth = self.sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (now_area, now_pose))
+                        process_id = self.cache.get_process_id()
+                        process_type = self.cache.get_process_type()
+                        next_process_id = self.sql.fetch_one("SELECT NextProcessId FROM t_process WHERE Area='%s' AND ProcessType='%s' AND ProcessId=%d"
+                                                             % (now_area, process_type.name, process_id))
+                        next_pose = self.sql.fetch_one("SELECT Pose FROM t_process WHERE Area='%s' AND ProcessType='%s' AND ProcessId=%d"
+                                                             % (now_area, process_type.name, int(next_process_id["NextProcessId"])))
+                        pw_bottle_bottom = self.sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (now_area, next_pose["Pose"]))
+
+                        for i in range(len(value)):
+                            position_target1 = value[i][0]
+                            matrix_target1 = self.get_new_matrix_pick_bacteria(pw_bottle_mouth, pw_bottle_bottom, position_target1)
+                            ori_new1 = OrientationMethod.quaternion_from_matrix(matrix_target1)
+                            new_waypoint1 = self.robot.inverse_kin(eval(pw_bottle_mouth["Joints"]), [matrix_target1[0][3], matrix_target1[1][3], matrix_target1[2][3]], ori_new1)
+                            if new_waypoint1 is None:
+                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "target inverse error.")
+                            self.robot.move_line(new_waypoint1["joint"], new_waypoint1["pos"], new_waypoint1["ori"], block=True)
+
+                            position_target2 = value[i][1]
+                            matrix_target2 = self.get_new_matrix_pick_bacteria(pw_bottle_mouth, pw_bottle_bottom, position_target2)
+                            ori_new2 = OrientationMethod.quaternion_from_matrix(matrix_target2)
+                            new_waypoint2 = self.robot.inverse_kin(new_waypoint1["joint"], [matrix_target2[0][3], matrix_target2[1][3], matrix_target2[2][3]], ori_new2)
+                            if new_waypoint2 is None:
+                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "target inverse error.")
+                            self.robot.move_line(new_waypoint2["joint"], new_waypoint2["pos"], new_waypoint2["ori"], block=True)
+
+                            position_target3 = value[i][2]
+                            matrix_target3 = self.get_new_matrix_pick_bacteria(pw_bottle_mouth, pw_bottle_bottom, position_target3)
+                            ori_new3 = OrientationMethod.quaternion_from_matrix(matrix_target3)
+                            new_waypoint3 = self.robot.inverse_kin(new_waypoint2["joint"], [matrix_target3[0][3], matrix_target3[1][3], matrix_target3[2][3]], ori_new3)
+                            if new_waypoint3 is None:
+                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "target inverse error.")
+                            self.robot.move_line(new_waypoint3["joint"], new_waypoint3["pos"], new_waypoint3["ori"], block=True)
+
+                        next2_process_id = self.sql.fetch_one("SELECT NextProcessId FROM t_process WHERE Area='%s' AND ProcessType='%s' AND ProcessId=%d"
+                                                             % (now_area, process_type.name, next_process_id["NextProcessId"]))
+                        self.cache.set_process_id(next2_process_id["NextProcessId"])
+                    else:
+                        raise AssertError(XIMAGING_ERROR_PARAMS, "Parameter 'point_list' error.")
+                # 2024.06.28 update by NYZ end
             # 2023.11.21 nyz add
             elif peripheral == ActionDeviceType.Camera.name:
                 return self.__peripheral_camera_action(action_type, value)
@@ -5229,6 +5327,12 @@ class RobotDriver(object):
         return {"IsLocating": self.cache.get_is_locating(),
                 "Location": self.cache.get_location(),
                 "LocationOffset": json.loads(self.cache.get_location_offset(), strict=False), }
+
+    # 2024.06.28 update by NYZ start
+    def set_bacteria_point_list(self, value):
+        self.cache.set_location_offset(value)
+
+    # 2024.06.28 update by NYZ end
 
     def __set_cur_location_offset(self, location, name, location_offset):
         """

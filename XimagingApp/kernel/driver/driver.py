@@ -2684,7 +2684,6 @@ class RobotDriver(object):
         matrix_current[0][3] = position["pos"][0]
         matrix_current[1][3] = position["pos"][1]
         matrix_current[2][3] = position["pos"][2]
-        print("#### grip_mounting_matrix : {0}".format(self.grip_mounting_matrix))
         matrix_end = numpy.dot(matrix_current, self.grip_mounting_matrix)
 
         pos = [matrix_end[0][3], matrix_end[1][3], matrix_end[2][3]]

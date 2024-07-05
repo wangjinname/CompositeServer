@@ -12,8 +12,9 @@ class SupportedModule:
     Hitbot = "hitbot"
     YDKY = "ydky"
     SDSMY = "sdsmy"
+    RS4Lite = "rs4lite"
 
-    Modules = [ABB, AUBO, AUBONEW, EPSON, JAKA, RS4, RS5, JAKA7, Hitbot, YDKY, SDSMY]
+    Modules = [ABB, AUBO, AUBONEW, EPSON, JAKA, RS4, RS5, JAKA7, Hitbot, YDKY, SDSMY, RS4Lite]
 
 
 class RobotEventType:

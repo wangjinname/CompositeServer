@@ -524,6 +524,22 @@ class Motor(MotorBase):
                             raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_LOST_TIMING, error_message)
                 return True
 
+            preview_checking = False
+            if self.mode != ONLINE:
+                if not self.simulator.pvt_start:
+                    preview_checking = True
+            else:
+                if not (self.pvt_motion is not None and self.pvt_motion.pvt_start):
+                    preview_checking = True
+            if preview_checking:
+                motion_complete_preview = self.config.get('motion_complete_preview')
+                if motion_complete_preview != 0.0 and not bit_checking:
+                    position = self.read("read_position")
+                    error = abs(position - self.motion_position)
+                    if error < motion_complete_preview:
+                        logger.info(self.message_filter("motion completed ahead of schedule: %s" % error))
+                        return True
+
             fault_status = self.read("read_fault_status")
             if fault_status['fault']:
                 error_message = "Failed in wait for motors when Joint %s in fault status(%s)" \

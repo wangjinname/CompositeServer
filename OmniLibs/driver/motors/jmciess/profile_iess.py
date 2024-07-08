@@ -205,7 +205,7 @@ class StateJMCIESS(object):
     # CST            |                                      not support
 
     CW_OPERATION_ENABLED = 0x000F  # Valid Bit0~3
-    CW_SHUTDOWN = 0x0007  # Valid Bit1 and Bit2
+    CW_SHUTDOWN = 0x0003  # Valid Bit1 and Bit2, Default 7, JMC IESS Specific
     CW_SWITCH_ON = 0x0003  # Valid Bit0~2
     CW_QUICK_STOP = 0x0002  # Valid Bit1
     CW_DISABLE_VOLTAGE = 0x0001  # Invalid all
@@ -217,6 +217,7 @@ class StateJMCIESS(object):
     CW_PP_NEW_SET_POINT = 0x0010  # New set-point in PP operation mode
     CW_PP_CHANGE_SET_IMMEDIATELY = 0x0020  # Change set immediately in PP operation mode
     CW_PP_RELATIVE = 0x0040  # Relative mode in PP operation mode, default Absolute mode
+    CW_PP_CONTINUOUS = 0x0200  # Continuous motion in PP operation mode
     # Homing Mode
     CW_HOMING_START = 0x0010  # Motion is stopped, driver decelerates
 
@@ -729,7 +730,7 @@ class BaseNodeJMCIESS(RemoteNode):
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
-    def setup_state_machine(self, read_pdos=True):
+    def setup_state_machine(self, read_pdos=False):
         """
             Configure the state machine by searching for a TPDO that has the StatusWord mapped.
 

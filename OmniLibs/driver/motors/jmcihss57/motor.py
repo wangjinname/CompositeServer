@@ -260,14 +260,6 @@ class Motor(MotorBase):
                          "All data exchanges including SDOs and PDOs are allowed."
                          % (self.axis_id, self.node.nmt.state))
 
-            # Check Error Code
-            (index, subindex) = ODJMCIHSS57.OD_ERROR_REGISTER
-            error_code = self.node.sdo[index].raw & 0x7F  # bit0~6 valid
-            if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
-                logger.warning(self.message_filter("Errorcode Register(0x1001) is %s" % error_code))
-                self.node.reset_from_fault()
-                logger.info(self.message_filter("reset from fault state"))
-
             # Load eds configuration
             self.node.load_configuration()
 
@@ -321,10 +313,18 @@ class Motor(MotorBase):
             # Save new Write PDO configuration to node
             self.node.rpdo.save()
 
+            # Sync Control word state to rpdo
+            (index, subindex) = ODJMCIHSS57.OD_CONTROL_WORD
+            self.node.rpdo[1][index].raw = StateJMCIHSS57.CW_OPERATION_ENABLED
+            (index, subindex) = ODJMCIHSS57.OD_MODES_OF_OPERATION
+            self.node.rpdo[1][index].raw = OperationMode.PROFILED_POSITION
+
             # Setup JMC IHSS57 Driver state machine
             self.node.setup_state_machine()
             # Make sure to load SYNC data
             self.node.tpdo[1].wait_for_reception()
+            # # Avoid fake Operation Enable state
+            # self.node.state = 'READY TO SWITCH ON'
             # Power on motor
             self.power_on()
             # Set motion to PP mode
@@ -380,15 +380,14 @@ class Motor(MotorBase):
             time.sleep(0.1)
 
             if set_mode:
-                if self.node.op_mode != 'PROFILED POSITION':
-                    # Before switching from another operation mode to position mode (PP, CSP)
-                    # Assign the actual position to the target position
-                    (target_index, target_subindex) = ODJMCIHSS57.OD_TARGET_POSITION
-                    (actual_index, actual_subindex) = ODJMCIHSS57.OD_ACTUAL_POSITION_VALUE
-                    self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
-                    # Switch operation mode in the PROFILED POSITION mode
-                    self.node.op_mode = 'PROFILED POSITION'
-                    self.motion_mode = MOTION_PP
+                # Before switching from another operation mode to position mode (PP, CSP)
+                # Assign the actual position to the target position
+                (target_index, target_subindex) = ODJMCIHSS57.OD_TARGET_POSITION
+                (actual_index, actual_subindex) = ODJMCIHSS57.OD_ACTUAL_POSITION_VALUE
+                self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
+                # Switch operation mode in the PROFILED POSITION mode
+                self.node.op_mode = 'PROFILED POSITION'
+                self.motion_mode = MOTION_PP
             logger.info(self.message_filter("power on, current statusword: %s" % self.node.statusword))
         except OmniError as err:
             raise err
@@ -746,7 +745,9 @@ class Motor(MotorBase):
                 if self.node.state != 'OPERATION ENABLED':
                     self.power_on(set_mode=False)
                 # Clear Command Trigger
-                self.node.controlword = StateJMCIHSS57.CW_OPERATION_ENABLED
+                self.node.controlword = StateJMCIHSS57.CW_OPERATION_ENABLED \
+                    | StateJMCIHSS57.CW_PP_CHANGE_SET_IMMEDIATELY \
+                    | StateJMCIHSS57.CW_PP_CONTINUOUS
                 # Set motion parameters
                 (index, subindex) = ODJMCIHSS57.OD_TARGET_POSITION
                 self.node.sdo[index].raw = unit_position
@@ -777,7 +778,9 @@ class Motor(MotorBase):
             if self.mode == ONLINE:
                 # Motion start (Set new point and Immediate update)
                 self.node.controlword = StateJMCIHSS57.CW_OPERATION_ENABLED \
-                                        | StateJMCIHSS57.CW_PP_NEW_SET_POINT
+                    | StateJMCIHSS57.CW_PP_NEW_SET_POINT \
+                    | StateJMCIHSS57.CW_PP_CHANGE_SET_IMMEDIATELY \
+                    | StateJMCIHSS57.CW_PP_CONTINUOUS
                 # Wait for MOTION COMPLETE reset
                 start = time.monotonic()
                 while True:
@@ -788,6 +791,9 @@ class Motor(MotorBase):
                     if time.monotonic() - start > 0.1:
                         break
                     time.sleep(0.001)
+                self.node.controlword = StateJMCIHSS57.CW_OPERATION_ENABLED \
+                    | StateJMCIHSS57.CW_PP_CHANGE_SET_IMMEDIATELY \
+                    | StateJMCIHSS57.CW_PP_CONTINUOUS
             # Records motion variables
             self.motion_start_time = time.monotonic()
         except OmniError as err:
@@ -900,6 +906,22 @@ class Motor(MotorBase):
                             self.motion_event = MOTION_LOST_TIMING
                             raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_LOST_TIMING, error_message)
                 return True
+
+            preview_checking = False
+            if self.mode != ONLINE:
+                if not self.simulator.pvt_start:
+                    preview_checking = True
+            else:
+                if not (self.pvt_motion is not None and self.pvt_motion.pvt_start):
+                    preview_checking = True
+            if preview_checking:
+                motion_complete_preview = self.config.get('motion_complete_preview')
+                if motion_complete_preview != 0.0 and not bit_checking:
+                    position = self.read("read_position")
+                    error = abs(position - self.motion_position)
+                    if error < motion_complete_preview:
+                        logger.info(self.message_filter("motion completed ahead of schedule: %s" % error))
+                        return True
 
             fault_status = self.read("read_fault_status")
             if fault_status['fault']:

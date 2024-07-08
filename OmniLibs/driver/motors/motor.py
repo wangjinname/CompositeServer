@@ -477,6 +477,12 @@ class MotorConfig:
             self.read_parameter(self.DETAIL, 'motion_complete_limit', file))
         self.__parameters['motion_complete_ratio'] = float(
             self.read_parameter(self.DETAIL, 'motion_complete_ratio', file))
+        # Add by sjhuang 20240705
+        motion_complete_preview = 0.0
+        if 'motion_complete_preview' in file[self.DETAIL]:
+            motion_complete_preview = abs(float(self.read_parameter(self.DETAIL, 'motion_complete_preview', file)))
+        self.__parameters['motion_complete_preview'] = motion_complete_preview
+        # Add by sjhuang 20240705 end
         self.__parameters['control_error_time'] = float(self.read_parameter(self.DETAIL, 'control_error_time', file))
         # Get mechanical params
         mounting_direction = int(self.read_parameter(self.DETAIL, 'mounting_direction', file))
@@ -681,6 +687,8 @@ class MotorBase(threading.Thread):
         # 仿真模拟器
         if self.mode == OFFLINE:
             self.simulator = Simulator(self)
+        # PVT Motion
+        self.pvt_motion = None
 
     # ///////////////////////////////////////////////////////////
     # Format error message function declarations

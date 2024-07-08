@@ -1383,7 +1383,8 @@ class Driver:
             # jmove.set(points, velocity, acceleration, PVT_DURATION, 1, False)
             jmove.set(points, velocity * 10, acceleration * 10, PVT_DURATION / 10, 1, False)
             # Start thread
-            move_thread = threading.Thread(target=self.move_process, args=(joint_ids, None, None, None,
+            move_thread = threading.Thread(target=self.move_process, args=(joint_ids, target_joints, None, None,
+                                                                           None,
                                                                            jmove, 'movej', ))
             move_thread.setDaemon(True)
             move_thread.start()
@@ -1456,12 +1457,14 @@ class Driver:
             joint_ids = self.get_joint_ids()
             # current_joints = self.get_joints(joint_ids, indeed=True)
             current_joints = self.get_joints(joint_ids)
+            target_joints = self.__kinematics.inverse(point, euler, current_joints)
             cur_point, cur_euler = self.__kinematics.forward(current_joints)
             points = [[cur_point, cur_euler], [point, euler]]
             # lmove.set(points, velocity, acceleration, PVT_DURATION, 1, False)
             lmove.set(points, velocity * 10, acceleration * 10, PVT_DURATION / 10, 1, False)
             # Start thread
-            move_thread = threading.Thread(target=self.move_process, args=(joint_ids, point, euler, current_joints,
+            move_thread = threading.Thread(target=self.move_process, args=(joint_ids, target_joints, point, euler,
+                                                                           current_joints,
                                                                            lmove, 'movel', ))
             move_thread.setDaemon(True)
             move_thread.start()
@@ -1480,11 +1483,12 @@ class Driver:
             raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
 
     @initialized
-    def move_process(self, joint_ids, point, euler, previews, trajectory, trajectory_type='movej'):
+    def move_process(self, joint_ids, joints, point, euler, previews, trajectory, trajectory_type='movej'):
         """
             Force the robot to move along the planned route in PVT mode.
 
             :param joint_ids: Execute for the following joint ids.
+            :param joints: Target joints
             :param point: Target point
             :param euler: Target euler
             :param previews: Current joints
@@ -1494,28 +1498,42 @@ class Driver:
             :return:
         """
         try:
+            # Get joint ids
+            ids = self.get_joint_ids()
+            motion_complete_preview = self.get_joint_parameters(ids, "motion_complete_preview")
             if trajectory_type == 'movej':
-                # Get joint ids
-                ids = self.get_joint_ids()
                 # Add trajectory points into pvt motion
                 pvts = list()
                 last_flag = list()
                 send_count = 0
                 while True:
                     pvt, info = trajectory.get()
+                    if len(last_flag) > 0 and last_flag[-1]:
+                        logger.info("MoveJ motion completed ahead of schedule")
+                        break
                     if not info.success:
                         last_flag[-1] = True
                         break
                     if pvt is not None:
                         p = list()
                         v = list()
+                        is_preview = list()
                         for i in range(len(ids)):
                             for j in range(len(joint_ids)):
                                 if ids[i] == joint_ids[j]:
                                     p.append(pvt[i].position)
                                     v.append(pvt[i].velocity)
-                        pvts.append([p, v, PVT_DURATION])
-                        last_flag.append(False)
+                                    if abs(joints[i] - pvt[i].position) < motion_complete_preview[i]:
+                                        is_preview.append(True)
+                                    else:
+                                        is_preview.append(False)
+                        if False not in is_preview:
+                            v = [0.0 for _ in v]
+                            pvts.append([p, v, PVT_DURATION])
+                            last_flag.append(True)
+                        else:
+                            pvts.append([p, v, PVT_DURATION])
+                            last_flag.append(False)
                         if send_count == 0:
                             # Create PVT
                             self.__commander.create_pvt_motion(joint_ids)
@@ -1535,9 +1553,7 @@ class Driver:
                     self.__commander.add_point_to_pvt_motion(position, velocity, duration, last_flag[cnt])
                     time.sleep(0.001)
             if trajectory_type == 'movel':
-                # Get joint ids
-                joint_ids = self.get_joint_ids()
-                joint_size = len(joint_ids)
+                joint_size = len(ids)
                 # Add trajectory points into pvt motion
                 pvts = list()
                 lastproc = 0
@@ -1548,6 +1564,9 @@ class Driver:
                 send_count = 0
                 while True:
                     line, info = trajectory.get()
+                    if len(last_flag) > 0 and last_flag[-1]:
+                        logger.info("MoveL motion completed ahead of schedule")
+                        break
                     if not info.success:
                         last_flag[-1] = True
                         break
@@ -1560,12 +1579,22 @@ class Driver:
                         #            for index in range(joint_size)]
                         # lastproc = info.rate_section
                         # pt, eu = self.__kinematics.forward(predict)
+                        is_preview = list()
                         inv = self.__kinematics.inverse(line[0], euler, previews)
+                        for i in range(len(inv)):
+                            if abs(joints[i] - inv[i]) < motion_complete_preview[i]:
+                                is_preview.append(True)
+                            else:
+                                is_preview.append(False)
                         # previews = inv
                         if not initial_position:
                             initial_position = inv
-                        pvts.append([inv, None, PVT_DURATION])
-                        last_flag.append(False)
+                        if False not in is_preview:
+                            pvts.append([inv, None, PVT_DURATION])
+                            last_flag.append(True)
+                        else:
+                            pvts.append([inv, None, PVT_DURATION])
+                            last_flag.append(False)
                         this_velocity = []
                         if len(pvts) > 2:
                             for i in range(joint_size):
@@ -1575,8 +1604,8 @@ class Driver:
                             pvts[-2][1] = this_velocity
                             pvts[-1][1] = [0] * joint_size
                             # Set PVT Points
-                            position = dict(zip(joint_ids, pvts[send_count][0]))
-                            velocity = dict(zip(joint_ids, pvts[send_count][1]))
+                            position = dict(zip(ids, pvts[send_count][0]))
+                            velocity = dict(zip(ids, pvts[send_count][1]))
                             duration = pvts[send_count][2]
                             self.__commander.add_point_to_pvt_motion(position, velocity,
                                                                      duration, last_flag[send_count])
@@ -1588,7 +1617,7 @@ class Driver:
                             pvts[-2][1] = this_velocity
                             pvts[-1][1] = [0] * joint_size
                             # Create PVT
-                            self.__commander.create_pvt_motion(joint_ids)
+                            self.__commander.create_pvt_motion(ids)
                         if len(pvts) > 1:
                             second_last_point = pvts[-2].copy()
                         last_point = pvts[-1].copy()
@@ -1596,8 +1625,8 @@ class Driver:
                 max_count = len(pvts)
                 for cnt in range(send_count, max_count):
                     # Set PVT Points
-                    position = dict(zip(joint_ids, pvts[cnt][0]))
-                    velocity = dict(zip(joint_ids, pvts[cnt][1]))
+                    position = dict(zip(ids, pvts[cnt][0]))
+                    velocity = dict(zip(ids, pvts[cnt][1]))
                     duration = pvts[cnt][2]
                     self.__commander.add_point_to_pvt_motion(position, velocity, duration, last_flag[cnt])
                     time.sleep(0.001)

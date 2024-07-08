@@ -99,27 +99,12 @@ class JodellEPG485(object):
         attempt = 0
         while True:
             try:
-                # value = 0 | (0 << 8)
-                # message = {"cmd": "write_register", "address": ADDRESS_CONTROL_REGISTER, "value": value}
-                # response = self.__mq.transmit(message)
-                # time.sleep(0.5)
-                # value = 1 | (0 << 8)
-                # message = {"cmd": "write_register", "address": ADDRESS_CONTROL_REGISTER, "value": value}
-                # response = self.__mq.transmit(message)
-                # print("#### 设置激活 返回: {0}".format(response))
-
-                values = [0]
+                values = [CONTROL_REGISTER_ACT_DISABLE]
                 message = {"cmd": "write_registers", "address": ADDRESS_CONTROL_REGISTER, "values": values}
                 self.__mq.transmit(message)
-                values = [1]
+                values = [mode]
                 message = {"cmd": "write_registers", "address": ADDRESS_CONTROL_REGISTER, "values": values}
                 self.__mq.transmit(message)
-                while True:
-                    message = {"cmd": "read_holding_registers", "address": ADDRESS_STATUS_REGISTER, "count": 1}
-                    response = self.__mq.transmit(message)
-                    if response.registers[0] & 0x30 == 0x30:
-                        break
-                    time.sleep(0.01)
                 break
             except Exception as err:
                 if attempt < MAX_ATTEMPT:
@@ -321,7 +306,7 @@ class JodellEPG485(object):
                 message = {"cmd": "read_holding_registers", "address": ADDRESS_STATUS_REGISTER, "count": 1}
                 response = self.__mq.transmit(message)
                 status = read_int(response.registers[0], 8) & STATUS_REGISTER_OBJ_UNCATCHED
-                if (response.registers[0] & 0x40 == 0x40) and (response.registers[0] & 0x80 != 0x80):
+                if status == STATUS_REGISTER_OBJ_OPEN_CATCHED and status != STATUS_REGISTER_OBJ_CLOSE_CATCHED:
                     raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, "Gripper opening failed.")
                 if status == STATUS_REGISTER_OBJ_TARGETING:
                     return STATUS_GRIPING

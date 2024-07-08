@@ -54,10 +54,10 @@ class JodellEPG485(object):
             enable = kwargs["enable"]
 
         if not isinstance(mode, int):
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'mode' param must be type of integer")
+            raise ParamError(XIMAGING_ERROR_JODELLEPG_ILLPARAM, "'mode' param must be type of integer")
 
         if not isinstance(enable, int):
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'enable' param must be type of integer")
+            raise ParamError(XIMAGING_ERROR_JODELLEPG_ILLPARAM, "'enable' param must be type of integer")
 
         if self.__bus:
             self.__connection = self.__connections[self.__bus]
@@ -88,7 +88,7 @@ class JodellEPG485(object):
                 connected = self.__connection.connect()
                 if not connected:
                     error_message = "Open channel failed with %s" % self.__config
-                    raise AssertError(XIMAGING_ERROR_DH485_EXEC, error_message)
+                    raise AssertError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)
                 time.sleep(0.5)
 
         # Modbus queuer
@@ -114,7 +114,7 @@ class JodellEPG485(object):
                     continue
                 else:
                     error_message = "Failed to initialize with error: %s" % str(err)
-                    raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
+                    raise ExecuteError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)
 
         while True:
             gripper_status = self.get_gripper_initialize_status()
@@ -144,7 +144,7 @@ class JodellEPG485(object):
                     continue
                 else:
                     error_message = "Failed to initialize with error: %s" % str(err)
-                    raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
+                    raise ExecuteError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)
 
         # Finalze Modbus Queuer
         self.__mq.shutdown()
@@ -164,10 +164,10 @@ class JodellEPG485(object):
             force = int(force)
 
         if not isinstance(force, int):
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'force' param must be type of integer")
+            raise ParamError(XIMAGING_ERROR_JODELLEPG_ILLPARAM, "'force' param must be type of integer")
 
         if force < TORQUE_MIN or force > TORQUE_MAX:
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'force' param must be type of integer")
+            raise ParamError(XIMAGING_ERROR_JODELLEPG_ILLPARAM, "'force' param must be type of integer")
 
         self.__torque = force
 
@@ -185,10 +185,10 @@ class JodellEPG485(object):
             position = int(position)
 
         if not isinstance(position, int):
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'position' param must be type of integer")
+            raise ParamError(XIMAGING_ERROR_JODELLEPG_ILLPARAM, "'position' param must be type of integer")
 
         if position < POSITION_MIN or position > POSITION_MAX:
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'position' param is out of range")
+            raise ParamError(XIMAGING_ERROR_JODELLEPG_ILLPARAM, "'position' param is out of range")
 
         current_position = self.get_gripper_position()
         if current_position != position:
@@ -213,7 +213,7 @@ class JodellEPG485(object):
                         continue
                     else:
                         error_message = "Failed to set gripper velocity and torque with error: %s" % str(err)
-                        raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
+                        raise ExecuteError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)
 
             # Make sure motion started
             time.sleep(0.2)
@@ -237,10 +237,10 @@ class JodellEPG485(object):
             velocity = int(velocity)
 
         if not isinstance(velocity, int):
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'velocity' param must be type of integer")
+            raise ParamError(XIMAGING_ERROR_JODELLEPG_ILLPARAM, "'velocity' param must be type of integer")
 
         if velocity < VELOCITY_MIN or velocity > VELOCITY_MAX:
-            raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'velocity' param is out of range")
+            raise ParamError(XIMAGING_ERROR_JODELLEPG_ILLPARAM, "'velocity' param is out of range")
 
         self.__velocity = velocity
 
@@ -268,7 +268,7 @@ class JodellEPG485(object):
                     continue
                 else:
                     error_message = "Failed to get gripper initialize status with error: %s" % str(err)
-                    raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
+                    raise ExecuteError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)
 
     def get_gripper_position(self):
         """
@@ -291,7 +291,7 @@ class JodellEPG485(object):
                     continue
                 else:
                     error_message = "Failed to get gripper position with error: %s" % str(err)
-                    raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
+                    raise ExecuteError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)
 
     def get_gripper_status(self):
         """
@@ -307,7 +307,7 @@ class JodellEPG485(object):
                 response = self.__mq.transmit(message)
                 status = read_int(response.registers[0], 8) & STATUS_REGISTER_OBJ_UNCATCHED
                 if status == STATUS_REGISTER_OBJ_OPEN_CATCHED and status != STATUS_REGISTER_OBJ_CLOSE_CATCHED:
-                    raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, "Gripper opening failed.")
+                    raise ExecuteError(XIMAGING_ERROR_JODELLEPG_EXEC, "Gripper opening failed.")
                 if status == STATUS_REGISTER_OBJ_TARGETING:
                     return STATUS_GRIPING
                 elif status == STATUS_REGISTER_OBJ_OPEN_CATCHED or status == STATUS_REGISTER_OBJ_CLOSE_CATCHED:
@@ -322,4 +322,4 @@ class JodellEPG485(object):
                     continue
                 else:
                     error_message = "Failed to get gripper status with error: %s" % str(err)
-                    raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
+                    raise ExecuteError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)

@@ -936,7 +936,7 @@ class Commander:
 
     @check_context
     @format_parameters
-    def wait_for_motors(self, joint_ids, io_bit=None, io_status=None):
+    def wait_for_motors(self, joint_ids, io_bit=None, io_status=None, advance=False):
         """
             This function allows for a script to wait until a joint motion is finished.
             This is a blocking function.
@@ -944,6 +944,7 @@ class Commander:
             :param joint_ids: List of motor ids that are to be waited for.
             :param io_bit: List or integer of input bit that are to be waited for.
             :param io_status: List or integer of input bit that are to be matching.
+            :param advance: Completed motion in advance.
 
             :return:
         """
@@ -971,7 +972,7 @@ class Commander:
 
             function_arguments = dict()
             for aid in wait_for_joint_ids:
-                function_arguments[aid] = (io_bit[aid], io_status[aid])
+                function_arguments[aid] = (io_bit[aid], io_status[aid], advance)
             status = self.append_command(wait_for_joint_ids, 'wait_for_motor', function_arguments, sync=False)
             if False not in status.values():
                 break

@@ -1067,7 +1067,7 @@ class Driver:
 
     @initialized
     @format_parameters
-    def move_joints(self, joint_ids, joints, velocity=None, acceleration=None, block=False):
+    def move_joints(self, joint_ids, joints, velocity=None, acceleration=None, block=False, advance=False):
         """
             Move joints moves the robot into a specified pose.
 
@@ -1076,6 +1076,7 @@ class Driver:
             :param velocity: Velocity by which the joints will move measured in [degrees/seconds].
             :param acceleration: Acceleration by which the joints will move measured in [degrees/seconds^2].
             :param block: Flag on whether this is a blocking motion.
+            :param advance: Completed motion in advance.
 
             :return:
         """
@@ -1184,13 +1185,13 @@ class Driver:
                                           parameters['acceleration'])
             if block:
                 # Wait for motion stopping
-                self.__commander.wait_for_motors(joint_ids)
+                self.__commander.wait_for_motors(joint_ids, advance=advance)
         except OmniError as e:
             logger.error(e.message_text)
             raise e
 
     @initialized
-    def move_endpos(self, point, euler, velocity=None, acceleration=None, block=False):
+    def move_endpos(self, point, euler, velocity=None, acceleration=None, block=False, advance=False):
         """
             Move robot end to target position described by x, y, z, roll, pitch and yaw.
 
@@ -1199,6 +1200,7 @@ class Driver:
             :param velocity: Velocity by which the joints will move measured in [degrees/seconds].
             :param acceleration: Acceleration by which the joints will move measured in [degrees/seconds^2].
             :param block: Flag on whether this is a blocking motion.
+            :param advance: Completed motion in advance
 
             :return:
         """
@@ -1249,7 +1251,7 @@ class Driver:
             current_joints = self.get_joints(joint_ids)
             target_joints = self.__kinematics.inverse(point, euler, current_joints)
             # Move joints
-            self.move_joints(joint_ids, target_joints, velocity, acceleration, block)
+            self.move_joints(joint_ids, target_joints, velocity, acceleration, block, advance)
         except OmniError as err:
             logger.error(err.message)
             raise err
@@ -1308,17 +1310,18 @@ class Driver:
 
     @initialized
     @format_parameters
-    def wait_for_joints(self, joint_ids):
+    def wait_for_joints(self, joint_ids, advance=False):
         """
             This function allows for a script to wait until a joint motion is finished.
             This is a blocking function.
 
             :param joint_ids: List of joint ids that are to be waited for.
+            :param advance: Completed motion in advance.
 
             :return:
         """
         try:
-            return self.__commander.wait_for_motors(joint_ids)
+            return self.__commander.wait_for_motors(joint_ids, advance=advance)
         except OmniError as e:
             logger.error(e.message_text)
             raise e
@@ -1341,7 +1344,7 @@ class Driver:
 
     @initialized
     @format_parameters
-    def movej(self, joint_ids, joints, velocity, acceleration, block=True):
+    def movej(self, joint_ids, joints, velocity, acceleration, block=True, advance=False):
         """
             Trajectory for joint coordinate
 
@@ -1350,6 +1353,7 @@ class Driver:
             :param velocity: Velocity by which the joints will move measured in [degrees/seconds].
             :param acceleration: Acceleration by which the joints will move measured in [degrees/seconds^2].
             :param block: Flag on whether this is a blocking motion.
+            :param advance: Completed motion in advance.
 
             return:
         """
@@ -1385,14 +1389,14 @@ class Driver:
             # Start thread
             move_thread = threading.Thread(target=self.move_process, args=(joint_ids, target_joints, None, None,
                                                                            None,
-                                                                           jmove, 'movej', ))
+                                                                           jmove, 'movej', advance, ))
             move_thread.setDaemon(True)
             move_thread.start()
             time.sleep(0.1)
             self.__commander.wait_for_pvt_motion_start()
             if block:
                 # Wait for motion stopping
-                self.__commander.wait_for_motors(ids)
+                self.__commander.wait_for_motors(ids, advance=advance)
         except OmniError as e:
             logger.error(e.message_text)
             raise e
@@ -1402,7 +1406,7 @@ class Driver:
             raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
 
     @initialized
-    def movel(self, point, euler, velocity, acceleration, block=True):
+    def movel(self, point, euler, velocity, acceleration, block=True, advance=False):
         """
             Trajectory for Cartesian Coordinate
 
@@ -1411,6 +1415,7 @@ class Driver:
             :param velocity: Velocity by which the joints will move measured in [degrees/seconds].
             :param acceleration: Acceleration by which the joints will move measured in [degrees/seconds^2].
             :param block: Flag on whether this is a blocking motion.
+            :param advance: Completed motion in advance.
 
             return:
         """
@@ -1465,7 +1470,7 @@ class Driver:
             # Start thread
             move_thread = threading.Thread(target=self.move_process, args=(joint_ids, target_joints, point, euler,
                                                                            current_joints,
-                                                                           lmove, 'movel', ))
+                                                                           lmove, 'movel', advance, ))
             move_thread.setDaemon(True)
             move_thread.start()
             time.sleep(0.1)
@@ -1473,7 +1478,7 @@ class Driver:
             self.__commander.wait_for_pvt_motion_start()
             if block:
                 # Wait for motion stopping
-                self.__commander.wait_for_motors(joint_ids)
+                self.__commander.wait_for_motors(joint_ids, advance=advance)
         except OmniError as e:
             logger.error(e.message_text)
             raise e
@@ -1483,7 +1488,8 @@ class Driver:
             raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
 
     @initialized
-    def move_process(self, joint_ids, joints, point, euler, previews, trajectory, trajectory_type='movej'):
+    def move_process(self, joint_ids, joints, point, euler, previews,
+                     trajectory, trajectory_type='movej', advance=False):
         """
             Force the robot to move along the planned route in PVT mode.
 
@@ -1494,6 +1500,7 @@ class Driver:
             :param previews: Current joints
             :param trajectory: Trajectory generator instance
             :param trajectory_type: Trajectory type, movel or movej
+            :param advance: Completed motion in advance.
 
             :return:
         """
@@ -1523,7 +1530,7 @@ class Driver:
                                 if ids[i] == joint_ids[j]:
                                     p.append(pvt[i].position)
                                     v.append(pvt[i].velocity)
-                                    if abs(joints[i] - pvt[i].position) < motion_complete_preview[i]:
+                                    if abs(joints[i] - pvt[i].position) < motion_complete_preview[i] and advance:
                                         is_preview.append(True)
                                     else:
                                         is_preview.append(False)
@@ -1582,7 +1589,7 @@ class Driver:
                         is_preview = list()
                         inv = self.__kinematics.inverse(line[0], euler, previews)
                         for i in range(len(inv)):
-                            if abs(joints[i] - inv[i]) < motion_complete_preview[i]:
+                            if abs(joints[i] - inv[i]) < motion_complete_preview[i] and advance:
                                 is_preview.append(True)
                             else:
                                 is_preview.append(False)

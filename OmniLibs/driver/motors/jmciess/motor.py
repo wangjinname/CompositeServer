@@ -874,12 +874,13 @@ class Motor(MotorBase):
             logger.error(error_message)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-    def wait_for_motor(self, io_bit=None, io_status=None):
+    def wait_for_motor(self, io_bit=None, io_status=None, advance=False):
         """
             Wait for motion stop. Only used for Profile Position Mode.
 
             :param io_bit: List or integer of input bit that are to be waited for.
             :param io_status: List or integer of input bit that are to be matching.
+            :param advance: Completed motion in advance.
 
             :return: Flag on whether motion is stopped.
         """
@@ -915,7 +916,7 @@ class Motor(MotorBase):
             else:
                 if not (self.pvt_motion is not None and self.pvt_motion.pvt_start):
                     preview_checking = True
-            if preview_checking:
+            if preview_checking and advance:
                 motion_complete_preview = self.config.get('motion_complete_preview')
                 if motion_complete_preview != 0.0 and not bit_checking:
                     position = self.read("read_position")

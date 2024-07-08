@@ -687,13 +687,15 @@ class Motor(MotorBase):
 
         self.motion_mode = MOTION_PV
 
-    def wait_for_motor(self, io_bit=None, io_status=None):
+    def wait_for_motor(self, io_bit=None, io_status=None, advance=False):
         """
             Wait for motion stop. Only used for Profile Position Mode.
 
-            :param io_bit: list or integer of input bit that are to be waited for.
-            :param io_status: list or integer of input bit that are to be matching.
-            :return: flag on whether motion is stopped.
+            :param io_bit: List or integer of input bit that are to be waited for.
+            :param io_status: List or integer of input bit that are to be matching.
+            :param advance: Completed motion in advance.
+
+            :return: Flag on whether motion is stopped.
         """
         event_status = self.read("read_event_status")
         if event_status:
@@ -719,7 +721,7 @@ class Motor(MotorBase):
         else:
             if not (self.pvt_motion is not None and self.pvt_motion.pvt_start):
                 preview_checking = True
-        if preview_checking:
+        if preview_checking and advance:
             motion_complete_preview = self.config.get('motion_complete_preview')
             if motion_complete_preview != 0.0:
                 position = self.read("read_position")

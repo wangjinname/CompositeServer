@@ -948,12 +948,13 @@ class MotorBase(threading.Thread):
         pass
 
     # Virtual Function
-    def wait_for_motor(self, io_bit=None, io_status=None):
+    def wait_for_motor(self, io_bit=None, io_status=None, advance=False):
         """
             Wait for motion stop. Only used for Profile Position Mode.
 
             :param io_bit: List or integer of input bit that are to be waited for.
             :param io_status: List or integer of input bit that are to be matching.
+            :param advance: Completed motion in advance.
 
             :return: flag on whether motion is stopped.
         """

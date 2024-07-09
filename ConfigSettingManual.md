@@ -250,6 +250,27 @@ group = {
         }
 ```
 
+- Check示例
+```
+interfaces = {
+                'IF1': {
+                    'class': 'Check',
+                    'model': 'RobotIO', 'enable': 1,
+                    'address': {}
+                }
+             }
+
+group = {
+            'Check':{
+                'type': 'Check', 'interface': 'IF5', 'timeout': 3,
+                'map':{
+                    'OpenDoorCheck': 'ControlBox_I_0',  # check所需的参数，io check只需要IO端口号即可, 其他的根据开发需要编写
+                    'CloseDoorCheck': 'ControlBox_I_1',
+                }
+            }
+        }
+```
+
 [~~SCANNER~~] _# 扫码器设置_  
 ~~enable = 0~~ _# 扫码器是否使能_  
 ~~standalone = 1~~ _# 扫码器是否独立放置_ 

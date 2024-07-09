@@ -225,6 +225,9 @@ class PeripheralType(int, BaseEnum):
     Sensing = 4         # 北微电子水平仪
     DHMCEPipette = 5    # 大寰MCE推杆+移液枪
     Switch = 6          # IO开关控制
+# 2024.07.08 check class by nyz add
+    Check = 7           # check库
+# 2023.07.08 check class by nyz add end
 
 
 # 2023.11.21 nyz add
@@ -239,6 +242,9 @@ class PeripheralClassType(str, BaseEnum):
     ScanCode = 'ScanCode'
     BWSensing = 'BWSensing'
     DHMCE = 'DHMCE'
+# 2024.07.08 check class by nyz add
+    Check = 'Check'           # check库
+# 2023.07.08 check class by nyz add end
 
 
 # 抓手类型枚举
@@ -279,6 +285,22 @@ class PeripheralIOName(int, BaseEnum):
     Extend_O_1 = 13
     Extend_O_2 = 14
     Extend_O_3 = 15
+    EndTool_I_0 = 16
+    EndTool_I_1 = 17
+    EndTool_I_2 = 18
+    EndTool_I_3 = 19
+    ControlBox_I_0 = 20
+    ControlBox_I_1 = 21
+    ControlBox_I_2 = 22
+    ControlBox_I_3 = 23
+    ControlBox_I_4 = 24
+    ControlBox_I_5 = 25
+    ControlBox_I_6 = 26
+    ControlBox_I_7 = 27
+    Extend_I_0 = 28
+    Extend_I_1 = 29
+    Extend_I_2 = 30
+    Extend_I_3 = 31
 
 
 # 外围设备-IO控制值枚举

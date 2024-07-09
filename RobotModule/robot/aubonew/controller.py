@@ -436,6 +436,24 @@ class Auboi5RobotNew:
         if int(value) != io_value:
             raise Exception("set_io_status is error.")
 
+    # 2024.07.08 check class by nyz add
+    def read_io_status(self, io_name):
+        type, io, no = io_name.split("_")
+        index = int(no)
+        name = self.get_do_name(type, index)
+
+        if self.rshd >= 0 and self.connected:
+            if "EndTool" in type:
+                return self.get_tool_io_status(name)
+            elif "ControlBox" in type:
+                return self.get_board_io_status(RobotIOType.User_DO, name)
+            elif "Extend" in type:
+                raise Exception("Extend IO type is not supported by aubo.")
+        else:
+            logger.warn("RSHD uninitialized or not login!!!")
+            return RobotErrorType.RobotError_LOGIN_FAILED
+    # 2023.07.08 check class by nyz add end
+
     def get_board_io_status(self, io_type, io_name):
         """
             获取IO状态

@@ -24,6 +24,7 @@ from ..ext.statelight.statelight import StateLight
 
 from ..peripherals.Ximaging.barcode_scanner import ScanCode
 from ..peripherals.Ximaging.bewis_sensing import BWSensing
+from ..peripherals.Ximaging.check_class import Check
 from ..peripherals.Ximaging.peripheral import Peripheral
 from ..peripherals.DHMEC485.DH485 import *
 from ..peripherals.Realsense.realsense_localization import RealsenseLocalization
@@ -778,6 +779,12 @@ class RobotDriver(object):
                         interface = BWSensing()
                         interface.initialize(model, address, enable)
                         self.peripherals[name] = interface
+                    # 2024.07.08 check class by nyz add
+                    if interface_class == PeripheralClassType.Check.name:
+                        interface = Check()
+                        interface.initialize(model, address)
+                        self.peripherals[name] = interface
+                    # 2023.07.08 check class by nyz add end
                     if interface_class == PeripheralClassType.DHMCE.name:
                         interface = DH485(0, address, None)
                         interface.initialize(enable=enable)
@@ -795,6 +802,10 @@ class RobotDriver(object):
                     self.__peripheral_rotation(peripheral, PeripheralRotaryActionType.Home, None)
                     self.__peripheral_rotation(peripheral, PeripheralRotaryActionType.Rotation,
                                                PeripheralRotaryValueType.Forward0)
+                # 2024.07.08 check class by nyz add
+                if peripheral_type == PeripheralType.Check:
+                    interface.load_map_robot(self.peripheral_group[peripheral]["map"], self.robot)
+                # 2023.07.08 check class by nyz add end
                 # 扫码枪
                 if peripheral_type == PeripheralType.Scanner:
                     pass
@@ -5003,6 +5014,14 @@ class RobotDriver(object):
             return self.__peripheral_dhmcepipette_action(peripheral, action_type, value)
         elif peripheral_type == PeripheralType.Switch:
             return self.set_io_status(action_type, value)
+        elif peripheral_type == PeripheralType.Check:
+            return self.__check(action_type, value)
+
+    # 2024.07.08 check class by nyz add
+    def __check(self, check_name, check_value):
+        interface = self.peripherals[self.peripheral_group["Check"]["interface"]]
+        return interface.do_check(check_name, check_value)
+    # 2023.07.08 check class by nyz add end
 
     def set_io_status(self, io_name, io_value):
         self.robot.set_io_status(io_name, int(io_value))
@@ -5542,6 +5561,10 @@ class RobotDriver(object):
                 for action in PeripheralIOName.names():
                     io_action_configuration[action] = dict()
                 action_configuration[peripheral] = io_action_configuration
+            # 2024.07.08 check class by nyz add
+            elif peripheral_type == PeripheralType.Check:
+                action_configuration[peripheral] = self.peripheral_group[peripheral]["map"]
+            # 2023.07.08 check class by nyz add end
         return action_configuration
 
     # endregion

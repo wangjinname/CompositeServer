@@ -367,6 +367,33 @@ class JakaRobot(object):
             logger.warn("JAKA set_io_status error !!! error code:{0}".format(ret[0]))
             return RobotErrorType.RobotError_Base
 
+    # 2024.07.08 check class by nyz add
+    def read_io_status(self, io_name):
+        type, io, no = io_name.split("_")
+        index = int(no)
+        if io == "O":
+            if "EndTool" in type:
+                ret = self.robot.get_digital_output(IO_TOOL, index)
+            elif "ControlBox" in type:
+                ret = self.robot.get_digital_output(IO_CABINET, index)
+            elif "Extend" in type:
+                ret = self.robot.get_digital_output(IO_EXTEND, index)
+        elif io == "I":
+            if "EndTool" in type:
+                ret = self.robot.get_digital_input(IO_TOOL, index)
+            elif "ControlBox" in type:
+                ret = self.robot.get_digital_input(IO_CABINET, index)
+            elif "Extend" in type:
+                ret = self.robot.get_digital_input(IO_EXTEND, index)
+        else:
+            raise Exception("The IO type is wrong.")
+        if ret[0] == 0:
+            return ret[1]
+        else:
+            raise Exception("Read IO status error.")
+
+    # 2023.07.08 check class by nyz add end
+
     # ///////////////////////////////////////////////////////////
     # Motion function declarations
     # ///////////////////////////////////////////////////////////

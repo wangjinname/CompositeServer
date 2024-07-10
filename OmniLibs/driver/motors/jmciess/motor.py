@@ -792,9 +792,9 @@ class Motor(MotorBase):
                     if time.monotonic() - start > 0.1:
                         break
                     time.sleep(0.001)
-                self.node.controlword = StateJMCIESS.CW_OPERATION_ENABLED \
-                    | StateJMCIESS.CW_PP_CHANGE_SET_IMMEDIATELY \
-                    | StateJMCIESS.CW_PP_CONTINUOUS
+                # self.node.controlword = StateJMCIESS.CW_OPERATION_ENABLED \
+                #     | StateJMCIESS.CW_PP_CHANGE_SET_IMMEDIATELY \
+                #     | StateJMCIESS.CW_PP_CONTINUOUS
             # Records motion variables
             self.motion_start_time = time.monotonic()
         except OmniError as err:

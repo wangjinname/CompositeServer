@@ -331,7 +331,10 @@ class Commander:
                           CAN: {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan',
                                 'baud_rate': 1000000, 'canopen': 1}}
 
-    def __init__(self, mode=ONLINE, parameters=None, resource=None, motion_status=None):
+    def __init__(self, mode=ONLINE,
+                 parameters=None, resource=None,
+                 motion_status=None,
+                 disconnect_time=DISCONNECT_TIME):
         # Load Parameters
         if parameters is None:
             self.__parameters = self.DEFAULT_PARAMETERS
@@ -342,6 +345,8 @@ class Commander:
         self.__resource = resource
         # Motion Status handle
         self.__motion_status = motion_status
+        # Disconnect time
+        self.__disconnect_time = disconnect_time if disconnect_time is not None else DISCONNECT_TIME
         # Joint variable
         self.__joints = {}
         self.__joint_ids = []
@@ -1658,16 +1663,16 @@ class Commander:
             if error[aid] is not None:
                 if isinstance(error[aid], CommError):
                     logger.error("Communication error happened: %s" % error[aid].message_text)
-                    # 通信错误超过3秒判断为连接中断
+                    # 通信错误超过N秒判断为连接中断
                     t = time.monotonic()
-                    # 单次错误间隔超过3秒判断为偶发连接中断
-                    if len(self.__error_list) > 0 and t - self.__error_list[-1] > DISCONNECT_TIME:
+                    # 单次错误间隔超过N秒判断为偶发连接中断
+                    if len(self.__error_list) > 0 and t - self.__error_list[-1] > self.__disconnect_time:
                         self.__error_list.clear()
                     # 每次错误添加到错误队列中
                     self.__error_list.append(t)
-                    # 连续错误且错误间隔大于3秒判断为连接中断
-                    if self.__error_list[-1] - self.__error_list[0] > DISCONNECT_TIME:
-                        error_message = "Connection has lost for over %d seconds" % DISCONNECT_TIME
+                    # 连续错误且错误间隔大于N秒判断为连接中断
+                    if self.__error_list[-1] - self.__error_list[0] > self.__disconnect_time:
+                        error_message = "Connection has lost for over %d seconds" % self.__disconnect_time
                         logger.error(error_message)
                         self.context.event = Event(EVENT_DISCONNECTED, XIMAGING_ERROR_DRIVER_COMM, error_message)
                         self.shutdown()

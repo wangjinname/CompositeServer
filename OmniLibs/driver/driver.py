@@ -295,7 +295,10 @@ class RobotConfig:
         """
         self.__default_parameters = {}
         keys = {'velocity_in_deg', 'acceleration_in_deg',
-                'velocity_in_mm', 'acceleration_in_mm'}
+                'velocity_in_mm', 'acceleration_in_mm',
+                'interval_in_record', 'interval_in_calculation'}
+
+        optional_keys = {'disconnect_time'}
 
         for key in keys:
             value = float(self.read_parameter('DEFAULT_VALUE', key, file))
@@ -303,6 +306,14 @@ class RobotConfig:
                 error_message = "%s '%s' has to be positive." % (str(key), str(value))
                 raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, error_message)
             self.__default_parameters[key] = value
+
+        for key in optional_keys:
+            if key in file['DEFAULT_VALUE']:
+                value = float(self.read_parameter('DEFAULT_VALUE', key, file))
+                if value < 0:
+                    error_message = "%s '%s' has to be positive." % (str(key), str(value))
+                    raise ConfigError(XIMAGING_ERROR_DRIVER_CONFIG, error_message)
+                self.__default_parameters[key] = value
 
     # ///////////////////////////////////////////////////////////
     # Read function declarations
@@ -719,7 +730,14 @@ class Driver:
                                % (name, repr(err)))
         
         # Load Robot commander
-        self.__commander = Commander(mode, self.__parameters, OMNILIBS_COMPO_PATH, self.__motion_status)
+        disconnect_time = None
+        try:
+            disconnect_time = self.__config.get_default_value('disconnect_time')
+        except ConfigError as err:
+            logger.warning(err.message)
+        self.__commander = Commander(mode, self.__parameters, OMNILIBS_COMPO_PATH,
+                                     self.__motion_status,
+                                     disconnect_time=disconnect_time)
         try:
             # Add joints into commander
             self.__commander.add_joints(self.__config.get_motors())

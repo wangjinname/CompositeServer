@@ -226,7 +226,7 @@ class FAOError(BaseError):
 
     def __init__(self, message_code, message_text,
                  troubleshoot=TS_IGNORE_OR_RETRY_OR_ABORT):
-        BaseError.__init__(self, 'CommError', message_code, message_text, troubleshoot, status=EQUIP_STATUS_READY)
+        BaseError.__init__(self, 'CommError', message_code, message_text, troubleshoot)
 
     @property
     def message(self):

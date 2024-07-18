@@ -1,15 +1,9 @@
 # -*- coding: utf-8 -*-
 # Thirdparty
-import datetime
+import copy
 import numpy
-import math
-import os
-import signal
-import threading
 import time
 import platform
-from enum import Enum
-from math import pi, radians
 import multiprocessing
 from multiprocessing import Queue
 
@@ -84,7 +78,142 @@ class RobotInfo:
 
 
 # /********************************************************************************************************************/
-# /*****************************************      Aubo New Robot Controller      **************************************/
+# /********************************************      Aubo Event Defined      ******************************************/
+# /********************************************************************************************************************/
+class AuboEventType:
+    AuboEvent_armCanbusError = 0  # 机械臂CAN总线错误
+    AuboEvent_remoteHalt = 1  # 机械臂停止
+    AuboEvent_remoteEmergencyStop = 2  # 机械臂远程急停
+    AuboEvent_jointError = 3  # 关节错误
+    AuboEvent_forceControl = 4  # 力控制
+    AuboEvent_exitForceControl = 5  # 退出力控制
+    AuboEvent_softEmergency = 6  # 软急停
+    AuboEvent_exitSoftEmergency = 7  # 退出软急停
+    AuboEvent_collision = 8  # 碰撞
+    AuboEvent_collisionStatusChanged = 9  # 碰撞状态改变
+    AuboEvent_tcpParametersSucc = 10  # 工具动力学参数设置成功
+    AuboEvent_powerChanged = 11  # 机械臂电源开关状态改变
+    AuboEvent_armPowerOff = 12  # 机械臂电源关闭
+    AuboEvent_mountingPoseChanged = 13  # 安装位置发生改变
+    AuboEvent_encoderError = 14  # 编码器错误
+    AuboEvent_encoderLinesError = 15  # 编码器线数不一致
+    AuboEvent_singularityOverspeed = 16  # 奇异点超速
+    AuboEvent_currentAlarm = 17  # 机械臂电流异常
+    AuboEvent_toolioError = 18  # 机械臂工具端错误
+    AuboEvent_robotStartupPhase = 19  # 机械臂启动阶段
+    AuboEvent_robotStartupDoneResult = 20  # 机械臂启动完成结果
+    AuboEvent_robotShutdownDone = 21  # 机械臂关机结果
+    AuboEvent_atTrackTargetPos = 22  # 机械臂轨迹运动到位信号通知
+    AuboEvent_setPowerOnDone = 23  # 设置电源状态完成
+    AuboEvent_releaseBrakeDone = 24  # 机械臂刹车释放完成
+    AuboEvent_robotControllerStateChaned = 25  # 机械臂控制状态改变
+    AuboEvent_robotControllerError = 26  # 机械臂控制错误----一般是算法规划出现问题时返回
+    AuboEvent_socketDisconnected = 27  # socket断开连接
+    AuboEvent_overSpeed = 28  # 超速
+    AuboEvent_algorithmException = 29  # 机械臂算法异常
+    AuboEvent_boardIoPoweron = 30  # 外部上电信号
+    AuboEvent_boardIoRunmode = 31  # 联动/手动
+    AuboEvent_boardIoPause = 32  # 外部暂停信号
+    AuboEvent_boardIoStop = 33  # 外部停止信号
+    AuboEvent_boardIoHalt = 34  # 外部关机信号
+    AuboEvent_boardIoEmergency = 35  # 外部急停信号
+    AuboEvent_boardIoRelease_alarm = 36  # 外部报警解除信号
+    AuboEvent_boardIoOrigin_pose = 37  # 外部回原点信号
+    AuboEvent_boardIoAutorun = 38  # 外部自动运行信号
+    AuboEvent_safetyIoExternalEmergencyStope = 39  # 外部急停输入01
+    AuboEvent_safetyIoExternalSafeguardStope = 40  # 外部保护停止输入02
+    AuboEvent_safetyIoReduced_mode = 41  # 缩减模式输入
+    AuboEvent_safetyIoSafeguard_reset = 42  # 防护重置
+    AuboEvent_safetyIo3PositionSwitch = 43  # 三态开关1
+    AuboEvent_safetyIoOperationalMode = 44  # 操作模式
+    AuboEvent_safetyIoManualEmergencyStop = 45  # 示教器急停01
+    AuboEvent_safetyIoSystemStop = 46  # 系统停止输入
+    AuboEvent_alreadySuspended = 47  # 机械臂暂停
+    AuboEvent_alreadyStopped = 48  # 机械臂停止
+    AuboEvent_alreadyRunning = 49  # 机械臂运行
+    AuboEvent_moveEnterStopState = 1300  # 运动进入到stop阶段
+    AuboEvent_collisionLevelChange = 3001  # 运动进入到stop阶段
+    AuboEvent_disconnected = 10001  # 机械臂断开连接
+    AuboEvent_None = 999999
+
+    # 非错误事件
+    NoError = (AuboEvent_forceControl,
+               AuboEvent_exitForceControl,
+               AuboEvent_tcpParametersSucc,
+               AuboEvent_powerChanged,
+               AuboEvent_mountingPoseChanged,
+               AuboEvent_robotStartupPhase,
+               AuboEvent_robotStartupDoneResult,
+               AuboEvent_robotShutdownDone,
+               AuboEvent_setPowerOnDone,
+               AuboEvent_releaseBrakeDone,
+               AuboEvent_atTrackTargetPos,
+               AuboEvent_robotControllerStateChaned,
+               AuboEvent_robotControllerError,
+               AuboEvent_algorithmException,
+               AuboEvent_alreadyStopped,
+               AuboEvent_alreadyRunning,
+               AuboEvent_boardIoPoweron,
+               AuboEvent_boardIoRunmode,
+               AuboEvent_boardIoPause,
+               AuboEvent_boardIoStop,
+               AuboEvent_boardIoHalt,
+               AuboEvent_boardIoRelease_alarm,
+               AuboEvent_boardIoOrigin_pose,
+               AuboEvent_boardIoAutorun,
+               AuboEvent_safetyIoExternalEmergencyStope,
+               AuboEvent_safetyIoExternalSafeguardStope,
+               AuboEvent_safetyIoReduced_mode,
+               AuboEvent_safetyIoSafeguard_reset,
+               AuboEvent_safetyIo3PositionSwitch,
+               AuboEvent_safetyIoOperationalMode,
+               AuboEvent_safetyIoManualEmergencyStop,
+               AuboEvent_safetyIoSystemStop,
+               AuboEvent_alreadySuspended,
+               AuboEvent_alreadyStopped,
+               AuboEvent_alreadyRunning,
+               AuboEvent_moveEnterStopState,
+               AuboEvent_collisionLevelChange
+               )
+
+    UserPostEvent = (AuboEvent_robotControllerError,
+                     AuboEvent_safetyIoExternalSafeguardStope,
+                     AuboEvent_safetyIoSystemStop
+                     )
+    ClearErrorEvent = (AuboEvent_armCanbusError,
+                       AuboEvent_remoteEmergencyStop,
+                       AuboEvent_jointError,
+                       AuboEvent_collision,
+                       AuboEvent_collisionStatusChanged,
+                       AuboEvent_encoderError,
+                       AuboEvent_encoderLinesError,
+                       AuboEvent_currentAlarm,
+                       AuboEvent_softEmergency,
+                       AuboEvent_exitSoftEmergency
+                       )
+
+    def __init__(self):
+        pass
+
+
+class AuboErrorType:
+    AuboError_SUCC = 0  # 无错误
+    AuboError_Base = 2000
+    AuboError_RSHD_INIT_FAILED = AuboError_Base + 1  # 库初始化失败
+    AuboError_RSHD_UNINIT = AuboError_Base + 2  # 库未初始化
+    AuboError_NoLink = AuboError_Base + 3  # 无链接
+    AuboError_Move = AuboError_Base + 4  # 机械臂移动错误
+    AuboError_ControlError = AuboError_Base + AuboEventType.AuboEvent_robotControllerError
+    AuboError_LOGIN_FAILED = AuboError_Base + 5  # 机械臂登录失败
+    AuboError_NotLogin = AuboError_Base + 6  # 机械臂未登录
+    AuboError_ERROR_ARGS = AuboError_Base + 7  # 参数错误
+
+    def __init__(self):
+        pass
+
+
+# /********************************************************************************************************************/
+# /*******************************************      Aubo Robot Controller      ****************************************/
 # /********************************************************************************************************************/
 class Auboi5RobotNew:
     # 客户端个数
@@ -97,8 +226,7 @@ class Auboi5RobotNew:
         # State related
         self.rshd = -1
         self.connected = False
-        self.last_error = RobotError()
-        self.last_event = RobotEvent()
+        self.last_error = None
         self.is_estop = False
         # Callback handle
         self.callback = None
@@ -118,54 +246,34 @@ class Auboi5RobotNew:
         Auboi5RobotNew.__client_count -= 1
         self.uninitialize()
 
-    def __str__(self):
-        return "RSHD={0}, connected={1}".format(self.rshd, self.connected)
-
-    @staticmethod
-    def raise_error(error_type, error_code, error_msg):
-        """
-            抛出异常事件
-        """
-        raise RobotError(error_type, error_code, error_msg)
-
-    @staticmethod
-    def get_event_type_no_error():
-        return RobotEventType.NoError
+    # 2023.11.14 nyz add
+    def get_robot_info(self, model):
+        return RobotInfo.__dict__[model]
 
     @staticmethod
     def initialize():
         """
             初始化机械臂控制库
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
-        result = libpyauboi5.initialize()
-        if result == RobotErrorType.RobotError_SUCC:
-            return RobotErrorType.RobotError_SUCC
-        else:
-            return RobotErrorType.RobotError_RSHD_INIT_FAILED
+        if libpyauboi5.initialize() != AuboErrorType.AuboError_SUCC:
+            raise RobotError(RobotErrorType.RobotError_LibNotInit, "'libpyauboi5' initialize failed")
 
     @staticmethod
     def uninitialize():
         """
             反初始化机械臂控制库
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         libpyauboi5.uninitialize()
-        return RobotErrorType.RobotError_SUCC
 
     def create_context(self):
         """
             创建机械臂控制上下文句柄
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.rshd = libpyauboi5.create_context()
         return self.rshd
@@ -174,9 +282,7 @@ class Auboi5RobotNew:
         """
             获取机械臂当前控制上下文
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         return self.rshd
 
@@ -184,9 +290,7 @@ class Auboi5RobotNew:
         """
             链接机械臂
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         ip = '127.0.0.1'
         if "ip" in self.config.keys():
@@ -197,48 +301,33 @@ class Auboi5RobotNew:
         logger.info("connect ip={0}, port={1}".format(ip, port))
         if self.rshd >= 0:
             if not self.connected:
-                if libpyauboi5.login(self.rshd, ip, port) == 0:
+                if libpyauboi5.login(self.rshd, ip, port) == AuboErrorType.AuboError_SUCC:
                     self.connected = True
                     time.sleep(0.1)
-                    return RobotErrorType.RobotError_SUCC
                 else:
-                    logger.error("login failed!")
-                    return RobotErrorType.RobotError_LOGIN_FAILED
-            else:
-                logger.info("already connected.")
-                return RobotErrorType.RobotError_SUCC
+                    raise RobotError(RobotErrorType.RobotError_ConnectFailed,
+                                     "Login failed with ip: %s, port: %s" % (ip, port))
         else:
-            logger.error("RSHD uninitialized!!!")
-            return RobotErrorType.RobotError_RSHD_UNINIT
-
-    # 2023.11.14 nyz add
-    def get_robot_info(self, model):
-        return RobotInfo.__dict__[model]
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized")
 
     def disconnect(self):
         """
             断开机械臂链接
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         if self.rshd >= 0 and self.connected:
             libpyauboi5.logout(self.rshd)
             self.connected = False
             time.sleep(0.5)
-            return RobotErrorType.RobotError_SUCC
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def robot_startup(self):
         """
             启动机械臂（使能上电，设置碰撞等级，末端工具，运动学参数等）
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         collision = 6
         if "collision" in self.config.keys():
@@ -256,9 +345,10 @@ class Auboi5RobotNew:
 
         if not self.connected:
             ret = self.connect()
-            if ret != RobotErrorType.RobotError_SUCC:
-                raise Exception("Robot connect error. Please check the "
-                                "RobotControlBox and network, then try again later.")
+            if ret != AuboErrorType.AuboError_SUCC:
+                raise RobotError(RobotErrorType.RobotError_ConnectFailed,
+                                 "Robot connect error with code: %s. "
+                                 "Please check the RobotControlBox and network, then try again later." % ret)
         # update by nyz 2024.2.1 end
 
         self.check_event()
@@ -270,58 +360,53 @@ class Auboi5RobotNew:
         # 初始化全局配置文件
         self.init_profile()
         if self.rshd >= 0 and self.connected:
-            result = libpyauboi5.robot_startup(self.rshd, collision, tool_dynamics)
+            libpyauboi5.robot_startup(self.rshd, collision, tool_dynamics)
             time.sleep(0.5)
-            return result
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def init_profile(self):
         """
             初始化机械臂控制全局属性
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.init_global_move_profile(self.rshd)
+            libpyauboi5.init_global_move_profile(self.rshd)
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def robot_shutdown(self):
         """
             关闭机械臂（失能掉电等）
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         if self.rshd >= 0 and self.connected:
-            result = libpyauboi5.robot_shutdown(self.rshd)
+            libpyauboi5.robot_shutdown(self.rshd)
             time.sleep(0.5)
-            return result
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def check_event(self):
         """
             检查机械臂是否发生异常事件
+
+            :return:
         """
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+        if self.last_error is not None:
             raise self.last_error
         if self.rshd == -1 or not self.connected:
-            self.raise_error(RobotErrorType.RobotError_NoLink, 0, "no socket link")
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "no socket link")
 
     def reset_event(self):
         """
             重置机械臂异常
+
+            :return:
         """
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
-            self.last_error = RobotError()
+        if self.last_error is not None:
+            self.last_error = None
 
     # ///////////////////////////////////////////////////////////
     # Callback function declarations
@@ -330,62 +415,60 @@ class Auboi5RobotNew:
         """
             使能事件回调
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
             self.set_robot_event_callback(self.robot_event_callback)
-            return RobotErrorType.RobotError_SUCC
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def robot_event_callback(self, event):
         """
             回调事件，调用注册的回调函数
+
+            :return:
         """
-        print("error={0}".format(event))
+        print("aubo callback event={0}".format(event))
         # 2023.04.11 nyz add end
-        if event['type'] == RobotEventType.RobotEvent_softEmergency \
+        if event['type'] == AuboEventType.AuboEvent_softEmergency \
                 or (event['type'] == 2403 and event['content'] == "Robot teachpendant emergency stop") \
                 or (event['type'] == 2401 and event['content'] == "Robot extern emergency stop"):
             self.is_estop = True
-        if event['type'] == RobotEventType.RobotEvent_exitSoftEmergency:
+        if event['type'] == AuboEventType.AuboEvent_exitSoftEmergency:
             self.is_estop = False
 
         # update by nyz 2024.2.1
         if (event['type'] == 2600 and "power off" in event['content']) or event['code'] == 10007 or \
                 event['code'] == 10003 or ("no socket link" in event['content']):
-            print("disconnect")
             self.disconnect()
         # update by nyz 2024.2.1 end
 
-        if event['type'] not in RobotEventType.NoError:
-            self.last_error = RobotError(event['type'], event['code'], event['content'])
-        else:
-            self.last_event = RobotEvent(event['type'], event['code'], event['content'])
-
-        # 外部回调
-        if callable(self.callback):
-            self.callback(event)
+        if event['type'] not in AuboEventType.NoError:
+            message = "Event type{0} code={1} msg={2}".format(event['type'], event['code'], event['content'])
+            self.last_error = RobotError(RobotErrorType.RobotError_Event, message)
+            # 外部回调
+            if callable(self.callback):
+                self.callback({'type': RobotErrorType.RobotError_Event, 'content': message})
 
     def robot_register_callback(self, callback):
         """
             注册事件回调
+
+            :return:
         """
         self.callback = callback
 
     def set_robot_event_callback(self, callback):
         """
             设置机械臂事件回调函数
+
+            :return:
         """
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.set_robot_event_callback(self.rshd, callback)
+            libpyauboi5.set_robot_event_callback(self.rshd, callback)
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_LOGIN_FAILED
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     # ///////////////////////////////////////////////////////////
     # IO function declarations
@@ -394,32 +477,32 @@ class Auboi5RobotNew:
         """
             获取面板IO配置
 
-            :prams io_type: IO类型
+            :param io_type: IO类型
 
-            :return
-            成功返回: IO配置
-            [{"id": ID
-             "name": "IO名字"
-             "addr": IO地址
-             "type": IO类型
-             "value": IO当前值},]
+            :return:
+                IO配置
+                [{"id": ID
+                 "name": "IO名字"
+                 "addr": IO地址
+                 "type": IO类型
+                 "value": IO当前值},]
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
             return libpyauboi5.get_board_io_config(self.rshd, io_type)
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return None
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
+    # TODO 有方法缺失，需测试
     def set_io_status(self, io_name, io_value):
         if io_value != 0 and io_value != 1:
-            raise Exception("The io_value is wrong.")
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, "The io_value is wrong")
 
         type, io, no = io_name.split("_")
         index = int(no)
         name = self.get_do_name(type, index)
         if io != "O":
-            raise Exception("The io_name is wrong.")
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, "The io_name is wrong")
 
         if "EndTool" in type:
             self.set_tool_io_status(name, io_value)
@@ -430,12 +513,13 @@ class Auboi5RobotNew:
             time.sleep(1)
             value = self.get_board_io_status(RobotIOType.User_DO, name)
         elif "Extend" in type:
-            raise Exception("Extend IO type is not supported by aubo.")
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, "Extend IO type is not supported by aubo")
         else:
-            raise Exception("The IO type is wrong.")
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, "The IO type is wrong")
         if int(value) != io_value:
-            raise Exception("set_io_status is error.")
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, "set_io_status is error")
 
+    # TODO 有方法缺失，需测试
     # 2024.07.08 check class by nyz add
     def read_io_status(self, io_name):
         type, io, no = io_name.split("_")
@@ -448,160 +532,160 @@ class Auboi5RobotNew:
             elif "ControlBox" in type:
                 return self.get_board_io_status(RobotIOType.User_DO, name)
             elif "Extend" in type:
-                raise Exception("Extend IO type is not supported by aubo.")
+                raise RobotError(RobotErrorType.RobotError_MoveError, "Extend IO type is not supported by aubo")
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_LOGIN_FAILED
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
     # 2023.07.08 check class by nyz add end
 
     def get_board_io_status(self, io_type, io_name):
         """
             获取IO状态
 
-            :prams io_type: 类型
-            :prams io_name: 名称
+            :param io_type: 类型
+            :param io_name: 名称
 
-            :return
-            成功返回: IO状态 double数值(数字IO，返回0或1,模拟IO返回浮点数）
-            失败返回: None
+            :return:
+                IO状态 double数值(数字IO，返回0或1,模拟IO返回浮点数）
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.get_board_io_status(self.rshd, io_type, io_name)
+            board_io_status = libpyauboi5.get_board_io_status(self.rshd, io_type, io_name)
+            if board_io_status is None:
+                raise RobotError(RobotErrorType.RobotError_ExecuteError, "Get board io status failed")
+            else:
+                return board_io_status
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return None
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def set_board_io_status(self, io_type, io_name, io_value):
         """
             设置IO状态
 
-            :prams io_type: 类型
-            :prams io_name: 名称
-            :prams io_value: 状态数值(数字IO，返回0或1,模拟IO返回浮点数）
+            :param io_type: 类型
+            :param io_name: 名称
+            :param io_value: 状态数值(数字IO，返回0或1,模拟IO返回浮点数）
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
-
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.set_board_io_status(self.rshd, io_type, io_name, io_value)
+            result = libpyauboi5.set_board_io_status(self.rshd, io_type, io_name, io_value)
+            if result != AuboErrorType.AuboError_SUCC:
+                raise RobotError(RobotErrorType.RobotError_ExecuteError, "Set board io status failed")
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_LOGIN_FAILED
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def set_tool_power_type(self, power_type=RobotToolPowerType.OUT_0V):
         """
             设置工具端电源类型
 
-            :prams power_type:  电源类型
+            :param power_type:  电源类型
                                 RobotToolPowerType.OUT_0V
                                 RobotToolPowerType.OUT_12V
                                 RobotToolPowerType.OUT_24V
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.set_tool_power_type(self.rshd, power_type)
+            result = libpyauboi5.set_tool_power_type(self.rshd, power_type)
+            if result != AuboErrorType.AuboError_SUCC:
+                raise RobotError(RobotErrorType.RobotError_ExecuteError, "Set tool power type failed")
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_LOGIN_FAILED
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def get_tool_power_type(self):
         """
             获取工具端电源类型
 
-            :prams power_type: 电源类型
-
-            :return
-            成功返回: 电源类型，包括如下：
-                RobotToolPowerType.OUT_0V
-                RobotToolPowerType.OUT_12V
-                RobotToolPowerType.OUT_24V
-
-            失败返回: None
+            :return:
+                电源类型，包括如下：
+                    RobotToolPowerType.OUT_0V
+                    RobotToolPowerType.OUT_12V
+                    RobotToolPowerType.OUT_24V
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.get_tool_power_type(self.rshd)
+            tool_power_type = libpyauboi5.get_tool_power_type(self.rshd)
+            if tool_power_type is None:
+                raise RobotError(RobotErrorType.RobotError_ExecuteError, "Get tool power type failed")
+            else:
+                return tool_power_type
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return None
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def set_tool_io_type(self, io_addr=RobotToolIoAddr.TOOL_DIGITAL_IO_0,
                          io_type=RobotToolDigitalIoDir.IO_OUT):
         """
             设置工具端数字IO类型
 
-            :prams io_addr: 工具端IO地址
-            :prams io_type: 工具端IO类型
+            :param io_addr: 工具端IO地址
+            :param io_type: 工具端IO类型
 
-            :return
-            成功返回: IO类型，包括如下：
-                RobotToolDigitalIoDir.IO_IN
-                RobotToolDigitalIoDir.IO_OUT
-
-            失败返回: None
+            :return:
+                IO类型，包括如下：
+                    RobotToolDigitalIoDir.IO_IN
+                    RobotToolDigitalIoDir.IO_OUT
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.set_tool_io_type(self.rshd, io_addr, io_type)
+            result = libpyauboi5.set_tool_io_type(self.rshd, io_addr, io_type)
+            if result != AuboErrorType.AuboError_SUCC:
+                raise RobotError(RobotErrorType.RobotError_ExecuteError, "Set tool power type failed")
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_LOGIN_FAILED
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def get_tool_power_voltage(self):
         """
             获取工具端电压数值
 
-            :return
-            成功返回: 返回电压数值，单位（伏特）
-            失败返回: None
+            :return:
+                返回电压数值，单位（伏特）
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.get_tool_power_voltage(self.rshd)
+            tool_power_voltage = libpyauboi5.get_tool_power_voltage(self.rshd)
+            if tool_power_voltage is None:
+                raise RobotError(RobotErrorType.RobotError_ExecuteError, "Get tool power voltage failed")
+            else:
+                return tool_power_voltage
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return None
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def get_tool_io_status(self, io_name):
         """
             获取工具端IO状态
 
-            :prams io_name: IO名称
+            :param io_name: IO名称
 
-            :return 返回工具端IO状态
+            :return: 返回工具端IO状态
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.get_tool_io_status(self.rshd, io_name)
+            tool_io_status = libpyauboi5.get_tool_io_status(self.rshd, io_name)
+            if tool_io_status is None:
+                raise RobotError(RobotErrorType.RobotError_ExecuteError, "Get tool io status failed")
+            else:
+                return tool_io_status
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return None
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def set_tool_io_status(self, io_name, io_status):
         """
             设置工具端IO状态
 
-            :prams io_name: 工具端IO名称
-            :prams io_status: 工具端IO状态，取值范围（0或1）
+            :param io_name: 工具端IO名称
+            :param io_status: 工具端IO状态，取值范围（0或1）
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.set_tool_do_status(self.rshd, io_name, io_status)
+            result = libpyauboi5.set_tool_do_status(self.rshd, io_name, io_status)
+            if result != AuboErrorType.AuboError_SUCC:
+                raise RobotError(RobotErrorType.RobotError_ExecuteError, "Set tool io status failed")
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_LOGIN_FAILED
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     # ///////////////////////////////////////////////////////////
     # Motion function declarations
@@ -610,129 +694,108 @@ class Auboi5RobotNew:
         """
             设置关节运动加速度
 
-            :prams maxacc: 关节运动最大加速度
+            :param maxacc: 关节运动最大加速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.set_joint_maxacc(self.rshd, (maxacc, maxacc, maxacc, maxacc, maxacc, maxacc))
+            libpyauboi5.set_joint_maxacc(self.rshd, (maxacc, maxacc, maxacc, maxacc, maxacc, maxacc))
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def set_joint_vel(self, maxvel):
         """
             设置关节运动速度
 
-            :prams maxvel: 关节运动最大速度
+            :param maxvel: 关节运动最大速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.set_joint_maxvelc(self.rshd, (maxvel, maxvel, maxvel, maxvel, maxvel, maxvel))
+            libpyauboi5.set_joint_maxvelc(self.rshd, (maxvel, maxvel, maxvel, maxvel, maxvel, maxvel))
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def set_line_acc(self, maxacc):
         """
             设置末端直线运动加速度
 
-            :prams maxvel: 末端直线运动加速度
+            :param maxacc: 末端直线运动加速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.set_end_max_line_acc(self.rshd, maxacc)
+            libpyauboi5.set_end_max_line_acc(self.rshd, maxacc)
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def set_line_vel(self, maxvel):
         """
             设置末端直线运动速度
 
-            :prams maxvel: 末端直线运动速度
+            :param maxvel: 末端直线运动速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.set_end_max_line_velc(self.rshd, maxvel)
+            libpyauboi5.set_end_max_line_velc(self.rshd, maxvel)
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def move_joint(self, joints, pos, ori, block=True, index=None):
         """
             机械臂轴动
 
-            :params joints: 关节目标
-            :params pos: 位置目标[x, y, z]
-            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :params block: 运动是否阻塞
-            :params index: 关节序号
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param block: 运动是否阻塞
+            :param index: 关节序号
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
             result = libpyauboi5.move_joint(self.rshd, tuple(joints), block)
-            if result != RobotErrorType.RobotError_SUCC:
-                self.raise_error(RobotErrorType.RobotError_Move, result, "move error")
-            else:
-                return RobotErrorType.RobotError_SUCC
+            if result != AuboErrorType.AuboError_SUCC:
+                raise RobotError(RobotErrorType.RobotError_MoveError, "Move joint error with code: %s" % result)
+            # Motion blocking
             if block:
                 while True:
                     time.sleep(0.1)
                     if self.get_robot_state() != RobotStatus.Running:
                         break
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def move_line(self, joints, pos, ori, block=True):
         """
             机械臂保持当前姿态直线运动
 
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :prams block: 运动是否阻塞
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param block: 运动是否阻塞
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
             result = libpyauboi5.move_line(self.rshd, tuple(joints))
-            if result != RobotErrorType.RobotError_SUCC:
-                self.raise_error(RobotErrorType.RobotError_Move, result, "move error")
-            else:
-                return RobotErrorType.RobotError_SUCC
+            if result != AuboErrorType.AuboError_SUCC:
+                raise RobotError(RobotErrorType.RobotError_MoveError, "Move line error with code: %s" % result)
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def move_rotate(self, user_coord, rotate_axis, rotate_angle):
         """
             保持当前位置变换姿态做旋转运动
 
-            :prams user_coord:用户坐标系
+            :param user_coord: 用户坐标系
                 user_coord = {'coord_type': 2,  # BaseCoordinate-0, EndCoordinate-1, WorldCoordinate-2
                     'calibrate_method': 0,
                     'calibrate_points':
@@ -743,128 +806,120 @@ class Auboi5RobotNew:
                         {"pos": (0.0, 0.0, 0.0),
                          "ori": (1.0, 0.0, 0.0, 0.0)}
                 }
-            :prams rotate_axis: 转轴(x,y,z) 例如：(1,0,0)表示沿Y轴转动
-            :prams rotate_angle: 旋转角度 单位（rad）
+            :param rotate_axis: 转轴(x,y,z) 例如：(1,0,0)表示沿Y轴转动
+            :param rotate_angle: 旋转角度 单位（rad）
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.move_rotate(self.rshd, user_coord, rotate_axis, rotate_angle)
+            result = libpyauboi5.move_rotate(self.rshd, user_coord, rotate_axis, rotate_angle)
+            if result != AuboErrorType.AuboError_SUCC:
+                raise RobotError(RobotErrorType.RobotError_MoveError, "Move rotate error with code: %s" % result)
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def forward_kin(self, joints):
         """
             正解
 
-            :prams joints: 关节目标
+            :param joints: 关节目标
 
-            :return 解算后的位姿信息，
-                六个关节角 {'joint': [],
-                位置 'pos': []
-                姿态 'ori': []}
+            :return:
+                解算后的位姿信息，
+                    六个关节角 {'joint': [],
+                    位置 'pos': []
+                    姿态 'ori': []}
         """
         if self.rshd >= 0:
             return libpyauboi5.forward_kin(self.rshd, tuple(joints))
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return None
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def inverse_kin(self, joints, pos, ori):
         """
             逆解
 
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
 
-            :return 解算后的位姿信息，
-                六个关节角 {'joint': [],
-                位置 'pos': []
-                姿态 'ori': []}
+            :return:
+                解算后的位姿信息，
+                    六个关节角 {'joint': [],
+                    位置 'pos': []
+                    姿态 'ori': []}
         """
         if self.rshd >= 0:
             return libpyauboi5.inverse_kin(self.rshd, tuple(joints), tuple(pos), tuple(ori))
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return None
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def move_stop(self):
         """
             停止机械臂运动
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.move_stop(self.rshd)
+            result = libpyauboi5.move_stop(self.rshd)
+            if result != AuboErrorType.AuboError_SUCC:
+                raise RobotError(RobotErrorType.RobotError_MoveError, "Move stop error with code: %s" % result)
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     # 2023.04.11 nyz add
     def move_faststop(self):
         """
             快速停止机械臂运动
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.move_stop(self.rshd)
+            result = libpyauboi5.move_stop(self.rshd)
+            if result != AuboErrorType.AuboError_SUCC:
+                raise RobotError(RobotErrorType.RobotError_MoveError, "Move faststop error with code: %s" % result)
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
-
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
     # 2023.04.11 nyz add end
 
     def move_pause(self):
         """
             暂停机械臂运动
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.move_pause(self.rshd)
+            result = libpyauboi5.move_pause(self.rshd)
+            if result != AuboErrorType.AuboError_SUCC:
+                raise RobotError(RobotErrorType.RobotError_MoveError, "Move pause error with code: %s" % result)
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def move_continue(self):
         """
             暂停后回复机械臂运动
 
             :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
         """
         self.check_event()
         if self.rshd >= 0 and self.connected:
-            return libpyauboi5.move_continue(self.rshd)
+            result = libpyauboi5.move_continue(self.rshd)
+            if result != AuboErrorType.AuboError_SUCC:
+                raise RobotError(RobotErrorType.RobotError_MoveError, "Move continue error with code: %s" % result)
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     # 2023.04.11 nyz add
     def stop_motion(self):
         """
              停止示教运动
 
-             :return
-             成功返回: RobotErrorType.RobotError_SUCC
-             失败返回: 其他
-         """
+             :return:
+        """
         self.move_pause()
         self.move_stop()
         if self.motion_process is not None:
@@ -876,15 +931,13 @@ class Auboi5RobotNew:
         """
             设置示教运动开始
 
-            :params move_type: 示教运动类型  "MoveL"  or "MoveJ"
-            :params joints: 关节目标
-            :params pos: 位置目标[x, y, z]
-            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :params index: 关节序号
+            :param move_type: 示教运动类型  "MoveL"  or "MoveJ"
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param index: 关节序号
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.motion_target = {'joint': joints, 'pos': pos, 'ori': ori}
         self.motion_process = multiprocessing.Process(target=self.teach_motion, args=(self.motion_queue,))
@@ -898,10 +951,13 @@ class Auboi5RobotNew:
         """
             示教运动执行进程方法
 
-            :prams queue: 执行队列
+            :param queue: 执行队列
+
+            :return:
         """
         while True:
             msg = queue.get()
+            print(msg)
             if self.motion_target is not None:
                 if msg == "MoveL":
                     self.move_line(self.motion_target['joint'], self.motion_target['pos'], self.motion_target['ori'])
@@ -909,11 +965,10 @@ class Auboi5RobotNew:
                     self.move_joint(self.motion_target['joint'], self.motion_target['pos'], self.motion_target['ori'])
                 elif msg == "MoveRotate":
                     print(self.motion_target)
-                    # self.move_joint(self.motion_robot_joints, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0])
+                    self.move_joint(self.motion_target['joint'], self.motion_target['pos'], self.motion_target['ori'])
 
     def motion_process_is_alive(self):
         return self.move_state
-
     # 2023.04.11 nyz add end
 
     # ///////////////////////////////////////////////////////////
@@ -932,8 +987,7 @@ class Auboi5RobotNew:
         if self.rshd >= 0 and self.connected:
             return libpyauboi5.get_current_waypoint(self.rshd)
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return None
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def get_robot_state(self):
         """
@@ -949,8 +1003,7 @@ class Auboi5RobotNew:
         if self.rshd >= 0 and self.connected:
             return libpyauboi5.get_robot_state(self.rshd)
         else:
-            logger.warn("RSHD uninitialized or not login!!!")
-            return None
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def get_max_value(self, direction, work_radius, vel):
         """
@@ -962,179 +1015,161 @@ class Auboi5RobotNew:
 
             :return 最大值时关节角度
         """
-        if direction in ("z+", "z-", "x+", "x-", "y+", "y-"):
-            # 获取当前位置
-            current_wp = self.get_current_waypoint()
-            rotation_matrix = OrientationMethod.quaternion_matrix(current_wp['ori'])
-            rotation_matrix[0][3] = current_wp["pos"][0]
-            rotation_matrix[1][3] = current_wp["pos"][1]
-            rotation_matrix[2][3] = current_wp["pos"][2]
-
-            if not self.coordinate:
-                x = current_wp['pos'][0]
-                y = current_wp['pos'][1]
-                z = current_wp['pos'][2]
-                offset_x = 0.0
-                offset_y = 0.0
-                offset_z = 0.0
-                changeflg = -1  # 计算方向转换flg 起始是-1
-                changeV = 0.1  # 步进值 起始是0.1米
-                changeCnt = 0  # 计算方向转换累计次数 每次转换步进值除以10  最大3次转换 1分米/1厘米/1毫米
-                addflg = 1
-                # 分类
-                if direction == "x+":
-                    addflg = 1
-                    x = 0.05 + round(math.sqrt(pow(work_radius, 2) - pow(y, 2) - pow(z, 2)), 5)
-                    offset_x = -0.005
-                elif direction == "x-":
-                    addflg = -1
-                    x = -1 * (0.05 + round(math.sqrt(pow(work_radius, 2) - pow(y, 2) - pow(z, 2)), 5))
-                    offset_x = 0.005
-                elif direction == "y+":
-                    addflg = 1
-                    y = 0.05 + round(math.sqrt(pow(work_radius, 2) - pow(x, 2) - pow(z, 2)), 5)
-                    offset_y = -0.005
-                elif direction == "y-":
-                    addflg = -1
-                    y = -1 * (0.05 + round(math.sqrt(pow(work_radius, 2) - pow(x, 2) - pow(z, 2)), 5))
-                    offset_y = 0.005
-                elif direction == "z+":
-                    addflg = 1
-                    z = 0.05 + round(math.sqrt(pow(work_radius, 2) - pow(x, 2) - pow(y, 2)), 5)
-                    offset_z = -0.005
-                elif direction == "z-":
-                    addflg = -1
-                    z = -1 * (0.05 + round(math.sqrt(pow(work_radius, 2) - pow(x, 2) - pow(y, 2)), 5))
-                    offset_z = 0.005
-                # 迭代次数必须是奇数 精度要1mm 迭代3次/ 0.01mm 迭代5次
-                while changeCnt < 3:
-                    if direction == "x+" or direction == "x-":
-                        x += changeflg * addflg * changeV
-                    elif direction == "y+" or direction == "y-":
-                        y += changeflg * addflg * changeV
-                    elif direction == "z+" or direction == "z-":
-                        z += changeflg * addflg * changeV
-                    ik = self.inverse_kin(current_wp['joint'], (x, y, z), current_wp['ori'])
-                    if (changeflg < 0 and ik is not None) or (changeflg > 0 and ik is None):
-                        changeCnt += 1
-                        changeflg *= -1
-                        changeV *= 0.1
-                ik_result = self.inverse_kin(current_wp['joint'],
-                                             [x + offset_x, y + offset_y, z + offset_z],
-                                             current_wp['ori'])
-                return {'joint': ik_result["joint"],
-                        'pos': [x + offset_x, y + offset_y, z + offset_z],
-                        'ori': current_wp['ori']}
-            else:
-                # TODO 需要优化设置坐标系后的最大值取值功能
-                rate_offset = 1.0
-                if vel > 30:
-                    rate_offset = 0.3
-                elif 10 <= vel <= 30:
-                    rate_offset = vel / 100
-                elif 1 < vel < 10:
-                    rate_offset = 0.05
-                else:
-                    rate_offset = 0.02
-
-                if self.coordinate['coord_type'] == RobotCoordType.Base_Coordinate:
-                    coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
-                    coordinate_matrix[0][3] = self.coordinate["pos"][0]
-                    coordinate_matrix[1][3] = self.coordinate["pos"][1]
-                    coordinate_matrix[2][3] = self.coordinate["pos"][2]
-                    rotation_matrix = numpy.dot(coordinate_matrix, rotation_matrix)
-                    if direction == "x+":
-                        rotation_matrix[0][3] = rotation_matrix[0][3] + rate_offset
-                    elif direction == "x-":
-                        rotation_matrix[0][3] = rotation_matrix[0][3] - rate_offset
-                    elif direction == "y+":
-                        rotation_matrix[1][3] = rotation_matrix[1][3] + rate_offset
-                    elif direction == "y-":
-                        rotation_matrix[1][3] = rotation_matrix[1][3] - rate_offset
-                    elif direction == "z+":
-                        rotation_matrix[2][3] = rotation_matrix[2][3] + rate_offset
-                    elif direction == "z-":
-                        rotation_matrix[2][3] = rotation_matrix[2][3] - rate_offset
-                else:
-                    coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
-                    coordinate_matrix[0][3] = self.coordinate["pos"][0]
-                    coordinate_matrix[1][3] = self.coordinate["pos"][1]
-                    coordinate_matrix[2][3] = self.coordinate["pos"][2]
-                    rotation_matrix = numpy.dot(rotation_matrix, coordinate_matrix)
-                    offset_matrix = OrientationMethod.quaternion_matrix([1.0, 0.0, 0.0, 0.0])
-                    if direction == "x+":
-                        offset_matrix[0][3] = offset_matrix[0][3] + rate_offset
-                    elif direction == "x-":
-                        offset_matrix[0][3] = offset_matrix[0][3] - rate_offset
-                    elif direction == "y+":
-                        offset_matrix[1][3] = offset_matrix[1][3] + rate_offset
-                    elif direction == "y-":
-                        offset_matrix[1][3] = offset_matrix[1][3] - rate_offset
-                    elif direction == "z+":
-                        offset_matrix[2][3] = offset_matrix[2][3] + rate_offset
-                    elif direction == "z-":
-                        offset_matrix[2][3] = offset_matrix[2][3] - rate_offset
-                    rotation_matrix = numpy.dot(rotation_matrix, offset_matrix)
-            pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
-            matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
-            quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-            ik_result = self.inverse_kin(current_wp['joint'], pos, quaternion)
-            if ik_result is not None:
-                return {'joint': ik_result["joint"], 'pos': pos, 'ori': quaternion}
-            else:
-                return {'joint': current_wp["joint"],
-                        'pos': [current_wp['pos'][0], current_wp['pos'][1], current_wp['pos'][2]],
-                        'ori': current_wp['ori']}
+        self.check_event()
+        c_waypoint = self.get_current_waypoint()
+        waypoint = None
+        # 工作范围
+        if direction == "x+":
+            waypoint = self.__calc_position_edge(c_waypoint['joint'], 30, 0, 0, -15)
+        elif direction == "x-":
+            waypoint = self.__calc_position_edge(c_waypoint['joint'], -30, 0, 0, -15)
+        elif direction == "y+":
+            waypoint = self.__calc_position_edge(c_waypoint['joint'], 0, 30, 0, -15)
+        elif direction == "y-":
+            waypoint = self.__calc_position_edge(c_waypoint['joint'], 0, -30, 0, -15)
+        elif direction == "z+":
+            waypoint = self.__calc_position_edge(c_waypoint['joint'], 0, 0, 30, -15)
+        elif direction == "z-":
+            waypoint = self.__calc_position_edge(c_waypoint['joint'], 0, 0, -30, -15)
+        elif direction == "rx+":
+            # waypoint = self.__calc_orientation_edge(c_waypoint['joint'], 3, 0, 0, -15)
+            pass
+        elif direction == "rx-":
+            # waypoint = self.__calc_orientation_edge(c_waypoint['joint'], -3, 0, 0, -15)
+            pass
+        elif direction == "ry+":
+            # waypoint = self.__calc_orientation_edge(c_waypoint['joint'], 0, 3, 0, -15)
+            pass
+        elif direction == "ry-":
+            # waypoint = self.__calc_orientation_edge(c_waypoint['joint'], 0, 3, 0, -15)
+            pass
+        elif direction == "rz+":
+            # waypoint = self.__calc_orientation_edge(c_waypoint['joint'], 0, 0, 3, -15)
+            pass
+        elif direction == "rz-":
+            # waypoint = self.__calc_orientation_edge(c_waypoint['joint'], 0, 0, -3, -15)
+            pass
         else:
-            # Get value
-            rotation = numpy.identity(4)
-            if direction == "rx+":
-                rotation = OrientationMethod.euler_matrix(179.5, 0.0, 0.0)
-            elif direction == "rx-":
-                rotation = OrientationMethod.euler_matrix(-179.5, 0.0, 0.0)
-            elif direction == "ry+":
-                rotation = OrientationMethod.euler_matrix(0.0, 179.5, 0.0)
-            elif direction == "ry-":
-                rotation = OrientationMethod.euler_matrix(0.0, -179.5, 0.0)
-            elif direction == "rz+":
-                rotation = OrientationMethod.euler_matrix(0.0, 0.0, 179.5)
-            elif direction == "rz-":
-                rotation = OrientationMethod.euler_matrix(0.0, 0.0, -179.5)
+            raise RobotError(RobotErrorType.RobotError_IllegalParams, "No supported direction")
+        return waypoint
 
-            current_wp = self.get_current_waypoint()
-            current_matrix = OrientationMethod.quaternion_matrix(current_wp['ori'])
-            current_matrix[0][3] = current_wp["pos"][0]
-            current_matrix[1][3] = current_wp["pos"][1]
-            current_matrix[2][3] = current_wp["pos"][2]
-
+    def __calc_position_edge(self, joints, x_offset, y_offset, z_offset, ratio):
+        waypoint = self.forward_kin(joints)
+        last_waypoint = copy.deepcopy(waypoint)
+        new_waypoint = copy.deepcopy(waypoint)
+        while True:
             if not self.coordinate or self.coordinate['coord_type'] == RobotCoordType.Base_Coordinate:
-                if self.coordinate:
-                    coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
-                    coordinate_matrix[0][3] = self.coordinate["pos"][0]
-                    coordinate_matrix[1][3] = self.coordinate["pos"][1]
-                    coordinate_matrix[2][3] = self.coordinate["pos"][2]
-                    current_matrix = numpy.dot(coordinate_matrix, current_matrix)
-                target_matrix = numpy.dot(rotation, current_matrix)
+                new_waypoint['pos'][0] = new_waypoint['pos'][0] + x_offset / 1000
+                new_waypoint['pos'][1] = new_waypoint['pos'][1] + y_offset / 1000
+                new_waypoint['pos'][2] = new_waypoint['pos'][2] + z_offset / 1000
             else:
-                coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
-                coordinate_matrix[0][3] = self.coordinate["pos"][0]
-                coordinate_matrix[1][3] = self.coordinate["pos"][1]
-                coordinate_matrix[2][3] = self.coordinate["pos"][2]
-                target_matrix = numpy.dot(current_matrix, coordinate_matrix)
-                target_matrix = numpy.dot(target_matrix, rotation)
-            print(target_matrix)
-            pos = [target_matrix[0][3], target_matrix[1][3], target_matrix[2][3]]
-            matrix = [target_matrix[0][:3], target_matrix[1][:3], target_matrix[2][:3]]
-            quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-            print(current_wp['joint'], pos, quaternion)
-            ik_result = self.inverse_kin(current_wp['joint'], pos, quaternion)
-            print(ik_result)
-            if ik_result is not None:
-                return {'joint': ik_result["joint"], 'pos': pos, 'ori': quaternion}
+                # Base Matrix
+                base_matrix = numpy.array(OrientationMethod.quaternion_matrix(waypoint['ori']))
+                base_matrix[0, 3] = new_waypoint['pos'][0]
+                base_matrix[1, 3] = new_waypoint['pos'][1]
+                base_matrix[2, 3] = new_waypoint['pos'][2]
+                # Offset Matrix
+                offset_matrix = numpy.array(OrientationMethod.euler_matrix(0, 0, 0))
+                offset_matrix[0, 3] = x_offset / 1000
+                offset_matrix[1, 3] = y_offset / 1000
+                offset_matrix[2, 3] = z_offset / 1000
+                new_matrix = numpy.dot(base_matrix, offset_matrix)
+                new_waypoint['pos'][0] = new_matrix[0, 3]
+                new_waypoint['pos'][1] = new_matrix[1, 3]
+                new_waypoint['pos'][2] = new_matrix[2, 3]
+            try:
+                last_waypoint = self.inverse_kin(joints, new_waypoint['pos'], new_waypoint['ori'])
+                if last_waypoint is None:
+                    raise Exception("Kinematic failed")
+            except Exception:
+                while True:
+                    if not self.coordinate or self.coordinate['coord_type'] == RobotCoordType.Base_Coordinate:
+                        new_waypoint['pos'][0] = new_waypoint['pos'][0] + x_offset / ratio / 1000
+                        new_waypoint['pos'][1] = new_waypoint['pos'][1] + y_offset / ratio / 1000
+                        new_waypoint['pos'][2] = new_waypoint['pos'][2] + z_offset / ratio / 1000
+                    else:
+                        # Base Matrix
+                        base_matrix = numpy.array(OrientationMethod.quaternion_matrix(waypoint['ori']))
+                        base_matrix[0, 3] = new_waypoint['pos'][0]
+                        base_matrix[1, 3] = new_waypoint['pos'][1]
+                        base_matrix[2, 3] = new_waypoint['pos'][2]
+                        # Offset Matrix
+                        offset_matrix = numpy.array(OrientationMethod.euler_matrix(0, 0, 0))
+                        offset_matrix[0, 3] = x_offset / ratio / 1000
+                        offset_matrix[1, 3] = y_offset / ratio / 1000
+                        offset_matrix[2, 3] = z_offset / ratio / 1000
+                        new_matrix = numpy.dot(base_matrix, offset_matrix)
+                        new_waypoint['pos'][0] = new_matrix[0, 3]
+                        new_waypoint['pos'][1] = new_matrix[1, 3]
+                        new_waypoint['pos'][2] = new_matrix[2, 3]
+                    try:
+                        last_waypoint = self.inverse_kin(joints, new_waypoint['pos'], new_waypoint['ori'])
+                        if last_waypoint is None:
+                            raise Exception("Kinematic failed")
+                        break
+                    except Exception:
+                        time.sleep(0.001)
+                        continue
+                break
+            time.sleep(0.001)
+        return last_waypoint
+
+    def __calc_orientation_edge(self, joints, rx_offset, ry_offset, rz_offset, ratio):
+        waypoint = self.forward_kin(joints)
+        last_waypoint = copy.deepcopy(waypoint)
+        new_waypoint = copy.deepcopy(waypoint)
+        while True:
+            # Base Matrix
+            base_matrix = numpy.array(OrientationMethod.quaternion_matrix(new_waypoint['ori']))
+            base_matrix[0, 3] = new_waypoint['pos'][0]
+            base_matrix[1, 3] = new_waypoint['pos'][1]
+            base_matrix[2, 3] = new_waypoint['pos'][2]
+            # Offset Matrix
+            offset_matrix = numpy.array(OrientationMethod.euler_matrix(rx_offset, ry_offset, rz_offset))
+            if not self.coordinate or self.coordinate['coord_type'] == RobotCoordType.Base_Coordinate:
+                # New Matrix
+                new_matrix = numpy.dot(base_matrix, offset_matrix)
+                new_waypoint['ori'] = OrientationMethod.quaternion_from_matrix(new_matrix)
             else:
-                return {'joint': current_wp["joint"],
-                        'pos': [current_wp['pos'][0], current_wp['pos'][1], current_wp['pos'][2]],
-                        'ori': current_wp['ori']}
+                # New Matrix
+                new_matrix = numpy.dot(base_matrix, offset_matrix)
+                new_waypoint['ori'] = OrientationMethod.quaternion_from_matrix(new_matrix)
+            try:
+                last_waypoint = self.inverse_kin(joints, new_waypoint['pos'], new_waypoint['ori'])
+                if last_waypoint is None:
+                    raise Exception("Kinematic failed")
+            except Exception as err:
+                print(err)
+                while True:
+                    # Base Matrix
+                    base_matrix = numpy.array(OrientationMethod.quaternion_matrix(new_waypoint['ori']))
+                    base_matrix[0, 3] = new_waypoint['pos'][0]
+                    base_matrix[1, 3] = new_waypoint['pos'][1]
+                    base_matrix[2, 3] = new_waypoint['pos'][2]
+                    # Offset Matrix
+                    offset_matrix = numpy.array(OrientationMethod.euler_matrix(rx_offset / ratio,
+                                                                               ry_offset / ratio,
+                                                                               rz_offset / ratio))
+                    if not self.coordinate or self.coordinate['coord_type'] == RobotCoordType.Base_Coordinate:
+                        # New Matrix
+                        new_matrix = numpy.dot(base_matrix, offset_matrix)
+                        new_waypoint['ori'] = OrientationMethod.quaternion_from_matrix(new_matrix)
+                    else:
+                        # New Matrix
+                        new_matrix = numpy.dot(base_matrix, offset_matrix)
+                        new_waypoint['ori'] = OrientationMethod.quaternion_from_matrix(new_matrix)
+                    try:
+                        last_waypoint = self.inverse_kin(joints, new_waypoint['pos'], new_waypoint['ori'])
+                        if last_waypoint is None:
+                            raise Exception("Kinematic failed")
+                        break
+                    except Exception as err:
+                        print(err)
+                        time.sleep(0.001)
+                        continue
+                break
+            time.sleep(0.001)
+        return last_waypoint
 
     def get_stepping_value(self, steps):
         """
@@ -1142,7 +1177,7 @@ class Auboi5RobotNew:
 
             :param steps: 步进距离
 
-            :return 步进后的目标位置
+            :return: 步进后的目标位置
         """
         # 获取当前位置
         current_waypoint = self.get_current_waypoint()
@@ -1208,7 +1243,7 @@ class Auboi5RobotNew:
                           'pos': [0.0, 0.0, 0.0], # X, Y, Z
                           'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
 
-            :return
+            :return:
         """
         self.coordinate = coordinate
 
@@ -1220,7 +1255,7 @@ class Auboi5RobotNew:
                           'pos': [0.0, 0.0, 0.0], # X, Y, Z
                           'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
 
-            :return 当前坐标系
+            :return: 当前坐标系
         """
         return self.coordinate
 
@@ -1326,7 +1361,7 @@ class RotateProcess:
             msg = stopQueue.get()
             if msg == "stop":
                 libpyauboi5.move_pause(rshd)
-                libpyauboi5.move_stop(rshd)
+                libpyauboi5.move_faststop(rshd)
 
     def teachRotate(self, rotateQueue):
         # 初始化机械臂控制库
@@ -1383,7 +1418,7 @@ class RotateProcess:
         """
             是否运动中
 
-            :return 运动状态
+            :return: 运动状态
         """
         return self.move_state
 
@@ -1391,12 +1426,10 @@ class RotateProcess:
         """
             转动姿态
 
-            :prams direction: 转动方向
-            :prams angle: 转动角度
+            :param direction: 转动方向
+            :param angle: 转动角度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.move_state = True
         self.rotateQueue.put(direction + "_" + str(angle))
@@ -1405,7 +1438,9 @@ class RotateProcess:
         """
             设置示教速度
 
-            :prams vel: 示教速度
+            :param velc: 示教速度
+
+            :return:
         """
         self.rotateQueue.put("velc_" + str(velc))
 
@@ -1413,9 +1448,7 @@ class RotateProcess:
         """
             结束示教运动
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.move_state = False
         self.stopQueue.put("stop")
@@ -1425,7 +1458,8 @@ class RotateProcess:
             计算 机械臂当前最大变化角度
 
             :param direction: 方向
-            :return 最大变化角度
+
+            :return: 最大变化角度
         """
         angle = 0.0
         if direction == "rx+" or direction == "rx-":

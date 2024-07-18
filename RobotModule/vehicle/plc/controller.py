@@ -1,34 +1,17 @@
 # -*- coding: utf-8 -*-
+# Thirdparty
 import threading
 import time
-import struct
 import modbus_tk.modbus_tcp as mt
 import modbus_tk.defines as md
 
+# Location
 from RobotModule.vehicle.defines import *
+
+# Utils
+from Utils.tools import write_dint, read_dint, write_float
 from Utils.logger import LoggerManager
 logger = LoggerManager().getLogger('plc')
-
-# 2023.01.19 nyz update
-# class PLCErrorType:
-#     PLCError_SUCC = 0  # 无错误
-#     PLCError_Base = 4000
-#     PLCError_CONNECT = PLCError_Base + 1  # 连接错误
-#     PLCError_INTERACT = PLCError_Base + 2  # 交互错误
-#
-#     def __init__(self):
-#         pass
-#
-#
-# class VehicleError(Exception):
-#     def __init__(self, error_type=PLCErrorType.PLCError_SUCC, error_code=0, error_msg=''):
-#         self.error_type = error_type
-#         self.error_cdoe = error_code
-#         self.error_msg = error_msg
-#
-#     def __str__(self):
-#         return "VehicleError type{0} code={1} msg={2}".format(self.error_type, self.error_cdoe, self.error_msg)
-# 2023.01.19 nyz update end
 
 
 class PLCClientStatus(object):
@@ -193,9 +176,21 @@ class Listener(threading.Thread):
 
     @property
     def is_active(self):
+        """
+            监听器激活状态
+
+            :return: 激活状态
+        """
         return self.__is_active
 
     def get_status(self, index):
+        """
+            获取PLC交互地址状态
+
+            :param index: PLC地址索引.
+
+            :return: PLC交互地址状态
+        """
         if self.__is_active:
             if index < self.COUNT1:
                 if len(self.__address1) < self.COUNT1:
@@ -209,17 +204,27 @@ class Listener(threading.Thread):
             return None
 
     def run(self):
+        """
+            监听主循环
+
+            :return:
+        """
         self.__is_active = True
         while self.__is_active:
             try:
                 self.__address1 = self.__master.execute(1, md.READ_COILS, self.ADDRESS1, self.COUNT1)
                 self.__address2 = self.__master.execute(1, md.READ_COILS, self.ADDRESS2, self.COUNT2)
                 time.sleep(0.1)
-            except Exception as err:
+            except Exception:
                 time.sleep(1)
                 pass
 
     def shutdown(self):
+        """
+            关闭监听器
+
+            :return:
+        """
         self.__is_active = False
         self.join()
 
@@ -283,7 +288,7 @@ class PLC(object):
     REMOTE_POWER_ON = 9301
     REMOTE_POWER_OFF = 9302
 
-    SERVO_RESET = 24579 #24581 中冶（黑PLC用）
+    SERVO_RESET = 24579  # 24581 中冶（黑PLC用）
 
     def __init__(self):
         self.__master = None
@@ -292,17 +297,36 @@ class PLC(object):
         # Add by sjhuang 20240617
         # Callback handle
         self.callback = None
+        # Add by sjhuang 20240709
+        # Homing flag
+        self.__is_homed = False
+        # Add by sjhuang 20240709 end
 
     @property
     def is_initialized(self):
+        """
+            是否初始化状态，True代表已初始化，False代表未初始化
+
+            :return: 初始化状态
+        """
         return self.__is_initialized
+
+    @property
+    def is_homed(self):
+        """
+            是否校准回零状态，True代表已校准回零，False代表未校准回零
+
+            :return: 校准回零状态
+        """
+        return self.__is_homed
 
     # 2023.01.19 nyz update
     @staticmethod
     def is_support_direction_motion():
         """
             下装是否支持 持续的方向运动
-            :return: False
+
+            :return: 是否支持方向运动，PLC类型下装常见为导轨模组。无需实现持续的方向控制
         """
         return False
 
@@ -315,21 +339,38 @@ class PLC(object):
         return VehiclePositionType.NumberAxis
 
     def initialize(self, address, model=None):
+        """
+            PLC下装初始化
+
+            :param address: 初始化连接参数.
+            :param model: 无实际作用
+
+            :return:
+        """
         ip = address["ip"]
         port = address["port"]
         try:
             if not self.__is_initialized:
-                self.__master = mt.TcpMaster(ip, port, timeout_in_sec=5.0)
+                self.__master = mt.TcpMaster(ip, port)
                 self.__master.set_timeout(5.0)
                 time.sleep(1)
                 self.__listener = Listener(self.__master)
                 time.sleep(0.5)
                 self.__is_initialized = True
+                # Add by sjhuang 20240709
+                self.__is_homed = False
+                # Add by sjhuang 20240709 end
         except Exception as err:
             self.__is_initialized = False
-            raise VehicleError(VehicleErrorType.VehicleError_CONNECT, 100, "Connect PLC failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_ConnectFailed,
+                               "Connect PLC failed with error: " % str(err))
 
     def finalize(self):
+        """
+            PLC下装反初始化
+
+            :return:
+        """
         try:
             if self.__is_initialized:
                 if self.__listener.is_active:
@@ -338,11 +379,20 @@ class PLC(object):
                 self.__is_initialized = False
         except Exception as err:
             self.__is_initialized = False
-            raise VehicleError(VehicleErrorType.VehicleError_CONNECT, 101, "Disconnect PLC failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_ConnectFailed,
+                               "Disconnect PLC failed with error: " % str(err))
 
     ####################################################################################################################
     # 伺服指令
     def __servo_interact(self, action, block=True):
+        """
+            伺服交互指令
+
+            :param action: 伺服动作.
+            :param block: 是否阻塞等待.
+
+            :return:
+        """
         try:
             # value = self.__master.execute(1, md.READ_HOLDING_REGISTERS, 304, 1)
             # self.__master.execute(1, md.WRITE_SINGLE_REGISTER, self.SERVO_REQUEST, output_value=1)
@@ -355,23 +405,40 @@ class PLC(object):
                 if value[0] == PLCServoAction.COMPLETE:
                     break
                 elif value[0] == PLCServoAction.FAILED:
-                    raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1000, "Execute servo interact %s failed" % action)
+                    raise VehicleError(VehicleErrorType.VehicleError_ExecuteError,
+                                       "Execute servo interact %s failed" % action)
                 time.sleep(0.1)
         except VehicleError as err:
             raise err
         except Exception as err:
-            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1001, "Execute servo interact failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError,
+                               "Execute servo interact failed with error: " % str(err))
 
     @_connected
     def servo_pause(self):
+        """
+            伺服运动暂停
+
+            :return:
+        """
         self.__servo_interact(PLCServoFunction.PAUSE)
 
     @_connected
     def servo_continue(self):
+        """
+            伺服运动继续
+
+            :return:
+        """
         self.__servo_interact(PLCServoFunction.CONTINUE)
 
     @_connected
     def vehicle_reset(self):
+        """
+            PLC下装事件重置
+
+            :return:
+        """
         cnt = 0
         while True:
             self.__master.execute(1, md.WRITE_SINGLE_COIL, self.SERVO_RESET, output_value=1)
@@ -387,142 +454,259 @@ class PLC(object):
     # 2023.01.19 nyz update
     @_connected
     def vehicle_stop(self):
-        # def servo_stop(self):
+        """
+            PLC下装运动停止
+
+            :return:
+        """
         try:
             self.__master.execute(1, md.WRITE_SINGLE_COIL, self.SERVO_STOP, output_value=1)
             time.sleep(3)
             self.__master.execute(1, md.WRITE_SINGLE_COIL, self.SERVO_STOP, output_value=0)
         except Exception as err:
-            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1152, "Execute stop failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError,
+                               "Execute stop failed with error: " % str(err))
     # 2023.01.19 nyz update end
 
     @_connected
     def servo_enable(self):
+        """
+            PLC下装伺服使能
+
+            :return:
+        """
         self.__servo_interact(PLCServoFunction.ENABLE)
 
     @_connected
     def servo_disable(self):
+        """
+            PLC下装伺服失能
+
+            :return:
+        """
         self.__servo_interact(PLCServoFunction.DISABLE)
 
     @_connected
     def servo_forward(self, velocity):
+        """
+            PLC下装前向运动
+
+            :return:
+        """
         try:
             self.__master.execute(1, md.WRITE_MULTIPLE_REGISTERS, self.SERVO_MANUAL_VEL,
-                                  output_value=self.write_dint(velocity))
+                                  output_value=write_dint(velocity))
         except Exception as err:
-            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1130, "Execute servo forward failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError,
+                               "Execute servo forward failed with error: " % str(err))
 
         self.__servo_interact(PLCServoFunction.FORWARD, block=False)
 
     @_connected
     def servo_reversal(self, velocity):
+        """
+            PLC下装反向运动
+
+            :return:
+        """
         try:
             self.__master.execute(1, md.WRITE_MULTIPLE_REGISTERS, self.SERVO_MANUAL_VEL,
-                                  output_value=self.write_dint(velocity))
+                                  output_value=write_dint(velocity))
         except Exception as err:
-            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1135, "Execute servo reversal failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError,
+                               "Execute servo reversal failed with error: " % str(err))
 
         self.__servo_interact(PLCServoFunction.REVERSAL, block=False)
 
     @_connected
     def servo_driver_reset(self):
+        """
+            PLC下装驱动器重置
+
+            :return:
+        """
         self.__servo_interact(PLCServoFunction.DRIVER_RESET)
 
     @_connected
     def vehicle_home(self):
+        """
+            PLC下装校准归零
+
+            :return:
+        """
         self.__servo_interact(PLCServoFunction.ZERO)
+        # Add by sjhuang 20240709
+        self.__is_homed = False
+        # Add by sjhuang 20240709 end
 
     def get_cur_lock(self):
+        """
+            PLC下装获取当前控制权限信息
+
+            :return: 当前控制权限信息，PLC类型下装常见为导轨模组。控制权信息为None
+        """
         return None
 
     def get_battery(self):
+        """
+            PLC下装获取当前电池信息
+
+            :return: 当前电池信息，PLC类型下装常见为导轨模组。电池信息为None
+        """
         return None
     # 2023.01.19 nyz update end
 
     @_connected
     def vehicle_goto_position(self, position, velocity, acceleration):
+        """
+            PLC下装运动到目标位置
+
+            :param position: 目标位置
+            :param velocity: 运动速度
+            :param acceleration: 运动加速度
+
+            :return:
+        """
         if position != self.get_vehicle_location():
             try:
                 self.__master.execute(1, md.WRITE_MULTIPLE_REGISTERS, self.NEW_SERVO_POSITION,
-                                      output_value=self.write_dint(int(position)))
+                                      output_value=write_dint(int(position)))
                 self.__master.execute(1, md.WRITE_MULTIPLE_REGISTERS, self.NEW_SERVO_VELOCITY,
-                                      output_value=self.write_dint(int(velocity)))
+                                      output_value=write_dint(int(velocity)))
                 # self.__master.execute(1, md.WRITE_MULTIPLE_REGISTERS, self.NEW_SERVO_ACCELERATION,
                 #                       output_value=self.write_dint(int(acceleration)))
             except Exception as err:
-                raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1150, "Execute servo set position failed with error: " % str(err))
+                raise VehicleError(VehicleErrorType.VehicleError_ExecuteError,
+                                   "Execute servo set position failed with error: " % str(err))
 
             self.__servo_interact(PLCServoFunction.POSITION)
         # return VehicleMoveReturnType.VehicleMove_SUCC_NOT_CLEAR
         return True
 
-    # @_connected
-    # def remote_power_on(self):
-    #     try:
-    #         self.__master.execute(1, md.WRITE_SINGLE_COIL, self.REMOTE_POWER_OFF, output_value=0)
-    #         time.sleep(1)
-    #         self.__master.execute(1, md.WRITE_SINGLE_COIL, self.REMOTE_POWER_ON, output_value=1)
-    #     except Exception as err:
-    #         raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1151, "Execute remote power on failed with error: " % str(err))
+    @_connected
+    def remote_power_on(self):
+        """
+            远程开机
+
+            :return:
+        """
+        try:
+            self.__master.execute(1, md.WRITE_SINGLE_COIL, self.REMOTE_POWER_OFF, output_value=0)
+            time.sleep(1)
+            self.__master.execute(1, md.WRITE_SINGLE_COIL, self.REMOTE_POWER_ON, output_value=1)
+        except Exception as err:
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError,
+                               "Execute remote power on failed with error: " % str(err))
 
     @_connected
     def remote_power_off(self):
+        """
+            远程关机
+
+            :return:
+        """
         try:
             self.__master.execute(1, md.WRITE_SINGLE_COIL, self.REMOTE_POWER_ON, output_value=0)
             time.sleep(1)
             self.__master.execute(1, md.WRITE_SINGLE_COIL, self.REMOTE_POWER_OFF, output_value=1)
         except Exception as err:
-            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1152, "Execute remote power off failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError,
+                               "Execute remote power off failed with error: " % str(err))
 
     @_connected
     def server_status(self):
+        """
+            获取服务状态
+
+            :return: 服务状态
+        """
         try:
             value = self.__master.execute(1, md.READ_HOLDING_REGISTERS, self.SERVER_STATUS, 1)
             return value[0]
         except Exception as err:
-            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1160, "Execute get server status failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError,
+                               "Execute get server status failed with error: " % str(err))
 
     @_connected
     def light_curtain_status(self):
+        """
+            获取光幕状态
+
+            :return: 光幕状态
+        """
         try:
             value = self.__master.execute(1, md.READ_HOLDING_REGISTERS, self.LIGHT_CURTAIN_STATUS, 1)
             return value[0]
         except Exception as err:
-            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1165, "Execute get light curtain status failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError,
+                               "Execute get light curtain status failed with error: " % str(err))
 
     @_connected
     def servo_status(self):
+        """
+            获取伺服状态
+
+            :return: 伺服状态
+        """
         try:
             value = self.__master.execute(1, md.READ_HOLDING_REGISTERS, self.SERVO_STATUS, 1)
             return value[0]
         except Exception as err:
-            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1170, "Execute get servo status failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError,
+                               "Execute get servo status failed with error: " % str(err))
 
     @_connected
     def step_status(self):
+        """
+            获取步进状态
+
+            :return: 步进状态
+        """
         try:
             value = self.__master.execute(1, md.READ_HOLDING_REGISTERS, self.STEP_STATUS, 1)
             return value[0]
         except Exception as err:
-            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1175, "Execute get step status failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError,
+                               "Execute get step status failed with error: " % str(err))
 
     @_connected
     def get_vehicle_location(self):
+        """
+            PLC下装获取当前位置信息
+
+            :return: 当前位置信息
+        """
         try:
-            return self.read_dint(self.__master.execute(1, md.READ_HOLDING_REGISTERS, self.SERVO_CURRENT_POSITION, 2))
+            return read_dint(self.__master.execute(1, md.READ_HOLDING_REGISTERS, self.SERVO_CURRENT_POSITION, 2))
         except Exception as err:
-            raise VehicleError(VehicleErrorType.VehicleError_INTERACT, 1180, "Execute read servo position failed with error: " % str(err))
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError,
+                               "Execute read servo position failed with error: " % str(err))
 
     @_connected
     def read_pause(self):
+        """
+            获取暂停状态
+
+            :return: 暂停状态
+        """
         return self.__listener.get_status(Listener.PAUSE)
 
     @_connected
     def read_reset(self):
+        """
+            获取重置状态
+
+            :return: 重置状态
+        """
         return self.__listener.get_status(Listener.RESET)
 
     @_connected
     def read_emergency_stop(self):
+        """
+            PLC下装获取当前急停信息
+
+            :return: 当前急停信息
+        """
         ret = self.__listener.get_status(Listener.EMERGENCY_STOP)
         if ret == 1:
             ret = 0
@@ -532,38 +716,83 @@ class PLC(object):
 
     @_connected
     def read_servo_upper_limit(self):
+        """
+            获取伺服上限光电信息
+
+            :return: 伺服上限光电信息
+        """
         return self.__listener.get_status(Listener.SERVO_UPPER_LIMIT)
 
     @_connected
     def read_servo_zero(self):
+        """
+            获取伺服零位光电信息
+
+            :return: 伺服零位光电信息
+        """
         return self.__listener.get_status(Listener.SERVO_ZERO)
 
     @_connected
     def read_servo_lower_limit(self):
+        """
+            获取伺服下限光电信息
+
+            :return: 伺服下限光电信息
+        """
         return self.__listener.get_status(Listener.SERVO_LOWER_LIMIT)
 
     @_connected
     def read_warning(self):
+        """
+            获取警告代码
+
+            :return: 警告代码
+        """
         return self.__listener.get_status(Listener.WARNING)
 
     @_connected
     def read_driver_ready(self):
+        """
+            获取伺服准备好信号
+
+            :return: 伺服准备好信号
+        """
         return self.__listener.get_status(Listener.DRIVER_READY)
 
     @_connected
     def read_servo_pulse(self):
+        """
+            获取伺服脉冲信号
+
+            :return: 伺服脉冲信号
+        """
         return self.__listener.get_status(Listener.SERVO_PULSE)
 
     @_connected
     def read_servo_direction(self):
+        """
+            获取伺服运动方向
+
+            :return: 伺服运动方向
+        """
         return self.__listener.get_status(Listener.SERVO_DIRECTION)
 
     @_connected
     def read_driver_enable(self):
+        """
+            获取驱动器使能状态
+
+            :return: 驱动器使能状态
+        """
         return self.__listener.get_status(Listener.DRIVER_ENABLE)
 
     @_connected
     def read_driver_error_reset(self):
+        """
+            获取驱动器错误重置状态
+
+            :return: 驱动器错误重置状态
+        """
         return self.__listener.get_status(Listener.DRIVER_ERROR_RESET)
 
     # @_connected
@@ -577,100 +806,47 @@ class PLC(object):
 
     @_connected
     def read_safety_stop(self):
+        """
+            获取安全急停状态
+
+            :return: 安全急停状态
+        """
         return self.__listener.get_status(Listener.SAFETY_STOP)
 
     @_connected
     def read_safety_reset(self):
+        """
+            获取安全急停重置状态
+
+            :return: 安全急停重置状态
+        """
         return self.__listener.get_status(Listener.SAFETY_RESET)
 
     # ///////////////////////////////////////////////////////////
     # Callback function declarations
     # ///////////////////////////////////////////////////////////
     # Add by sjhuang 20240617
-    def enable_robot_event(self):
+    def enable_vehicle_event(self):
         """
             使能事件回调
 
-            :return
+            :return:
         """
         pass
 
-    def robot_event_callback(self, event):
+    def vehicle_event_callback(self, event):
         """
             回调事件，调用注册的回调函数
+
+            :return:
         """
         pass
-        # callback_event = {
-        #     'type': event["event_type"],
-        #     'code': event["error_code"],
-        #     'content': event["content"]
-        # }
-        # if callback_event['type'] == omni.EVENT_COLLISION:
-        #     callback_event['type'] = VehicleErrorType.VehicleError_COLLISION
-        # if callback_event['type'] == omni.EVENT_DISCONNECTED:
-        #     callback_event['type'] = VehicleErrorType.VehicleError_CONNECT
-        # if callback_event['type'] == omni.EVENT_ESTOP:
-        #     callback_event['type'] = VehicleErrorType.VehicleError_ESTOP
-        # # 外部回调
-        # if callable(self.callback):
-        #     self.callback(callback_event)
 
-    def robot_register_callback(self, callback):
+    def vehicle_register_callback(self, callback):
         """
             注册事件回调
+
+            :return:
         """
         self.callback = callback
     # Add by sjhuang 20240617 end
-
-    ####################################################################################################################
-    # 工具
-    @staticmethod
-    def read_float(*args, reverse=False):
-        for n, m in args:
-            n, m = '%04x' % n, '%04x' % m
-        if reverse:
-            v = n + m
-        else:
-            v = m + n
-        y_bytes = bytes.fromhex(v)
-        y = struct.unpack('!f', y_bytes)[0]
-        y = round(y, 6)
-        return y
-
-    @staticmethod
-    def write_float(value, reverse=False):
-        y_bytes = struct.pack('!f', value)
-        # y_hex = bytes.hex(y_bytes)
-        y_hex = ''.join(['%02x' % i for i in y_bytes])
-        n, m = y_hex[:-4], y_hex[-4:]
-        n, m = int(n, 16), int(m, 16)
-        if reverse:
-            v = [n, m]
-        else:
-            v = [m, n]
-        return v
-
-    @staticmethod
-    def read_dint(*args, reverse=False):
-        for n, m in args:
-            n, m = '%04x' % n, '%04x' % m
-        if reverse:
-            v = n + m
-        else:
-            v = m + n
-        y_bytes = bytes.fromhex(v)
-        y = struct.unpack('!i', y_bytes)[0]
-        return y
-
-    @staticmethod
-    def write_dint(value, reverse=False):
-        y_bytes = struct.pack('!i', value)
-        # y_hex = bytes.hex(y_bytes)
-        y_hex = ''.join(['%02x' % i for i in y_bytes])
-        n, m = y_hex[:-4], y_hex[-4:]
-        n, m = int(n, 16), int(m, 16)
-        if reverse:
-            v = [n, m]
-        else:
-            v = [m, n]
-        return v

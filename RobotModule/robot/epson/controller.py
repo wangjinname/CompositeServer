@@ -1,8 +1,6 @@
 # -*- coding: utf-8 -*-
 # Thirdparty
 import math
-from enum import Enum
-
 import numpy as np
 
 # Location
@@ -13,6 +11,7 @@ from Utils.logger import LoggerManager
 from Utils.unit import OrientationMethod
 logger = LoggerManager().getLogger('epson')
 
+
 # 2023.11.14 nyz add
 class RobotInfo:
     c4a6 = dict()
@@ -22,14 +21,14 @@ class RobotInfo:
     c4a6["upper"] = '[169.9, 64.9, 224.9, 199.9, 134.9, 359.9]'
     c4a6["work_radius"] = '0.665'
 
+
 class EpsonRobot(object):
     def __init__(self, config):
         # Config
         self.config = config
         # State related
         self.connected = False
-        self.last_error = RobotError()
-        self.last_event = RobotEvent()
+        self.last_error = None
         self.is_estop = False
         # Callback handle
         self.callback = None
@@ -48,61 +47,42 @@ class EpsonRobot(object):
     def __del__(self):
         self.uninitialize()
 
+    # 2023.11.14 nyz add
+    def get_robot_info(self, model):
+        return RobotInfo.__dict__[model]
+
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
-    @staticmethod
-    def raise_error(error_type, error_code, error_msg):
-        """
-            抛出异常事件
-        """
-        raise RobotError(error_type, error_code, error_msg)
-
-    @staticmethod
-    def get_event_type_no_error():
-        return RobotEventType.NoError
-
     def initialize(self):
         """
             初始化机械臂控制库
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         logger.info("initialize")
         if self.resvThreading is not None:
             self.resvThreading.join(0)
             self.resvThreading = None
         self.connected = False
-        return RobotErrorType.RobotError_SUCC
 
     def uninitialize(self):
         """
             反初始化机械臂控制库
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         logger.info("epson uninitialize")
         self.robot.shutdown()
         self.robot = None
         self.resvThreading.join(0)
         self.connected = False
-        return RobotErrorType.RobotError_SUCC
-
-    # 2023.11.14 nyz add
-    def get_robot_info(self, model):
-        return RobotInfo.__dict__[model]
 
     def connect(self):
         """
             链接机械臂
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         # 登录
         ip = '127.0.0.1'
@@ -115,55 +95,46 @@ class EpsonRobot(object):
         self.robot = EpsonClient(ip, port, self.robot_event_callback)
         self.robot.initialize()
         self.connected = True
-        return RobotErrorType.RobotError_SUCC
 
     def disconnect(self):
         """
             断开机械臂链接
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.uninitialize()
-        return RobotErrorType.RobotError_SUCC
 
     def robot_startup(self):
         """
             启动机械臂（使能上电，设置碰撞等级，末端工具，运动学参数等）
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
-        return RobotErrorType.RobotError_SUCC
+        pass
 
     def robot_shutdown(self):
         """
             关闭机械臂（失能掉电等）
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.disconnect()
-        return RobotErrorType.RobotError_SUCC
 
     def check_event(self):
         """
             检查机械臂是否发生异常事件
         """
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+        if self.last_error is not None:
             raise self.last_error
-        if self.rshd == -1 or not self.connected:
-            self.raise_error(RobotErrorType.RobotError_NoLink, 0, "no socket link")
+        if self.connected:
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "no socket link")
 
     def reset_event(self):
         """
             重置机械臂异常
         """
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
-            self.last_error = RobotError()
+        if self.last_error is not None:
+            self.last_error = None
             self.robot.reset_error()
 
     # ///////////////////////////////////////////////////////////
@@ -173,32 +144,31 @@ class EpsonRobot(object):
         """
             使能事件回调
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
-        return RobotErrorType.RobotError_SUCC
+        pass
 
     def robot_event_callback(self, sts, msg):
         """
             回调事件，调用注册的回调函数
+
+            :return:
         """
         # 外部回调
         if callable(self.callback):
             callback_event = {
-                'type': "error",
-                'code': sts,
+                'type': sts,
                 'content': msg
             }
             if sts == 'error':
-                self.last_error.error_type = RobotErrorType.RobotError_Error
-                self.last_error.error_code = -1
-                self.last_error.error_msg = msg
+                self.last_error = RobotError(RobotErrorType.RobotError_Event, msg)
             self.callback(callback_event)
 
     def robot_register_callback(self, callback):
         """
             注册事件回调
+
+            :return:
         """
         self.callback = callback
 
@@ -209,40 +179,37 @@ class EpsonRobot(object):
         """
             设置末端工具供电类型（该机械臂无效）
 
-            :params power_type: 末端工具供电类型
+            :param power_type:  电源类型
+                                RobotToolPowerType.OUT_0V
+                                RobotToolPowerType.OUT_12V
+                                RobotToolPowerType.OUT_24V
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
-        return RobotErrorType.RobotError_SUCC
+        raise RobotError(RobotErrorType.RobotError_Assert, "Set tool power type is not supported")
 
     def set_tool_io_type(self, io_addr, io_type):
         """
             设置末端工具IO类型（该机械臂无效）
 
-            :params io_addr: 末端工具IO
-            :params io_type: 末端工具IO类型
+            :param io_addr: 工具端IO地址
+            :param io_type: 工具端IO类型
 
             :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
         """
-        return RobotErrorType.RobotError_SUCC
+        raise RobotError(RobotErrorType.RobotError_Assert, "Set tool io type is not supported")
 
     def set_board_io_status(self, io_type, io_name, io_value):
         """
-            设置面板IO状态
+            设置IO状态（该机械臂无效）
 
-            :params io_type: 面板IO类型
-            :params io_name: 面板IO名称
-            :params io_value: 面板IO状态值
+            :param io_type: 类型
+            :param io_name: 名称
+            :param io_value: 状态数值(数字IO，返回0或1,模拟IO返回浮点数）
 
             :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
         """
-        return RobotErrorType.RobotError_SUCC
+        raise RobotError(RobotErrorType.RobotError_Assert, "Set board io status is not supported")
 
     # ///////////////////////////////////////////////////////////
     # Motion function declarations
@@ -251,159 +218,146 @@ class EpsonRobot(object):
         """
             设置关节运动加速度
 
-            :params maxacc: 关节运动最大加速度
+            :param maxacc: 关节运动最大加速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
+        self.check_event()
         acc = int(maxacc)
         if acc < 1:
             acc = 1
         elif acc > 100:
             acc = 100
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
-            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
         self.robot.execute(CMD_MOVE_J_ACC, parameter=str(acc))
-        return RobotErrorType.RobotError_SUCC
 
     def set_joint_vel(self, maxvel):
         """
             设置关节运动速度
 
-            :params maxvel: 关节运动最大速度
+            :param maxvel: 关节运动最大速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
+        self.check_event()
         velc = int(maxvel * 100)
         if velc < 1:
             velc = 1
         elif velc > 100:
             velc = 100
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
-            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
         self.robot.execute(CMD_MOVE_J_SPEED, parameter=str(velc))
-        return RobotErrorType.RobotError_SUCC
 
     def set_line_acc(self, maxacc):
         """
             设置末端直线运动加速度
 
-            :params maxvel: 末端直线运动加速度
+            :param maxacc: 末端直线运动加速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
+        self.check_event()
         acc = int(maxacc)
         if acc < 1:
             acc = 1
         elif acc > 100:
             acc = 100
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
-            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
         self.robot.execute(CMD_MOVE_L_ACC, parameter=str(acc))
-        return RobotErrorType.RobotError_SUCC
 
     def set_line_vel(self, maxvel):
         """
             设置末端直线运动速度
 
-            :params maxvel: 末端直线运动速度
+            :param maxvel: 末端直线运动速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         velc = int(maxvel * 100)
         if velc < 1:
             velc = 1
         elif velc > 100:
             velc = 100
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
-            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
         self.robot.execute(CMD_MOVE_L_SPEED, parameter=str(velc))
-        return RobotErrorType.RobotError_SUCC
 
     def move_joint(self, joints, pos, ori, block=True, index=None):
         """
             机械臂轴动
 
-            :params joints: 关节目标
-            :params pos: 位置目标[x, y, z]
-            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :params block: 运动是否阻塞
-            :params index: 关节序号
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param block: 运动是否阻塞
+            :param index: 关节序号
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
+        self.check_event()
         if pos[0] == 0 and pos[1] == 0 and pos[2] == 0:
             return self.move_joint_agl(joints, block)
 
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
-            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
-        parameter = str(pos[0] * 1000) + PARA_SPLIT_TXT + str(pos[1] * 1000) + PARA_SPLIT_TXT + str(pos[2] * 1000) + PARA_SPLIT_TXT + \
-                    str(math.degrees(ori[0])) + PARA_SPLIT_TXT + str(math.degrees(ori[1])) + PARA_SPLIT_TXT + str(math.degrees(ori[2]))
+        parameter = str(pos[0] * 1000) + PARA_SPLIT_TXT \
+            + str(pos[1] * 1000) + PARA_SPLIT_TXT \
+            + str(pos[2] * 1000) + PARA_SPLIT_TXT \
+            + str(math.degrees(ori[0])) + PARA_SPLIT_TXT \
+            + str(math.degrees(ori[1])) + PARA_SPLIT_TXT \
+            + str(math.degrees(ori[2]))
         self.robot.execute(CMD_MOVE_J, parameter=parameter, issync=block, time_out=60000)
-        return RobotErrorType.RobotError_SUCC
 
     def move_joint_agl(self, joints, block=True):
         """
             机械臂轴动
 
-            :params joints: 关节目标
-            :params block: 运动是否阻塞
+            :param joints: 关节目标
+            :param block: 运动是否阻塞
 
             :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
         """
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
-            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
-        parameter = str(math.degrees(joints[0])) + PARA_SPLIT_TXT + str(math.degrees(joints[1])) + PARA_SPLIT_TXT + str(math.degrees(joints[2])) + PARA_SPLIT_TXT + \
-                    str(math.degrees(joints[3])) + PARA_SPLIT_TXT + str(math.degrees(joints[4])) + PARA_SPLIT_TXT + str(math.degrees(joints[5]))
+        self.check_event()
+        parameter = str(math.degrees(joints[0])) + PARA_SPLIT_TXT \
+            + str(math.degrees(joints[1])) + PARA_SPLIT_TXT \
+            + str(math.degrees(joints[2])) + PARA_SPLIT_TXT \
+            + str(math.degrees(joints[3])) + PARA_SPLIT_TXT \
+            + str(math.degrees(joints[4])) + PARA_SPLIT_TXT \
+            + str(math.degrees(joints[5]))
         self.robot.execute(CMD_MOVE_JA, parameter=parameter, issync=block, time_out=60000)
-        return RobotErrorType.RobotError_SUCC
 
     def move_line(self, joints, pos, ori, block=True):
         """
             机械臂保持当前姿态直线运动
 
-            :params joints: 关节目标
-            :params pos: 位置目标[x, y, z]
-            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :params block: 运动是否阻塞
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param block: 运动是否阻塞
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
-            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
-        parameter = str(pos[0] * 1000) + PARA_SPLIT_TXT + str(pos[1] * 1000) + PARA_SPLIT_TXT + str(pos[2] * 1000) + PARA_SPLIT_TXT + \
-                    str(math.degrees(ori[0])) + PARA_SPLIT_TXT + str(math.degrees(ori[1])) + PARA_SPLIT_TXT + str(math.degrees(ori[2]))
+        self.check_event()
+        parameter = str(pos[0] * 1000) + PARA_SPLIT_TXT \
+            + str(pos[1] * 1000) + PARA_SPLIT_TXT \
+            + str(pos[2] * 1000) + PARA_SPLIT_TXT \
+            + str(math.degrees(ori[0])) + PARA_SPLIT_TXT \
+            + str(math.degrees(ori[1])) + PARA_SPLIT_TXT \
+            + str(math.degrees(ori[2]))
         self.robot.execute(CMD_MOVE_L, parameter=parameter, issync=block, time_out=60000)
-        return RobotErrorType.RobotError_SUCC
 
     def forward_kin(self, joints):
         """
             正解
 
-            :params joints: 关节目标
+            :param joints: 关节目标
 
-            :return 解算后的位姿信息，
-                六个关节角 {'joint': [],
-                位置 'pos': []
-                姿态 'ori': []}
+            :return:
+                解算后的位姿信息，
+                    六个关节角 {'joint': [],
+                    位置 'pos': []
+                    姿态 'ori': []}
         """
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
-            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
-        parameter = str(math.degrees(joints[0])) + PARA_SPLIT_TXT + str(math.degrees(joints[1])) + PARA_SPLIT_TXT + str(math.degrees(joints[2])) + PARA_SPLIT_TXT + \
-                    str(math.degrees(joints[3])) + PARA_SPLIT_TXT + str(math.degrees(joints[4])) + PARA_SPLIT_TXT + str(math.degrees(joints[5]))
+        self.check_event()
+        parameter = str(math.degrees(joints[0])) + PARA_SPLIT_TXT \
+            + str(math.degrees(joints[1])) + PARA_SPLIT_TXT \
+            + str(math.degrees(joints[2])) + PARA_SPLIT_TXT \
+            + str(math.degrees(joints[3])) + PARA_SPLIT_TXT \
+            + str(math.degrees(joints[4])) + PARA_SPLIT_TXT \
+            + str(math.degrees(joints[5]))
         data = self.robot.execute(CMD_FORWARD_KIN, parameter=parameter)
         pos_ori = data.split(PARA_SPLIT_TXT)
         kin = {'joint': joints, 'pos': [float(pos_ori[0]) / 1000.0, float(pos_ori[1]) / 1000.0, float(pos_ori[2]) / 1000.0],
@@ -415,19 +369,23 @@ class EpsonRobot(object):
         """
             逆解
 
-            :params joints: 关节目标
-            :params pos: 位置目标[x, y, z]
-            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
 
-            :return 解算后的位姿信息，
-                六个关节角 {'joint': [],
-                位置 'pos': []
-                姿态 'ori': []}
+            :return:
+                解算后的位姿信息，
+                    六个关节角 {'joint': [],
+                    位置 'pos': []
+                    姿态 'ori': []}
         """
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
-            raise RobotError(EpsonErrorType.EpsonError_STATE_ERROR, -20, "robot state error")
-        parameter = str(pos[0] * 1000) + PARA_SPLIT_TXT + str(pos[1] * 1000) + PARA_SPLIT_TXT + str(pos[2] * 1000) + PARA_SPLIT_TXT + \
-                    str(math.degrees(ori[0])) + PARA_SPLIT_TXT + str(math.degrees(ori[1])) + PARA_SPLIT_TXT + str(math.degrees(ori[2]))
+        self.check_event()
+        parameter = str(pos[0] * 1000) + PARA_SPLIT_TXT \
+            + str(pos[1] * 1000) + PARA_SPLIT_TXT \
+            + str(pos[2] * 1000) + PARA_SPLIT_TXT \
+            + str(math.degrees(ori[0])) + PARA_SPLIT_TXT \
+            + str(math.degrees(ori[1])) + PARA_SPLIT_TXT \
+            + str(math.degrees(ori[2]))
         data = self.robot.execute(CMD_INVERSE_KIN, parameter=parameter)
         joints = data.split(PARA_SPLIT_TXT)
         ik = {"joint": [math.radians(float(joints[0])), math.radians(float(joints[1])), math.radians(float(joints[2])), math.radians(float(joints[3])), math.radians(float(joints[4])), math.radians(float(joints[5]))],
@@ -439,22 +397,21 @@ class EpsonRobot(object):
         """
             设置示教速度
 
-            :params vel: 示教速度
+            :param vel: 示教速度
+
+            :return:
         """
         self.set_line_vel(vel)
         self.set_joint_vel(vel)
-        return RobotErrorType.RobotError_SUCC
 
     def set_rotate(self, direction, angle):
         """
             转动姿态
 
-            :params direction: 转动方向
-            :params angle: 转动角度
+            :param direction: 转动方向
+            :param angle: 转动角度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.move_state = True
         current_wp = self.get_current_waypoint()
@@ -479,15 +436,13 @@ class EpsonRobot(object):
         """
             设置示教运动开始
 
-            :params move_type: 示教运动类型  "MoveL"  or "MoveJ"
-            :params joints: 关节目标
-            :params pos: 位置目标[x, y, z]
-            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :params index: 关节序号
+            :param move_type: 示教运动类型  "MoveL"  or "MoveJ"
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param index: 关节序号
 
             :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
         """
         if move_type == "MoveL":
             self.move_state = True
@@ -499,13 +454,11 @@ class EpsonRobot(object):
             self.move_state = True
             self.move_joint(joints, pos, ori, block=False)
 
-    def stopMotion(self):
+    def stop_motion(self):
         """
-            停止示教运动
+             停止示教运动
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+             :return
         """
         self.robot.sendData(CMD_STOP_MOTION)
         self.move_state = False
@@ -515,9 +468,7 @@ class EpsonRobot(object):
         """
             结束示教运动
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.robot.sendData(CMD_STOP_MOTION)
         self.move_state = False
@@ -569,7 +520,7 @@ class EpsonRobot(object):
             :param work_radius: 工作半径
             :param vel: 速度
 
-            :return 最大值时关节角度
+            :return: 最大值时关节角度
         """
         # 获取当前位置
         current_wp = self.get_current_waypoint()
@@ -609,6 +560,6 @@ class EpsonRobot(object):
         """
             是否运动中
 
-            :return 运动状态
+            :return: 运动状态
         """
         return self.move_state

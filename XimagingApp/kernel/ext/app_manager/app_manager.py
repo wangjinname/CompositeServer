@@ -183,7 +183,7 @@ class AppManager(object, metaclass=AppManagerSingleton):
                     self.__app_loops[name] = False
             self.__app_threads.clear()
 
-    def get_app_sate(self, name=None):
+    def get_app_state(self, name=None):
         """
             Get application running state
 

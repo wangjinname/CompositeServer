@@ -57,14 +57,14 @@ class ScriptExec(object, metaclass=ScriptExecSingleton):
         return self.__returns
 
     @property
-    def isRunning(self):
+    def is_running(self):
         return self.__exec is not None
 
-    def ExecByName(self, component, name, params, block=True):
+    def exec_script_by_name(self, component, name, params, block=True):
         contents = self.project.script.get(name)
-        return self.Exec(component, contents, params, block)
+        return self.exec_script(component, contents, params, block)
 
-    def Exec(self, component, contents, params, block=True):
+    def exec_script(self, component, contents, params, block=True):
         print("Exec component:{0}, contents:{1}, params:{2}".format(component, contents, params))
         if not self.__is_running:
             if isinstance(params, str):
@@ -87,7 +87,7 @@ class ScriptExec(object, metaclass=ScriptExecSingleton):
         else:
             raise ScriptError(XIMAGING_ERROR_SCRIPT_RUNNING, "The script is running")
 
-    def Stop(self):
+    def stop(self):
         if self.__is_running:
             try:
                 if self.__exec.isAlive():
@@ -98,7 +98,7 @@ class ScriptExec(object, metaclass=ScriptExecSingleton):
         else:
             raise ScriptError(XIMAGING_ERROR_SCRIPT_RUNNING, "The script is running")
 
-    def GetStatus(self):
+    def get_status(self):
         if self.__error is not None:
             return self.__is_running, str(self.__error)
         else:
@@ -144,19 +144,19 @@ class ScriptExec(object, metaclass=ScriptExecSingleton):
             self.__params = None
 
     # 2024.04.15 nyz add
-    def saveProgramXmlTxt(self, programName, xmlTxt):
-        with open(os.path.join(DOM_PATH, programName), 'w', encoding='utf-8') as file:
-            file.write(xmlTxt)
+    def save_program_xml_txt(self, program_name, xml_txt):
+        with open(os.path.join(DOM_PATH, program_name), 'w', encoding='utf-8') as file:
+            file.write(xml_txt)
 
-    def getAllProgramName(self):
+    def get_all_program_name(self):
         return os.listdir(DOM_PATH)
 
-    def showProgramByName(self, programName):
-        with open(os.path.join(DOM_PATH, programName), 'r', encoding='utf-8') as file:
+    def show_program_by_name(self, program_name):
+        with open(os.path.join(DOM_PATH, program_name), 'r', encoding='utf-8') as file:
             content = file.read()
             file.close()
             return content
 
-    def deleteProgram(self, programName):
-        os.remove(os.path.join(DOM_PATH, programName))
+    def delete_program(self, program_name):
+        os.remove(os.path.join(DOM_PATH, program_name))
     # 2024.04.15 nyz update end

@@ -157,7 +157,7 @@ class InitializationInitializeView(APIView):
                 homed = 0
             if forced is None:
                 forced = 0
-            fao.initialize(homed, forced)
+            fao.Initialize(homed, forced)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -196,7 +196,7 @@ class InitializationFinalizeView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao.finalize()
+            fao.Finalize()
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -553,7 +553,7 @@ class AuthorityGenerateView(APIView):
             token = access_token.generate(forced=forced)
             # update by nyz 2024.2.22 state manager
             if access_token.isController(token):
-                fao.set_states(EQUIP_STATUS_TEACHING_READY)
+                fao.SetStates(EQUIP_STATUS_TEACHING_READY)
             # update by nyz 2024.2.22 state manager end
             data["token"] = token
             response.Success(data=data)
@@ -1519,6 +1519,46 @@ class RobotControlShutdown(APIView):
         return Response(response.dict)
 
 
+# 2024.07.13 sjhuang add
+class RobotControlCalibrate(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            上装机械臂校准
+
+        input:
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            # 获取请求数据
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data["success"] = fao.RobotControlCalibrate()
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
 # 2023.12.11 sjhuang add
 class RobotControlSetRobotCoordinateByNameView(APIView):
     schema = CustomSchema()
@@ -1614,6 +1654,7 @@ class RobotControlMoveCameraToRobotOffsetView(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2024.03.29 auto teaching by NYZ start
 class RobotControlAutoTeachView(APIView):
     schema = CustomSchema()
@@ -1676,6 +1717,7 @@ class RobotControlAutoTeachView(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 class RobotControlFindBoardGetPoseView(APIView):
     schema = CustomSchema()
@@ -2780,7 +2822,7 @@ class DatabaseGroupLinksDelete(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            data["success"] = fao.group_links_delete(from_real_name, to_real_name)
+            data["success"] = fao.DatabaseGroupLinksDelete(from_real_name, to_real_name)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -4145,7 +4187,7 @@ class GetCameraJpgView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao.getCameraJpg()
+            fao.GetCameraJPG()
             data['jpg'] = "temp_file/camera.jpg"
             response.Success(data=data)
         except BaseError as err:
@@ -4184,7 +4226,7 @@ class GetCameraOffsetView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            data['offset'] = fao.getCameraOffset()
+            data['offset'] = fao.GetCameraOffset()
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -4242,7 +4284,7 @@ class VehicleControlMotionView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            result = fao.vehicle_control_motion(vx, vy, vw)
+            result = fao.VehicleControlMotion(vx, vy, vw)
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -4280,7 +4322,7 @@ class VehicleControlKeepView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            result = fao.vehicle_control_keep()
+            result = fao.VehicleControlKeep()
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -4318,7 +4360,7 @@ class VehicleControlStopView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            result = fao.vehicle_control_stop()
+            result = fao.VehicleControlStop()
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -4356,7 +4398,7 @@ class VehicleGetMapListView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            data['maps'] = fao.vehicle_get_map_list()
+            data['maps'] = fao.VehicleGetMapList()
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
@@ -4403,7 +4445,7 @@ class VehicleGetLoadMapView(APIView):
             # update by nyz 2024.2.2 downloadmap
             # data['maps'] = fao.getAgvMap(map)
             # response.Success(data=data)
-            fao.vehicle_get_load_map(map_name)
+            fao.VehicleGetLoadMap(map_name)
             data['maps'] = "temp_file/map.txt"
             response.Success(data=data)
             # update by nyz 2024.2.2 downloadmap end
@@ -4842,7 +4884,7 @@ class SaveProgramXmlTxt (APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            result = fao.saveProgramXmlTxt(programName, xmlTxt)
+            result = fao.BlocklySaveProgramXMLTXT(programName, xmlTxt)
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -4880,7 +4922,7 @@ class GetAllProgramName(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            result = fao.getAllProgramName()
+            result = fao.BlocklyGetAllProgramName()
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -4924,7 +4966,7 @@ class ShowProgramByName(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            result = fao.showProgramByName(programName)
+            result = fao.BlocklyShowProgramByName(programName)
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -4968,7 +5010,7 @@ class DeleteProgramByName(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            result = fao.deleteProgram(programName)
+            result = fao.BlocklyDeleteProgram(programName)
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -7853,8 +7895,7 @@ def websocket_monitor(request):
             else:
                 data["waypoint"] = pose
             # update by nyz 2024.2.6 state manager
-            data["status"] = fao.\
-                get_status_txt()
+            data["status"] = fao.GetStatusTXT()
             # update by nyz 2024.2.6 state manager end
             uwsgi.websocket_send(json.dumps(data, ensure_ascii=False))
             time.sleep(0.1)
@@ -7907,7 +7948,7 @@ def websocket_event(request):
 
             for timestamp in cur_events.keys():
                 if timestamp not in events:
-                    uwsgi.websocket_send(cur_events[timestamp])
+                    uwsgi.websocket_send(str(cur_events[timestamp]))
             events = list(cur_events.keys())
             time.sleep(0.1)
     except Exception as err:

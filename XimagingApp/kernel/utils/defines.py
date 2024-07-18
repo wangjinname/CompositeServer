@@ -313,6 +313,7 @@ class PeripheralIOValueType(int, BaseEnum):
 class PeripheralRotaryActionType(int, BaseEnum):
     Home = 0
     Rotation = 1
+    RotationAsync = 2
 
 
 # 外围设备-转板位动作参数枚举
@@ -455,7 +456,7 @@ def GetEnumDict(e=None):
     return enum_dict
 
 
-# check用 警报类型定义
+# 流程check用 警报类型定义
 WARN_ISOFFSET_ERROR = 'IsOffsetError'               # IsOffset可能有误
 WARN_SWITCH_ERROR = 'SwitchError'                   # Switch可能有误
 WARN_GRASP_ERROR = 'GraspError'                     # Grasp可能有误

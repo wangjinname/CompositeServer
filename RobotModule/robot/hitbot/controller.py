@@ -72,8 +72,7 @@ class Hitbot:
         # Config
         self.config = config
         # State related
-        self.last_error = RobotError()
-        self.last_event = RobotEvent()
+        self.last_error = None
         self.connected = False
         self.is_estop = False
         # Callback handle
@@ -117,17 +116,6 @@ class Hitbot:
         self.move_flag = 0
 
     @staticmethod
-    def raise_error(error_type, error_code, error_msg):
-        """
-            抛出异常事件
-        """
-        raise RobotError(error_type, error_code, error_msg)
-
-    @staticmethod
-    def get_event_type_no_error():
-        return RobotEventType.NoError
-
-    @staticmethod
     def get_robot_info(model):
         return RobotInfo.__dict__[model]
 
@@ -161,8 +149,6 @@ class Hitbot:
             初始化机械臂控制库
 
             :return:
-                成功返回: RobotErrorType.RobotError_SUCC
-                失败返回: 其他
         """
         # Load card number
         if "card_number" in self.config.keys():
@@ -191,27 +177,23 @@ class Hitbot:
             if self.is_connect():
                 break
             if time.monotonic() - start > 15:
-                raise Exception("Net port intialization failed, robot is not connected")
+                raise RobotError(RobotErrorType.RobotError_LibNotInit,
+                                 "Net port intialization failed, robot is not connected")
 
     def uninitialize(self):
         """
             反初始化机械臂控制库
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         if sysstr == "windows":
             self.close_server()
-        return RobotErrorType.RobotError_SUCC
 
     def connect(self):
         """
             链接机械臂
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         # for joint_id in self.JOINT_IDS:
         #     if not self.check_joint(joint_id, False):
@@ -225,7 +207,8 @@ class Hitbot:
         logger.info("Connect robot with generation={0}, z_travel={1}".format(generation, z_travel))
         result = self.initial(generation, z_travel)
         if result != 1:
-            raise Exception("Initialize Robot failed with error: %s" % result)
+            raise RobotError(RobotErrorType.RobotError_LibNotInit,
+                             "Initialize Robot failed with error: %s" % result)
         time.sleep(2)
         # 解锁机器人
         self.unlock_position()
@@ -241,23 +224,18 @@ class Hitbot:
         """
             断开机械臂链接
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         if self.connected:
             self.connected = False
         else:
-            logger.warning("Uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def robot_startup(self):
         """
             启动机械臂（使能上电，设置碰撞等级，末端工具，运动学参数等）
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         collision = 6
         if "collision" in self.config.keys():
@@ -274,31 +252,32 @@ class Hitbot:
         """
             关闭机械臂（失能掉电等）
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         if self.connected:
             self.emergency_stop()
         else:
-            logger.warning("Uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def check_event(self):
         """
             检查机械臂是否发生异常事件
+
+            :return:
         """
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+        if self.last_error is not None:
             raise self.last_error
         if not self.connected:
-            self.raise_error(RobotErrorType.RobotError_NoLink, 0, "Uninitialized or not login")
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "no socket link")
 
     def reset_event(self):
         """
             重置机械臂异常
+
+            :return:
         """
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
-            self.last_error = RobotError()
+        if self.last_error is not None:
+            self.last_error = None
         # 检查通讯
         if not self.communicate_success:
             logger.info("Initialize robot{0} with card_number={1}".format(self.robot_detail, self.card_number))
@@ -311,7 +290,8 @@ class Hitbot:
                 if self.is_connect():
                     break
                 if time.monotonic() - start > 15:
-                    raise Exception("Net port intialization failed")
+                    raise RobotError(RobotErrorType.RobotError_ConnectFailed, "Net port intialization failed")
+
         # 清除急停状态
         # if self.is_estop:
         #     self.clear_hard_emergency_stop()
@@ -335,7 +315,8 @@ class Hitbot:
             logger.info("Connect robot with generation={0}, z_travel={1}".format(generation, z_travel))
             result = self.initial(generation, z_travel)
             if result != 1:
-                raise Exception("Initialize Robot failed with error: %s" % result)
+                raise RobotError(RobotErrorType.RobotError_ConnectFailed,
+                                 "Initialize Robot failed with error: %s" % result)
             time.sleep(2)
             # 解锁机器人
             self.unlock_position()
@@ -347,9 +328,7 @@ class Hitbot:
         """
             使能事件回调
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         if self.event_thread is not None:
             self.event_flag = False
@@ -360,6 +339,8 @@ class Hitbot:
     def robot_event_callback(self, event):
         """
             回调事件，调用注册的回调函数
+
+            :return:
         """
         self.event_pause = False
         self.event_flag = True
@@ -367,8 +348,7 @@ class Hitbot:
             if not self.event_pause:
                 if self.is_estop:
                     callback_event = {
-                        'type': "error",
-                        'code': RobotEventType.RobotEvent_softEmergency,
+                        'type': RobotErrorType.RobotError_Event,
                         'content': "Robot emergency stop"
                     }
                     if callable(self.callback):
@@ -403,8 +383,7 @@ class Hitbot:
                     state = self.get_joint_state(joint_id)
                     if state in error_state:
                         callback_event = {
-                            'type': "error",
-                            'code': state,
+                            'type': state,
                             'content': "Joint num %s raise an error: %s" % (joint_id, error_message[state])
                         }
                         if callable(self.callback):
@@ -436,6 +415,8 @@ class Hitbot:
     def robot_register_callback(self, callback):
         """
             注册事件回调
+
+            :return:
         """
         self.callback = callback
 
@@ -444,7 +425,7 @@ class Hitbot:
     # ///////////////////////////////////////////////////////////
     def set_io_status(self, io_name, io_value):
         if io_value != 0 and io_value != 1:
-            raise Exception("The io_value is wrong.")
+            raise RobotError(RobotErrorType.RobotError_IllegalParams, "The io_value is wrong")
 
         io_type, io, no = io_name.split("_")
         if "EndTool" in io_type or "ControlBox" in io_type:
@@ -452,11 +433,11 @@ class Hitbot:
             time.sleep(1)
             value = self.get_digital_out(int(no))
         elif "Extend" in io_type:
-            raise Exception("Extend IO type is not supported by aubo.")
+            raise RobotError(RobotErrorType.RobotError_IllegalParams, "Extend IO type is not supported by aubo")
         else:
-            raise Exception("The IO type is wrong.")
+            raise RobotError(RobotErrorType.RobotError_IllegalParams, "The IO type is wrong")
         if int(value) != io_value:
-            raise Exception("set_io_status is error.")
+            raise RobotError(RobotErrorType.RobotError_IllegalParams, "set_io_status is error")
 
     # ///////////////////////////////////////////////////////////
     # Motion function declarations
@@ -465,85 +446,69 @@ class Hitbot:
         """
             设置关节运动加速度
 
-            :prams maxacc: 关节运动最大加速度
+            :param maxacc: 关节运动最大加速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.connected:
-            # self.joint_acceleration = maxacc
-            pass
+            self.joint_acceleration = maxacc
         else:
-            logger.warning("Uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def set_joint_vel(self, maxvel):
         """
             设置关节运动速度
 
-            :prams maxvel: 关节运动最大速度
+            :param maxvel: 关节运动最大速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.connected:
             self.joint_velocity = maxvel
         else:
-            logger.warning("Uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def set_line_acc(self, maxacc):
         """
             设置末端直线运动加速度
 
-            :prams maxvel: 末端直线运动加速度
+            :param maxacc: 末端直线运动加速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.connected:
-            # self.line_acceleration = maxacc
-            pass
+            self.line_acceleration = maxacc
         else:
-            logger.warning("Uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def set_line_vel(self, maxvel):
         """
             设置末端直线运动速度
 
-            :prams maxvel: 末端直线运动速度
+            :param maxvel: 末端直线运动速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.connected:
             self.line_velocity = maxvel
         else:
-            logger.warning("Uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def move_joint(self, joints, pos, ori, block=True, index=None):
         """
             机械臂轴动
 
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :prams block: 运动是否阻塞
-            :prams index: 需要运动的关节索引
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param block: 运动是否阻塞
+            :param index: 关节序号
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.connected:
@@ -567,21 +532,18 @@ class Hitbot:
                         break
                     time.sleep(0.1)
         else:
-            logger.warning("Uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def move_line(self, joints, pos, ori, block=True):
         """
             机械臂保持当前姿态直线运动
 
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :prams block: 运动是否阻塞
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param block: 运动是否阻塞
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.connected:
@@ -598,8 +560,7 @@ class Hitbot:
                         break
                     time.sleep(0.1)
         else:
-            logger.warning("Uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     @staticmethod
     def dh_trans(alpha, a, d, theta):
@@ -642,19 +603,20 @@ class Hitbot:
         """
             正解
 
-            :prams joints: 关节目标
+            :param joints: 关节目标
 
-            :return 解算后的位姿信息，
-                六个关节角 {'joint': [],
-                位置 'pos': []
-                姿态 'ori': []}
+            :return:
+                解算后的位姿信息，
+                    六个关节角 {'joint': [],
+                    位置 'pos': []
+                    姿态 'ori': []}
         """
         _joints = [joints[0] * 1000, math.degrees(joints[1]), math.degrees(joints[2]), math.degrees(joints[3])]
         # Check limit
         for i in range(self.joint_size):
             if self.dh_table["joint%s" % (i + 1)]["lower"] > _joints[i] \
                     or _joints[i] > self.dh_table["joint%s" % (i + 1)]["upper"]:
-                raise Exception("Joint %s out of range" % (i + 1))
+                raise RobotError(RobotErrorType.RobotError_IllegalParams, "Joint %s out of range" % (i + 1))
 
         # Calc base rotation matrix
         rotation = numpy.identity(4)
@@ -688,18 +650,18 @@ class Hitbot:
         """
             逆解
 
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :prams handtype_match: 解算手系匹配
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
 
-            :return 解算后的位姿信息，
-                六个关节角 {'joint': [],
-                位置 'pos': []
-                姿态 'ori': []}
+            :return:
+                解算后的位姿信息，
+                    六个关节角 {'joint': [],
+                    位置 'pos': []
+                    姿态 'ori': []}
         """
         if len(joints) != self.joint_size:
-            self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0, "Illegal joints size")
+            raise RobotError(RobotErrorType.RobotError_IllegalParams, "Illegal joints size")
         previews = [joints[0] * 1000, math.degrees(joints[1]), math.degrees(joints[2]), math.degrees(joints[3])]
         # Solutions
         solutions = list()
@@ -741,8 +703,8 @@ class Hitbot:
                 # temp = 0.0
                 pass
             else:
-                raise self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0,
-                                       "Pos(%s), Ori(%s) don't have any solutions" % (pos, ori))
+                raise RobotError(RobotErrorType.RobotError_IllegalParams,
+                                 "Pos(%s), Ori(%s) don't have any solutions" % (pos, ori))
         s2_values = [math.sqrt(1 - math.pow(c2, 2)), -math.sqrt(1 - math.pow(c2, 2))]
         for s2 in s2_values:
             m = math.atan2(py, px)
@@ -803,8 +765,8 @@ class Hitbot:
                 return solution
         # Check solution
         if best_solution is None:
-            raise self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0,
-                                   "Pos(%s), Ori(%s) don't have any solutions" % (pos, ori))
+            raise RobotError(RobotErrorType.RobotError_IllegalParams,
+                             "Pos(%s), Ori(%s) don't have any solutions" % (pos, ori))
         return {'joint': [best_solution[0] / 1000, math.radians(best_solution[1]),
                           math.radians(best_solution[2]), math.radians(best_solution[3])],
                 'pos': pos, 'ori': ori}
@@ -813,24 +775,19 @@ class Hitbot:
         """
             停止机械臂运动
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         if self.connected:
             self.new_stop_move()
         else:
-            logger.warning("Uninitialized or not login!!!")
-            return RobotErrorType.RobotError_NotLogin
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def stop(self):
         """
             结束示教运动
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.stop_motion()
 
@@ -839,9 +796,7 @@ class Hitbot:
              停止示教运动
 
              :return
-             成功返回: RobotErrorType.RobotError_SUCC
-             失败返回: 其他
-         """
+        """
         self.move_stop()
         self.move_state = False
         return True
@@ -850,15 +805,13 @@ class Hitbot:
         """
             设置示教运动开始
 
-            :params move_type: 示教运动类型  "MoveL"  or "MoveJ"
-            :params joints: 关节目标
-            :params pos: 位置目标[x, y, z]
-            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :params index: 关节序号
+            :param move_type: 示教运动类型  "MoveL"  or "MoveJ"
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param index: 关节序号
 
             :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
         """
         if move_type == "MoveL":
             self.move_state = True
@@ -890,8 +843,7 @@ class Hitbot:
             ori = OrientationMethod.quaternion_from_matrix(rotation_matrix)
             return {'joint': joints, 'pos': [self.x / 1000, self.y / 1000, self.z / 1000], 'ori': ori}
         else:
-            logger.warning("Uninitialized or not login!!!")
-            return None
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
     def get_max_value(self, direction, work_radius, vel):
         """
@@ -901,7 +853,7 @@ class Hitbot:
             :param work_radius: 工作半径
             :param vel: 速度
 
-            :return 最大值时关节角度
+            :return: 最大值时关节角度
         """
         self.check_event()
         c_waypoint = self.get_current_waypoint()
@@ -941,7 +893,7 @@ class Hitbot:
             ori = OrientationMethod.quaternion_from_matrix(matrix)
             waypoint = self.inverse_kin(c_waypoint['joint'], c_waypoint['pos'], ori)
         else:
-            raise Exception("No supported direction")
+            raise RobotError(RobotErrorType.RobotError_IllegalParams, "No supported direction")
         return waypoint
 
     def __calc_edge(self, joints, x_offset, y_offset, z_offset, ratio):
@@ -1009,7 +961,7 @@ class Hitbot:
             :param steps: 步进距离, {'joint': [0.0, 0.0, 0.0, 0.0, 0.0],
                 'pos': [0.0005, 0, 0], 'ori': [1.0, 0.0, 0.0, 0.0]}
 
-            :return 步进后的目标位置
+            :return: 步进后的目标位置
         """
         # 获取当前位置
         current_waypoint = self.get_current_waypoint()
@@ -1061,7 +1013,7 @@ class Hitbot:
         """
             是否运动中
 
-            :return 运动状态
+            :return: 运动状态
         """
         return self.move_state
 
@@ -1076,7 +1028,7 @@ class Hitbot:
                           'pos': [0.0, 0.0, 0.0], # X, Y, Z
                           'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
 
-            :return
+            :return:
         """
         self.coordinate = coordinate
 
@@ -1088,7 +1040,7 @@ class Hitbot:
                           'pos': [0.0, 0.0, 0.0], # X, Y, Z
                           'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
 
-            :return 当前坐标系
+            :return: 当前坐标系
         """
         return self.coordinate
 

@@ -869,7 +869,10 @@ class Driver:
             # Unload EOAT
             self.unload_EOAT()
             # Power off
-            self.power_off()
+            try:
+                self.power_off()
+            except OmniError as err:
+                logger.warning(err.message)
             # Clear flag
             self.__is_initialized = UNINITIALIZED
             self.__parameters = None

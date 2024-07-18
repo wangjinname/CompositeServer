@@ -7,7 +7,7 @@ import apriltag
 import os
 import time
 import ast
-from PIL import Image
+import subprocess
 
 from Utils.error import *
 from Utils.defines import *
@@ -46,6 +46,9 @@ class RealsenseLocalization(object):
                                                                       refine_edges=1,
                                                                       debug=0))
 
+        # USB HUB控制器
+        self.__uhubctl = None
+
     @property
     def is_connected(self):
         return self.__is_connected
@@ -59,11 +62,13 @@ class RealsenseLocalization(object):
         else:
             return r
 
-    def initialize(self, mode, db=None):
+    def initialize(self, mode, db=None, uhubctl=None):
         """
             初始化
             :param mode: 连接模式
             :param db: 数据库
+            :param uhubctl: USB HUB控制器端口号
+
             :return:
         """
         try:
@@ -95,6 +100,7 @@ class RealsenseLocalization(object):
                     self.color_intrin = cvsprofile.get_intrinsics()
 
                     self.__db = db
+                    self.__uhubctl = uhubctl
                     self.__is_connected = True
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_LOC_INITIALIZE,
@@ -106,8 +112,8 @@ class RealsenseLocalization(object):
             相机重连
             :return: 重连是否成功
         """
+        # Soft reconnection
         restart_times = 0
-
         while restart_times < 3:
             try:
                 self.pipeline.stop()
@@ -119,7 +125,8 @@ class RealsenseLocalization(object):
                 cfg.enable_stream(rs.stream.depth, self.width, self.height, rs.format.z16, 30)
                 cfg.enable_stream(rs.stream.color, self.width, self.height, rs.format.bgr8, 30)
                 self.pipeline.start(cfg)
-                frame = self.pipeline.wait_for_frames()
+                time.sleep(0.5)
+                frame = self.pipeline.wait_for_frames(100)
                 align_to = rs.stream.color
                 align = rs.align(align_to)
                 aligned_frames = align.process(frame)
@@ -132,9 +139,77 @@ class RealsenseLocalization(object):
                 logger.info("Realsense restart OK.")
                 return True
             except Exception as err:
+                print(err)
                 self.__is_connected = False
                 restart_times += 1
 
+        # uhubctl reconnection
+        if self.__uhubctl is not None:
+            try:
+                self.pipeline.stop()
+            except Exception as err:
+                pass
+            time.sleep(0.5)
+
+            location = None
+            if 'location' in self.__uhubctl.keys():
+                location = self.__uhubctl['location']
+            port = self.__uhubctl['port']
+            command = 'sudo uhubctl -a off'
+            if location is not None:
+                command += " -l %s" % location
+            command += " -p %s" % port
+            logger.info("Run command %s" % command)
+            p = subprocess.Popen(command,
+                                 shell=True,
+                                 stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT,
+                                 encoding='utf-8')
+            logger.info(p.communicate()[0])
+            time.sleep(2)
+            command = 'sudo uhubctl -a on'
+            if location is not None:
+                command += " -l %s" % location
+            command += " -p %s" % port
+            logger.info("Run command %s" % command)
+            p = subprocess.Popen(command,
+                                 shell=True,
+                                 stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT,
+                                 encoding='utf-8')
+            logger.info(p.communicate()[0])
+            time.sleep(2)
+
+        # Soft reconnection
+        restart_times = 0
+        while restart_times < 3:
+            try:
+                self.pipeline.stop()
+            except Exception as err:
+                pass
+            time.sleep(0.5)
+            try:
+                cfg = rs.config()
+                cfg.enable_stream(rs.stream.depth, self.width, self.height, rs.format.z16, 30)
+                cfg.enable_stream(rs.stream.color, self.width, self.height, rs.format.bgr8, 30)
+                self.pipeline.start(cfg)
+                time.sleep(0.5)
+                frame = self.pipeline.wait_for_frames(100)
+                align_to = rs.stream.color
+                align = rs.align(align_to)
+                aligned_frames = align.process(frame)
+                color_frame = aligned_frames.get_color_frame()
+                depth_frame = aligned_frames.get_depth_frame()
+                color_profile = color_frame.get_profile()
+                cvsprofile = rs.video_stream_profile(color_profile)
+                self.color_intrin = cvsprofile.get_intrinsics()
+                self.__is_connected = True
+                logger.info("Realsense restart OK.")
+                return True
+            except Exception as err:
+                print(err)
+                self.__is_connected = False
+                restart_times += 1
         self.__is_connected = False
         logger.error("Realsense restart failed.")
         return False
@@ -182,7 +257,8 @@ class RealsenseLocalization(object):
 
         current = self.get_location(fixed_depth=record[3], timeout=timeout)
         if current is None:
-            raise ExecuteError(XIMAGING_ERROR_LOC_CALIBRATE, "vision error: Get Realsense Apriltags Localization Offset failed.")
+            raise ExecuteError(XIMAGING_ERROR_LOC_CALIBRATE,
+                               "vision error: Get Realsense Apriltags Localization Offset failed.")
 
         return [current[i] - record[i] for i in range(len(record))]
 
@@ -264,11 +340,18 @@ class RealsenseLocalization(object):
                     frame = self.pipeline.wait_for_frames(100)
                 except Exception as err:
                     logger.warning("Get Realsense frames error: %s" % repr(err))
-                    if not self.restart():
-                        return None
+                    if 'No device connected' in str(err):
+                        try:
+                            self.pipeline.stop()
+                        except Exception as err:
+                            pass
+                        self.__is_connected = False
                     else:
-                        start = time.time()
-                        continue
+                        if not self.restart():
+                            return None
+                        else:
+                            start = time.time()
+                            continue
                 else:
                     align_to = rs.stream.color
                     align = rs.align(align_to)

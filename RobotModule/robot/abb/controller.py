@@ -1,12 +1,7 @@
 # -*- coding: utf-8 -*-
 # Thirdparty
-import math
-from enum import Enum
-
 import numpy
 import requests.exceptions
-from threading import Thread
-from multiprocessing import Queue
 
 # Location
 from .RAPIDClient import *
@@ -40,6 +35,7 @@ class RobotInfo:
     gofa12["upper"] = '[179.9, 179.9, 84.9, 179.9, 179.9, 269.9]'
     gofa12["work_radius"] = '1.37'
 
+
 # /********************************************************************************************************************/
 # /************************************************      ABBRobot      ************************************************/
 # /********************************************************************************************************************/
@@ -68,9 +64,11 @@ class ABBRobot:
         # Event Enabled flag
         self.event_enabled = False
         # Last Error
-        self.last_error = RobotError()
+        self.last_error = None
         # Handle for TCP rotate
         self.rotate = self
+        # Acceleration
+        self.acc = 0.0
 
     def __del__(self):
         self.uninitialize()
@@ -82,24 +80,23 @@ class ABBRobot:
         else:
             return self.rapid_client
 
+    # 2023.11.14 nyz add
+    def get_robot_info(self, model):
+        return RobotInfo.__dict__[model]
+
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
-    @staticmethod
-    def get_event_type_no_error():
-        return RobotEventType.NoError
-
-    def raise_error(self, error_type, error_code, error_msg):
+    def raise_error(self, error_code, error_msg):
         """
             Raise a robot error.
 
-            :param error_type: Error type
             :param error_code: Error Code
             :param error_msg: Error message
 
             :return:
         """
-        self.last_error = RobotError(error_type, error_code, error_msg)
+        self.last_error = RobotError(error_code, error_msg)
         self.robot_event_callback(error_code, error_msg)
         raise self.last_error
 
@@ -107,101 +104,82 @@ class ABBRobot:
         """
             初始化机械臂控制库
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.is_initialized = True
-        return RobotErrorType.RobotError_SUCC
 
     def uninitialize(self):
         """
             反初始化机械臂控制库
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.disconnect()
         self.is_initialized = False
-        return RobotErrorType.RobotError_SUCC
-
-
-    # 2023.11.14 nyz add
-    def get_robot_info(self, model):
-        return RobotInfo.__dict__[model]
 
     def connect(self):
         """
             链接机械臂
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         robot_ip = '127.0.0.1'
         if "ip" in self.config.keys():
             robot_ip = self.config["ip"]
-        robot_port = None
-        robot_mode = ConnectionMode.RWS
+        # robot_port = None
+        # robot_mode = ConnectionMode.RWS
         self.client.initialize(robot_ip)
         self.connected = True
-        return RobotErrorType.RobotError_SUCC
 
     def disconnect(self):
         """
             断开机械臂链接
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.client.shutdown()
         self.connected = False
-        return RobotErrorType.RobotError_SUCC
 
     def robot_startup(self):
         """
             启动机械臂（使能上电，设置碰撞等级，末端工具，运动学参数等）
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         try:
             self.client.startup()
-            self.last_error = RobotError()
-            return RobotErrorType.RobotError_SUCC
+            self.last_error = None
         except requests.exceptions.ConnectionError as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_socketDisconnected, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ConnectFailed, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_None, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ExecuteError, repr(err))
 
     def robot_shutdown(self):
         """
             关闭机械臂（失能掉电等）
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         # TODO Shutdown RAPID Running
         self.disconnect()
-        return RobotErrorType.RobotError_SUCC
 
     def check_event(self):
         """
             检查机械臂是否发生异常事件
+
+            :return:
         """
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+        if self.last_error is not None:
             raise self.last_error
 
     def reset_event(self):
         """
             重置机械臂异常
+
+            :return:
         """
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
-            self.last_error = RobotError()
+        if self.last_error is not None:
+            self.last_error = None
 
     # ///////////////////////////////////////////////////////////
     # Callback function declarations
@@ -210,81 +188,69 @@ class ABBRobot:
         """
             使能事件回调
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.event_enabled = True
-        return RobotErrorType.RobotError_SUCC
 
     def robot_event_callback(self, sts, msg):
         """
             回调事件，调用注册的回调函数
+
+            :return:
         """
-        # Outside Callback
         if callable(self.callback):
             callback_event = {
-                'type': "error",
-                'code': sts,
+                'type': sts,
                 'content': msg
             }
             self.callback(callback_event)
 
-    def get_event_content(self, event):
-        """
-            解析，获取事件内容
-
-            :return 事件内容
-        """
-        return {}
-
     def robot_register_callback(self, callback):
         """
             注册事件回调
+
+            :return:
         """
         self.callback = callback
 
     # ///////////////////////////////////////////////////////////
     # IO function declarations
     # ///////////////////////////////////////////////////////////
-    def set_tool_power_type(self, power_type=0):
+    def set_tool_power_type(self, power_type=RobotToolPowerType.OUT_0V):
         """
             设置末端工具供电类型（该机械臂无效）
 
-            :prams power_type: 末端工具供电类型
+            :param power_type:  电源类型
+                                RobotToolPowerType.OUT_0V
+                                RobotToolPowerType.OUT_12V
+                                RobotToolPowerType.OUT_24V
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
-        return RobotErrorType.RobotError_SUCC
+        raise RobotError(RobotErrorType.RobotError_Assert, "Set tool power type is not supported")
 
     def set_tool_io_type(self, io_addr, io_type):
         """
             设置末端工具IO类型（该机械臂无效）
 
-            :prams io_addr: 末端工具IO
-            :prams io_type: 末端工具IO类型
+            :param io_addr: 工具端IO地址
+            :param io_type: 工具端IO类型
 
             :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
         """
-        return RobotErrorType.RobotError_SUCC
+        raise RobotError(RobotErrorType.RobotError_Assert, "Set tool io type is not supported")
 
     def set_board_io_status(self, io_type, io_name, io_value):
         """
-            设置面板IO状态（该机械臂无效）
+            设置IO状态（该机械臂无效）
 
-            :prams io_type: 面板IO类型
-            :prams io_name: 面板IO名称
-            :prams io_value: 面板IO状态值
+            :param io_type: 类型
+            :param io_name: 名称
+            :param io_value: 状态数值(数字IO，返回0或1,模拟IO返回浮点数）
 
             :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
         """
-        return RobotErrorType.RobotError_SUCC
+        raise RobotError(RobotErrorType.RobotError_Assert, "Set board io status is not supported")
 
     # ///////////////////////////////////////////////////////////
     # Motion function declarations
@@ -293,138 +259,107 @@ class ABBRobot:
         """
             设置关节运动加速度
 
-            :prams maxacc: 关节运动最大加速度
+            :param maxacc: 关节运动最大加速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         # Acceleration is fixed in RAPID program
-        return RobotErrorType.RobotError_SUCC
+        self.acc = maxacc
 
     def set_joint_vel(self, maxvel):
         """
             设置关节运动速度
 
-            :prams maxvel: 关节运动最大速度
+            :param maxvel: 关节运动最大速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         try:
             self.client.SetSpeed(maxvel[0], maxvel[0] / 2)
-            return RobotErrorType.RobotError_SUCC
         except requests.exceptions.ConnectionError as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_socketDisconnected, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ConnectFailed, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_None, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ExecuteError, repr(err))
 
     def set_line_acc(self, maxacc):
         """
             设置末端直线运动加速度
 
-            :prams maxvel: 末端直线运动加速度
+            :param maxacc: 末端直线运动加速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         # Acceleration is fixed in RAPID program
-        return RobotErrorType.RobotError_SUCC
+        self.acc = maxacc
 
     def set_line_vel(self, maxvel):
         """
             设置末端直线运动速度
 
-            :prams maxvel: 末端直线运动速度
-
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
-        """
-        try:
-            self.client.SetSpeed(maxvel, maxvel / 2)
-            return RobotErrorType.RobotError_SUCC
-        except requests.exceptions.ConnectionError as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_socketDisconnected, repr(err))
-        except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_None, repr(err))
-
-    def set_velocity(self, velc):
-        """
-            Set global velocity.
-
-            :param velc: Velocity of TCP
+            :param maxvel: 末端直线运动速度
 
             :return:
         """
         try:
-            self.client.SetSpeed(velc, velc / 2)
-            return RobotErrorType.RobotError_SUCC
+            self.client.SetSpeed(maxvel, maxvel / 2)
         except requests.exceptions.ConnectionError as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_socketDisconnected, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ConnectFailed, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_None, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ExecuteError, repr(err))
 
     def move_joint(self, joints, pos, ori, block=True, index=None):
         """
             机械臂轴动
 
-            :params joints: 关节目标
-            :params pos: 位置目标[x, y, z]
-            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :params block: 运动是否阻塞
-            :params index: 关节序号
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param block: 运动是否阻塞
+            :param index: 关节序号
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         try:
             self.client.MoveJ([math.degrees(joints[0]), math.degrees(joints[1]),
                                math.degrees(joints[2]), math.degrees(joints[3]),
                                math.degrees(joints[4]), math.degrees(joints[5])], is_blocking=block)
-            return RobotErrorType.RobotError_SUCC
         except requests.exceptions.ConnectionError as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_socketDisconnected, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ConnectFailed, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_None, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ExecuteError, repr(err))
 
     def move_line(self, joints, pos, ori, block=True):
         """
             机械臂保持当前姿态直线运动
 
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :prams block: 运动是否阻塞
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param block: 运动是否阻塞
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         try:
             self.client.MoveL([pos[0] * 1000, pos[1] * 1000, pos[2] * 1000,
                                ori[0], ori[1], ori[2], ori[3]], is_blocking=block)
-            return RobotErrorType.RobotError_SUCC
         except requests.exceptions.ConnectionError as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_socketDisconnected, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ConnectFailed, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_None, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ExecuteError, repr(err))
 
     def forward_kin(self, joints):
         """
             正解
 
-            :prams joints: 关节目标
+            :param joints: 关节目标
 
-            :return 解算后的位姿信息，
-                六个关节角 {'joint': [],
-                位置 'pos': []
-                姿态 'ori': []}
+            :return:
+                解算后的位姿信息，
+                    六个关节角 {'joint': [],
+                    位置 'pos': []
+                    姿态 'ori': []}
         """
         self.check_event()
         try:
@@ -435,22 +370,23 @@ class ABBRobot:
             quatornion = pose[3:]
             return {'joint': joints, 'pos': [p / 1000 for p in position], 'ori': quatornion}
         except requests.exceptions.ConnectionError as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_socketDisconnected, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ConnectFailed, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_None, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ExecuteError, repr(err))
 
     def inverse_kin(self, joints, pos, ori):
         """
             逆解
 
-            :prams joints: 关节目标
-            :prams pos: 位置目标[x, y, z]
-            :prams ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
 
-            :return 解算后的位姿信息，
-                六个关节角 {'joint': [],
-                位置 'pos': []
-                姿态 'ori': []}
+            :return:
+                解算后的位姿信息，
+                    六个关节角 {'joint': [],
+                    位置 'pos': []
+                    姿态 'ori': []}
         """
         self.check_event()
         try:
@@ -461,99 +397,92 @@ class ABBRobot:
                                                           previews=previews, configuration=configuration)
             return {'joint': [math.radians(joint) for joint in target_joints], 'pos': pos, 'ori': ori}
         except requests.exceptions.ConnectionError as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_socketDisconnected, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ConnectFailed, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_None, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ExecuteError, repr(err))
 
-    def set_vel(self, vel):
-        """
-            设置示教速度
-
-            :prams vel: 示教速度
-        """
-        pass
-
-    def set_rotate(self, direction, angle):
-        """
-            转动姿态
-
-            :prams direction: 转动方向
-            :prams angle: 转动角度
-
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
-        """
-        try:
-            current_wp = self.get_current_waypoint()
-
-            offset_angle = None
-            if direction == "rx":
-                offset_angle = [angle, 0.0, 0.0]
-            elif direction == "ry":
-                offset_angle = [0.0, angle, 0.0]
-            elif direction == "rz":
-                offset_angle = [0.0, 0.0, angle]
-
-            matrix_origin = OrientationMethod.quaternion_matrix(current_wp['ori'])
-            matrix_offset = OrientationMethod.euler_matrix(offset_angle[0], offset_angle[1], offset_angle[2])
-            matrix = numpy.dot(numpy.array(matrix_origin), numpy.array(matrix_offset))
-            new_ori = OrientationMethod.quaternion_from_matrix(matrix)
-            self.move_joint(tuple(current_wp['joint']), tuple(current_wp['pos']), tuple(new_ori), block=False)
-        except RobotError as err:
-            raise err
-        except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_None, repr(err))
+    # def set_vel(self, vel):
+    #     """
+    #         设置示教速度
+    #
+    #         :param vel: 示教速度
+    #
+    #         :return:
+    #     """
+    #     pass
+    #
+    # def set_rotate(self, direction, angle):
+    #     """
+    #         转动姿态
+    #
+    #         :prams direction: 转动方向
+    #         :prams angle: 转动角度
+    #
+    #         :return
+    #         成功返回: RobotErrorType.RobotError_SUCC
+    #         失败返回: 其他
+    #     """
+    #     try:
+    #         current_wp = self.get_current_waypoint()
+    #
+    #         offset_angle = None
+    #         if direction == "rx":
+    #             offset_angle = [angle, 0.0, 0.0]
+    #         elif direction == "ry":
+    #             offset_angle = [0.0, angle, 0.0]
+    #         elif direction == "rz":
+    #             offset_angle = [0.0, 0.0, angle]
+    #
+    #         matrix_origin = OrientationMethod.quaternion_matrix(current_wp['ori'])
+    #         matrix_offset = OrientationMethod.euler_matrix(offset_angle[0], offset_angle[1], offset_angle[2])
+    #         matrix = numpy.dot(numpy.array(matrix_origin), numpy.array(matrix_offset))
+    #         new_ori = OrientationMethod.quaternion_from_matrix(matrix)
+    #         self.move_joint(tuple(current_wp['joint']), tuple(current_wp['pos']), tuple(new_ori), block=False)
+    #     except RobotError as err:
+    #         raise err
+    #     except Exception as err:
+    #         self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_None, repr(err))
 
     def teach_motion_start(self, move_type, joints, pos, ori, index=None):
         """
             设置示教运动开始
 
-            :params move_type: 示教运动类型  "MoveL"  or "MoveJ"
-            :params joints: 关节目标
-            :params pos: 位置目标[x, y, z]
-            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :params index: 关节序号
+            :param move_type: 示教运动类型  "MoveL"  or "MoveJ"
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param index: 关节序号
 
             :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
         """
         if move_type == "MoveL":
-            self.move_state = True
             self.move_line(joints, pos, ori, block=False)
         elif move_type == "MoveJ":
-            self.move_state = True
             self.move_joint(joints, pos, ori, block=False, index=index)
         elif move_type == "MoveRotate":
-            self.move_state = True
             self.move_joint(joints, pos, ori, block=False, index=index)
 
     def stop(self):
         """
             结束示教运动
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.stop_motion()
 
-    def stopMotion(self):
+    def stop_motion(self):
         """
-            停止示教运动
+             停止示教运动
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+             :return
         """
         self.check_event()
         try:
             self.client.StopMotion()
         except requests.exceptions.ConnectionError as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_socketDisconnected, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ConnectFailed, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_None, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ExecuteError, repr(err))
 
     # ///////////////////////////////////////////////////////////
     # State function declarations
@@ -577,15 +506,19 @@ class ABBRobot:
                            'pos': [p / 1000 for p in position], 'ori': quatornion}
             return target_pose
         except requests.exceptions.ConnectionError as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_socketDisconnected, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ConnectFailed, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_None, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ExecuteError, repr(err))
 
     def get_robot_state(self):
         """
-            Get Robot state for movement.
+            获取机械臂当前状态
 
-            :return:
+            :return 机械臂当前状态
+                    机械臂当前停止:RobotStatus.Stopped
+                    机械臂当前运行:RobotStatus.Running
+                    机械臂当前暂停:RobotStatus.Paused
+                    机械臂当前暂停:RobotStatus.Error
         """
         self.check_event()
         try:
@@ -594,9 +527,9 @@ class ABBRobot:
             else:
                 return RobotStatus.Stopped
         except requests.exceptions.ConnectionError as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_socketDisconnected, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ConnectFailed, repr(err))
         except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Error, RobotEventType.RobotEvent_None, repr(err))
+            self.raise_error(RobotErrorType.RobotError_ExecuteError, repr(err))
 
     def get_max_value(self, direction, work_radius, vel):
         """
@@ -606,7 +539,7 @@ class ABBRobot:
             :param work_radius: 工作半径
             :param vel: 速度
 
-            :return 最大值时关节角度
+            :return: 最大值时关节角度
         """
         # 获取当前位置
         current_wp = self.get_current_waypoint()
@@ -665,7 +598,6 @@ class ABBRobot:
         """
             是否运动中
 
-            :return 运动状态
+            :return: 运动状态
         """
         return self.get_robot_state() == RobotStatus.Running
-

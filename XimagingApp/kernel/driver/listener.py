@@ -81,7 +81,6 @@ class Monitor(threading.Thread):
                     # 下装移动工具急停
                     if self.__interface.get_vehicle_emergency():
                         self.__interface.is_vehicle_estop = True
-                        self.__interface.is_vehicle_startup = False
                         self.__vehicle_estop_flag = True
                         self.__interface.is_estop = True
                     else:
@@ -90,7 +89,6 @@ class Monitor(threading.Thread):
                     # 上装机械臂急停
                     if self.__interface.get_robot_emergency():
                         self.__interface.is_robot_estop = True
-                        self.__interface.is_robot_startup = False
                         self.__robot_estop_flag = True
                         self.__interface.is_estop = True
                     else:

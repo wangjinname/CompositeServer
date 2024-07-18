@@ -8,8 +8,6 @@ from .controller import *
 def load(config):
     robot = Auboi5Robot(config)
     # 连接机器人
-    if Auboi5Robot.initialize() != RobotErrorType.RobotError_SUCC:
-        error_message = "Robot RSHD init failed"
-        raise Exception(error_message)
-    handle = robot.create_context()
+    robot.initialize()
+    robot.create_context()
     return robot

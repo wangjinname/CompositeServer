@@ -6,7 +6,6 @@ import numpy
 
 # Location
 from RobotModule.gripper import defines as gripper_defines
-
 from OmniLibs.driver import driver as omni
 from ..defines import *
 
@@ -46,7 +45,7 @@ class Gripper(object):
         """
         self.EOAT = EOAT
         if self.EOAT not in self.SUPPORTED:
-            raise RobotError(RobotErrorType.RobotError_Base, error_msg="Unsupported inborn gripper")
+            raise RobotError(RobotErrorType.RobotError_Assert, "Unsupported inborn gripper")
         self.robot = robot
         self.robot.load_EOAT(EOAT)
 
@@ -91,7 +90,7 @@ class Gripper(object):
                         break
                 time.sleep(0.01)
         except omni.OmniError as err:
-            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     def finalize(self):
         """
@@ -102,7 +101,7 @@ class Gripper(object):
         try:
             self.robot.unload_EOAT()
         except omni.OmniError as err:
-            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     def set_gripper_force(self, force):
         """
@@ -115,7 +114,7 @@ class Gripper(object):
         try:
             self.robot.emit_EOAT_signal("set_gripper_force", args={"force": int(force)})
         except omni.OmniError as err:
-            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     def set_gripper_position(self, position, block=True):
         """
@@ -139,7 +138,7 @@ class Gripper(object):
                         break
                     time.sleep(0.01)
         except omni.OmniError as err:
-            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     def set_gripper_velocity(self, velocity):
         """
@@ -152,7 +151,7 @@ class Gripper(object):
         try:
             self.robot.emit_EOAT_signal("set_gripper_velocity", args={"velocity": int(velocity)})
         except omni.OmniError as err:
-            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     # For Rotary gripper
     def set_rotary_position(self, position, block=True):
@@ -176,7 +175,7 @@ class Gripper(object):
                         break
                     time.sleep(0.01)
         except omni.OmniError as err:
-            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     def set_rotary_velocity(self, velocity):
         """
@@ -189,7 +188,7 @@ class Gripper(object):
         try:
             self.robot.emit_EOAT_signal("set_rotary_velocity", args={"velocity": int(velocity)})
         except omni.OmniError as err:
-            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     def set_rotary_force(self, force):
         """
@@ -202,7 +201,7 @@ class Gripper(object):
         try:
             self.robot.emit_EOAT_signal("set_rotary_force", args={"force": int(force)})
         except omni.OmniError as err:
-            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     def rotary_stop(self):
         """
@@ -214,7 +213,7 @@ class Gripper(object):
         try:
             self.robot.emit_EOAT_signal("rotary_stop", args={})
         except omni.OmniError as err:
-            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     def reset_rotary_position(self, mode):
         """
@@ -229,7 +228,7 @@ class Gripper(object):
         try:
             self.robot.emit_EOAT_signal("reset_rotary_position", args={"mode": mode})
         except omni.OmniError as err:
-            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     # ///////////////////////////////////////////////////////////
     # Reading function declarations
@@ -243,7 +242,7 @@ class Gripper(object):
         try:
             return self.robot.emit_EOAT_signal("get_gripper_initialize_status", args={})
         except omni.OmniError as err:
-            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     def get_gripper_position(self):
         """
@@ -254,7 +253,7 @@ class Gripper(object):
         try:
             return self.robot.emit_EOAT_signal("get_gripper_position", args={})
         except omni.OmniError as err:
-            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     def get_gripper_status(self):
         """
@@ -291,7 +290,7 @@ class Gripper(object):
                 else:
                     return gripper_defines.STATUS_GRIP_NO_CATCH
         except omni.OmniError as err:
-            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     # For Rotary gripper
     def get_rotary_initialize_status(self):
@@ -303,7 +302,7 @@ class Gripper(object):
         try:
             return self.robot.emit_EOAT_signal("get_rotary_initialize_status", args={})
         except omni.OmniError as err:
-            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     def get_rotary_position(self):
         """
@@ -314,7 +313,7 @@ class Gripper(object):
         try:
             return self.robot.emit_EOAT_signal("get_rotary_position", args={})
         except omni.OmniError as err:
-            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     def get_rotary_status(self):
         """
@@ -327,7 +326,7 @@ class Gripper(object):
             status = self.robot.emit_EOAT_signal("get_rotary_status", args={})
             return status
         except omni.OmniError as err:
-            raise RobotError(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
 
 # /********************************************************************************************************************/
@@ -341,8 +340,7 @@ class RS4Lite(object):
         self.config = config
         # State related
         self.connected = False
-        self.last_error = RobotError()
-        self.last_event = RobotEvent()
+        self.last_error = None
         self.is_estop = False
         # Callback handle
         self.callback = None
@@ -364,43 +362,32 @@ class RS4Lite(object):
         self.grip = Gripper()
         # State light
         self.statelight = None
+        # Calibration flag
+        self.is_calibrated = False
 
     def __del__(self):
         self.uninitialize()
 
+    # 2023.11.14 nyz add
+    def get_robot_info(self, model):
+        return RobotInfo.__dict__[model]
+
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
-    @staticmethod
-    def raise_error(error_type, error_code, error_msg):
-        """
-            抛出异常事件
-        """
-        logger.error("Robot raise error: [%s]code %s: %s" % (error_type, error_code, error_msg))
-        raise RobotError(error_type, error_code, error_msg)
-
-    @staticmethod
-    def get_event_type_no_error():
-        return RobotEventType.NoError
-
     def initialize(self):
         """
             初始化机械臂控制库
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.robot = omni.Driver()
-        return RobotErrorType.RobotError_SUCC
 
     def uninitialize(self):
         """
             反初始化机械臂控制库
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.disconnect()
 
@@ -408,9 +395,7 @@ class RS4Lite(object):
         """
             链接机械臂
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         try:
             robot_mode = omni.ONLINE
@@ -419,96 +404,78 @@ class RS4Lite(object):
             robot_parameters = None
             if "parameters" in self.config.keys():
                 robot_parameters = self.config["parameters"]
-            if self.robot.isInitialized != omni.INITIALIZED:
-                self.robot.load(self.NAME, mode=robot_mode, parameters=robot_parameters)
-                if 'inborn_gripper' in self.config.keys():
-                    inborn_gripper = self.config["inborn_gripper"]
-                    if inborn_gripper is not None:
-                        self.grip.load(self.robot, inborn_gripper)
-                self.statelight = self.robot.statelight
+            self.robot.load(self.NAME, mode=robot_mode, parameters=robot_parameters)
+            if 'inborn_gripper' in self.config.keys():
+                inborn_gripper = self.config["inborn_gripper"]
+                if inborn_gripper is not None:
+                    self.grip.load(self.robot, inborn_gripper)
+            self.statelight = self.robot.statelight
             self.connected = True
-            return RobotErrorType.RobotError_SUCC
+            self.is_calibrated = False
         except omni.OmniError as err:
             self.robot.finalize()
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, err.message)
 
     def disconnect(self):
         """
             断开机械臂链接
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.robot_shutdown()
         self.connected = False
-        return RobotErrorType.RobotError_SUCC
 
     def robot_startup(self):
         """
             启动机械臂（使能上电，设置碰撞等级，末端工具，运动学参数等）
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
-        return RobotErrorType.RobotError_SUCC
+        pass
 
     def robot_shutdown(self):
         """
             关闭机械臂（失能掉电等）
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         try:
             self.robot.finalize()
         except omni.OmniError as err:
             logger.warning("Disconnect robot with error: %s" % err.message)
-        finally:
-            return RobotErrorType.RobotError_SUCC
 
     # 2024.05.22 sjhuang add
     def robot_stop(self):
         """
             停止当前机械臂运动
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         try:
             self.robot.stop()
         except omni.OmniError as err:
             logger.warning("Stop robot with error: %s" % err.message)
-        finally:
-            return RobotErrorType.RobotError_SUCC
-
-    # 2023.11.14 nyz add
-    def get_robot_info(self, model):
-        return RobotInfo.__dict__[model]
 
     def check_event(self):
         """
             检查机械臂是否发生异常事件
         """
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+        if self.last_error is not None:
             raise self.last_error
         if not self.connected:
-            self.raise_error(RobotErrorType.RobotError_NoLink, 0, "Robot disconnected")
+            raise RobotError(RobotErrorType.RobotError_Disconnected, "Robot disconnected")
 
     def reset_event(self):
         """
             重置机械臂异常
         """
         # 清除机械臂错误
-        if self.last_error.error_type != RobotErrorType.RobotError_SUCC:
+        if self.last_error is not None:
             try:
-                if self.last_error.error_type == RobotEventType.RobotEvent_collision \
-                        or self.last_error.error_type == RobotEventType.RobotEvent_softEmergency:
+                if self.last_error.message_code == RobotErrorType.RobotError_Collision \
+                        or self.last_error.message_code == RobotErrorType.RobotError_EmergencyStop:
                     self.robot.recover()
-                if self.last_error.error_type == RobotEventType.RobotEvent_armCanbusError:
+                if self.last_error.message_code == RobotErrorType.RobotError_Disconnected:
                     # Finalize
                     self.robot.finalize()
                     # Reload
@@ -518,16 +485,17 @@ class RS4Lite(object):
                     robot_parameters = None
                     if "parameters" in self.config.keys():
                         robot_parameters = self.config["parameters"]
-                    if self.robot.isInitialized != omni.INITIALIZED:
-                        self.robot.load(self.NAME, mode=robot_mode, parameters=robot_parameters)
-                        if 'inborn_gripper' in self.config.keys():
-                            inborn_gripper = self.config["inborn_gripper"]
-                            self.grip.load(self.robot, inborn_gripper)
+                    self.robot.load(self.NAME, mode=robot_mode, parameters=robot_parameters)
+                    if 'inborn_gripper' in self.config.keys():
+                        inborn_gripper = self.config["inborn_gripper"]
+                        self.grip.load(self.robot, inborn_gripper)
+                    self.is_calibrated = False
+                self.last_error = None
             except omni.OmniError as err:
-                print("reset_event: %s" % repr(err))
-                # self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
-            finally:
-                self.last_error = RobotError()
+                event = {'event_type': omni.EVENT_DISCONNECTED,
+                         'error_code': err.message_code,
+                         'content': err.message}
+                self.robot_event_callback(event)
 
     # ///////////////////////////////////////////////////////////
     # Callback function declarations
@@ -536,93 +504,82 @@ class RS4Lite(object):
         """
             使能事件回调
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         try:
             self.robot.set_event_callback(self.robot_event_callback)
         except omni.OmniError as err:
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, err.message)
 
     def robot_event_callback(self, event):
         """
             回调事件，调用注册的回调函数
+
+            :return:
         """
         callback_event = {
             'type': event["event_type"],
-            'code': event["error_code"],
             'content': event["content"]
         }
         if callback_event['type'] == omni.EVENT_COLLISION:
-            callback_event['type'] = RobotEventType.RobotEvent_collision
-        if callback_event['type'] == omni.EVENT_DISCONNECTED:
-            callback_event['type'] = RobotEventType.RobotEvent_armCanbusError
-        if callback_event['type'] == omni.EVENT_ESTOP:
-            callback_event['type'] = RobotEventType.RobotEvent_softEmergency
-        if callback_event['type'] not in RobotEventType.NoError:
-            self.last_error = RobotError(callback_event['type'], callback_event['code'], callback_event['content'])
+            callback_event['type'] = RobotErrorType.RobotError_Collision
+        elif callback_event['type'] == omni.EVENT_DISCONNECTED:
+            callback_event['type'] = RobotErrorType.RobotError_Disconnected
+        elif callback_event['type'] == omni.EVENT_ESTOP:
+            callback_event['type'] = RobotErrorType.RobotError_EmergencyStop
         else:
-            self.last_event = RobotEvent(callback_event['type'], callback_event['code'], callback_event['content'])
+            callback_event['type'] = RobotErrorType.RobotError_ExecuteError
+        self.last_error = RobotError(callback_event['type'], callback_event['content'])
         # 外部回调
         if callable(self.callback):
             self.callback(callback_event)
 
-    def get_event_content(self, event):
-        """
-            解析，获取事件内容
-
-            :return 事件内容
-        """
-        return {}
-
     def robot_register_callback(self, callback):
         """
             注册事件回调
+
+            :return:
         """
         self.callback = callback
 
     # ///////////////////////////////////////////////////////////
     # IO function declarations
     # ///////////////////////////////////////////////////////////
-    def set_tool_power_type(self, power_type=0):
+    def set_tool_power_type(self, power_type=RobotToolPowerType.OUT_0V):
         """
             设置末端工具供电类型（该机械臂无效）
 
-            :params power_type: 末端工具供电类型
+            :param power_type:  电源类型
+                                RobotToolPowerType.OUT_0V
+                                RobotToolPowerType.OUT_12V
+                                RobotToolPowerType.OUT_24V
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
-        return RobotErrorType.RobotError_SUCC
+        raise RobotError(RobotErrorType.RobotError_Assert, "Set tool power type is not supported")
 
     def set_tool_io_type(self, io_addr, io_type):
         """
             设置末端工具IO类型（该机械臂无效）
 
-            :params io_addr: 末端工具IO
-            :params io_type: 末端工具IO类型
+            :param io_addr: 工具端IO地址
+            :param io_type: 工具端IO类型
 
             :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
         """
-        return RobotErrorType.RobotError_SUCC
+        raise RobotError(RobotErrorType.RobotError_Assert, "Set tool io type is not supported")
 
     def set_board_io_status(self, io_type, io_name, io_value):
         """
-            设置面板IO状态（该机械臂无效）
+            设置IO状态（该机械臂无效）
 
-            :params io_type: 面板IO类型
-            :params io_name: 面板IO名称
-            :params io_value: 面板IO状态值
+            :param io_type: 类型
+            :param io_name: 名称
+            :param io_value: 状态数值(数字IO，返回0或1,模拟IO返回浮点数）
 
             :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
         """
-        return RobotErrorType.RobotError_SUCC
+        raise RobotError(RobotErrorType.RobotError_Assert, "Set board io status is not supported")
 
     # ///////////////////////////////////////////////////////////
     # Motion function declarations
@@ -631,72 +588,58 @@ class RS4Lite(object):
         """
             设置关节运动加速度
 
-            :params maxacc: 关节运动最大加速度
+            :param maxacc: 关节运动最大加速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.joint_acceleration = maxacc
-        return RobotErrorType.RobotError_SUCC
 
     def set_joint_vel(self, maxvel):
         """
             设置关节运动速度
 
-            :params maxvel: 关节运动最大速度
+            :param maxvel: 关节运动最大速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.joint_velocity = maxvel
-        return RobotErrorType.RobotError_SUCC
 
     def set_line_acc(self, maxacc):
         """
             设置末端直线运动加速度
 
-            :params maxvel: 末端直线运动加速度
+            :param maxacc: 末端直线运动加速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.linear_acceleration = maxacc
-        return RobotErrorType.RobotError_SUCC
 
     def set_line_vel(self, maxvel):
         """
             设置末端直线运动速度
 
-            :params maxvel: 末端直线运动速度
+            :param maxvel: 末端直线运动速度
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.linear_velocity = maxvel
-        return RobotErrorType.RobotError_SUCC
 
     def move_joint(self, joints, pos, ori, block=True, index=None):
         """
             机械臂轴动
 
-            :params joints: 关节目标
-            :params pos: 位置目标[x, y, z]
-            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :params block: 运动是否阻塞
-            :params index: 关节序号
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param block: 运动是否阻塞
+            :param index: 关节序号
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         try:
             joint_ids = self.robot.get_joint_ids()
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
-                self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0, "Illegal joints size")
+                raise RobotError(RobotErrorType.RobotError_IllegalParams, "Illegal joints size")
             joints = [math.degrees(joints[0]), joints[1] * 1000,
                       math.degrees(joints[2]), math.degrees(joints[3])]
             if index is None or not isinstance(index, list):
@@ -710,22 +653,19 @@ class RS4Lite(object):
                         joints_avaliable.append(joints[i])
                 self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
                                        self.joint_velocity, self.joint_acceleration, block)
-            return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     def move_line(self, joints, pos, ori, block=True):
         """
             机械臂保持当前姿态直线运动
 
-            :params joints: 关节目标
-            :params pos: 位置目标[x, y, z]
-            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :params block: 运动是否阻塞
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param block: 运动是否阻塞
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.check_event()
         try:
@@ -740,25 +680,25 @@ class RS4Lite(object):
             else:
                 self.robot.movel([axis * 1000 for axis in pos],
                                  euler, self.linear_velocity, self.linear_acceleration, block)
-            return RobotErrorType.RobotError_SUCC
         except omni.OmniError as err:
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     def forward_kin(self, joints):
         """
             正解
 
-            :params joints: 关节目标
+            :param joints: 关节目标
 
-            :return 解算后的位姿信息，
-                六个关节角 {'joint': [],
-                位置 'pos': []
-                姿态 'ori': []}
+            :return:
+                解算后的位姿信息，
+                    六个关节角 {'joint': [],
+                    位置 'pos': []
+                    姿态 'ori': []}
         """
         try:
             joint_ids = self.robot.get_joint_ids()
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
-                self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0, "Illegal joints size")
+                raise RobotError(RobotErrorType.RobotError_IllegalParams, "Illegal joints size")
             joints = [math.degrees(joints[0]), joints[1] * 1000,
                       math.degrees(joints[2]), math.degrees(joints[3])]
             point, euler = self.robot.kinematics.forward(joints)
@@ -771,25 +711,26 @@ class RS4Lite(object):
             result = {'joint': joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
             return result
         except omni.OmniError as err:
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     def inverse_kin(self, joints, pos, ori):
         """
             逆解
 
-            :params joints: 关节目标
-            :params pos: 位置目标[x, y, z]
-            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
 
-            :return 解算后的位姿信息，
-                六个关节角 {'joint': [],
-                位置 'pos': []
-                姿态 'ori': []}
+            :return:
+                解算后的位姿信息，
+                    六个关节角 {'joint': [],
+                    位置 'pos': []
+                    姿态 'ori': []}
         """
         try:
             joint_ids = self.robot.get_joint_ids()
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
-                self.raise_error(RobotErrorType.RobotError_ERROR_ARGS, 0, "Illegal joints size")
+                raise RobotError(RobotErrorType.RobotError_IllegalParams, "Illegal joints size")
             joints = [math.degrees(joints[0]), joints[1] * 1000,
                       math.degrees(joints[2]), math.degrees(joints[3])]
             matrix = OrientationMethod.quaternion_matrix(ori)
@@ -800,62 +741,60 @@ class RS4Lite(object):
             result = {'joint': joints, 'pos': pos, 'ori': ori}
             return result
         except omni.OmniError as err:
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
-    def set_vel(self, vel):
-        """
-            设置示教速度
-
-            :params vel: 示教速度
-        """
-        pass
-
-    def set_rotate(self, direction, angle):
-        """
-            转动姿态
-
-            :params direction: 转动方向
-            :params angle: 转动角度
-
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
-        """
-        try:
-            self.move_state = True
-            current_waypoint = self.get_current_waypoint()
-            if direction == "rx":
-                offset_angle = [angle, 0.0, 0.0]
-            elif direction == "ry":
-                offset_angle = [0.0, angle, 0.0]
-            elif direction == "rz":
-                offset_angle = [0.0, 0.0, angle]
-            else:
-                offset_angle = [0.0, 0.0, 0.0]
-            matrix_origin = OrientationMethod.quaternion_matrix(current_waypoint['ori'])
-            matrix_offset = OrientationMethod.euler_matrix(offset_angle[0], offset_angle[1], offset_angle[2])
-            matrix = numpy.dot(numpy.array(matrix_origin), numpy.array(matrix_offset))
-            ori = OrientationMethod.quaternion_from_matrix(matrix)
-            waypoint = self.inverse_kin(current_waypoint['joint'], current_waypoint['pos'], ori)
-            return self.move_joint(waypoint['joint'], waypoint['pos'], waypoint['ori'], block=False)
-        except RobotError as err:
-            raise err
-        except Exception as err:
-            self.raise_error(RobotErrorType.RobotError_Base, RobotErrorType.RobotError_Base, repr(err))
+    # def set_vel(self, vel):
+    #     """
+    #         设置示教速度
+    #
+    #         :params vel: 示教速度
+    #     """
+    #     pass
+    #
+    # def set_rotate(self, direction, angle):
+    #     """
+    #         转动姿态
+    #
+    #         :params direction: 转动方向
+    #         :params angle: 转动角度
+    #
+    #         :return
+    #         成功返回: RobotErrorType.RobotError_SUCC
+    #         失败返回: 其他
+    #     """
+    #     try:
+    #         self.move_state = True
+    #         current_waypoint = self.get_current_waypoint()
+    #         if direction == "rx":
+    #             offset_angle = [angle, 0.0, 0.0]
+    #         elif direction == "ry":
+    #             offset_angle = [0.0, angle, 0.0]
+    #         elif direction == "rz":
+    #             offset_angle = [0.0, 0.0, angle]
+    #         else:
+    #             offset_angle = [0.0, 0.0, 0.0]
+    #         matrix_origin = OrientationMethod.quaternion_matrix(current_waypoint['ori'])
+    #         matrix_offset = OrientationMethod.euler_matrix(offset_angle[0], offset_angle[1], offset_angle[2])
+    #         matrix = numpy.dot(numpy.array(matrix_origin), numpy.array(matrix_offset))
+    #         ori = OrientationMethod.quaternion_from_matrix(matrix)
+    #         waypoint = self.inverse_kin(current_waypoint['joint'], current_waypoint['pos'], ori)
+    #         return self.move_joint(waypoint['joint'], waypoint['pos'], waypoint['ori'], block=False)
+    #     except RobotError as err:
+    #         raise err
+    #     except Exception as err:
+    #         self.raise_error(RobotErrorType.RobotError_Base, RobotErrorType.RobotError_Base, repr(err))
 
     def teach_motion_start(self, move_type, joints, pos, ori, index=None):
         """
             设置示教运动开始
 
-            :params move_type: 示教运动类型  "MoveL"  or "MoveJ"
-            :params joints: 关节目标
-            :params pos: 位置目标[x, y, z]
-            :params ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
-            :params index: 关节序号
+            :param move_type: 示教运动类型  "MoveL"  or "MoveJ"
+            :param joints: 关节目标
+            :param pos: 位置目标[x, y, z]
+            :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param index: 关节序号
 
             :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
         """
         if move_type == "MoveL":
             self.move_state = True
@@ -871,25 +810,21 @@ class RS4Lite(object):
         """
             结束示教运动
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+            :return:
         """
         self.stop_motion()
 
     def stop_motion(self):
         """
-            停止示教运动
+             停止示教运动
 
-            :return
-            成功返回: RobotErrorType.RobotError_SUCC
-            失败返回: 其他
+             :return:
         """
         self.check_event()
         try:
             self.robot.stop()
         except omni.OmniError as err:
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
         finally:
             self.move_state = False
 
@@ -900,7 +835,7 @@ class RS4Lite(object):
         """
             获取机械臂当前位姿信息
 
-            :return 当前位姿信息，
+            :return: 当前位姿信息，
                 六个关节角 {'joint': [],
                 位置 'pos': []
                 姿态 'ori': []}
@@ -917,11 +852,12 @@ class RS4Lite(object):
         """
             获取机械臂当前状态
 
-            :return 机械臂当前状态
-                    机械臂当前停止:RobotStatus.Stopped
-                    机械臂当前运行:RobotStatus.Running
-                    机械臂当前暂停:RobotStatus.Paused
-                    机械臂当前暂停:RobotStatus.Error
+            :return:
+                机械臂当前状态
+                机械臂当前停止:RobotStatus.Stopped
+                机械臂当前运行:RobotStatus.Running
+                机械臂当前暂停:RobotStatus.Paused
+                机械臂当前暂停:RobotStatus.Error
         """
         motion_status = self.robot.motion_status.status
         if motion_status.run != omni.ST_NONE:
@@ -943,7 +879,7 @@ class RS4Lite(object):
             :param work_radius: 工作半径
             :param vel: 速度
 
-            :return 最大值时关节角度
+            :return: 最大值时关节角度
         """
         self.check_event()
         try:
@@ -961,7 +897,7 @@ class RS4Lite(object):
                       math.radians(joints[2]), math.radians(joints[3])]
             return {'joint': joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
         except omni.OmniError as err:
-            self.raise_error(RobotErrorType.RobotError_Base, err.message_code, err.message)
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     def get_stepping_value(self, steps):
         """
@@ -970,7 +906,7 @@ class RS4Lite(object):
             :param steps: 步进距离, {'joint': [0.0, 0.0, 0.0, 0.0, 0.0],
                 'pos': [0.0005, 0, 0], 'ori': [1.0, 0.0, 0.0, 0.0]}
 
-            :return 步进后的目标位置
+            :return: 步进后的目标位置
         """
         # 格式转换
         pos = [axis * 1000 for axis in steps['pos']]
@@ -996,7 +932,7 @@ class RS4Lite(object):
         """
             是否运动中
 
-            :return 运动状态
+            :return: 运动状态
         """
         return self.move_state
 
@@ -1011,7 +947,7 @@ class RS4Lite(object):
                           'pos': [0.0, 0.0, 0.0], # X, Y, Z
                           'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
 
-            :return
+            :return:
         """
         self.coordinate = coordinate
 
@@ -1023,6 +959,16 @@ class RS4Lite(object):
                           'pos': [0.0, 0.0, 0.0], # X, Y, Z
                           'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
 
-            :return 当前坐标系
+            :return: 当前坐标系
         """
         return self.coordinate
+
+    # ///////////////////////////////////////////////////////////
+    # Calibration function declarations
+    # ///////////////////////////////////////////////////////////
+    def calibrate(self):
+        try:
+            self.robot.calibrate(self.robot.get_joint_ids())
+            self.is_calibrated = True
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)

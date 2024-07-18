@@ -408,7 +408,7 @@ class Peripheral(object):
         # 2023.07.10 sjhuang add end
 
     # 2023.05.04 nyz add
-    def setSteps(self, arg, steps):
+    def set_steps(self, arg, steps):
         if self.__mode == OFFLINE:
             time.sleep(1)
             return ""
@@ -473,7 +473,7 @@ class Peripheral(object):
             return recv
         # 2024.03.21 nyz update
         elif self.__model == 'Omni-Rotary':
-            self.__comm.move_joints([1], [steps], 80, 80, True)
+            self.__comm.move_joints([1], [steps], 80, 80, block=block)
             time.sleep(0.1)
             return ""
         # 2024.03.21 nyz update end
@@ -506,7 +506,7 @@ class Peripheral(object):
                 time.sleep(0.01)
         # 2024.03.21 nyz update
         elif self.__model == 'Omni-Rotary':
-            pass
+            self.__comm.wait_for_joints([1])
         # 2024.03.21 nyz update end
 
         # 2023.05.04 nyz update
@@ -574,6 +574,7 @@ class Peripheral(object):
 
         # 2024.03.21 nyz update
         elif self.__model == 'Omni-Rotary':
+            # TODO 获取运动状态
             return ""
         # 2024.03.21 nyz update end
 

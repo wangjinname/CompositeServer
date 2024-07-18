@@ -1,4 +1,8 @@
 # -*- coding: utf-8 -*-
+from Utils.error import BaseError, TS_IGNORE_OR_RETRY_OR_ABORT, EQUIP_STATUS_READY
+
+
+# TODO 动态加载支持的下装模组
 class SupportedVehicleModule:
     PLC = "plc"
     SEER = "seer"
@@ -7,36 +11,30 @@ class SupportedVehicleModule:
     Modules = [PLC, SEER, OMNI]
 
 
-# class VehicleMoveReturnType:
-#     VehicleMove_SUCC_NOT_CLEAR = 0  # MOVE成功，无需清除缓存
-#     VehicleMove_SUCC_NEED_CLEAR = 1  # MOVE成功，需要清除缓存
-#     VehicleMove_ERROR_LOCKED = -1
-#     VehicleMove_ERROR = -2
-
-
 class VehiclePositionType:
     Map2D = 0       # 2D地图名称定位的下装
     NumberAxis = 1  # 数值控制绝对运动的下装
 
 
 class VehicleErrorType:
-    VehicleError_SUCC = 0  # 无错误
-    VehicleError_Base = 4000
-    VehicleError_CONNECT = VehicleError_Base + 1  # 连接错误
-    VehicleError_INTERACT = VehicleError_Base + 2  # 交互错误
-    VehicleError_COLLISION = VehicleError_Base + 3  # 碰撞错误
-    VehicleError_ESTOP = VehicleError_Base + 4  # 急停错误
+    VehicleError_None = 0
+    VehicleError_ConnectFailed = 1  # 连接错误
+    VehicleError_ExecuteError = 2  # 交互错误
+    VehicleError_Collision = 3  # 碰撞错误
+    VehicleError_EmergencyStop = 4  # 急停错误
+    VehicleError_IllegalParams = 5  # 非法参数
+    VehicleError_Disconnected = 6  # 断开连接
 
-    def __init__(self):
-        pass
+    # Robot set to -2001 ~ -3000
+    VehicleError_NotHomed = -2001
+
+    SpecialError = [VehicleError_NotHomed]
 
 
-class VehicleError(Exception):
-    def __init__(self, error_type=VehicleErrorType.VehicleError_SUCC, error_code=0, error_msg=''):
-        self.error_type = error_type
-        self.error_code = error_code
-        self.error_msg = error_msg
+class VehicleError(BaseError):
+    __qualname__ = 'VehicleError'
 
-    # Add by sjhuang 20240617
-    def __str__(self):
-        return "RobotError type{0} code={1} msg={2}".format(self.error_type, self.error_code, self.error_msg)
+    def __init__(self, message_code, message_text,
+                 troubleshoot=TS_IGNORE_OR_RETRY_OR_ABORT,
+                 status=EQUIP_STATUS_READY):
+        BaseError.__init__(self, 'VehicleError', message_code, message_text, troubleshoot, status)

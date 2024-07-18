@@ -318,6 +318,8 @@ class Motor(MotorBase):
             self.node.rpdo[1].cob_id = 0x200 + self.axis_id
             (index, subindex) = ODZeroErr.OD_CONTROL_WORD
             self.node.rpdo[1].add_variable(index)
+            (index, subindex) = ODZeroErr.OD_TARGET_POSITION
+            self.node.rpdo[1].add_variable(index)
             self.node.rpdo[1].trans_type = 0xFF
             # self.node.rpdo[1].event_timer = 0
             self.node.rpdo[1].enabled = True
@@ -331,6 +333,16 @@ class Motor(MotorBase):
             self.node.rpdo[2].enabled = True
             # Save new Write PDO configuration to node
             self.node.rpdo.save()
+
+            # Sync rpdo
+            (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+            self.node.rpdo[1][index].raw = StateZeroErr.CW_OPERATION_ENABLED
+            (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
+            (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
+            actual_value = self.node.sdo[actual_index].raw
+            self.node.rpdo[1][target_index].raw = actual_value
+            (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+            self.node.rpdo[2][index].raw = OperationMode.PROFILED_POSITION
 
             # Setup ZeroErr Driver state machine
             self.node.setup_ZeroErr_state_machine()
@@ -558,7 +570,9 @@ class Motor(MotorBase):
                 # Clear target position
                 (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
                 (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
-                self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
+                actual_value = self.node.sdo[actual_index].raw
+                self.node.sdo[target_index].raw = actual_value
+                self.node.rpdo[1][target_index].raw = actual_value
                 # Clear target velocity
                 (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
                 self.node.sdo[index].raw = 0
@@ -606,7 +620,9 @@ class Motor(MotorBase):
             # Clear target position
             (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
             (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
-            self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
+            actual_value = self.node.sdo[actual_index].raw
+            self.node.sdo[target_index].raw = actual_value
+            self.node.rpdo[1][target_index].raw = actual_value
             # Clear target velocity
             (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
             self.node.sdo[index].raw = 0
@@ -692,6 +708,7 @@ class Motor(MotorBase):
                 # Set motion parameters
                 (index, subindex) = ODZeroErr.OD_TARGET_POSITION
                 self.node.sdo[index].raw = unit_position
+                self.node.rpdo[1][index].raw = unit_position
                 (index, subindex) = ODZeroErr.OD_PROFILE_VELOCITY
                 self.node.sdo[index].raw = unit_velocity
                 (index, subindex) = ODZeroErr.OD_PROFILE_ACCELERATION
@@ -1286,60 +1303,62 @@ class Motor(MotorBase):
     def set_op_mode(self, mode):
         if mode == MOTION_PP:
             if self.node.op_mode != 'PROFILED POSITION':
-                # Stop rpdo
-                self.node.rpdo[1].stop()
-                # Write PDO configuration from node
-                self.node.rpdo.read()
-                # Re-map RxPDO1
-                self.node.rpdo[1].clear()
-                self.node.rpdo[1].cob_id = 0x200 + self.axis_id
-                (index, subindex) = ODZeroErr.OD_CONTROL_WORD
-                self.node.rpdo[1].add_variable(index)
-                self.node.rpdo[1].trans_type = 0xFF
-                # self.node.rpdo[1].event_timer = 0
-                self.node.rpdo[1].enabled = True
-                # Re-map RxPDO2
-                self.node.rpdo[2].clear()
-                self.node.rpdo[2].cob_id = 0x300 + self.axis_id
-                (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
-                self.node.rpdo[2].add_variable(index)
-                self.node.rpdo[2].trans_type = 0xFF
-                # self.node.rpdo[2].event_timer = 0
-                self.node.rpdo[2].enabled = True
-                # Save new Write PDO configuration to node
-                self.node.rpdo.save()
+                # # Stop rpdo
+                # self.node.rpdo[1].stop()
+                # # Write PDO configuration from node
+                # self.node.rpdo.read()
+                # # Re-map RxPDO1
+                # self.node.rpdo[1].clear()
+                # self.node.rpdo[1].cob_id = 0x200 + self.axis_id
+                # (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+                # self.node.rpdo[1].add_variable(index)
+                # self.node.rpdo[1].trans_type = 0xFF
+                # # self.node.rpdo[1].event_timer = 0
+                # self.node.rpdo[1].enabled = True
+                # # Re-map RxPDO2
+                # self.node.rpdo[2].clear()
+                # self.node.rpdo[2].cob_id = 0x300 + self.axis_id
+                # (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+                # self.node.rpdo[2].add_variable(index)
+                # self.node.rpdo[2].trans_type = 0xFF
+                # # self.node.rpdo[2].event_timer = 0
+                # self.node.rpdo[2].enabled = True
+                # # Save new Write PDO configuration to node
+                # self.node.rpdo.save()
                 # Before switching from another operation mode to position mode (PP, CSP)
                 # Assign the actual position to the target position
                 (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
                 (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
-                self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
+                actual_value = self.node.sdo[actual_index].raw
+                self.node.sdo[target_index].raw = actual_value
+                self.node.rpdo[1][target_index].raw = actual_value
                 # Switch operation mode in the PROFILED POSITION mode
                 self.node.op_mode = 'PROFILED POSITION'
             self.motion_mode = MOTION_PP
         if mode == MOTION_PV:
             if self.node.op_mode != 'PROFILED VELOCITY':
-                # Stop rpdo
-                self.node.rpdo[1].stop()
-                # Write PDO configuration from node
-                self.node.rpdo.read()
-                # Re-map RxPDO1
-                self.node.rpdo[1].clear()
-                self.node.rpdo[1].cob_id = 0x200 + self.axis_id
-                (index, subindex) = ODZeroErr.OD_CONTROL_WORD
-                self.node.rpdo[1].add_variable(index)
-                self.node.rpdo[1].trans_type = 0xFF
-                # self.node.rpdo[1].event_timer = 0
-                self.node.rpdo[1].enabled = True
-                # Re-map RxPDO2
-                self.node.rpdo[2].clear()
-                self.node.rpdo[2].cob_id = 0x300 + self.axis_id
-                (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
-                self.node.rpdo[2].add_variable(index)
-                self.node.rpdo[2].trans_type = 0xFF
-                # self.node.rpdo[2].event_timer = 0
-                self.node.rpdo[2].enabled = True
-                # Save new Write PDO configuration to node
-                self.node.rpdo.save()
+                # # Stop rpdo
+                # self.node.rpdo[1].stop()
+                # # Write PDO configuration from node
+                # self.node.rpdo.read()
+                # # Re-map RxPDO1
+                # self.node.rpdo[1].clear()
+                # self.node.rpdo[1].cob_id = 0x200 + self.axis_id
+                # (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+                # self.node.rpdo[1].add_variable(index)
+                # self.node.rpdo[1].trans_type = 0xFF
+                # # self.node.rpdo[1].event_timer = 0
+                # self.node.rpdo[1].enabled = True
+                # # Re-map RxPDO2
+                # self.node.rpdo[2].clear()
+                # self.node.rpdo[2].cob_id = 0x300 + self.axis_id
+                # (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+                # self.node.rpdo[2].add_variable(index)
+                # self.node.rpdo[2].trans_type = 0xFF
+                # # self.node.rpdo[2].event_timer = 0
+                # self.node.rpdo[2].enabled = True
+                # # Save new Write PDO configuration to node
+                # self.node.rpdo.save()
                 # Before switching from another operation mode to PV mode
                 # Assign the target velocity to 0 plus/s
                 (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
@@ -1349,28 +1368,28 @@ class Motor(MotorBase):
             self.motion_mode = MOTION_PV
         if mode == MOTION_PT:
             if self.node.op_mode != 'PROFILED TORQUE':
-                # Stop rpdo
-                self.node.rpdo[1].stop()
-                # Write PDO configuration from node
-                self.node.rpdo.read()
-                # Re-map RxPDO1
-                self.node.rpdo[1].clear()
-                self.node.rpdo[1].cob_id = 0x200 + self.axis_id
-                (index, subindex) = ODZeroErr.OD_CONTROL_WORD
-                self.node.rpdo[1].add_variable(index)
-                self.node.rpdo[1].trans_type = 0xFF
-                # self.node.rpdo[1].event_timer = 0
-                self.node.rpdo[1].enabled = True
-                # Re-map RxPDO2
-                self.node.rpdo[2].clear()
-                self.node.rpdo[2].cob_id = 0x300 + self.axis_id
-                (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
-                self.node.rpdo[2].add_variable(index)
-                self.node.rpdo[2].trans_type = 0xFF
-                # self.node.rpdo[2].event_timer = 0
-                self.node.rpdo[2].enabled = True
-                # Save new Write PDO configuration to node
-                self.node.rpdo.save()
+                # # Stop rpdo
+                # self.node.rpdo[1].stop()
+                # # Write PDO configuration from node
+                # self.node.rpdo.read()
+                # # Re-map RxPDO1
+                # self.node.rpdo[1].clear()
+                # self.node.rpdo[1].cob_id = 0x200 + self.axis_id
+                # (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+                # self.node.rpdo[1].add_variable(index)
+                # self.node.rpdo[1].trans_type = 0xFF
+                # # self.node.rpdo[1].event_timer = 0
+                # self.node.rpdo[1].enabled = True
+                # # Re-map RxPDO2
+                # self.node.rpdo[2].clear()
+                # self.node.rpdo[2].cob_id = 0x300 + self.axis_id
+                # (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+                # self.node.rpdo[2].add_variable(index)
+                # self.node.rpdo[2].trans_type = 0xFF
+                # # self.node.rpdo[2].event_timer = 0
+                # self.node.rpdo[2].enabled = True
+                # # Save new Write PDO configuration to node
+                # self.node.rpdo.save()
                 # Before switching from another operation mode to PT mode
                 # Assign the target torque to 0 plus/s
                 (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
@@ -1380,39 +1399,40 @@ class Motor(MotorBase):
                 self.motion_mode = MOTION_PT
         if mode == MOTION_CSP:
             if self.node.op_mode != 'CYCLIC SYNCHRONOUS POSITION':
-                # # Make sure switching in the SWITCH ON DISABLED state
-                # self.node.state = 'SWITCHED ON'
-                # time.sleep(0.05)
-                self.node.rpdo.read()
-                # Re-map RxPDO1
-                self.node.rpdo[1].clear()
-                self.node.rpdo[1].cob_id = 0x200 + self.axis_id
-                (index, subindex) = ODZeroErr.OD_CONTROL_WORD
-                self.node.rpdo[1].add_variable(index)
-                (index, subindex) = ODZeroErr.OD_TARGET_POSITION
-                self.node.rpdo[1].add_variable(index)
-                self.node.rpdo[1].trans_type = 0xFF
-                # self.node.rpdo[1].event_timer = 0
-                self.node.rpdo[1].enabled = True
-                # Re-map RxPDO2
-                self.node.rpdo[2].clear()
-                self.node.rpdo[2].cob_id = 0x300 + self.axis_id
-                (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
-                self.node.rpdo[2].add_variable(index)
-                self.node.rpdo[2].trans_type = 0xFF
-                # self.node.rpdo[2].event_timer = 0
-                self.node.rpdo[2].enabled = True
-                # Save new Write PDO configuration to node
-                self.node.rpdo.save()
+                # # # Make sure switching in the SWITCH ON DISABLED state
+                # # self.node.state = 'SWITCHED ON'
+                # # time.sleep(0.05)
+                # self.node.rpdo.read()
+                # # Re-map RxPDO1
+                # self.node.rpdo[1].clear()
+                # self.node.rpdo[1].cob_id = 0x200 + self.axis_id
+                # (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+                # self.node.rpdo[1].add_variable(index)
+                # (index, subindex) = ODZeroErr.OD_TARGET_POSITION
+                # self.node.rpdo[1].add_variable(index)
+                # self.node.rpdo[1].trans_type = 0xFF
+                # # self.node.rpdo[1].event_timer = 0
+                # self.node.rpdo[1].enabled = True
+                # # Re-map RxPDO2
+                # self.node.rpdo[2].clear()
+                # self.node.rpdo[2].cob_id = 0x300 + self.axis_id
+                # (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+                # self.node.rpdo[2].add_variable(index)
+                # self.node.rpdo[2].trans_type = 0xFF
+                # # self.node.rpdo[2].event_timer = 0
+                # self.node.rpdo[2].enabled = True
+                # # Save new Write PDO configuration to node
+                # self.node.rpdo.save()
                 # Sync Control word state to rpdo
-                (index, subindex) = ODZeroErr.OD_CONTROL_WORD
-                self.node.rpdo[1][index].raw = StateZeroErr.CW_OPERATION_ENABLED
+                # (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+                # self.node.rpdo[1][index].raw = StateZeroErr.CW_OPERATION_ENABLED
                 # Before switching from another operation mode to position mode (PP, CSP)
                 # Assign the actual position to the target position
                 (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
                 (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
                 actual_value = self.node.sdo[actual_index].raw
                 self.node.sdo[target_index].raw = actual_value
+                self.node.rpdo[1][target_index].raw = actual_value
                 # Clear target velocity
                 (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
                 self.node.sdo[index].raw = 0

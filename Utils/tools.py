@@ -191,6 +191,11 @@ def HEXS2STR(value):
     return str_bin.decode('utf-8')
 
 
+def STR2HEXS(value):
+    hexs = binascii.b2a_hex(str(value).encode("utf-8")).decode("utf-8")
+    return hexs.upper()
+
+
 ########################################################################################################################
 # 时间工具
 def GetBeforeDay(day, before):

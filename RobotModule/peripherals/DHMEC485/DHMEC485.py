@@ -1,30 +1,31 @@
 # -*- coding: utf-8 -*-
 # Thirdparty
-import math
 import time
-import numpy
 from pymodbus.client.sync import ModbusSerialClient as ModbusClient
 
 # Location
-from XimagingApp.kernel.peripherals.DHMEC485.defines import *
+from .defines import *
 
 # Utils
 from Utils.error import *
 from Utils.tools import write_int, read_int
 from Utils.logger import LoggerManager
-logger = LoggerManager().getLogger('DH485')
+logger = LoggerManager().getLogger('DHMEC485')
 
 
 # /********************************************************************************************************************/
-# /**********************************************      DH485 module      **********************************************/
+# /********************************************      DHMEC485 module      *********************************************/
 # /********************************************************************************************************************/
-class DH485:
+class DHMEC485:
     def __init__(self, bus, config, connections):
         self.__slave_id = config['id']
         self.__config = config
         self.__bus = bus
         self.__connections = connections
         self.__connection = None
+        # 回调方法
+        self.callback_model = None
+        self.callback = None
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
@@ -45,7 +46,7 @@ class DH485:
             raise ParamError(XIMAGING_ERROR_DH485_ILLPARAM, "'enable' param must be type of integer")
 
         if self.__bus:
-            self.__connection = connections[self.__bus]
+            self.__connection = self.__connections[self.__bus]
         else:
             port = self.__config['port']
             baudrate = self.__config['baudrate']
@@ -182,7 +183,6 @@ class DH485:
                     error_message = "Failed to set gripper position with error: %s" % str(err)
                     raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
                 time.sleep(0.01)
-
 
     def set_gripper_velocity(self, velocity):
         """
@@ -646,55 +646,43 @@ class DH485:
             error_message = "Failed to get rotary status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+    # ///////////////////////////////////////////////////////////
+    # Callback function declarations
+    # ///////////////////////////////////////////////////////////
+    # Add by sjhuang 20240718
+    def peripheral_reset(self):
+        """
+            外围设备事件重置
 
-if __name__ == "__main__":
-    series = 0
-    config = {"id": 0x0A, "port": "COM28", "baudrate": 115200, "bytesize": 8,
-              "parity": 'N', "stopbits": 1, "timeout": 3}
-    dh485 = DH485(series, config, None)
-    dh485.initialize()
-    while True:
-        gripper_status = dh485.get_gripper_initialize_status()
-        if gripper_status == GRIPPER_INITIALIZED:
-            break
-        time.sleep(0.1)
+            :return:
+        """
+        pass
 
-    dh485.set_gripper_velocity(5)
-    # dh485.set_gripper_position(0)
-    # time.sleep(0.1)
-    # while True:
-    #     status = dh485.get_gripper_status()
-    #     if status != GRIPING:
-    #         break
-    #
+    def enable_peripheral_event(self):
+        """
+            使能事件回调
 
-    # 2400
-    # 2750
-    # 800
+            :return:
+        """
+        pass
 
-    dh485.set_gripper_position(800)
-    time.sleep(0.1)
-    while True:
-        status = dh485.get_gripper_status()
-        if status != GRIPING:
-            break
+    def peripheral_event_callback(self, event):
+        """
+            回调事件，调用注册的回调函数
 
-    # dh485.set_rotary_position(3600)
-    # time.sleep(0.1)
-    # while True:
-    #     status = dh485.get_rotary_status()
-    #     if status != ROTARY_RUNNING:
-    #         break
-    #
-    # print(dh485.get_rotary_position())
-    #
-    # dh485.set_rotary_position(-3600)
-    # time.sleep(0.1)
-    # while True:
-    #     status = dh485.get_rotary_status()
-    #     if status != ROTARY_RUNNING:
-    #         break
-    #
-    # print(dh485.get_rotary_position())
+            :return:
+        """
+        pass
 
-    dh485.unload()
+    def peripheral_register_callback(self, model, callback):
+        """
+            注册事件回调
+
+            :param model: 外围设备名称
+            :param callback: 回调方法句柄
+
+            :return:
+        """
+        self.callback_model = model
+        self.callback = callback
+    # Add by sjhuang 20240718 end

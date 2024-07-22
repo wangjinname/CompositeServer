@@ -6,7 +6,6 @@ import re
 import importlib
 import ast
 import time
-
 import numpy
 
 # 2024.03.29 auto teaching by NYZ start
@@ -22,15 +21,18 @@ from RobotModule.robot import defines as robot_defines
 from RobotModule.vehicle import defines as vehicle_defines
 from RobotModule.gripper import defines as gripper_defines
 
-from ..ext.statelight.statelight import StateLight
+from RobotModule.peripherals import defines as peripherals_defines
+from RobotModule.peripherals.Ximaging.barcode_scanner import ScanCode
+from RobotModule.peripherals.Ximaging.bewis_sensing import BWSensing
+from RobotModule.peripherals.Ximaging.check_class import Check
+from RobotModule.peripherals.Ximaging.peripheral import Peripheral
+from RobotModule.peripherals.DHMEC485.DHMEC485 import DHMEC485
 
-from ..peripherals.Ximaging.barcode_scanner import ScanCode
-from ..peripherals.Ximaging.bewis_sensing import BWSensing
-from ..peripherals.Ximaging.check_class import Check
-from ..peripherals.Ximaging.peripheral import Peripheral
-from ..peripherals.DHMEC485.DH485 import *
-from ..peripherals.Realsense.realsense_localization import RealsenseLocalization
-from ..peripherals.Daheng.daheng_localization import DahengLocalization
+from RobotModule.camera import defines as camera_defines
+from RobotModule.camera.Realsense.realsense_localization import RealsenseLocalization
+from RobotModule.camera.Daheng.daheng_localization import DahengLocalization
+
+from ..ext.statelight.statelight import StateLight
 from ..statesmanager import StatusManager
 
 from ..utils.defines import *
@@ -105,7 +107,6 @@ class RobotDriver(object):
             return self.daheng_localize
         else:
             return self.realsense_localize
-
     # endregion
 
     ####################################################################################################################
@@ -124,8 +125,6 @@ class RobotDriver(object):
         self.is_software_estop = False
 
         try:
-            # 数据记录
-            self.area_rotation_records = dict()
             # 事件记录
             self.events = dict()
             # 配置
@@ -140,12 +139,6 @@ class RobotDriver(object):
 
             # 下装移动工具
             self.vehicle = None
-            # # 仙工
-            # self.seer = SEER()
-            # # 自研模组
-            # self.plc = PLC()
-            # # OMNI
-            # self.omni = OMNI()
 
             # 视觉定位
             self.realsense_localize = RealsenseLocalization()
@@ -389,10 +382,6 @@ class RobotDriver(object):
             self.camera_enable = int(self.config_loader.get_config("CAMERA", "enable"))
             self.camera_model = self.config_loader.get_config("CAMERA", "model")
             # 2024.1.11 camera相关偏移配置及计算  nyz update
-            # self.camera_mounting_rotation = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
-            # if self.config_loader.check_config("CAMERA", "mounting_rotation"):
-            #     self.camera_mounting_rotation = ast.literal_eval(self.config_loader.get_config("CAMERA",
-            #                                                                                    "mounting_rotation"))
             if self.camera_enable:
                 camera_offset = ast.literal_eval(self.config_loader.get_config("CAMERA", "offset"))
                 camera_rotate = ast.literal_eval(self.config_loader.get_config("CAMERA", "rotate"))
@@ -447,6 +436,7 @@ class RobotDriver(object):
             self.cache = Cache(self.sql)
             self.coordinate = Coordinator(self.sql)
             self.database = Database(self)
+
             # Add by sjhuang 20240605
             # 检查日志，清除60天前日志
             sql_time = self.sql.fetch_one("SELECT MIN(Timestamp) AS timestamp FROM t_logs;")['timestamp']
@@ -457,24 +447,26 @@ class RobotDriver(object):
                     self.sql.commit("DELETE FROM t_logs WHERE Timestamp < '%s'" % before_time)
             # Add by sjhuang 20240605 end
 
+            # Add by sjhuang 20240718
+            # 检查事件，清除30天前事件
+            sql_time = self.sql.fetch_one("SELECT MIN(Timestamp) AS timestamp FROM t_events;")['timestamp']
+            before_time = datetime.datetime.now() - datetime.timedelta(days=30)
+            if sql_time is not None:
+                if before_time > sql_time:
+                    self.sql.commit("DELETE FROM t_events WHERE Timestamp < '%s'" % before_time)
+            # Add by sjhuang 20240718 end
+
             # Add by sjhuang 20240105
             self.state = State()
 
             # Modify by sjhuang 20240528
-            # 2023.04.11 nyz add
-            # self.motionKeepThread = threading.Thread(target=self.keep_motion_check)
-            # self.motionKeepThread.daemon = True
-            # self.motionTimestamp = time.monotonic()  # datetime.datetime.now()
-
             self.motion_keeping = None
             self.motion_keeping_timestamp = time.monotonic()
             self.motion_keeping_flag = False
-            # 2023.04.11 nyz add end
             # Modify by sjhuang 20240528 end
 
             # 2024.03.29 auto teaching by NYZ start
             self.auto_teach = AutoTeaching()
-            # self.auto_teach = None
             # 2024.03.29 auto teaching by NYZ end
 
             logger.info("Succeed to load")
@@ -509,8 +501,6 @@ class RobotDriver(object):
             self.is_initialized = INITIALIZING
             try:
                 logger.info("Start to loading..")
-                # 数据初始化
-                self.area_rotation_records.clear()
                 # Add by sjhuang 20240617
                 # 清除事件
                 self.events.clear()
@@ -528,11 +518,6 @@ class RobotDriver(object):
                         if not self.is_vehicle_connected:
                             try:
                                 self.vehicle.initialize(self.vehicle_address, self.vehicle_model)
-                                # Add by sjhuang 20240617
-                                # 设置状态回调
-                                self.vehicle.enable_vehicle_event()
-                                self.vehicle.vehicle_register_callback(self.vehicle_callback)
-                                # Add by sjhuang 20240617 end
                                 logger.info("Connect vehicle %s with address: %s"
                                             % (self.vehicle_model, self.vehicle_address))
                                 self.is_vehicle_connected = True
@@ -567,9 +552,6 @@ class RobotDriver(object):
                                     ori = ast.literal_eval(coordinate["Ori"])
                                     self.robot.set_coordinate({"name": name, "coord_type": coord_type,
                                                                "pos": pos, "ori": ori})
-                                # 设置状态回调
-                                self.robot.enable_robot_event()
-                                self.robot.robot_register_callback(self.robot_callback)
                             # 初始化成功
                             self.is_robot_connected = True
                         except robot_defines.RobotError as err:
@@ -683,6 +665,9 @@ class RobotDriver(object):
         self.robot.set_joint_vel(self.jvel)
         # 设置关节最大加速度
         self.robot.set_joint_acc(self.jacc)
+        # 设置状态回调
+        self.robot.enable_robot_event()
+        self.robot.robot_register_callback(self.robot_callback)
         logger.info("Robot Startup")
 
     def unload_robot(self):
@@ -707,6 +692,11 @@ class RobotDriver(object):
         logger.info("Loading Vehicle")
         # 清除当前定位信息
         self.__clear_cur_location_offset()
+        # Add by sjhuang 20240617
+        # 设置状态回调
+        self.vehicle.enable_vehicle_event()
+        self.vehicle.vehicle_register_callback(self.vehicle_callback)
+        # Add by sjhuang 20240617 end
         logger.info("Vehicle Startup")
 
     def unload_vehicle(self):
@@ -779,6 +769,9 @@ class RobotDriver(object):
                     if interface_class == PeripheralClassType.Peripheral.name:
                         interface = Peripheral(self)
                         interface.initialize(model, address, enable)
+                        # 设置状态回调
+                        interface.enable_peripheral_event()
+                        interface.peripheral_register_callback(name, self.peripherals_callback)
                         self.peripherals[name] = interface
                     if interface_class == PeripheralClassType.ScanCode.name:
                         interface = ScanCode()
@@ -787,25 +780,37 @@ class RobotDriver(object):
                             interface.initialize(model, address, working_type=working_type, mode=enable)
                         else:
                             interface.initialize(model, address, mode=enable)
+                        # 设置状态回调
+                        interface.enable_peripheral_event()
+                        interface.peripheral_register_callback(name, self.peripherals_callback)
                         self.peripherals[name] = interface
                     if interface_class == PeripheralClassType.BWSensing.name:
                         interface = BWSensing()
                         interface.initialize(model, address, enable)
+                        # 设置状态回调
+                        interface.enable_peripheral_event()
+                        interface.peripheral_register_callback(name, self.peripherals_callback)
                         self.peripherals[name] = interface
                     # 2024.07.08 check class by nyz add
                     if interface_class == PeripheralClassType.Check.name:
                         interface = Check()
                         interface.initialize(model, address)
+                        # 设置状态回调
+                        interface.enable_peripheral_event()
+                        interface.peripheral_register_callback(name, self.peripherals_callback)
                         self.peripherals[name] = interface
                     # 2023.07.08 check class by nyz add end
                     if interface_class == PeripheralClassType.DHMCE.name:
-                        interface = DH485(0, address, None)
+                        interface = DHMEC485(0, address, None)
                         interface.initialize(enable=enable)
                         while True:
                             gripper_status = interface.get_gripper_initialize_status()
-                            if gripper_status == GRIPPER_INITIALIZED:
+                            if gripper_status == 0x01:
                                 break
                             time.sleep(0.1)
+                        # 设置状态回调
+                        interface.enable_peripheral_event()
+                        interface.peripheral_register_callback(name, self.peripherals_callback)
                         self.peripherals[name] = interface
             for peripheral in self.peripheral_group.keys():
                 interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
@@ -1395,12 +1400,6 @@ class RobotDriver(object):
             获取下装移动工具急停状态
         """
         if self.vehicle_enable:
-            # 2023.01.19 nyz update
-            # if self.vehicle_model == "SEER":
-            #     return self.vehicle.GetEmergency()
-            # else:
-            #     return self.vehicle.read_emergency_stop()
-            # 2023.01.19 nyz update end
             return self.vehicle.read_emergency_stop()
         else:
             return False
@@ -2314,16 +2313,95 @@ class RobotDriver(object):
             logger.error(error_message)
             raise ExecuteError(XIMAGING_ERROR_PARAMS, error_message)
 
-        if self.vehicle_enable:
-            # 重新加载下装移动工具
-            self.load_vehicle()
-            # 重置下装移动工具控制器内部错误事件
-            self.vehicle.vehicle_reset()
+        is_robot_error = False
+        is_vehicle_error = False
+        is_peripherals_error = []
 
-        # 重新加载机器人
-        self.load_robot()
-        # 重置机器人控制器内部错误事件
-        self.robot.reset_event()
+        for key in list(self.events.keys()):
+            if self.events[key].model == self.robot_model:
+                is_robot_error = True
+            if self.events[key].model == self.vehicle_model:
+                is_vehicle_error = True
+            if self.events[key].model in self.peripherals.keys():
+                is_peripherals_error.append(self.events[key].model)
+
+        # 重置机械臂事件
+        try:
+            if is_robot_error:
+                # 重新加载机器人
+                self.load_robot()
+                # 重置机器人控制器内部错误事件
+                self.robot.reset_event()
+                # 清除相关事件
+                for key in list(self.events.keys()):
+                    if self.events[key].model == self.robot_model \
+                            and self.events[key].code not in robot_defines.RobotErrorType.SpecialError:
+                        self.events.pop(key)
+                # 检查机械臂校准状态
+                if hasattr(self.robot, 'is_calibrated'):
+                    if not self.robot.is_calibrated:
+                        event = {'type': robot_defines.RobotErrorType.RobotError_NotCalibration,
+                                 'content': 'Robot %s is not calibration' % self.robot_model}
+                        self.robot_callback(event)
+        except Exception as err:
+            logger.warning("Reset robot: %s with error: %s" % (self.robot_model, repr(err)))
+
+        # 重置下装移动工具事件
+        try:
+            if self.vehicle_enable and is_vehicle_error:
+                # 重新加载下装移动工具
+                self.load_vehicle()
+                # 重置下装移动工具控制器内部错误事件
+                self.vehicle.vehicle_reset()
+                # 清除相关事件
+                for key in list(self.events.keys()):
+                    if self.events[key].model == self.vehicle_model \
+                            and self.events[key].code not in vehicle_defines.VehicleErrorType.SpecialError:
+                        self.events.pop(key)
+                # 检查下装移动工具回零状态
+                if hasattr(self.vehicle, 'is_homed') and not self.vehicle.is_homed:
+                    event = {'type': vehicle_defines.VehicleErrorType.VehicleError_NotHomed,
+                             'content': 'Vehicle %s is not homed' % self.vehicle_model}
+                    self.vehicle_callback(event)
+        except Exception as err:
+            logger.warning("Reset vehicle: %s with error: %s" % (self.vehicle_model, repr(err)))
+
+        # 重置外围设备事件
+        for name in is_peripherals_error:
+            try:
+                # 重置外围设备
+                interface = self.peripherals[name]
+                interface.peripheral_reset()
+                # 复位外围设备，包含归零等动作
+                for peripheral in self.peripheral_group.keys():
+                    if name == self.peripheral_group[peripheral]["interface"]:
+                        peripheral_type = PeripheralType.check(self.peripheral_group[peripheral]["type"])  # 检查类型
+                        # 转板位
+                        if peripheral_type == PeripheralType.Rotary:
+                            self.__peripheral_rotation(peripheral, PeripheralRotaryActionType.Home, None)
+                            self.__peripheral_rotation(peripheral, PeripheralRotaryActionType.RotationAsync,
+                                                       PeripheralRotaryValueType.Forward0)
+                        # 带定位装置板位
+                        if peripheral_type == PeripheralType.PlateSite:
+                            interface.home(self.peripheral_group[peripheral]["id"])
+                        # 导轨板位
+                        if peripheral_type == PeripheralType.Slider:
+                            interface.home(self.peripheral_group[peripheral]["id"])
+                            have_lock = self.peripheral_group[peripheral]["have_lock"]
+                            if have_lock:
+                                if "lock_interface" in self.peripheral_group[peripheral].keys():
+                                    lock_interface_name = self.peripheral_group[peripheral]["lock_interface"]
+                                    lock_interface = self.peripherals[lock_interface_name]
+                                    lock_interface.home(self.peripheral_group[peripheral]["lock_id"])
+                                else:
+                                    interface.home(self.peripheral_group[peripheral]["lock_id"])
+                # 清除相关事件
+                for key in list(self.events.keys()):
+                    if self.events[key].model == name \
+                            and self.events[key].code not in peripherals_defines.PeripheralErrorType.SpecialError:
+                        self.events.pop(key)
+            except Exception as err:
+                logger.warning("Reset perpheral interface: %s with error: %s" % (name, repr(err)))
 
         # 清除记录
         if recover:
@@ -2335,31 +2413,15 @@ class RobotDriver(object):
                 self.cache.set_switch(1)
                 self.cache.set_process_id(0)
                 self.cache.set_eoat("DEFAULT")
-        # Add by sjhuang 20240105
-        for key in list(self.events.keys()):
-            if self.events[key].code not in robot_defines.RobotErrorType.SpecialError \
-                    and self.events[key].code not in vehicle_defines.VehicleErrorType.SpecialError:
-                self.events.pop(key)
+
         if not self.events:
             self.state.Recover()
         # Add by sjhuang 20240522
+
         if self.is_software_estop:
             self.is_software_estop = False
         if self.is_estop:
             self.is_estop = False
-        # Add by sjhuang 20240717
-        # 检查机械臂校准状态
-        if hasattr(self.robot, 'is_calibrated'):
-            if not self.robot.is_calibrated:
-                event = {'type': robot_defines.RobotErrorType.RobotError_NotCalibration,
-                         'content': 'Robot %s is not calibration' % self.robot_model}
-                self.robot_callback(event)
-        # 检查下装移动工具回零状态
-        if self.vehicle_enable:
-            if hasattr(self.vehicle, 'is_homed') and not self.vehicle.is_homed:
-                event = {'type': vehicle_defines.VehicleErrorType.VehicleError_NotHomed,
-                         'content': 'Vehicle %s is not homed' % self.vehicle_model}
-                self.vehicle_callback(event)
 
     # region 示教
     @_initialized
@@ -3939,13 +4001,8 @@ class RobotDriver(object):
                       cover_type=cover_type, covered=covered)
         if action:
             try:
-                # result = self.__action(process.action, set_value=rotation, grasp=process.grasp,
-                #                        consumable=consumable, cover_type=cover_type)
-                if cover_type == CoverType.Normal:
-                    result = self.__action(process.action, set_value=rotation, grasp=process.grasp)
-                else:
-                    act = self.__get_cover_action(process.action, consumable, process.grasp)
-                    result = self.__action(act, set_value=rotation, grasp=process.grasp)
+                result = self.__action(process.action, set_value=rotation, grasp=process.grasp,
+                                       consumable=consumable, cover_type=cover_type)
             except ExecuteError as err:
                 if "Close Gripper error" in err.message_text \
                         or "Object Falling" in err.message_text \
@@ -3983,6 +4040,7 @@ class RobotDriver(object):
             :param acc: 加速度
             :param consumable: 耗材类型
             :param cover_type: 是否开关盖动作
+
             :return:
         """
         result = None
@@ -3991,13 +4049,8 @@ class RobotDriver(object):
                       covered=covered)
         if action:
             try:
-                # result = self.__action(process.action, set_value=rotation, grasp=process.grasp,
-                #                        consumable=consumable, cover_type=cover_type)
-                if cover_type == CoverType.Normal:
-                    result = self.__action(process.action, set_value=rotation, grasp=process.grasp)
-                else:
-                    act = self.__get_cover_action(process.action, consumable, process.grasp)
-                    result = self.__action(act, set_value=rotation, grasp=process.grasp)
+                result = self.__action(process.action, set_value=rotation, grasp=process.grasp,
+                                       consumable=consumable, cover_type=cover_type)
             except ExecuteError as err:
                 if "Close Gripper error" in err.message_text or "Object Falling" in err.message_text:
                     if force_check:
@@ -4018,21 +4071,6 @@ class RobotDriver(object):
         self.cache.set_switch(process.switch)
         self.cache.set_process_id(process.next_process_id)
         return result
-
-    def __get_cover_action(self, process_action, consumable, grasp):
-        if grasp != 1:
-            return process_action
-        if consumable is None:
-            return process_action
-        cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
-        index = 0
-        if cur_rotation == RotationType.Forward90 or cur_rotation == RotationType.Forward270:
-            index = 1
-        consumable_data = self.sql.fetch_one("SELECT * FROM t_consumable WHERE id='%s'" % consumable)
-        if consumable_data["cover_squeexe"] != "":
-            return "Gripper,Position," + consumable_data["cover_squeexe"].split(COMMA)[index]
-        else:
-            return process_action
 
     def __to_safe(self, area, vel=None, acc=None, consumable=None):
         """
@@ -4280,7 +4318,6 @@ class RobotDriver(object):
             :param covered: 是否带着盖子 默认不带盖
             :return:
         """
-        logger.info("run")
         process_id = process.process_id
         area = process.area
         motion = process.motion
@@ -4292,7 +4329,6 @@ class RobotDriver(object):
             error_message = "Can not find waypoint %s in %s" % (pose, area)
             logger.error(error_message)
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-        logger.info("get waypoint")
 
         offset_grip = 0.0
         offset = self.cache.get_offset_z()
@@ -4369,7 +4405,7 @@ class RobotDriver(object):
             else:
                 if motion_type == ProcessType.Pick or motion_type == ProcessType.Work:
                     self.cache.set_offset_z(area_data["OffsetZ"])
-        logger.info("calc")
+
         try:
             position = waypoint_data
             motion_mode = MotionType.check(motion.motion_type)
@@ -4493,7 +4529,6 @@ class RobotDriver(object):
                 else:
                     time.sleep(0.01)
 
-            logger.info("prepare")
             if self.base_mode != OFFLINE:
                 # robot
                 if motion_mode == MotionType.Adapting:
@@ -4567,6 +4602,9 @@ class RobotDriver(object):
             :param set_value: 设置的参数
             :param grasp: 是否抓取物体
             :param access: 是否外部输入
+            :param consumable: 耗材类型
+            :param cover_type: 是否开关盖动作
+
             :return:
         """
         try:
@@ -4582,20 +4620,9 @@ class RobotDriver(object):
             action_type = action_type.strip()
             value = value.strip()
             if peripheral == ActionDeviceType.Gripper.name:
-                # if cover_type != CoverType.Normal:
-                #     if grasp == 1 and consumable is not None:
-                #         cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
-                #         index = 0
-                #         if cur_rotation == RotationType.Forward90 or cur_rotation == RotationType.Forward270:
-                #             index = 1
-                #         consumable_data = self.sql.fetch_one("SELECT * FROM t_consumable WHERE id='%s'" % consumable)
-                #         if consumable_data["cover_squeexe"] != "":
-                #             return "Gripper,Position," + consumable_data["cover_squeexe"].split(COMMA)[index]
-                #         else:
-                #             return process_action
-                #     # act = self.__get_cover_action(process.action, consumable, process.grasp)
-
-                return self.__gripper_action(action_type, value, grasp=grasp, access=access)
+                return self.__gripper_action(action_type, value,
+                                             grasp=grasp, access=access,
+                                             consumable=consumable, cover_type=cover_type)
             elif peripheral == ActionDeviceType.Other.name:
                 if action_type == OtherActionType.Wait.name:
                     time.sleep(int(value))
@@ -4696,7 +4723,9 @@ class RobotDriver(object):
 
     ####################################################################################################################
     # region 抓手动作及外围设备动作相关
-    def __gripper_action(self, action_type, value, grasp=0, access=False):
+    def __gripper_action(self, action_type, value,
+                         grasp=0, access=False,
+                         consumable=None, cover_type=CoverType.Normal):
         """
             设备动作（抓手、外围设备控制）
 
@@ -4704,13 +4733,52 @@ class RobotDriver(object):
             :param value: 动作参数
             :param grasp: 是否抓取物体
             :param access: 是否等待返回，屏蔽力控检测
+            :param consumable: 耗材类型
+            :param cover_type: 是否开关盖动作
+
             :return:
         """
         action_type = GripperActionType.check(action_type)  # 检查类型
         cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
-        cur_grip_status = GripStatus.check(self.cache.get_grip())  # 获取当前抓手状态
-        logger.info("Gripper action: %s, %s, %s" % (action_type, value, grasp))
+        # cur_grip_status = GripStatus.check(self.cache.get_grip())  # 获取当前抓手状态
+        logger.info("Gripper action: %s, Value: %s, Grasp: %s" % (action_type, value, grasp))
+        if action_type == GripperActionType.Open \
+                or action_type == GripperActionType.Close \
+                or action_type == GripperActionType.Position:
+            # 根据传输的耗材信息及开关盖信息调整抓手值
+            if cover_type != CoverType.Normal:
+                if grasp == 1 and consumable is not None:
+                    consumable_data = self.sql.fetch_one("SELECT * FROM t_consumable WHERE id='%s'" % consumable)
+                    if consumable_data is not None and consumable_data["cover_squeexe"]:
+                        sp = consumable_data["cover_squeexe"].split(COMMA)
+                        if len(sp) == 2:
+                            if re.search('^0$|^[1-9]\d*$|^0\.\d+$|^[1-9]\d*\.\d+$', sp[0]) \
+                                    and re.search('^0$|^[1-9]\d*$|^0\.\d+$|^[1-9]\d*\.\d+$', sp[1]):
+                                index = 0
+                                # 数据库格式为（X，Y）默认X表示纵板抓取值（0/180），Y表示横板抓取值（90/270）。
+                                if cur_rotation == RotationType.Forward90 or cur_rotation == RotationType.Forward270:
+                                    index = 1
+                                value = sp[index]
+                                logger.info("Gripper action: %s, Modify value: %s, Grasp: %s with cover"
+                                            % (action_type, value, grasp))
+            else:
+                # 根据耗材调整抓手张合度
+                if grasp == 1 and consumable is not None:
+                    consumable_data = self.sql.fetch_one("SELECT * FROM t_consumable WHERE id='%s'" % consumable)
+                    if consumable_data is not None and consumable_data["squeeze"]:
+                        sp = consumable_data["squeeze"].split(COMMA)
+                        if len(sp) == 2:
+                            if re.search('^0$|^[1-9]\d*$|^0\.\d+$|^[1-9]\d*\.\d+$', sp[0]) \
+                                    and re.search('^0$|^[1-9]\d*$|^0\.\d+$|^[1-9]\d*\.\d+$', sp[1]):
+                                index = 0
+                                # 数据库格式为（X，Y）默认X表示纵板抓取值（0/180），Y表示横板抓取值（90/270）。
+                                if cur_rotation == RotationType.Forward90 or cur_rotation == RotationType.Forward270:
+                                    index = 1
+                                value = sp[index]
+                                logger.info("Gripper action: %s, Modify value: %s, Grasp: %s with consumable"
+                                            % (action_type, value, grasp))
         # 掉板检测（力控）
+        # TODO 动作过程中掉板也需要检测
         if self.grip_enable and grasp and not access and self.grip_force_induction != 0:
             pass
             # if self.grip.get_gripper_status() == gripper_defines.STATUS_GRIP_FALL:
@@ -4855,7 +4923,7 @@ class RobotDriver(object):
                 try:
                     # update by nyz 2023.07.12
                     # self.grip.set_gripper_position(int(value), block=not access, timeout=self.grip_timeout)
-                    self.grip.set_gripper_position(int(value), block=not access)
+                    self.grip.set_gripper_position(float(value), block=not access)
                     if self.grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
                         error_message = ""
                         status = self.grip.get_gripper_status()
@@ -4871,7 +4939,7 @@ class RobotDriver(object):
                             #                     "Or Grip catch nothing"
                         # if status == gripper_defines.STATUS_GRIP_CATCH:
                         #     position_now = self.grip.get_gripper_position()
-                        #     if position_now - int(value) > 200:
+                        #     if position_now - float(value) > 200:
                         #         error_message = "Close Gripper error：The direction of the plate is incorrect."
                         if status == gripper_defines.STATUS_GRIP_FALL:
                             error_message = "Close Gripper error：Dropped from the gripper."
@@ -4891,7 +4959,7 @@ class RobotDriver(object):
         elif action_type == GripperActionType.Force:
             if self.grip_enable:
                 try:
-                    self.grip.set_gripper_force(int(value))
+                    self.grip.set_gripper_force(float(value))
                 except Exception as err:
                     error_message = "Execute force action failed with error: %s" % repr(err)
                     logger.error(error_message)
@@ -4901,7 +4969,7 @@ class RobotDriver(object):
         elif action_type == GripperActionType.Velocity:
             if self.grip_enable:
                 try:
-                    self.grip.set_gripper_velocity(int(value))
+                    self.grip.set_gripper_velocity(float(value))
                 except Exception as err:
                     error_message = "Execute velocity action failed with error: %s" % repr(err)
                     logger.error(error_message)
@@ -4916,7 +4984,7 @@ class RobotDriver(object):
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
 
                 try:
-                    self.grip.set_rotary_position(int(value), block=not access)
+                    self.grip.set_rotary_position(float(value), block=not access)
                 except Exception as err:
                     error_message = "Execute rotary action failed with error: %s" % repr(err)
                     logger.error(error_message)
@@ -4931,8 +4999,8 @@ class RobotDriver(object):
 
                 # Encap
                 try:
-                    position = int(value) * 3600
-                    self.grip.set_rotary_position(int(position))
+                    position = float(value) * 3600
+                    self.grip.set_rotary_position(position)
                 except Exception as err:
                     error_message = "Execute rotary action failed with error: %s" % repr(err)
                     logger.error(error_message)
@@ -4954,8 +5022,8 @@ class RobotDriver(object):
 
                 # Decap
                 try:
-                    position = int(value) * 3600
-                    self.grip.set_rotary_position(int(position))
+                    position = float(value) * 3600
+                    self.grip.set_rotary_position(position)
                 except Exception as err:
                     error_message = "Execute rotary action failed with error: %s" % repr(err)
                     logger.error(error_message)
@@ -4978,7 +5046,7 @@ class RobotDriver(object):
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
 
                 try:
-                    self.grip.set_rotary_velocity(int(value))
+                    self.grip.set_rotary_velocity(float(value))
                 except Exception as err:
                     error_message = "Execute rotary velocity action failed with error: %s" % repr(err)
                     logger.error(error_message)
@@ -5030,7 +5098,6 @@ class RobotDriver(object):
                 self.align_location(area)
                 current_pose = self.get_current_pose()
                 self.set_cur_location_offset(self.__get_area_location(area), area, current_pose)
-                offset = self.get_cur_location_offset()
             elif tag_type["AreaType"] == AreaKind.ROTATIONTAG:
                 angle = self.__angle_difference(area)
                 self.set_cur_location_offset(self.__get_area_location(area), area, angle)
@@ -5140,7 +5207,6 @@ class RobotDriver(object):
             interface.scan()
         elif action_type == PeripheralScannerActionType.GetScan:
             scan_timeout = self.peripheral_group[peripheral]["scan_timeout"]
-            barcode = ""
             barcode = interface.get_scan(timeout=scan_timeout)
             interface.stop_scan()
             logger.info("Get Barcode: %s" % barcode)
@@ -5162,15 +5228,15 @@ class RobotDriver(object):
         plate_site_id = self.peripheral_group[peripheral]["id"]
         timeout = self.peripheral_group[peripheral]["timeout"]
         if action_type == PeripheralPlateSiteActionType.PlateLockHome:
-            interface.home(self.peripheral_group[peripheral]["id"], timeout=timeout)
+            interface.home(plate_site_id, timeout=timeout)
         elif action_type == PeripheralPlateSiteActionType.PlateLock \
                 or action_type == PeripheralPlateSiteActionType.PlateRelease:
-            interface.steps(self.peripheral_group[peripheral]["id"],
+            interface.steps(plate_site_id,
                             self.peripheral_group[peripheral]["steps"][action_type.name], timeout=timeout)
         elif action_type == PeripheralPlateSiteActionType.PlateLocate:
-            interface.steps(self.peripheral_group[peripheral]["id"],
+            interface.steps(plate_site_id,
                             self.peripheral_group[peripheral]["steps"][PeripheralPlateSiteActionType.PlateLock.name])
-            interface.steps(self.peripheral_group[peripheral]["id"],
+            interface.steps(plate_site_id,
                             self.peripheral_group[peripheral]["steps"]
                             [PeripheralPlateSiteActionType.PlateRelease.name], timeout=timeout)
 
@@ -5341,7 +5407,7 @@ class RobotDriver(object):
             interface.initialize(enable=enable)
             while True:
                 gripper_status = interface.get_gripper_initialize_status()
-                if gripper_status == GRIPPER_INITIALIZED:
+                if gripper_status == 0x01:
                     break
                 time.sleep(0.1)
         elif action_type == PeripheralDHMCEPipetteType.Hold \
@@ -5559,14 +5625,6 @@ class RobotDriver(object):
         if event is not None:
             event_type = event['type']
             event_content = event['content']
-            # 处理事件
-
-            # 检查事件，清除30天前事件
-            sql_time = self.sql.fetch_one("SELECT MIN(Timestamp) AS timestamp FROM t_events;")['timestamp']
-            before_time = datetime.datetime.now() - datetime.timedelta(days=30)
-            if sql_time is not None:
-                if before_time > sql_time:
-                    self.sql.commit("DELETE FROM t_events WHERE Timestamp < '%s'" % before_time)
             # 记录事件
             event_obj = Event(datetime.datetime.now().strftime(TIME_FORMAT), self.robot_model,
                               ERROR, event_type, event_content)
@@ -5586,19 +5644,12 @@ class RobotDriver(object):
             下装移动设备事件
 
             :param event: 事件
+
             :return:
         """
         if event is not None:
             event_type = event['type']
             event_content = event['content']
-            # 处理事件
-
-            # 检查事件，清除30天前事件
-            sql_time = self.sql.fetch_one("SELECT MIN(Timestamp) AS timestamp FROM t_events;")['timestamp']
-            before_time = datetime.datetime.now() - datetime.timedelta(days=30)
-            if sql_time is not None:
-                if before_time > sql_time:
-                    self.sql.commit("DELETE FROM t_events WHERE Timestamp < '%s'" % before_time)
             # 记录事件
             event_obj = Event(datetime.datetime.now().strftime(TIME_FORMAT), self.vehicle_model,
                               ERROR, event_type, event_content)
@@ -5612,6 +5663,32 @@ class RobotDriver(object):
             self.state.Error(None)
             logger.info("set event over")
     # Add sjhuang 20240617 end
+
+    # Add sjhuang 20240718
+    def peripherals_callback(self, event):
+        """
+            外围设备事件
+
+            :param event: 事件
+
+            :return:
+        """
+        if event is not None:
+            event_type = event['type']
+            event_model = event['model']
+            event_content = event['content']
+            # 记录事件
+            event_obj = Event(datetime.datetime.now().strftime(TIME_FORMAT), event_model,
+                              ERROR, event_type, event_content)
+            self.sql.commit("INSERT INTO t_events SET "
+                            "Timestamp='%s', Model='%s', Level='%s', Code='%s', Message='%s';"
+                            % (event_obj.timestamp, event_obj.model, event_obj.level,
+                               event_obj.code, pymysql.converters.escape_string(event_obj.message)))
+            logger.info("event_obj :{0}".format(str(event_obj)))
+            self.events[GetUUID()] = event_obj
+            self.state.Error(None)
+            logger.info("set event over")
+    # Add sjhuang 20240718 end
 
     def logs_record(self, log):
         """

@@ -73,6 +73,7 @@ class Communication(threading.Thread):
         str_bin = binascii.unhexlify(value)
         return str_bin.decode('utf-8')
 
+
 class BWSensing(object):
     def __init__(self):
         self.__model = None
@@ -81,6 +82,9 @@ class BWSensing(object):
         self.__comm = None
         self.__is_comm = False
         self.__is_read = False
+        # 回调方法
+        self.callback_model = None
+        self.callback = None
 
     @property
     def is_initialize(self):
@@ -185,16 +189,43 @@ class BWSensing(object):
         logger.info("set_zero_absolute data:{0}".format(data))
         return True
 
+    # ///////////////////////////////////////////////////////////
+    # Callback function declarations
+    # ///////////////////////////////////////////////////////////
+    # Add by sjhuang 20240718
+    def peripheral_reset(self):
+        """
+            外围设备事件重置
 
-if __name__ == "__main__":
-    print("BWSensing initialize")
-    bws = BWSensing()
-    adrs = {"port": "/dev/ttySensing", "baudrate": 9600, "timeout": 3}
-    # adrs = {"port": "COM9", "baudrate": 9600, "timeout": 3}
-    bws.initialize("RS485", adrs)
-    time.sleep(1)
-    print("BWSensing get_rxry")
-    data = bws.get_rxry()
-    print("rxry: ", data)
-    bws.finalize()
+            :return:
+        """
+        pass
 
+    def enable_peripheral_event(self):
+        """
+            使能事件回调
+
+            :return:
+        """
+        pass
+
+    def peripheral_event_callback(self, event):
+        """
+            回调事件，调用注册的回调函数
+
+            :return:
+        """
+        pass
+
+    def peripheral_register_callback(self, model, callback):
+        """
+            注册事件回调
+
+            :param model: 外围设备名称
+            :param callback: 回调方法句柄
+
+            :return:
+        """
+        self.callback_model = model
+        self.callback = callback
+    # Add by sjhuang 20240718 end

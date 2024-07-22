@@ -21,23 +21,29 @@ class StatusManager(metaclass=StatusManagerSingleton):
                 self.__robot_status = EQUIP_STATUS_BUSY
             else:
                 if self.__robot_status == EQUIP_STATUS_BUSY:
-                    raise BaseError(XIMAGING_ERROR_EXECUTE, TS_RETRY_OR_ABORT, "The robot is busy, please try again later.", status=self.__robot_status)
-                elif self.__robot_status == EQUIP_STATUS_TEACHING_READY or self.__robot_status == EQUIP_STATUS_TEACHING_BUSY:
-                    raise BaseError(XIMAGING_ERROR_EXECUTE, TS_RETRY_OR_ABORT, "Please exit teaching status then try again.", status=self.__robot_status)
+                    raise BaseError(XIMAGING_ERROR_EXECUTE, TS_RETRY_OR_ABORT,
+                                    "The robot is busy, please try again later.", status=self.__robot_status)
+                elif self.__robot_status == EQUIP_STATUS_TEACHING_READY \
+                        or self.__robot_status == EQUIP_STATUS_TEACHING_BUSY:
+                    raise BaseError(XIMAGING_ERROR_EXECUTE, TS_RETRY_OR_ABORT,
+                                    "Please exit teaching status then try again.", status=self.__robot_status)
                 else:
-                    raise BaseError(XIMAGING_ERROR_EXECUTE, TS_RETRY_OR_ABORT, self.get_status_txt(), status=self.__robot_status)
+                    raise BaseError(XIMAGING_ERROR_EXECUTE, TS_RETRY_OR_ABORT,
+                                    self.get_status_txt(), status=self.__robot_status)
         elif status == EQUIP_STATUS_READY:
             self.__robot_status = EQUIP_STATUS_READY
         elif status == EQUIP_STATUS_TEACHING_READY:
             if self.__robot_status == EQUIP_STATUS_BUSY:
-                raise BaseError(XIMAGING_ERROR_EXECUTE, TS_RETRY_OR_ABORT, "The robot is busy, please try again later.", status=self.__robot_status)
+                raise BaseError(XIMAGING_ERROR_EXECUTE, TS_RETRY_OR_ABORT,
+                                "The robot is busy, please try again later.", status=self.__robot_status)
             else:
                 self.__robot_status = EQUIP_STATUS_TEACHING_READY
         elif status == EQUIP_STATUS_TEACHING_BUSY:
             if self.__robot_status == EQUIP_STATUS_TEACHING_READY or EQUIP_STATUS_READY:
                 self.__robot_status = EQUIP_STATUS_TEACHING_BUSY
             else:
-                raise BaseError(XIMAGING_ERROR_EXECUTE, TS_RETRY_OR_ABORT, self.get_status_txt(), status=self.__robot_status)
+                raise BaseError(XIMAGING_ERROR_EXECUTE, TS_RETRY_OR_ABORT,
+                                self.get_status_txt(), status=self.__robot_status)
         else:
             raise BaseError(XIMAGING_ERROR_EXECUTE, TS_ABORT, "invalid status.", status=self.__robot_status)
 

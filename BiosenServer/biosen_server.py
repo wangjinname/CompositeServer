@@ -359,7 +359,8 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
         """
         configureloader = ConfigureLoader()
         return {"equipment_id": configureloader.get_config("DEVICE", "equipment_id"),
-                "http_uri": configureloader.get_config("DEVICE", "http_uri")}
+                "http_uri": configureloader.get_config("DEVICE", "http_uri"),
+                "post_timeout": configureloader.get_config("DEVICE", "post_timeout")}
 
     @staticmethod
     def update_biosen_config(equipment_id=None, url=None):

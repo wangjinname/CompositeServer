@@ -3933,7 +3933,7 @@ class PeripheralControl(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            result = fao.PeripheralControl(peripheral, action_type, value)
+            result = fao.PeripheralAction(peripheral, action_type, value)
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -5140,6 +5140,85 @@ class PauseScript(APIView):
 # 2024.04.15 nyz update end
 
 
+# 2024.07.12 show system info add by NYZ start
+class GetRobotInfo(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            获取机器人信息。
+
+        input:
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            result = fao.get_robot_info()
+            data['result'] = result
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+class GetNetWorkInfo(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            获取network信息。
+
+        input:
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data['client'] = biosen_server.clients()
+            data['config'] = biosen_server.biosen_config()
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# 2024.07.12 show system info add by NYZ end
+
+
 # 2023.03.14 nyz add
 class GripControlView(APIView):
     schema = CustomSchema()
@@ -5180,7 +5259,7 @@ class GripControlView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            result = fao.GripControl(action_type, value)
+            result = fao.GripAction(action_type, value)
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:

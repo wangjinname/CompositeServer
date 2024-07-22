@@ -281,7 +281,6 @@ class JodellEPG485(object):
             try:
                 message = {"cmd": "read_holding_registers", "address": ADDRESS_ERROR_AND_POSITION_REGISTER, "count": 1}
                 response = self.__mq.transmit(message)
-                print("#### 夹爪当前 原始度数：{0}".format(response.registers[0] >> 8))
                 return POSITION_MAX - (response.registers[0] >> 8)
             except Exception as err:
                 if attempt < MAX_ATTEMPT:

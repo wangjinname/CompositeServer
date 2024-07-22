@@ -222,6 +222,12 @@ urlpatterns = [
     path('program/getExecutState/', GetExecuteState.as_view()),
     path('program/pauseScript/', PauseScript.as_view()),
     # 2024.04.15 nyz update end
+
+    # 2024.07.12 show system info add by NYZ start
+    path('system/getRobotInfo/', GetRobotInfo.as_view()),
+    path('system/getNetworkInfo/', GetNetWorkInfo.as_view()),
+    # 2024.07.12 show system info add by NYZ end
+
     ######################################################################
     # 2023.02.21 sjhunag add
     path('access/enum/', AccessGetEnumView.as_view()),

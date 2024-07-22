@@ -803,16 +803,6 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         return self.__driver.peripheral_action(peripheral, action, value)
-
-    @_checking_equip_status
-    # TODO 接口功能重复 PeripheralAction
-    def PeripheralControl(self, peripheral, actionType, value, response=None, equip_status=None):
-        return self.__driver.peripheral_control(peripheral, actionType, value)
-
-    @_checking_equip_status
-    # TODO 接口功能重复 GripAction
-    def GripControl(self, actionType, value, response=None, equip_status=None):
-        return self.__driver.grip_action(actionType, value)
     # endregion
 
     ####################################################################################################################

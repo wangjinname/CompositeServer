@@ -310,7 +310,7 @@ class FAO(metaclass=FAOSingleton):
                             method_parameters.append(method_parameter)
                     method['method_parameters'] = method_parameters
                     methods.append(method)
-        return methods
+        return {'methods': methods}
 
     def Reset(self, response=None, equip_status=None):
         """
@@ -852,7 +852,8 @@ class FAO(metaclass=FAOSingleton):
     # 2024.1.11 camera相关偏移配置及计算  nyz update
     @_checking_equip_status
     @_type_hints_checking
-    def MoveCameraToRobotOffset(self, vel, acc, response=None, equip_status=None):
+    def MoveCameraToRobotOffset(self, vel: float, acc: float,
+                                response=None, equip_status=None):
         """
             移动机器人进行偏移修正（只修正位置，不改变姿态）
 
@@ -1055,7 +1056,8 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def RobotControlSetJointsStepping(self, steps: list, vel: float, acc: float,
+    def RobotControlSetJointsStepping(self, steps: list,
+                                      vel: float, acc: float,
                                       response=None, equip_status=None):
         """
             机器人关节步进控制
@@ -1072,7 +1074,8 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def RobotControlSetPoseStepping(self, steps: list, vel: float, acc: float,
+    def RobotControlSetPoseStepping(self, steps: list,
+                                    vel: float, acc: float,
                                     response=None, equip_status=None):
         """
             机器人姿态步进控制
@@ -1176,7 +1179,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def RobotControlSetJointsTuning(self, directions: list,
-                                    vel: str, acc: str,
+                                    vel: float, acc: float,
                                     response=None, equip_status=None):
         """
             手动设置机器人关节调整
@@ -1246,7 +1249,8 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def RobotControlSetRobotCoordinateByName(self, name: str, response=None, equip_status=None):
+    def RobotControlSetRobotCoordinateByName(self, name: str,
+                                             response=None, equip_status=None):
         """
             设置机器人坐标系
 

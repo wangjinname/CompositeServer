@@ -8,7 +8,7 @@ import os
 import time
 import ast
 
-from ..BOJKA.RangingSensor import RangingSensor
+from .RangingSensor import RangingSensor
 
 from Utils.error import *
 from Utils.defines import *

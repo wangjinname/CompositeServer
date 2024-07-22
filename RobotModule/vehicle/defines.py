@@ -25,7 +25,7 @@ class VehicleErrorType:
     VehicleError_IllegalParams = 5  # 非法参数
     VehicleError_Disconnected = 6  # 断开连接
 
-    # Robot set to -2001 ~ -3000
+    # Vehicle set to -2001 ~ -3000
     VehicleError_NotHomed = -2001
 
     SpecialError = [VehicleError_NotHomed]

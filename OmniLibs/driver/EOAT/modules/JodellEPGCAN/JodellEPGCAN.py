@@ -306,6 +306,9 @@ class JodellEPGCAN(object):
 
             :return:
         """
+        if isinstance(force, float) or isinstance(force, str):
+            force = int(force)
+
         if not isinstance(force, int):
             raise ParamError(XIMAGING_ERROR_JODELLEPGCAN_ILLPARAM, "'force' param must be type of integer")
 
@@ -324,6 +327,9 @@ class JodellEPGCAN(object):
 
             :return:
         """
+        if isinstance(position, float) or isinstance(position, str):
+            position = int(position)
+
         if not isinstance(position, int):
             raise ParamError(XIMAGING_ERROR_JODELLEPGCAN_ILLPARAM, "'position' param must be type of integer")
 
@@ -360,6 +366,9 @@ class JodellEPGCAN(object):
 
             :return:
         """
+        if isinstance(velocity, float) or isinstance(velocity, str):
+            velocity = int(velocity)
+
         if not isinstance(velocity, int):
             raise ParamError(XIMAGING_ERROR_JODELLEPGCAN_ILLPARAM, "'velocity' param must be type of integer")
 

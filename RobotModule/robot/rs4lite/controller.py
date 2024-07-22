@@ -112,7 +112,7 @@ class Gripper(object):
             :return:
         """
         try:
-            self.robot.emit_EOAT_signal("set_gripper_force", args={"force": int(force)})
+            self.robot.emit_EOAT_signal("set_gripper_force", args={"force": force})
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
@@ -127,10 +127,7 @@ class Gripper(object):
             :return:
         """
         try:
-            current_position = self.robot.emit_EOAT_signal("get_gripper_position", args={})
-            self.robot.emit_EOAT_signal("set_gripper_position", args={"position": int(position)})
-            if current_position != position:
-                time.sleep(0.2)
+            self.robot.emit_EOAT_signal("set_gripper_position", args={"position": position})
             if block:
                 while True:
                     status = self.robot.emit_EOAT_signal("get_gripper_status", args={})
@@ -149,7 +146,7 @@ class Gripper(object):
             :return:
         """
         try:
-            self.robot.emit_EOAT_signal("set_gripper_velocity", args={"velocity": int(velocity)})
+            self.robot.emit_EOAT_signal("set_gripper_velocity", args={"velocity": velocity})
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
@@ -164,10 +161,7 @@ class Gripper(object):
             :return:
         """
         try:
-            current_position = self.robot.emit_EOAT_signal("get_rotary_position", args={})
-            self.robot.emit_EOAT_signal("set_rotary_position", args={"position": int(position)})
-            if current_position != position:
-                time.sleep(0.2)
+            self.robot.emit_EOAT_signal("set_rotary_position", args={"position": position})
             if block:
                 while True:
                     status = self.robot.emit_EOAT_signal("get_rotary_status", args={})
@@ -186,7 +180,7 @@ class Gripper(object):
             :return:
         """
         try:
-            self.robot.emit_EOAT_signal("set_rotary_velocity", args={"velocity": int(velocity)})
+            self.robot.emit_EOAT_signal("set_rotary_velocity", args={"velocity": velocity})
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
@@ -199,7 +193,7 @@ class Gripper(object):
             :return:
         """
         try:
-            self.robot.emit_EOAT_signal("set_rotary_force", args={"force": int(force)})
+            self.robot.emit_EOAT_signal("set_rotary_force", args={"force": force})
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
@@ -477,7 +471,10 @@ class RS4Lite(object):
                     self.robot.recover()
                 if self.last_error.message_code == RobotErrorType.RobotError_Disconnected:
                     # Finalize
-                    self.robot.finalize()
+                    try:
+                        self.robot.finalize()
+                    except omni.OmniError as err:
+                        logger.warning(err.message)
                     # Reload
                     robot_mode = omni.ONLINE
                     if "mode" in self.config.keys():
@@ -489,6 +486,8 @@ class RS4Lite(object):
                     if 'inborn_gripper' in self.config.keys():
                         inborn_gripper = self.config["inborn_gripper"]
                         self.grip.load(self.robot, inborn_gripper)
+                    # 重新绑定事件
+                    self.robot.set_event_callback(self.robot_event_callback)
                     self.is_calibrated = False
                 self.last_error = None
             except omni.OmniError as err:

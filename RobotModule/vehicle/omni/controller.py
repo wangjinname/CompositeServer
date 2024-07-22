@@ -201,6 +201,8 @@ class OMNI(object):
                     self.__driver = omni.Driver()
                     self.__driver.load(self.__name, parameters=self.__address)
                     logger.info("Reinitialize vehicle(%s) with OmniLibs" % self.__name)
+                    # 重新绑定机械臂事件
+                    self.__driver.set_event_callback(self.vehicle_event_callback)
                     # Add by sjhuang 20240709
                     self.__is_homed = False
                     # Add by sjhuang 20240709 end

@@ -5,12 +5,17 @@ class Check(object):
         self.__address = None
         self.__map = None
         self.__robot = None
+        # 错误记录
+        self.last_error = None
+        # 回调方法
+        self.callback_model = None
+        self.callback = None
 
     def is_initialize(self):
         return self.__init
 
     def initialize(self, model, address):
-        if self.__init == False:
+        if not self.__init:
             self.__model = model
             self.__address = address
             if self.__model == "RobotIO":
@@ -37,3 +42,44 @@ class Check(object):
     def get_map_value(self, key_name):
         value = self.__map[key_name]
         return value
+
+    # ///////////////////////////////////////////////////////////
+    # Callback function declarations
+    # ///////////////////////////////////////////////////////////
+    # Add by sjhuang 20240718
+    def peripheral_reset(self):
+        """
+            外围设备事件重置
+
+            :return:
+        """
+        pass
+
+    def enable_peripheral_event(self):
+        """
+            使能事件回调
+
+            :return:
+        """
+        pass
+
+    def peripheral_event_callback(self, event):
+        """
+            回调事件，调用注册的回调函数
+
+            :return:
+        """
+        pass
+
+    def peripheral_register_callback(self, model, callback):
+        """
+            注册事件回调
+
+            :param model: 外围设备名称
+            :param callback: 回调方法句柄
+
+            :return:
+        """
+        self.callback_model = model
+        self.callback = callback
+    # Add by sjhuang 20240718 end

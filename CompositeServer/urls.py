@@ -91,6 +91,11 @@ urlpatterns = [
     path('robotControl/shutdown/', RobotControlShutdown.as_view()),
     # 2024.07.13 sjhuang add
     path('robotControl/calibrate/', RobotControlCalibrate.as_view()),
+    # 2024.07.22 sjhuang add
+    path('robotControl/release/', RobotControlRelease.as_view()),
+    path('robotControl/hold/', RobotControlHold.as_view()),
+    path('robotControl/teachingIdentify/', RobotControlTeachingIdentify.as_view()),
+    path('robotControl/collisionIdentify/', RobotControlCollisionIdentify.as_view()),
     # 2023.06.13 nyz add
     # path('robotControl/separateAdjustPoseLevel/', RobotControlSeparateAdjustPoseLevel.as_view()),
     # path('robotControl/integratedAdjustPoseLevel/', RobotControlIntegratedAdjustPoseLevel.as_view()),

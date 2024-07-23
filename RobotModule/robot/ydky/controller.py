@@ -949,3 +949,33 @@ class YDKY(object):
     #         :return: 当前坐标系
     #     """
     #     return self.coordinate
+
+    # ///////////////////////////////////////////////////////////
+    # Hold/Release function declarations
+    # ///////////////////////////////////////////////////////////
+    def release(self):
+        try:
+            self.robot.release(self.robot.get_joint_ids())
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+
+    def hold(self):
+        try:
+            self.robot.hold(self.robot.get_joint_ids())
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+
+    # ///////////////////////////////////////////////////////////
+    # Identify function declarations
+    # ///////////////////////////////////////////////////////////
+    def teaching_identify(self):
+        try:
+            self.robot.teaching_identify()
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+
+    def collision_identify(self):
+        try:
+            self.robot.collision_identify()
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)

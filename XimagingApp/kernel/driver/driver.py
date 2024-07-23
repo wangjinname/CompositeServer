@@ -2810,25 +2810,6 @@ class RobotDriver(object):
         return value
     # endregion
 
-    # 2024.06.28 update by NYZ start
-    def get_current_end_pos(self):
-        """
-            获取末端Pos坐标（x, y, z）
-
-            :return 当前路点信息
-        """
-        position = self.get_current_position()
-        matrix_current = OrientationMethod.quaternion_matrix(position["ori"])
-        matrix_current[0][3] = position["pos"][0]
-        matrix_current[1][3] = position["pos"][1]
-        matrix_current[2][3] = position["pos"][2]
-        matrix_end = numpy.dot(matrix_current, self.grip_mounting_matrix)
-
-        pos = [matrix_end[0][3], matrix_end[1][3], matrix_end[2][3]]
-        return pos
-
-    # 2024.06.28 update by NYZ end
-
     # region 定位相关
     @_initialized
     def calibrate_location(self, location):
@@ -3889,6 +3870,76 @@ class RobotDriver(object):
         except robot_defines.RobotError as err:
             logger.error(err.message)
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, err.message)
+
+    @_initialized
+    def robot_release(self):
+        """
+            机械臂关节上锁（开启示教模式）
+
+            :return:
+        """
+        try:
+            if hasattr(self.robot, 'release'):
+                return self.robot.release()
+            else:
+                raise AssertError(XIMAGING_ERROR_ASSERT, "'Release' is not supported in Robot: %s" % self.robot_model)
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Release failed with error: %s" % repr(err))
+
+    @_initialized
+    def robot_hold(self):
+        """
+            机械臂关节解锁（关闭示教模式）
+
+            :return:
+        """
+        try:
+            if hasattr(self.robot, 'hold'):
+                return self.robot.hold()
+            else:
+                raise AssertError(XIMAGING_ERROR_ASSERT, "'Hold' is not supported in Robot: %s" % self.robot_model)
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Hold failed with error: %s" % repr(err))
+
+    @_initialized
+    def robot_teaching_identify(self):
+        """
+            拖拽示教模型参数自整定
+
+            :return:
+        """
+        try:
+            if hasattr(self.robot, 'teaching_identify'):
+                return self.robot.teaching_identify()
+            else:
+                raise AssertError(XIMAGING_ERROR_ASSERT,
+                                  "'Teaching Identify' is not supported in Robot: %s" % self.robot_model)
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Teaching Identify failed with error: %s" % repr(err))
+
+    @_initialized
+    def robot_collision_identify(self):
+        """
+            碰撞模型参数自整定
+
+            :return:
+        """
+        try:
+            if hasattr(self.robot, 'collision_identify'):
+                return self.robot.collision_identify()
+            else:
+                raise AssertError(XIMAGING_ERROR_ASSERT,
+                                  "'Collision Identify' is not supported in Robot: %s" % self.robot_model)
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Collision Identify failed with error: %s" % repr(err))
     # endregion
 
     # region 外围设备
@@ -6063,7 +6114,7 @@ class RobotDriver(object):
 
     # 挑菌用：
     # 2024.06.28 update by NYZ start
-    def get_current_endpos(self):
+    def get_current_end_pos(self):
         """
             获取末端Pos坐标（x, y, z）
 
@@ -6097,8 +6148,8 @@ class RobotDriver(object):
     # 向量归一化
     def vector_unit(self, vec):
         return vec / numpy.linalg.norm(vec)
-		
-	# 计算投影在xy平面上的两单位向量的夹角
+
+    # 计算投影在xy平面上的两单位向量的夹角
     def angle_between_vectors(self, vector_unit_a, vector_unit_b):
         # 计算向量积
         cross_product = numpy.cross(vector_unit_a, vector_unit_b)

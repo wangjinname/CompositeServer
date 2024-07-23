@@ -303,6 +303,10 @@ class Motor(MotorBase):
                 self.node.tpdo[3].trans_type = 1
                 self.node.tpdo[3].event_timer = 0
                 self.node.tpdo[3].enabled = True
+            self.node.tpdo[4].clear()
+            self.node.tpdo[4].trans_type = 1
+            self.node.tpdo[4].event_timer = 0
+            self.node.tpdo[4].enabled = False
             # Save new Read PDO configuration to node
             self.node.tpdo.save()
 
@@ -368,7 +372,7 @@ class Motor(MotorBase):
                 return
 
             (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
-            error_code = self.node.sdo[index].raw
+            error_code = self.node.tpdo_value[index]
             if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
                 logger.warning(self.message_filter("Errorcode Register(0x603F) is %s" % error_code))
                 self.node.reset_from_fault()
@@ -1284,6 +1288,7 @@ class Motor(MotorBase):
                 self.node.sdo[target_index].raw = self.node.sdo[actual_index].raw
                 # Switch operation mode in the PROFILED POSITION mode
                 self.node.op_mode = 'PROFILED POSITION'
+                time.sleep(0.05)
             self.motion_mode = MOTION_PP
         if mode == MOTION_PV:
             if self.node.op_mode != 'PROFILED VELOCITY':
@@ -1297,6 +1302,7 @@ class Motor(MotorBase):
                 self.node.sdo[index].raw = 0
                 # Switch operation mode in the PROFILED VELOCITY mode
                 self.node.op_mode = 'PROFILED VELOCITY'
+                time.sleep(0.05)
             self.motion_mode = MOTION_PV
         if mode == MOTION_PT:
             if self.node.op_mode != 'PROFILED TORQUE':
@@ -1310,6 +1316,7 @@ class Motor(MotorBase):
                 # self.node.sdo[index].raw = 0
                 # Switch operation mode in the PROFILED TORQUE mode
                 self.node.op_mode = 'PROFILED TORQUE'
+                time.sleep(0.05)
             self.motion_mode = MOTION_PT
         if mode == MOTION_HOMING:
             # Operation mode not match
@@ -1318,6 +1325,7 @@ class Motor(MotorBase):
                 self.node.state = 'OPERATION ENABLED'
                 # Switch operation mode in the HOMING mode
                 self.node.op_mode = 'HOMING'
+                time.sleep(0.05)
             self.motion_mode = MOTION_HOMING
 
     # ///////////////////////////////////////////////////////////

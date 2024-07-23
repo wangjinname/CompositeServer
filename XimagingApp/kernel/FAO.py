@@ -163,10 +163,12 @@ class FAO(metaclass=FAOSingleton):
                   # 'RobotControlSetPoseTuning', 'RobotControlKeepPoseTuningAlive', 'RobotControlStopPoseTuning',
                   # 'RobotControlSetJointsTuning', 'RobotControlKeepJointsTuningAlive', 'RobotControlStopJointsTuning',
                   'RobotControlShutdown', 'RobotControlCalibrate',
+                  'RobotControlRelease', 'RobotControlHold',
+                  'RobotControlTeachingIdentify', 'RobotControlCollisionIdentify',
                   'RobotControlSetRobotCoordinateByName',
-                  'ConfigurationGetConfigurations', 'ConfigurationSetConfigurations',
-                  'ConfigurationGetRobotConfigurations', 'ConfigurationSetRobotConfigurations',
-                  'ConfigurationGetActionDeviceConfiguration',
+                  # 'ConfigurationGetConfigurations', 'ConfigurationSetConfigurations',
+                  # 'ConfigurationGetRobotConfigurations', 'ConfigurationSetRobotConfigurations',
+                  # 'ConfigurationGetActionDeviceConfiguration',
                   'ExecScript', 'ExecScriptByName', 'StopScript',
                   'SaveScript', 'DeleteScript', 'GetScript', 'GetScriptList', 'GetScriptStatus',
                   # 'BlocklySaveProgramXMLTXT', 'BlocklyGetAllProgramName',
@@ -1246,6 +1248,60 @@ class FAO(metaclass=FAOSingleton):
         """
         return self.__driver.robot_calibrate()
     # 2024.06.28 update by sjhuang end
+
+    # 2024.07.22 update by sjhuang start
+    @_checking_equip_status
+    @_type_hints_checking
+    def RobotControlRelease(self, response=None, equip_status=None):
+        """
+            机械臂关节上锁（开启示教模式）
+
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        return self.__driver.robot_release()
+
+    @_checking_equip_status
+    @_type_hints_checking
+    def RobotControlHold(self, response=None, equip_status=None):
+        """
+            机械臂关节解锁（关闭示教模式）
+
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        return self.__driver.robot_hold()
+
+    @_checking_equip_status
+    @_type_hints_checking
+    def RobotControlTeachingIdentify(self, response=None, equip_status=None):
+        """
+            拖拽示教模型参数自整定
+
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        return self.__driver.robot_teaching_identify()
+
+    @_checking_equip_status
+    @_type_hints_checking
+    def RobotControlCollisionIdentify(self, response=None, equip_status=None):
+        """
+            碰撞模型参数自整定
+
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        return self.__driver.robot_collision_identify()
+    # 2024.07.22 update by sjhuang end
 
     @_checking_equip_status
     @_type_hints_checking

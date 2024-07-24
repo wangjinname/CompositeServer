@@ -4733,8 +4733,8 @@ class UncoverView(APIView):
                 vel = None
             if acc is None:
                 acc = None
-
-            result = fao.Uncover(uncover_area, store_lid_area, consumable, vel, acc, wait=wait)
+            result = fao.Uncover(uncover_area, store_lid_area,
+                                 vel=vel, acc=acc, consumable=consumable, wait=wait)
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -4815,7 +4815,8 @@ class CoverView(APIView):
             if acc is None:
                 acc = None
 
-            result = fao.Cover(store_lid_area, cover_area, consumable, vel, acc, wait=wait)
+            result = fao.Cover(store_lid_area, cover_area,
+                               vel=vel, acc=acc, consumable=consumable, wait=wait)
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -5219,6 +5220,7 @@ class GetExecuteState(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+# FIXME 接口异常
 class pauseScript(APIView):
     schema = CustomSchema()
 
@@ -5328,6 +5330,7 @@ class GetRobotInfo(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            # FIXME 接口异常
             result = fao.get_robot_info()
             data['result'] = result
             response.Success(data=data)
@@ -5338,6 +5341,7 @@ class GetRobotInfo(APIView):
             logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
 
 class GetNetWorkInfo(APIView):
     schema = CustomSchema()

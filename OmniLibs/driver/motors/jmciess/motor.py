@@ -375,9 +375,6 @@ class Motor(MotorBase):
                 self.node.reset_from_fault()
                 logger.info(self.message_filter("reset from fault state"))
 
-            # Power on
-            self.node.state = 'OPERATION ENABLED'
-            time.sleep(0.1)
             if set_mode:
                 # Make sure switching in the OPERATION ENABLED state
                 # Before switching from another operation mode to position mode (PP, CSP)
@@ -388,6 +385,9 @@ class Motor(MotorBase):
                 # Switch operation mode in the PROFILED POSITION mode
                 self.node.op_mode = 'PROFILED POSITION'
                 self.motion_mode = MOTION_PP
+            # Power on
+            self.node.state = 'OPERATION ENABLED'
+            time.sleep(0.1)
             logger.info(self.message_filter("power on, current statusword: %s" % self.node.statusword))
         except OmniError as err:
             raise err
@@ -936,6 +936,8 @@ class Motor(MotorBase):
             if self.motion_mode == MOTION_PP and self.mode != OFFLINE:
                 run_time = time.monotonic() - self.motion_start_time
                 if run_time > self.motion_time:
+                    (index, subindex) = ODJMCIESS.OD_CONTROL_WORD
+                    print("Current controlword: %s" % self.node.sdo[subindex].raw)
                     error_message = "Failed in wait for motors when Joint %s motion timed out, " \
                                     "run_time: %s, motion_time: %s" \
                                     % (str(self.id), run_time, self.motion_time)
@@ -1250,13 +1252,15 @@ class Motor(MotorBase):
             :return: fault status <integer>
         """
         try:
-            status = {"fault": 0}
+            status = {"fault": 0, 'collision': 0}
             if self.mode == OFFLINE:
                 return status
             else:
                 (index, subindex) = ODJMCIESS.OD_ERROR_REGISTER
                 error_status = self.node.tpdo_value[index]
                 status["fault"] = error_status
+                if error_status == DeviceError.DE_CONTROL_ERROR:
+                    status["collision"] = 1
                 return status
         except OmniError as err:
             raise err

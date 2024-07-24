@@ -69,6 +69,19 @@ class Context:
                                                                                XIMAGING_ERROR_DRIVER_ESTOP,
                                                                                "Emergency stop")
                                                     self.context.interface.stop()
+                                                    break
+                                        elif "collision" in status.keys():
+                                            if status["collision"]:
+                                                if self.context.event is None:
+                                                    self.context.event = Event(EVENT_COLLISION,
+                                                                               XIMAGING_ERROR_DRIVER_COLLISION,
+                                                                               "Collision")
+                                                    self.context.interface.collision()
+                                                    break
+                                        elif "fault" in status.keys():
+                                            if status["fault"]:
+                                                self.context.interface.stop()
+                                                break
                             elif parameter == "buffer_status":
                                 self.context.interface.update_buffer_status(joint_ids)
                             elif parameter == "event_status":

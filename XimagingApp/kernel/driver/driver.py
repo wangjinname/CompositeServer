@@ -4059,6 +4059,7 @@ class RobotDriver(object):
                       cover_type=cover_type, covered=covered)
         if action:
             try:
+                print(consumable)
                 result = self.__action(process.action, set_value=rotation, grasp=process.grasp,
                                        consumable=consumable, cover_type=cover_type)
             except ExecuteError as err:
@@ -4811,9 +4812,15 @@ class RobotDriver(object):
                                 value = sp[index]
                                 logger.info("Gripper action: %s, Modify value: %s, Grasp: %s with consumable"
                                             % (action_type, value, grasp))
+
         # 掉板检测（力控）
+        # 开关盖过程不响应抓手力控
+        grip_force_induction = self.grip_force_induction
+        if cover_type != CoverType.Normal:
+            grip_force_induction = 0
+
         # TODO 动作过程中掉板也需要检测
-        if self.grip_enable and grasp and not access and self.grip_force_induction != 0:
+        if self.grip_enable and grasp and not access and grip_force_induction != 0:
             pass
             # if self.grip.get_gripper_status() == gripper_defines.STATUS_GRIP_FALL:
             #     error_message = "Object Falling"
@@ -4860,7 +4867,7 @@ class RobotDriver(object):
                 if self.grip_enable:
                     try:
                         self.grip.set_gripper_position(int(self.grip_position["VClose"]), block=not access)
-                        if self.grip_force_induction != 0 and grasp != 0 \
+                        if grip_force_induction != 0 and grasp != 0 \
                                 and self.cache.get_eoat() == self.DEFAULT_EOAT:
                             error_message = ""
                             status = self.grip.get_gripper_status()
@@ -4898,7 +4905,7 @@ class RobotDriver(object):
                 if self.grip_enable:
                     try:
                         self.grip.set_gripper_position(int(self.grip_position["HClose"]), block=not access)
-                        if self.grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
+                        if grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
                             error_message = ""
                             status = self.grip.get_gripper_status()
                             # TODO 力控打开后存在一定的处理问题
@@ -4958,7 +4965,7 @@ class RobotDriver(object):
                     # update by nyz 2023.07.12
                     # self.grip.set_gripper_position(int(value), block=not access, timeout=self.grip_timeout)
                     self.grip.set_gripper_position(float(value), block=not access)
-                    if self.grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
+                    if grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
                         error_message = ""
                         status = self.grip.get_gripper_status()
                         # TODO 力控打开后存在一定的处理问题

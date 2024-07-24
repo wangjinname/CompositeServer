@@ -7,7 +7,7 @@ from pymodbus.client.sync import ModbusSerialClient as ModbusClient
 from .defines import *
 
 # Utils
-from SitePackages.modbus_queuer.modbus_queuer import ModbusQueuer
+from SitePackages.modbus_queuer import ModbusQueuer
 
 from Utils.error import *
 from Utils.tools import write_int, read_int

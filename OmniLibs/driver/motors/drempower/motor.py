@@ -205,7 +205,7 @@ class Motor(MotorBase):
         self.axis_id = self.config.get('id')
         if self.mode != OFFLINE:
             # CAN网络节点句柄
-            self.bus = CANBusCustom(self.axis_id, self.connection['bus'], self.connection['notifier'])
+            self.bus = DrempowerCAN(self.axis_id, self.connection['bus'], self.connection['notifier'])
             # PVT Motion
             self.pvt_motion = PVT(self, MAX_PVT_COUNT, PVT_BUFFER_SIZE_DEFAULT)
 

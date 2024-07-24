@@ -7,7 +7,7 @@ import math
 
 # Location
 from OmniLibs.driver.trajectory.trajectory import Trajectory
-from OmniLibs.driver.motors.dmbots.canbus import *
+from OmniLibs.driver.motors.dmbots.dmbotscan import *
 
 # Utils
 from OmniLibs.driver.motors.motor import MotorBase
@@ -286,7 +286,7 @@ class Motor(MotorBase):
         self.axis_id = self.config.get('id')
         if self.mode != OFFLINE:
             # CAN网络节点句柄
-            self.bus = CANBusCustom(self.axis_id, self.connection['bus'], self.connection['notifier'])
+            self.bus = DMBotsCAN(self.axis_id, self.connection['bus'], self.connection['notifier'])
             # Sync Module
             self.sync = Sync(self, self.bus, self.config)
 

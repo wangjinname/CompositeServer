@@ -10,7 +10,7 @@ from SitePackages import can
 
 
 # /********************************************************************************************************************/
-# /************************************************      CAN BUS      *************************************************/
+# /*********************************************      Drempower CAN     ***********************************************/
 # /********************************************************************************************************************/
 DATA_TYPES = {'f': 0, 'u16': 1, 's16': 2, 'u32': 3, 's32': 4}
 
@@ -271,7 +271,7 @@ class Listener(can.Listener):
         self.__exception = exc
 
 
-class CANBusCustom(threading.Thread):
+class DrempowerCAN(threading.Thread):
     # Transmit timed out
     TIMEOUT = 5
     # Max Transmit count
@@ -984,7 +984,7 @@ if __name__ == "__main__":
     # CAN bus notifier
     tnotifier = can.Notifier(tbus, [])
 
-    drempower = CANBusCustom(0x02, tbus, tnotifier)
+    drempower = DrempowerCAN(0x02, tbus, tnotifier)
     drempower.initialize()
     time.sleep(1)
     print(drempower.set_angle(90, 10, 10, mode=1))

@@ -8,7 +8,7 @@ from pymodbus.payload import BinaryPayloadBuilder
 from OmniLibs.driver.motors.leadshinel6p485.defines import *
 
 # Utils
-from SitePackages.modbus_queuer.modbus_queuer import ModbusQueuer
+from SitePackages.modbus_queuer import ModbusQueuer
 
 from OmniLibs.driver.motors.motor import MotorBase
 from OmniLibs.driver.motors.defines import *

@@ -122,9 +122,9 @@ class JakaRobot(object):
         logger.info("jaka_login")
         ret = self.robot.login()
         if ret[0] != 0:
-            logger.info("Jaka login error, code = {0}".format(ret[0]))
-            raise RobotError(RobotErrorType.RobotError_ConnectFailed,
-                             "Jaka login error, code = {0}".format(ret[0]))
+            error_message = "Jaka login error, code = {0}".format(ret[0])
+            logger.info(error_message)
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, error_message)
         self.connected = True
 
     def disconnect(self):
@@ -203,11 +203,13 @@ class JakaRobot(object):
         """
             重置机械臂异常
         """
+        print('重置机械臂异常')
         if self.last_error is not None:
             self.last_error = None
-        # update by nyz 2024.1.10
-        self.robot.clear_error()
-        # update end by nyz 2024.1.10
+
+            # update by nyz 2024.1.10
+            self.robot.clear_error()
+            # update end by nyz 2024.1.10
 
     # ///////////////////////////////////////////////////////////
     # Callback function declarations

@@ -536,7 +536,7 @@ class PLC(object):
         """
         self.__servo_interact(PLCServoFunction.ZERO)
         # Add by sjhuang 20240709
-        self.__is_homed = False
+        self.__is_homed = True
         # Add by sjhuang 20240709 end
 
     def get_cur_lock(self):

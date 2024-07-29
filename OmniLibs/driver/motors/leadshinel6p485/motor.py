@@ -1319,12 +1319,14 @@ class Motor(MotorBase):
 
             :return: fault status <integer>
         """
-        status = {"fault": 0}
+        status = {"fault": 0, 'emergency': 0}
         if self.mode == OFFLINE:
             return status
         else:
             error_status = self.__read_error_status()
             status["fault"] = error_status
+            if error_status == FORCED_ALARM_INPUT_VALID:
+                status["emergency"] = 1
             return status
 
     def read_buffer_status(self):

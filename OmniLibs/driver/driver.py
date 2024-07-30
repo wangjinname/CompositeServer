@@ -10,7 +10,10 @@ from OmniLibs.driver.context import MotionStatus
 from OmniLibs.driver.kinematics.kinematics import *
 from OmniLibs.driver.dynamics.dynamics import *
 from OmniLibs.driver.EOAT.EOAT import *
+
 from OmniLibs.driver.extensions.statelight.statelight import StateLight
+from OmniLibs.driver.extensions.safety_io.safety_io import SafetyIO
+
 from OmniLibs.driver.trajectory.trajectory import Trajectory
 from OmniLibs.driver.collision.collision import Collision
 from OmniLibs.driver.teaching.teaching import Teaching
@@ -104,6 +107,7 @@ class RobotConfig:
         self.__teaching_identification = dict()
         # Extensions related cache
         self.__statelight = None
+        self.__safety_io = None
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
@@ -287,6 +291,12 @@ class RobotConfig:
             except Exception:
                 self.__statelight = None
 
+            try:
+                self.__safety_io = ast.literal_eval(self.read_parameter(self.__EXTENSIONS_SECTION,
+                                                                        'safety_io', file))
+            except Exception:
+                self.__safety_io = None
+
     def __read_default_parameters(self, file):
         """
             Read default parameters from config file.
@@ -413,6 +423,14 @@ class RobotConfig:
             :return: State light params
         """
         return self.__statelight
+
+    def get_safety_io(self):
+        """
+            Get safety io params.
+
+            :return: Safety io params
+        """
+        return self.__safety_io
 
     def get_default_value(self, param_name):
         """
@@ -596,6 +614,7 @@ class Driver:
         self.__teaching_identification = None
         # Extensions handle
         self.__statelight = None
+        self.__safety_io = None
         # Robot initialization filag
         self.__is_initialized = UNINITIALIZED
 
@@ -654,6 +673,13 @@ class Driver:
             Motion Status
         """
         return self.__statelight
+
+    @property
+    def safety_io(self):
+        """
+            Motion Status
+        """
+        return self.__safety_io
 
     @property
     def event(self):
@@ -724,11 +750,27 @@ class Driver:
                 self.__statelight.initialize()
                 self.__motion_status.set_state_light(self.__statelight)
             except OmniError as err:
+                self.__statelight = None
                 logger.warning("Device(%s) load default State Light failed, %s" % (name, repr(err)))
             except Exception as err:
+                self.__statelight = None
                 logger.warning("Device(%s) load default State Light failed with unknow error %s"
                                % (name, repr(err)))
-        
+
+        # Load Safety io extension
+        safety_io_connection = self.__config.get_safety_io()
+        if safety_io_connection is not None:
+            try:
+                self.__safety_io = SafetyIO(safety_io_connection, self.__mode)
+                self.__safety_io.initialize()
+            except OmniError as err:
+                self.__safety_io = None
+                logger.warning("Device(%s) load default Safety IO failed, %s" % (name, repr(err)))
+            except Exception as err:
+                self.__safety_io = None
+                logger.warning("Device(%s) load default Safety IO failed with unknow error %s"
+                               % (name, repr(err)))
+
         # Load Robot commander
         disconnect_time = None
         try:
@@ -736,7 +778,7 @@ class Driver:
         except ConfigError as err:
             logger.warning(err.message)
         self.__commander = Commander(mode, self.__parameters, OMNILIBS_COMPO_PATH,
-                                     self.__motion_status,
+                                     self.__motion_status, self.__safety_io,
                                      disconnect_time=disconnect_time)
         try:
             # Add joints into commander

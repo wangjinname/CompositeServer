@@ -135,7 +135,36 @@ class Context:
                         logger.warning('%s: %s' % (name, str(e)))
                         self.context.module_to_judgement.pop(name)
                 time.sleep(0.05)
-            logger.info("Stop judgementcontext")
+            logger.info("Stop judgement context")
+
+    # 实时更新插件状态
+    class ContextUpdateExtensionsModule(threading.Thread):
+        def __init__(self, context):
+            self.context = context
+            self.thread_name = "ContextUpdate"
+            threading.Thread.__init__(self, name=self.thread_name)
+            self.setDaemon(True)
+
+        def run(self):
+            logger.info("Creating updating context")
+            while self.context.active:
+                # Safety IO Update
+                try:
+                    if self.context.interface.safety_io is not None:
+                        io_status = self.context.interface.safety_io.update_input()
+                        if io_status is not None:
+                            if "emergency" in io_status.keys():
+                                if self.context.event is None:
+                                    self.context.event = Event(EVENT_ESTOP,
+                                                               XIMAGING_ERROR_DRIVER_ESTOP,
+                                                               "Safety IO Emergency stop")
+                                    self.context.interface.stop()
+                except OmniError as e:
+                    logger.warning('Safety IO Update with error: %s %s' % (e.message_title, e.message_text))
+                except Exception as e:
+                    logger.warning('Safety IO Update with error: %s' % (str(e)))
+                time.sleep(0.1)
+            logger.info("Stop updating context")
 
     def __init__(self, interface):
         # Callback handle
@@ -157,9 +186,12 @@ class Context:
         # Register param to judgement
         self.judgement_thread = Context.ContextJudgementModule(self)
         self.module_to_judgement = {}
+        # Register param to extensions updating module
+        self.extensions_updating_thread = Context.ContextUpdateExtensionsModule(self)
         # Start thread
         self.discovery_thread.start()
         self.judgement_thread.start()
+        self.extensions_updating_thread.start()
 
     @property
     def event(self):
@@ -284,8 +316,9 @@ class Context:
             :return:
         """
         self.active = False
-        self.discovery_thread.join()
+        self.extensions_updating_thread.join()
         self.judgement_thread.join()
+        self.discovery_thread.join()
 
 
 # /********************************************************************************************************************/

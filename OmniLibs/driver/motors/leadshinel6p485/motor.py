@@ -297,6 +297,9 @@ class Motor(MotorBase):
         unit_velocity2 = abs(self.deg_to_enc(calibration_vel2))
         unit_velocity2 = self.enc_to_viu(unit_velocity2)
 
+        # 检查驱动器事件
+        self.__check_error_status()
+
         attempt = 0
         while True:
             try:
@@ -402,6 +405,9 @@ class Motor(MotorBase):
             running_status = self.__read_running_status(times=MAX_ATTEMPT)
             if running_status & STATUS_INP and running_status & STATUS_HOME_OK:
                 break
+            # 检查驱动器事件
+            self.__check_error_status()
+
             time.sleep(0.1)
 
     def run_position_trapezoidal(self, position, velocity, acceleration):
@@ -455,6 +461,9 @@ class Motor(MotorBase):
             unit_velocity = abs(self.enc_to_viu(unit_velocity))
             unit_acceleration = self.deg_to_enc(acceleration)
             unit_acceleration = abs(self.enc_to_aiu(unit_acceleration))
+
+            # 检查驱动器事件
+            self.__check_error_status()
 
             attempt = 0
             while True:
@@ -618,6 +627,9 @@ class Motor(MotorBase):
             self.simulator.move_velocity(unit_velocity, unit_acceleration)
             self.motion_mode = MOTION_PV
         else:
+            # 检查驱动器事件
+            self.__check_error_status()
+
             attempt = 0
             while True:
                 try:

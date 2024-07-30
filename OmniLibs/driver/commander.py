@@ -333,7 +333,7 @@ class Commander:
 
     def __init__(self, mode=ONLINE,
                  parameters=None, resource=None,
-                 motion_status=None,
+                 motion_status=None, safety_io=None,
                  disconnect_time=DISCONNECT_TIME):
         # Load Parameters
         if parameters is None:
@@ -345,6 +345,8 @@ class Commander:
         self.__resource = resource
         # Motion Status handle
         self.__motion_status = motion_status
+        # Safety IO handle
+        self.__safety_io = safety_io
         # Disconnect time
         self.__disconnect_time = disconnect_time if disconnect_time is not None else DISCONNECT_TIME
         # Joint variable
@@ -396,6 +398,13 @@ class Commander:
             Motion Status
         """
         return self.__motion_status
+
+    @property
+    def safety_io(self):
+        """
+            Safety IO
+        """
+        return self.__safety_io
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations

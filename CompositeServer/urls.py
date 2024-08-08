@@ -213,6 +213,7 @@ urlpatterns = [
 
     # 2024.06.28 update by NYZ start
     path('command/pickBacteria/', PickBacteriaView.as_view()),
+    path('command/switchEOAT/', CommandSwitchEOAT.as_view()),
     # 2024.06.28 update by NYZ end
 
     # 2024.05.22 sjhuang update

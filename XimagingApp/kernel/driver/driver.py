@@ -5510,12 +5510,13 @@ class RobotDriver(object):
                     gripper_configuration["rotary_lower"] = self.grip_lower["Rotary"]
                 # 2024.03.21 nyz update end
             peripheral_configuration = {}
-            for peripheral in self.peripheral_group.keys():
-                peripheral_configuration[peripheral] = self.peripheral_group[peripheral]
-                if self.peripheral_interface[peripheral_configuration[peripheral]["interface"]]["enable"] == 1:
-                    peripheral_configuration[peripheral]["enable"] = "1"
-                else:
-                    peripheral_configuration[peripheral]["enable"] = "0"
+            if hasattr(self, 'peripheral_group'):
+                for peripheral in self.peripheral_group.keys():
+                    peripheral_configuration[peripheral] = self.peripheral_group[peripheral]
+                    if self.peripheral_interface[peripheral_configuration[peripheral]["interface"]]["enable"] == 1:
+                        peripheral_configuration[peripheral]["enable"] = "1"
+                    else:
+                        peripheral_configuration[peripheral]["enable"] = "0"
 
         configuration["base"] = base_configuration
         configuration["robot"] = robot_configuration

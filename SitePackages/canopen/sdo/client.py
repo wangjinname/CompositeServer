@@ -66,6 +66,7 @@ class SdoClient(SdoBase):
             response = self.responses.get(
                 block=True, timeout=self.RESPONSE_TIMEOUT)
         except queue.Empty:
+            print(self.tx_cobid, self.rx_cobid)
             raise SdoCommunicationError("No SDO response received")
         res_command, = struct.unpack_from("B", response)
         if res_command == RESPONSE_ABORTED:
@@ -88,6 +89,7 @@ class SdoClient(SdoBase):
                 if not retries_left:
                     self.abort(0x5040000) 
                     raise
+                print(self.tx_cobid, self.rx_cobid, retries_left)
                 logger.warning(str(e))
 
     def abort(self, abort_code=0x08000000):
@@ -253,6 +255,7 @@ class ReadableStream(io.RawIOBase):
         res_data = response[4:8]
 
         if res_command & 0xE0 != RESPONSE_UPLOAD:
+            print(sdo_client.rx_cobid, sdo_client.tx_cobid, response, index, subindex)
             raise SdoCommunicationError("Unexpected response 0x%02X" % res_command)
 
         # Check that the message is for us
@@ -301,6 +304,7 @@ class ReadableStream(io.RawIOBase):
         response = self.sdo_client.request_response(request)
         res_command, = struct.unpack_from("B", response)
         if res_command & 0xE0 != RESPONSE_SEGMENT_UPLOAD:
+            print(self.sdo_client.rx_cobid, self.sdo_client.tx_cobid, response)
             raise SdoCommunicationError("Unexpected response 0x%02X" % res_command)
         if res_command & TOGGLE_BIT != self._toggle:
             raise SdoCommunicationError("Toggle bit mismatch")
@@ -484,6 +488,7 @@ class BlockUploadStream(io.RawIOBase):
         response = sdo_client.request_response(request)
         res_command, res_index, res_subindex = SDO_STRUCT.unpack_from(response)
         if res_command & 0xE0 != RESPONSE_BLOCK_UPLOAD:
+            print(sdo_client.rx_cobid, sdo_client.tx_cobid, response, index, subindex)
             raise SdoCommunicationError("Unexpected response 0x%02X" % res_command)
         # Check that the message is for us
         if res_index != index or res_subindex != subindex:
@@ -573,6 +578,7 @@ class BlockUploadStream(io.RawIOBase):
         res_command, self._server_crc = struct.unpack_from("<BH", response)
         if res_command & 0xE0 != RESPONSE_BLOCK_UPLOAD:
             self.sdo_client.abort(0x05040001)
+            print(self.sdo_client.rx_cobid, self.sdo_client.tx_cobid, response)
             raise SdoCommunicationError("Unexpected response 0x%02X" % res_command)
         if res_command & 0x3 != END_BLOCK_TRANSFER:
             self.sdo_client.abort(0x05040001)

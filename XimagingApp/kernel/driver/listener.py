@@ -96,7 +96,7 @@ class Monitor(threading.Thread):
                     self.__recover_from_estop()
                 time.sleep(1)
             except Exception as err:
-                print(err)
+                print("Listener: %s" % err)
                 self.__is_active = False
 
     def __recover_from_estop(self):
@@ -269,9 +269,10 @@ class Simulator(threading.Thread):
                 try:
                     self.__current_pose = self.__interface.get_current_pose(PoseModelType.EULER)
                 except BaseError as err:
+                    print("Get current pose with error: %s" % err.message)
                     time.sleep(2)
                 except Exception as err:
-                    # logger.warning("GetCurrentPose failed with error: %s" % repr(err))
+                    print("Get current pose with unexcepted error: %s" % repr(err))
                     time.sleep(2)
             time.sleep(0.1)
 

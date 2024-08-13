@@ -10,15 +10,15 @@ DIRECT_PATH = os.path.abspath(os.path.join(WORK_PATH, 'direct.properties'))
 
 WORKSPACE_PATH = os.path.abspath(os.path.join(HOME_PATH, 'ximaging', 'workspace'))
 
-MAIN_PATH = os.path.abspath(os.path.join(HOME_PATH, 'ximaging', 'database'))
+MAIN_PATH = os.path.abspath(os.path.join(HOME_PATH, 'ximaging'))
 BIOSEN_CONFIG_PATH = os.path.abspath(os.path.join(APP_PATH, 'BiosenServer', 'config'))
 KERNEL_CONFIG_PATH = os.path.abspath(os.path.join(APP_PATH, 'XimagingApp', 'kernel', 'config'))
-LOG_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'logs'))     # 弃用
-DATA_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'data'))
-DOM_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'dom'))
+LOG_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'database', 'logs'))     # 弃用
+DATA_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'database', 'data'))
+DOM_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'database', 'dom'))
 
 # 2023.10.15 sjhuang add
-APPLICATION_MODULE_PATH = os.path.abspath(os.path.join(APP_PATH, 'Applications'))
+APPLICATION_MODULE_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'Applications'))
 # 2023.07.10 sjhuang add
 NETPLAN_PATH = os.path.abspath(os.path.join('etc', 'netplay', '01-network-manager-all.yaml'))
 

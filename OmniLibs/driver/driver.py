@@ -1227,7 +1227,8 @@ class Driver:
             for aid in joint_ids:
                 target_position = parameters['position'][aid]
                 if target_position < self.__lower_angle_limit[aid] or target_position > self.__upper_angle_limit[aid]:
-                    error_message = "The planned motion would put joint '%s' outside of its angle limit" % aid
+                    error_message = "The planned motion would put joint '%s' " \
+                                    "outside of its angle limit: %s" % (aid, target_position)
                     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
             for aid in joint_ids:
                 if abs(parameters['velocity'][aid]) > self.__velocity_limit[aid]:

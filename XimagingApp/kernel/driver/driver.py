@@ -2282,15 +2282,26 @@ class RobotDriver(object):
             error_message = "Illegal barcode scan return"
             logger.error(error_message)
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-        if result["barcode"] != barcode or result["barcode"] == "":
-            result["matching"] = 0
-            self.execute(error_target, ProcessType.Place, vel, acc, consumable, covered=covered)
-            error_message = "Barcode mismatch, target barcode: %s, current barcode: %s" % (barcode, result["barcode"])
-            logger.error(error_message)
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+        if barcode != "":
+            if result["barcode"] != barcode or result["barcode"] == "":
+                result["matching"] = 0
+                self.execute(error_target, ProcessType.Place, vel, acc, consumable, covered=covered)
+                error_message = "Barcode mismatch, target barcode: %s, current barcode: %s" % (barcode, result["barcode"])
+                logger.error(error_message)
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+            else:
+                result["matching"] = 1
+                self.execute(target, ProcessType.Place, vel, acc, consumable, covered=covered)
         else:
-            result["matching"] = 1
-            self.execute(target, ProcessType.Place, vel, acc, consumable, covered=covered)
+            if result["barcode"] == "":
+                result["matching"] = 0
+                self.execute(error_target, ProcessType.Place, vel, acc, consumable, covered=covered)
+                error_message = "Barcode mismatch, target barcode: %s, current barcode: %s" % (barcode, result["barcode"])
+                logger.error(error_message)
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+            else:
+                result["matching"] = 1
+                self.execute(target, ProcessType.Place, vel, acc, consumable, covered=covered)
         return result
 
     @_initialized

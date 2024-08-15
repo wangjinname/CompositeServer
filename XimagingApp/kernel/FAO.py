@@ -637,8 +637,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         result = self.__driver.barcode_scan_ex(source, target, scanner, barcode, error_target,
-                                               vel=vel, acc=acc, consumable=consumable,
-                                               wait=wait, covered=covered)
+                                               vel=vel, acc=acc, consumable=consumable, covered=covered)
         return {"result": result}
 
     @_checking_equip_status

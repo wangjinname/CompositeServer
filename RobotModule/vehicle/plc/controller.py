@@ -11,6 +11,7 @@ from RobotModule.vehicle.defines import *
 # Utils
 from Utils.tools import write_dint, read_dint, write_float
 from Utils.logger import LoggerManager
+
 logger = LoggerManager().getLogger('plc')
 
 
@@ -134,6 +135,9 @@ class Listener(threading.Thread):
     # COUNT2 = 8
     COUNT2 = 30
 
+    ADDRESS3 = 320
+    COUNT3 = 2
+
     PAUSE = 0
     RESET = 1
     EMERGENCY_STOP = 2
@@ -171,7 +175,10 @@ class Listener(threading.Thread):
         self.__master = master
         self.__address1 = list()
         self.__address2 = list()
+        self.__address3 = list()
+        self.__error_data = [0, 0]
         self.__is_active = False
+        self.__event_callback = None
         self.start()
 
     @property
@@ -214,10 +221,25 @@ class Listener(threading.Thread):
             try:
                 self.__address1 = self.__master.execute(1, md.READ_COILS, self.ADDRESS1, self.COUNT1)
                 self.__address2 = self.__master.execute(1, md.READ_COILS, self.ADDRESS2, self.COUNT2)
+                self.__address3 = self.__master.execute(1, md.READ_COILS, self.ADDRESS3, self.COUNT3)
+                event = None
+                if self.__address3[0] != 0 and self.__address3[0] != self.__error_data[0]:
+                    event = {'type': self.ADDRESS3, 'content': '发生过急停或断电,需安全复位.'}
+                elif self.__address3[1] != 0 and self.__address3[1] != self.__error_data[1]:
+                    event = {'type': self.ADDRESS3 + 1, 'content': '驱动器发生故障.'}
+                    self.__error_data[1] = self.__address3[1]
+                if event is not None:
+                    if callable(self.__event_callback):
+                        self.__error_data[0] = self.__address3[0]
+                        self.__error_data[1] = self.__address3[1]
+                        self.__event_callback(event)
                 time.sleep(0.1)
             except Exception:
                 time.sleep(1)
                 pass
+
+    def reset_error_data(self):
+        self.__error_data = [0, 0]
 
     def shutdown(self):
         """
@@ -227,6 +249,9 @@ class Listener(threading.Thread):
         """
         self.__is_active = False
         self.join()
+
+    def set_event_callback(self, callback):
+        self.__event_callback = callback
 
 
 def _connected(func):
@@ -441,10 +466,12 @@ class PLC(object):
         """
         cnt = 0
         while True:
+
             self.__master.execute(1, md.WRITE_SINGLE_COIL, self.SERVO_RESET, output_value=1)
             time.sleep(3)
             self.__master.execute(1, md.WRITE_SINGLE_COIL, self.SERVO_RESET, output_value=0)
             time.sleep(1)
+            self.__listener.reset_error_data()
             if self.read_driver_ready():
                 break
             cnt += 1
@@ -466,6 +493,7 @@ class PLC(object):
         except Exception as err:
             raise VehicleError(VehicleErrorType.VehicleError_ExecuteError,
                                "Execute stop failed with error: " % str(err))
+
     # 2023.01.19 nyz update end
 
     @_connected
@@ -832,7 +860,10 @@ class PLC(object):
 
             :return:
         """
-        pass
+        try:
+            self.__listener.set_event_callback(self.vehicle_event_callback)
+        except Exception as err:
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError, err.message)
 
     def vehicle_event_callback(self, event):
         """
@@ -840,7 +871,14 @@ class PLC(object):
 
             :return:
         """
-        pass
+        callback_event = {
+            'type': event["type"],
+            'content': event["content"]
+        }
+
+        # 外部回调
+        if callable(self.callback):
+            self.callback(callback_event)
 
     def vehicle_register_callback(self, callback):
         """

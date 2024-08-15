@@ -848,12 +848,17 @@ class RS5(object):
                 姿态 'ori': []}
         """
         joints = self.robot.get_joints(self.robot.get_joint_ids())
-        point, euler = self.robot.get_endpos()
-        matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
-        quaternion = OrientationMethod.quaternion_from_matrix(matrix)
         joints = [math.radians(joints[0]), joints[1] / 1000, math.radians(joints[2]),
                   math.radians(joints[3]), math.radians(joints[4])]
-        return {'joint': joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
+        try:
+            point, euler = self.robot.get_endpos()
+            matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
+            quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+            return {'joint': joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
+        except omni.OmniError:
+            matrix = OrientationMethod.euler_matrix(0.0, 0.0, 0.0)
+            quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+            return {'joint': joints, 'pos': [0.0, 0.0, 0.0], 'ori': quaternion}
 
     def get_robot_state(self):
         """

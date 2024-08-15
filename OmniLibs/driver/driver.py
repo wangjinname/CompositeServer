@@ -1130,7 +1130,7 @@ class Driver:
 
     @initialized
     @format_parameters
-    def move_joints(self, joint_ids, joints, velocity=None, acceleration=None, block=False, advance=False):
+    def move_joints(self, joint_ids, joints, velocity=None, acceleration=None, block=False, advance=True):
         """
             Move joints moves the robot into a specified pose.
 
@@ -1227,7 +1227,8 @@ class Driver:
             for aid in joint_ids:
                 target_position = parameters['position'][aid]
                 if target_position < self.__lower_angle_limit[aid] or target_position > self.__upper_angle_limit[aid]:
-                    error_message = "The planned motion would put joint '%s' outside of its angle limit" % aid
+                    error_message = "The planned motion would put joint '%s' " \
+                                    "outside of its angle limit: %s" % (aid, target_position)
                     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
             for aid in joint_ids:
                 if abs(parameters['velocity'][aid]) > self.__velocity_limit[aid]:
@@ -1254,7 +1255,7 @@ class Driver:
             raise e
 
     @initialized
-    def move_endpos(self, point, euler, velocity=None, acceleration=None, block=False, advance=False):
+    def move_endpos(self, point, euler, velocity=None, acceleration=None, block=False, advance=True):
         """
             Move robot end to target position described by x, y, z, roll, pitch and yaw.
 
@@ -1373,7 +1374,7 @@ class Driver:
 
     @initialized
     @format_parameters
-    def wait_for_joints(self, joint_ids, advance=False):
+    def wait_for_joints(self, joint_ids, advance=True):
         """
             This function allows for a script to wait until a joint motion is finished.
             This is a blocking function.

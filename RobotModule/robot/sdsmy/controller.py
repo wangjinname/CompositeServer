@@ -20,7 +20,7 @@ class RobotInfo:
     sdsmy = dict()
     sdsmy["axis_number"] = '3'
     sdsmy["axis_type"] = "['revolute', 'prismatic', 'revolute']"
-    sdsmy["lower"] = '[-179.9, -0.005, -158.0]'
+    sdsmy["lower"] = '[-179.9, -0.0005, -158.0]'
     sdsmy["upper"] = '[179.9, 0.440, 158.0]'
     sdsmy["work_radius"] = '0.90'
 

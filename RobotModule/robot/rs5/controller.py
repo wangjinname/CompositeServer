@@ -632,6 +632,7 @@ class RS5(object):
 
             :return:
         """
+        self.check_event()
         try:
             joint_ids = self.robot.get_joint_ids()
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
@@ -647,14 +648,14 @@ class RS5(object):
                     if abs(index[i]):
                         joint_ids_avaliable.append(joint_ids[i])
                         joints_avaliable.append(joints[i])
-                # self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
-                #                        self.joint_velocity, self.joint_acceleration, block)
-                if '2' in joint_ids_avaliable or stepping:
-                    self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
-                                           self.joint_velocity, self.joint_acceleration, block)
-                else:
-                    self.robot.movej(joint_ids_avaliable, joints_avaliable,
-                                     self.joint_velocity, self.joint_acceleration, block)
+                self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
+                                       self.joint_velocity, self.joint_acceleration, block)
+                # if '2' in joint_ids_avaliable or stepping:
+                #     self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
+                #                            self.joint_velocity, self.joint_acceleration, block)
+                # else:
+                #     self.robot.movej(joint_ids_avaliable, joints_avaliable,
+                #                      self.joint_velocity, self.joint_acceleration, block)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 

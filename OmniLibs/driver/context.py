@@ -69,6 +69,8 @@ class Context:
                                                                                XIMAGING_ERROR_DRIVER_ESTOP,
                                                                                "Emergency stop")
                                                     self.context.interface.stop()
+                                                    self.context.interface.motion_status.Error(
+                                                        XIMAGING_ERROR_DRIVER_ESTOP)
                                                     break
                                         elif "collision" in status.keys():
                                             if status["collision"]:
@@ -81,6 +83,8 @@ class Context:
                                         elif "fault" in status.keys():
                                             if status["fault"]:
                                                 self.context.interface.stop()
+                                                self.context.interface.motion_status.Error(
+                                                    XIMAGING_ERROR_DRIVER_EXECUTE)
                                                 break
                             elif parameter == "buffer_status":
                                 self.context.interface.update_buffer_status(joint_ids)
@@ -159,6 +163,7 @@ class Context:
                                                                XIMAGING_ERROR_DRIVER_ESTOP,
                                                                "Safety IO Emergency stop")
                                     self.context.interface.stop()
+                                    self.context.interface.motion_status.Error(XIMAGING_ERROR_DRIVER_ESTOP)
                 except OmniError as e:
                     logger.warning('Safety IO Update with error: %s %s' % (e.message_title, e.message_text))
                 except Exception as e:

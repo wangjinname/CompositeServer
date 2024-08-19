@@ -183,7 +183,13 @@ class SafetyIO(object):
         input_maps = self.__connection['input_maps']
         for input_key in input_maps:
             input_map = input_maps[input_key]
-            input_state = self.read_input_byid(input_map['address'], input_map['trigger'])
-            if input_state == input_map['trigger']:
-                state[input_key] = input_state
+            try:
+                input_state = self.read_input_byid(input_map['address'], input_map['trigger'])
+                if input_state == input_map['trigger']:
+                    state[input_key] = input_state
+            except Exception as err:
+                logger.warning("Read Safety IO %s status with error: %s" % (input_key, err))
+                # 当急停状态读取出现异常，立即响应为急停
+                if input_key == 'emergency':
+                    state[input_key] = input_map['trigger']
         return state

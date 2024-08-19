@@ -1080,6 +1080,7 @@ class RobotDriver(object):
             循环检查，包含初始化状态、设备连接状态、急停状态
 
             :param inited: 是否初始化过
+
             :return:
         """
         if inited:
@@ -1104,11 +1105,25 @@ class RobotDriver(object):
             logger.error(error_message)
             raise AssertError(XIMAGING_ERROR_ESTOP, error_message)
 
+        # Check Robot event
         try:
             self.robot.check_event()
         except robot_defines.RobotError as err:
             logger.error(err.message)
             raise AssertError(XIMAGING_ERROR_EXECUTE, err.message)
+
+        # Check Vehicle event
+        try:
+            self.vehicle.check_event()
+        except vehicle_defines.VehicleError as err:
+            logger.error(err.message)
+            raise AssertError(XIMAGING_ERROR_EXECUTE, err.message)
+
+        # Check event
+        if self.events:
+            error_message = "Something wrong in events"
+            logger.error(error_message)
+            raise AssertError(XIMAGING_ERROR_EXECUTE, error_message)
 
     def __is_link(self, target=None):
         """

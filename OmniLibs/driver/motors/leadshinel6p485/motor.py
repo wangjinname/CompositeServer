@@ -259,6 +259,16 @@ class Motor(MotorBase):
                     logger.warning(error_message)
                     # raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
+    def recover(self):
+        """
+            Recover from error state
+
+            :return:
+        """
+        self.power_off()
+        time.sleep(0.1)
+        self.power_on()
+
     def calibrate(self):
         """
             Motor Homing
@@ -575,7 +585,7 @@ class Motor(MotorBase):
                     message = {"cmd": "write_register", "address": CONTROL_OPERATION,
                                "value": CONTROL_OPERATION_PATH0}
                     self.mq.transmit(message)
-                    time.sleep(0.1)
+                    time.sleep(0.5)
                     break
                 except Exception as err:
                     if attempt < MAX_ATTEMPT:
@@ -746,18 +756,19 @@ class Motor(MotorBase):
         if event_status:
             if self.motion_mode == MOTION_PP:
                 # check control error in open loop
-                if self.config.get('loop_control') == OPEN:
-                    time.sleep(0.1)
-                    position = self.read("read_position")
-                    motion_complete_limit = self.config.get('motion_complete_limit')
-                    error = abs(position - self.motion_position)
-                    if error > motion_complete_limit:
-                        self.motion_event = MOTION_LOST_TIMING
-                        error_message = "Failed in wait for motors when Joint %s motion losing timing, " \
-                                        "current: %s, target: %s" \
-                                        % (str(self.id), position, self.motion_position)
-                        logger.error(error_message)
-                        raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_LOST_TIMING, error_message)
+                # if self.config.get('loop_control') == OPEN:
+                # 检查到位情况，强制作为运动结束的条件保障
+                time.sleep(0.1)
+                position = self.read("read_position")
+                motion_complete_limit = self.config.get('motion_complete_limit')
+                error = abs(position - self.motion_position)
+                if error > motion_complete_limit:
+                    self.motion_event = MOTION_LOST_TIMING
+                    error_message = "Failed in wait for motors when Joint %s motion losing timing, " \
+                                    "current: %s, target: %s" \
+                                    % (str(self.id), position, self.motion_position)
+                    logger.error(error_message)
+                    raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_LOST_TIMING, error_message)
             return True
 
         preview_checking = False
@@ -1338,6 +1349,12 @@ class Motor(MotorBase):
             error_status = self.__read_error_status()
             status["fault"] = error_status
             if error_status == FORCED_ALARM_INPUT_VALID:
+                status["emergency"] = 1
+            # 读取IO
+            message = {"cmd": "read_holding_registers", "address": INPUT_IO_STATUS, "count": 1}
+            response = self.mq.transmit(message)
+            if response.registers[0] & 2 == 0:
+                status["fault"] = FORCED_ALARM_INPUT_VALID
                 status["emergency"] = 1
             return status
 

@@ -162,6 +162,7 @@ class OMNI(object):
 
             :return:
         """
+        self.check_event()
         try:
             self.__driver.move_joints(self.__driver.get_joint_ids(),
                                       float(position), float(velocity), float(acceleration), True)
@@ -179,6 +180,19 @@ class OMNI(object):
         except omni.OmniError as err:
             raise VehicleError(VehicleErrorType.VehicleError_ExecuteError, err.message)
 
+    def check_event(self):
+        """
+            检查机械臂是否发生异常事件
+
+            :return:
+        """
+        if self.last_error is not None:
+            raise self.last_error
+        if not self.__is_homed:
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError, "Vehicle %s is not homed" % self.__name)
+        # if not self.connected:
+        #     raise VehicleError(VehicleErrorType.VehicleError_Disconnected, "Vehicle disconnected")
+
     def vehicle_reset(self):
         """
             Omni下装事件重置
@@ -188,9 +202,6 @@ class OMNI(object):
         # 清除机械臂错误
         if self.last_error is not None:
             try:
-                if self.last_error.message_code == VehicleErrorType.VehicleError_Collision \
-                        or self.last_error.message_code == VehicleErrorType.VehicleError_EmergencyStop:
-                    self.__driver.recover()
                 if self.last_error.message_code == VehicleErrorType.VehicleError_Disconnected:
                     # Finalize
                     try:
@@ -206,6 +217,10 @@ class OMNI(object):
                     # Add by sjhuang 20240709
                     self.__is_homed = False
                     # Add by sjhuang 20240709 end
+                else:
+                    # if self.last_error.message_code == VehicleErrorType.VehicleError_Collision \
+                    #         or self.last_error.message_code == VehicleErrorType.VehicleError_EmergencyStop:
+                    self.__driver.recover()
                 self.last_error = None
             except omni.OmniError as err:
                 raise VehicleError(VehicleErrorType.VehicleError_ExecuteError, err.message)

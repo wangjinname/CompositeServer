@@ -746,7 +746,7 @@ class Commander:
             raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
 
         if not self.__motion_status.Recover():
-            error_message = "It can't recover when it's not in halt"
+            error_message = "Recover when it's not in halt"
             logger.warning(error_message)
 
         try:

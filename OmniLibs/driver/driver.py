@@ -1847,7 +1847,7 @@ class Driver:
         try:
             return self.__commander.get_joints(joint_ids, indeed)
         except OmniError as err:
-            logger.error(err.message)
+            # logger.error(err.message)
             raise err
 
     @initialized
@@ -1863,13 +1863,13 @@ class Driver:
             error_message = "There is no kinematic module for this Device(%s), " \
                             "get endpos keeps disabled" % self.__name
             err = ParamError(XIMAGING_ERROR_PARAMS, error_message)
-            logger.error(err.message)
+            # logger.error(err.message)
             raise err
 
         try:
             return self.__kinematics.forward(self.get_joints())
         except OmniError as err:
-            logger.error(err.message)
+            # logger.error(err.message)
             raise err
 
     @initialized
@@ -1885,7 +1885,7 @@ class Driver:
         try:
             return self.__commander.get_velocity(joint_ids)
         except OmniError as err:
-            logger.error(err.message)
+            # logger.error(err.message)
             raise err
 
     @initialized
@@ -1900,7 +1900,7 @@ class Driver:
         try:
             return self.__commander.get_current(joint_ids)
         except OmniError as err:
-            logger.error(err.message)
+            # logger.error(err.message)
             raise err
 
     @initialized
@@ -1916,7 +1916,7 @@ class Driver:
         try:
             return self.__commander.get_fault_status(joint_ids)
         except OmniError as err:
-            logger.error(err.message)
+            # logger.error(err.message)
             raise err
 
     @initialized
@@ -1932,7 +1932,7 @@ class Driver:
         try:
             return self.__commander.get_buffer_status(joint_ids)
         except OmniError as err:
-            logger.error(err.message)
+            # logger.error(err.message)
             raise err
 
     @initialized
@@ -1948,7 +1948,7 @@ class Driver:
         try:
             return self.__commander.get_event_status(joint_ids)
         except OmniError as err:
-            logger.error(err.message)
+            # logger.error(err.message)
             raise err
 
     @initialized
@@ -1964,7 +1964,7 @@ class Driver:
         try:
             return self.__commander.get_input(joint_ids)
         except OmniError as err:
-            logger.error(err.message)
+            # logger.error(err.message)
             raise err
 
     @initialized
@@ -1980,7 +1980,7 @@ class Driver:
         try:
             return self.__commander.get_motion_event(joint_ids)
         except OmniError as err:
-            logger.error(err.message)
+            # logger.error(err.message)
             raise err
 
     @initialized
@@ -1997,7 +1997,7 @@ class Driver:
         try:
             return self.__commander.get_joint_parameters(joint_ids, param)
         except OmniError as e:
-            logger.error(e.message_text)
+            # logger.error(e.message_text)
             raise e
 
     @initialized
@@ -2012,7 +2012,7 @@ class Driver:
         try:
             return self.__config.get_default_value(param)
         except OmniError as e:
-            logger.error(e.message_text)
+            # logger.error(e.message_text)
             raise e
 
     # ///////////////////////////////////////////////////////////

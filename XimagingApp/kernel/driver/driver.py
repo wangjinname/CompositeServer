@@ -2478,6 +2478,7 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
         # 检查计算类型
         _type = CalcType.check(calc_type)
+        vehicle_position_type = self.vehicle.get_vehicle_position_type()
         # 无深度板架
         if _type == CalcType.NO_DEEP_HOTEL:
             # 多列多层
@@ -2506,10 +2507,17 @@ class RobotDriver(object):
                     ori3 = copy.deepcopy(ast.literal_eval(way_point3["Ori"]))
                     ori4 = copy.deepcopy(ast.literal_eval(way_point4["Ori"]))
                     # Vehicle
-                    location1 = copy.deepcopy(ast.literal_eval(way_point1["Location"]))
-                    location2 = copy.deepcopy(ast.literal_eval(way_point2["Location"]))
-                    location3 = copy.deepcopy(ast.literal_eval(way_point3["Location"]))
-                    location4 = copy.deepcopy(ast.literal_eval(way_point4["Location"]))
+                    if vehicle_position_type == vehicle_defines.VehiclePositionType.NumberAxis:
+                        location1 = copy.deepcopy(ast.literal_eval(way_point1["Location"]))
+                        location2 = copy.deepcopy(ast.literal_eval(way_point2["Location"]))
+                        location3 = copy.deepcopy(ast.literal_eval(way_point3["Location"]))
+                        location4 = copy.deepcopy(ast.literal_eval(way_point4["Location"]))
+                    else:
+                        location1 = copy.deepcopy(way_point1["Location"])
+                        location2 = copy.deepcopy(way_point2["Location"])
+                        location3 = copy.deepcopy(way_point3["Location"])
+                        location4 = copy.deepcopy(way_point4["Location"])
+
                     # 计算
                     pos = None
                     ori = None
@@ -2526,7 +2534,6 @@ class RobotDriver(object):
                         row_ori_max = self.__calc_quaternions(ori2, ori4, row / (area_row - 1))
                         # 2023.01.19 nyz update
                         if self.vehicle_enable:
-                            vehicle_position_type = self.vehicle.get_vehicle_position_type()
                             if vehicle_position_type == vehicle_defines.VehiclePositionType.NumberAxis:
                                 row_location_min = location1 + (location3 - location1) * row / (area_row - 1)
                                 row_location_max = location2 + (location4 - location2) * row / (area_row - 1)
@@ -2588,8 +2595,12 @@ class RobotDriver(object):
                     ori1 = copy.deepcopy(ast.literal_eval(way_point1["Ori"]))
                     ori2 = copy.deepcopy(ast.literal_eval(way_point2["Ori"]))
                     # Vehicle
-                    location1 = copy.deepcopy(ast.literal_eval(way_point1["Location"]))
-                    location2 = copy.deepcopy(ast.literal_eval(way_point2["Location"]))
+                    if vehicle_position_type == vehicle_defines.VehiclePositionType.NumberAxis:
+                        location1 = copy.deepcopy(ast.literal_eval(way_point1["Location"]))
+                        location2 = copy.deepcopy(ast.literal_eval(way_point2["Location"]))
+                    else:
+                        location1 = copy.deepcopy(way_point1["Location"])
+                        location2 = copy.deepcopy(way_point2["Location"])
                     for row in range(area_row):
                         pos = [0.0, 0.0, 0.0]
                         for index in range(3):
@@ -2597,7 +2608,6 @@ class RobotDriver(object):
                         ori = self.__calc_quaternions(ori1, ori2, row / (area_row - 1))
                         # 2023.01.19 nyz update
                         if self.vehicle_enable:
-                            vehicle_position_type = self.vehicle.get_vehicle_position_type()
                             if vehicle_position_type == vehicle_defines.VehiclePositionType.NumberAxis:
                                 location = location1 + (location2 - location1) * row / (area_row - 1)
                             else:
@@ -2650,10 +2660,16 @@ class RobotDriver(object):
                     ori3 = copy.deepcopy(ast.literal_eval(way_point3["Ori"]))
                     ori4 = copy.deepcopy(ast.literal_eval(way_point4["Ori"]))
                     # Vehicle
-                    location1 = copy.deepcopy(ast.literal_eval(way_point1["Location"]))
-                    location2 = copy.deepcopy(ast.literal_eval(way_point2["Location"]))
-                    location3 = copy.deepcopy(ast.literal_eval(way_point3["Location"]))
-                    location4 = copy.deepcopy(ast.literal_eval(way_point4["Location"]))
+                    if vehicle_position_type == vehicle_defines.VehiclePositionType.NumberAxis:
+                        location1 = copy.deepcopy(ast.literal_eval(way_point1["Location"]))
+                        location2 = copy.deepcopy(ast.literal_eval(way_point2["Location"]))
+                        location3 = copy.deepcopy(ast.literal_eval(way_point3["Location"]))
+                        location4 = copy.deepcopy(ast.literal_eval(way_point4["Location"]))
+                    else:
+                        location1 = copy.deepcopy(way_point1["Location"])
+                        location2 = copy.deepcopy(way_point2["Location"])
+                        location3 = copy.deepcopy(way_point3["Location"])
+                        location4 = copy.deepcopy(way_point4["Location"])
                     # 计算
                     pos = None
                     ori = None
@@ -2670,7 +2686,6 @@ class RobotDriver(object):
                         col_ori_max = self.__calc_quaternions(ori2, ori4, col / (area_col - 1))
                         # 2023.01.19 nyz update
                         if self.vehicle_enable:
-                            vehicle_position_type = self.vehicle.get_vehicle_position_type()
                             if vehicle_position_type == vehicle_defines.VehiclePositionType.NumberAxis:
                                 col_location_min = location1 + (location3 - location1) * col / (area_col - 1)
                                 col_location_max = location2 + (location4 - location2) * col / (area_col - 1)
@@ -4801,7 +4816,7 @@ class RobotDriver(object):
                             if re.search('^0$|^[1-9]\d*$|^0\.\d+$|^[1-9]\d*\.\d+$', sp[0]) \
                                     and re.search('^0$|^[1-9]\d*$|^0\.\d+$|^[1-9]\d*\.\d+$', sp[1]):
                                 index = 0
-                                # 数据库格式为（X，Y）默认X表示纵板抓取值（0/180），Y表示横板抓取值（90/270）。
+                                # 数据库格式为（X,Y）默认X表示纵板抓取值（0/180），Y表示横板抓取值（90/270）。
                                 if cur_rotation == RotationType.Forward90 or cur_rotation == RotationType.Forward270:
                                     index = 1
                                 value = sp[index]

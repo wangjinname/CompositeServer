@@ -11,6 +11,7 @@ from RobotModule.peripherals.defines import *
 from OmniLibs.driver import driver as omni
 
 # Utils
+from Utils.error import *
 from Utils.defines import ONLINE, OFFLINE
 from Utils.tools import *
 from Utils.logger import LoggerManager
@@ -132,6 +133,25 @@ def toFrame(dev_id, code, address, length, param, param_len=0):
 
     frame = key_frame + crc16_modbus(key_frame, True)
     return frame
+
+
+# /********************************************************************************************************************/
+# /********************************************      ScanCode module      *********************************************/
+# /********************************************************************************************************************/
+def _check_event(func):
+    """
+        事件检查修饰器
+    """
+    def _wrapped_func(*args, **kwargs):
+        if len(args) < 1 or not isinstance(args[0], Peripheral):
+            error_message = 'Functions that use the handle parameter wrapper need "self" as the first statement'
+            raise AssertError(XIMAGING_ERROR_FROZEN, error_message)
+
+        _self = args[0]
+        _self.check_event()
+        ans = func(*args, **kwargs)
+        return ans
+    return _wrapped_func
 
 
 class Communication(threading.Thread):
@@ -404,6 +424,7 @@ class Peripheral(object):
             raise PeripheralError(PeripheralErrorType.PeripheralError_Assert,
                                   'Unexception model')
 
+    @_check_event
     def home(self, arg, block=True, timeout=20):
         if self.__mode == OFFLINE:
             time.sleep(1)
@@ -489,6 +510,7 @@ class Peripheral(object):
             raise PeripheralError(PeripheralErrorType.PeripheralError_Assert,
                                   'Unexception model')
 
+    @_check_event
     def wait_homing(self, arg, timeout=20):
         if self.__mode == OFFLINE:
             time.sleep(0.1)
@@ -538,6 +560,7 @@ class Peripheral(object):
                                   'Unexception model')
 
     # 2023.05.04 nyz add
+    @_check_event
     def set_steps(self, arg, steps):
         if self.__mode == OFFLINE:
             time.sleep(1)
@@ -570,6 +593,7 @@ class Peripheral(object):
             raise PeripheralError(PeripheralErrorType.PeripheralError_Assert,
                                   'Unexception model')
 
+    @_check_event
     def steps(self, arg, steps, block=True, timeout=5):
         if self.__mode == OFFLINE:
             time.sleep(1)
@@ -654,6 +678,7 @@ class Peripheral(object):
             raise PeripheralError(PeripheralErrorType.PeripheralError_Assert,
                                   'Unexception model')
 
+    @_check_event
     def wait_stepping(self, arg, timeout=5):
         if self.__mode == OFFLINE:
             time.sleep(0.1)
@@ -708,6 +733,7 @@ class Peripheral(object):
             raise PeripheralError(PeripheralErrorType.PeripheralError_Assert,
                                   'Unexception model')
 
+    @_check_event
     def get_status(self, arg, timeout=5):
         if self.__mode == OFFLINE:
             time.sleep(0.1)
@@ -772,6 +798,16 @@ class Peripheral(object):
     # ///////////////////////////////////////////////////////////
     # Callback function declarations
     # ///////////////////////////////////////////////////////////
+    # Add by sjhuang 20240820
+    def check_event(self):
+        """
+            检查外围设备是否发生异常事件
+
+            :return:
+        """
+        if self.last_error is not None:
+            raise self.last_error
+
     # Add by sjhuang 20240718
     def peripheral_reset(self):
         """

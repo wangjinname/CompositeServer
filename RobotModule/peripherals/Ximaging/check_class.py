@@ -1,3 +1,28 @@
+# Utils
+from Utils.error import *
+from Utils.logger import LoggerManager
+logger = LoggerManager().getLogger('Check')
+
+
+# /********************************************************************************************************************/
+# /**********************************************      Check module      **********************************************/
+# /********************************************************************************************************************/
+def _check_event(func):
+    """
+        事件检查修饰器
+    """
+    def _wrapped_func(*args, **kwargs):
+        if len(args) < 1 or not isinstance(args[0], Check):
+            error_message = 'Functions that use the handle parameter wrapper need "self" as the first statement'
+            raise AssertError(XIMAGING_ERROR_FROZEN, error_message)
+
+        _self = args[0]
+        _self.check_event()
+        ans = func(*args, **kwargs)
+        return ans
+    return _wrapped_func
+
+
 class Check(object):
     def __init__(self):
         self.__init = False
@@ -27,10 +52,11 @@ class Check(object):
         self.__map = check_map
         self.__robot = robot
 
+    @_check_event
     def do_check(self, key_name, value):
         if self.__model == "RobotIO":
             if self.__robot is not None:
-                io_name = self.get_map_value(key_name)
+                io_name = self.__get_map_value(key_name)
                 get_value = self.__robot.read_io_status(io_name)
         else:
             raise Exception("Unrecognized Check model.")
@@ -39,13 +65,23 @@ class Check(object):
         else:
             raise Exception("Check value failed.")
 
-    def get_map_value(self, key_name):
+    def __get_map_value(self, key_name):
         value = self.__map[key_name]
         return value
 
     # ///////////////////////////////////////////////////////////
     # Callback function declarations
     # ///////////////////////////////////////////////////////////
+    # Add by sjhuang 20240820
+    def check_event(self):
+        """
+            检查外围设备是否发生异常事件
+
+            :return:
+        """
+        if self.last_error is not None:
+            raise self.last_error
+
     # Add by sjhuang 20240718
     def peripheral_reset(self):
         """

@@ -1120,6 +1120,15 @@ class RobotDriver(object):
                 logger.error(err.message)
                 raise AssertError(XIMAGING_ERROR_EXECUTE, err.message)
 
+        # Check Peripherals event
+        for name in self.peripherals.keys():
+            try:
+                interface = self.peripherals[name]
+                interface.check_event()
+            except peripherals_defines.PeripheralError as err:
+                logger.error(err.message)
+                raise AssertError(XIMAGING_ERROR_EXECUTE, err.message)
+
         # Check event
         if self.events:
             error_message = "Something wrong in events"

@@ -3,12 +3,12 @@
 import serial
 import threading
 import random
-import time
 
 # Location
 from RobotModule.peripherals.defines import *
 
 # Utils
+from Utils.error import *
 from Utils.defines import OFFLINE, ONLINE
 from Utils.tools import *
 from Utils.logger import LoggerManager
@@ -18,6 +18,25 @@ logger = LoggerManager().getLogger('peripheral')
 
 WORKING_TYPE_PASSIVE = 0  # 被动模式
 WORKING_TYPE_ACTIVE = 1  # 主动模式
+
+
+# /********************************************************************************************************************/
+# /********************************************      ScanCode module      *********************************************/
+# /********************************************************************************************************************/
+def _check_event(func):
+    """
+        事件检查修饰器
+    """
+    def _wrapped_func(*args, **kwargs):
+        if len(args) < 1 or not isinstance(args[0], ScanCode):
+            error_message = 'Functions that use the handle parameter wrapper need "self" as the first statement'
+            raise AssertError(XIMAGING_ERROR_FROZEN, error_message)
+
+        _self = args[0]
+        _self.check_event()
+        ans = func(*args, **kwargs)
+        return ans
+    return _wrapped_func
 
 
 class Communication(threading.Thread):
@@ -206,6 +225,7 @@ class ScanCode(object):
         except Exception as err:
             logger.warning("Finalize failed in barcode scanner with error: %s" % (repr(err)))
 
+    @_check_event
     def scan(self, block=False, timeout=5):
         if self.__mode == OFFLINE:
             time.sleep(1)
@@ -227,6 +247,7 @@ class ScanCode(object):
             except Exception as err:
                 raise PeripheralError(PeripheralErrorType.PeripheralError_ExecuteError, repr(err))
 
+    @_check_event
     def get_scan(self, timeout=5):
         if self.__mode == OFFLINE:
             barcode = "%s%s%s%s-%s%s%s%s" % (random.randint(0, 9), random.randint(0, 9),
@@ -278,6 +299,7 @@ class ScanCode(object):
             except Exception as err:
                 raise PeripheralError(PeripheralErrorType.PeripheralError_ExecuteError, repr(err))
 
+    @_check_event
     def stop_scan(self):
         if self.__mode == OFFLINE:
             time.sleep(1)
@@ -294,6 +316,16 @@ class ScanCode(object):
     # ///////////////////////////////////////////////////////////
     # Callback function declarations
     # ///////////////////////////////////////////////////////////
+    # Add by sjhuang 20240820
+    def check_event(self):
+        """
+            检查外围设备是否发生异常事件
+
+            :return:
+        """
+        if self.last_error is not None:
+            raise self.last_error
+
     # Add by sjhuang 20240718
     def peripheral_reset(self):
         """
@@ -307,7 +339,7 @@ class ScanCode(object):
                 # 反初始化，断开连接
                 try:
                     self.finalize()
-                except Exception as err:
+                except Exception:
                     pass
                 time.sleep(0.5)
                 self.initialize(self.__model, self.__address, self.__mode)

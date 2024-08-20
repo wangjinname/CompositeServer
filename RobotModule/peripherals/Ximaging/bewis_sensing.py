@@ -1,13 +1,32 @@
 # -*- coding: utf-8 -*-
 import serial
 import threading
-import random
 import time
-from Utils.logger import LoggerManager
-logger = LoggerManager().getLogger('BWSensing')
 
-from Utils.defines import OFFLINE, ONLINE
-from Utils.tools import *
+# Utils
+from Utils.error import *
+from Utils.logger import LoggerManager
+logger = LoggerManager().getLogger('BewisSensing')
+
+
+# /********************************************************************************************************************/
+# /*****************************************      Bewis Sensing module      *******************************************/
+# /********************************************************************************************************************/
+def _check_event(func):
+    """
+        事件检查修饰器
+    """
+    def _wrapped_func(*args, **kwargs):
+        if len(args) < 1 or not isinstance(args[0], BWSensing):
+            error_message = 'Functions that use the handle parameter wrapper need "self" as the first statement'
+            raise AssertError(XIMAGING_ERROR_FROZEN, error_message)
+
+        _self = args[0]
+        _self.check_event()
+        ans = func(*args, **kwargs)
+        return ans
+    return _wrapped_func
+
 
 class Communication(threading.Thread):
     __buffer_lock = False
@@ -38,7 +57,7 @@ class Communication(threading.Thread):
         while self.__isAlive:
             try:
                 buf = self.__serial.read()
-            except Exception as err:
+            except Exception:
                 buf = b''
             if buf != b'':
                 self.__lock_buffer()
@@ -68,10 +87,6 @@ class Communication(threading.Thread):
     def stop(self):
         self.__isAlive = False
         self.__serial.close()
-
-    def HEXS2STR(self, value):
-        str_bin = binascii.unhexlify(value)
-        return str_bin.decode('utf-8')
 
 
 class BWSensing(object):
@@ -119,7 +134,7 @@ class BWSensing(object):
 
     def __torxry(self, vint):
         if vint > 10000:
-            return ((vint - 10000) / 100.00)
+            return (vint - 10000) / 100.00
         elif vint < 10000:
             return ((10000 - vint) / 100.00) * -1
         else:
@@ -138,6 +153,7 @@ class BWSensing(object):
         rdata["ry"] = float(format(rdata["ry"] / 6.0, '.4f'))
         return True, rdata
 
+    @_check_event
     def get_rxry(self):
         if self.__mode == OFFLINE:
             time.sleep(1)
@@ -145,10 +161,9 @@ class BWSensing(object):
         pose = {"rx": 0.0, "ry": 0.0}
         if not self.__is_read:
             self.__is_read = True
-            xydata = []
             datacheck = False
             cnt = 0
-            while datacheck == False:
+            while not datacheck:
                 xydata = []
                 for i in range(6):
                     time.sleep(0.2)
@@ -162,12 +177,13 @@ class BWSensing(object):
                     else:
                         raise Exception("Received data format error.")
                 datacheck, pose = self.__check_data(xydata)
-                cnt = cnt + 1
+                cnt += 1
                 if cnt > 3:
                     raise Exception("The level data is unstable.")
             self.__is_read = False
             return pose
 
+    @_check_event
     def set_zero_relative(self):
         if self.__mode == OFFLINE:
             time.sleep(1)
@@ -178,7 +194,7 @@ class BWSensing(object):
         logger.info("set_zero_relative data:{0}".format(data))
         return True
 
-
+    @_check_event
     def set_zero_absolute(self):
         if self.__mode == OFFLINE:
             time.sleep(1)
@@ -192,6 +208,15 @@ class BWSensing(object):
     # ///////////////////////////////////////////////////////////
     # Callback function declarations
     # ///////////////////////////////////////////////////////////
+    # Add by sjhuang 20240820
+    def check_event(self):
+        """
+            检查外围设备是否发生异常事件
+
+            :return:
+        """
+        pass
+
     # Add by sjhuang 20240718
     def peripheral_reset(self):
         """

@@ -16,6 +16,22 @@ logger = LoggerManager().getLogger('DHMEC485')
 # /********************************************************************************************************************/
 # /********************************************      DHMEC485 module      *********************************************/
 # /********************************************************************************************************************/
+def _check_event(func):
+    """
+        事件检查修饰器
+    """
+    def _wrapped_func(*args, **kwargs):
+        if len(args) < 1 or not isinstance(args[0], DHMEC485):
+            error_message = 'Functions that use the handle parameter wrapper need "self" as the first statement'
+            raise AssertError(XIMAGING_ERROR_FROZEN, error_message)
+
+        _self = args[0]
+        _self.check_event()
+        ans = func(*args, **kwargs)
+        return ans
+    return _wrapped_func
+
+
 class DHMEC485:
     def __init__(self, bus, config, connections):
         self.__slave_id = config['id']
@@ -23,6 +39,8 @@ class DHMEC485:
         self.__bus = bus
         self.__connections = connections
         self.__connection = None
+        # 错误记录
+        self.last_error = None
         # 回调方法
         self.callback_model = None
         self.callback = None
@@ -103,6 +121,7 @@ class DHMEC485:
         if self.__bus is None:
             self.__connection.close()
 
+    @_check_event
     def set_gripper_force(self, force=100):
         """
             Set gripper force, gripper will stop until force match this value in motion.
@@ -136,6 +155,7 @@ class DHMEC485:
             error_message = "Failed to set gripper force with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+    @_check_event
     def set_gripper_position(self, position, block=True):
         """
             Set gripper position, position unit is 1/1000(‰),
@@ -184,6 +204,7 @@ class DHMEC485:
                     raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
                 time.sleep(0.01)
 
+    @_check_event
     def set_gripper_velocity(self, velocity):
         """
             Set gripper velocity, gripper will move base this velocity.
@@ -216,6 +237,7 @@ class DHMEC485:
             error_message = "Failed to set gripper velocity with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+    @_check_event
     def set_rotary_position(self, position):
         """
             Set rotary position, position unit is degree(°).
@@ -268,6 +290,7 @@ class DHMEC485:
             error_message = "Failed to set rotary position with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+    @_check_event
     def set_rotary_velocity(self, velocity):
         """
             Set rotary velocity, rotary will move base this velocity.
@@ -300,6 +323,7 @@ class DHMEC485:
             error_message = "Failed to set rotary velocity with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+    @_check_event
     def set_rotary_force(self, force):
         """
             Set rotary force, rotary will rotate with this force until blocked.
@@ -332,6 +356,7 @@ class DHMEC485:
             error_message = "Failed to set rotary force with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+    @_check_event
     def set_rotary_relative_position(self, position):
         """
             Set rotary relative position, position unit is degree(°).
@@ -365,6 +390,7 @@ class DHMEC485:
             error_message = "Failed to set rotary relative position with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+    @_check_event
     def rotary_stop(self):
         """
             Rotary stop.
@@ -390,6 +416,7 @@ class DHMEC485:
             error_message = "Failed to stop rotary with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+    @_check_event
     def set_rotary_block_mode(self, mode):
         """
             Set rotary block mode. Rotary is rotated continue or not when rotary is blocked.
@@ -420,6 +447,7 @@ class DHMEC485:
             error_message = "Failed to set rotary block mode with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+    @_check_event
     def reset_rotary_position(self, mode):
         """
             Reset rotary position whthin one circle.
@@ -454,6 +482,7 @@ class DHMEC485:
     # ///////////////////////////////////////////////////////////
     # Reading function declarations
     # ///////////////////////////////////////////////////////////
+    @_check_event
     def get_gripper_initialize_status(self):
         """
             Get gripper initialize status, check gripper is initialized or not.
@@ -478,6 +507,7 @@ class DHMEC485:
             error_message = "Failed to get gripper initialize status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+    @_check_event
     def get_gripper_position(self):
         """
             Get gripper position.
@@ -502,6 +532,7 @@ class DHMEC485:
             error_message = "Failed to get gripper position with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+    @_check_event
     def get_gripper_status(self):
         """
             Get gripper status.
@@ -527,6 +558,7 @@ class DHMEC485:
             error_message = "Failed to get gripper status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+    @_check_event
     def get_rotary_position(self):
         """
             Get rotary position.
@@ -574,6 +606,7 @@ class DHMEC485:
             error_message = "Failed to get rotary position with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+    @_check_event
     def get_error_status(self):
         """
             Get error status. Get error code message from gripper.
@@ -598,6 +631,7 @@ class DHMEC485:
             error_message = "Failed to get error status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+    @_check_event
     def get_rotary_initialize_status(self):
         """
             Get rotary initialize status, check rotary is initialized or not.
@@ -622,6 +656,7 @@ class DHMEC485:
             error_message = "Failed to get rotary initialize status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+    @_check_event
     def get_rotary_status(self):
         """
             Get rotary status, check rotary is rotating or not.
@@ -649,6 +684,16 @@ class DHMEC485:
     # ///////////////////////////////////////////////////////////
     # Callback function declarations
     # ///////////////////////////////////////////////////////////
+    # Add by sjhuang 20240820
+    def check_event(self):
+        """
+            检查外围设备是否发生异常事件
+
+            :return:
+        """
+        if self.last_error is not None:
+            raise self.last_error
+
     # Add by sjhuang 20240718
     def peripheral_reset(self):
         """

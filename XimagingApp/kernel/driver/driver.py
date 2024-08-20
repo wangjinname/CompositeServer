@@ -186,6 +186,7 @@ class RobotDriver(object):
             self.robot_config["lvel"] = self.lvel
             self.lacc = float(self.config_loader.get_config("ROBOT", "lacc"))
             self.robot_config["lacc"] = self.lacc
+            self.robot_advance = ast.literal_eval(self.config_loader.get_config("ROBOT", "advance"))
             # Modify by sjhuang 20230919 end
             # Modify by sjhuang 20240301
             self.inborn_gripper = None
@@ -4108,8 +4109,11 @@ class RobotDriver(object):
         """
         result = None
         process = self.__process(area, process_type)
+        advance = False
+        if OtherActionType.Inaction.name in process.action and self.robot_advance == 1:
+            advance = True
         self.__motion(process, process_type, vel=vel, acc=acc, consumable=consumable, vehicle=vehicle,
-                      cover_type=cover_type, covered=covered)
+                      cover_type=cover_type, covered=covered, advance=advance)
         if action:
             try:
                 print(consumable)
@@ -4161,8 +4165,11 @@ class RobotDriver(object):
         """
         result = None
         process = self.__link_process(link, link_direction_type, target_process, end)
+        advance = False
+        if OtherActionType.Inaction.name in process.action and self.robot_advance == 1:
+            advance = True
         self.__motion(process, process.process_type, vel=vel, acc=acc, consumable=consumable, cover_type=cover_type,
-                      covered=covered)
+                      covered=covered, advance=advance)
         if action:
             try:
                 result = self.__action(process.action, set_value=rotation, grasp=process.grasp,
@@ -4420,7 +4427,7 @@ class RobotDriver(object):
         raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
 
     def __motion(self, process, motion_type, vel, acc, consumable, vehicle=True, cover_type=CoverType.Normal,
-                 covered=0):
+                 covered=0, advance=False):
         """
             执行流程动作
 
@@ -4667,7 +4674,7 @@ class RobotDriver(object):
                         self.robot.set_joint_vel(jvel)
                         # 设置关节最大加速度
                         self.robot.set_joint_acc(jacc)
-                        self.robot.move_joint(robot_joints, robot_pos, robot_ori)
+                        self.robot.move_joint(robot_joints, robot_pos, robot_ori, advance=advance)
                     elif motion_mode == MotionType.LMove:
                         lvel = self.lvel * motion_vel_percent
                         lacc = self.lacc * motion_acc_percent
@@ -4675,7 +4682,7 @@ class RobotDriver(object):
                         self.robot.set_line_vel(lvel)
                         # 设置机械臂末端最大线加速度(m/s)
                         self.robot.set_line_acc(lacc)
-                        self.robot.move_line(robot_joints, robot_pos, robot_ori)
+                        self.robot.move_line(robot_joints, robot_pos, robot_ori, advance=advance)
                 else:
                     if motion_mode == MotionType.JMoveFirst:
                         jvel = self.jvel * motion_vel_percent
@@ -4684,7 +4691,7 @@ class RobotDriver(object):
                         self.robot.set_joint_vel(jvel)
                         # 设置关节最大加速度
                         self.robot.set_joint_acc(jacc)
-                        self.robot.move_joint(robot_joints, robot_pos, robot_ori)
+                        self.robot.move_joint(robot_joints, robot_pos, robot_ori, advance=advance)
                     elif motion_mode == MotionType.LMoveFirst:
                         lvel = self.lvel * motion_vel_percent
                         lacc = self.lacc * motion_acc_percent
@@ -4692,7 +4699,7 @@ class RobotDriver(object):
                         self.robot.set_end_velc(lvel)
                         # 设置机械臂末端最大线加速度(m/s)
                         self.robot.set_end_acc(lacc)
-                        self.robot.move_line(robot_joints, robot_pos, robot_ori)
+                        self.robot.move_line(robot_joints, robot_pos, robot_ori, advance=advance)
 
                     # vehicle
                     if vehicle and self.vehicle_enable:

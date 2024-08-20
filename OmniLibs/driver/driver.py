@@ -1130,7 +1130,7 @@ class Driver:
 
     @initialized
     @format_parameters
-    def move_joints(self, joint_ids, joints, velocity=None, acceleration=None, block=False, advance=True):
+    def move_joints(self, joint_ids, joints, velocity=None, acceleration=None, block=False, advance=False):
         """
             Move joints moves the robot into a specified pose.
 
@@ -1255,7 +1255,7 @@ class Driver:
             raise e
 
     @initialized
-    def move_endpos(self, point, euler, velocity=None, acceleration=None, block=False, advance=True):
+    def move_endpos(self, point, euler, velocity=None, acceleration=None, block=False, advance=False):
         """
             Move robot end to target position described by x, y, z, roll, pitch and yaw.
 
@@ -1374,7 +1374,7 @@ class Driver:
 
     @initialized
     @format_parameters
-    def wait_for_joints(self, joint_ids, advance=True):
+    def wait_for_joints(self, joint_ids, advance=False):
         """
             This function allows for a script to wait until a joint motion is finished.
             This is a blocking function.

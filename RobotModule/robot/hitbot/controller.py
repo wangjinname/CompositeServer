@@ -498,7 +498,7 @@ class Hitbot:
         else:
             raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
-    def move_joint(self, joints, pos, ori, block=True, index=None):
+    def move_joint(self, joints, pos, ori, block=True, index=None, advance=False):
         """
             机械臂轴动
 
@@ -534,7 +534,7 @@ class Hitbot:
         else:
             raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
-    def move_line(self, joints, pos, ori, block=True):
+    def move_line(self, joints, pos, ori, block=True, advance=False):
         """
             机械臂保持当前姿态直线运动
 

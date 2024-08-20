@@ -25,8 +25,100 @@ from OmniLibs import logger
 
 # Report by Homing Method(0x6098)
 class HomingMethod(object):
-    # TODO
-    pass
+    # 机械原点：负限位开关
+    # 负限位开关为无效时，以反向高速开始回零，遇到负限位开关为有效时（沿变化），减速，
+    # 反向，正向低速运行，遇到负限位开关无效时（沿变化）停止。
+    # 负限位开关为有效时，直接正向低速开始回零，遇到负限位开关为无效时（沿变化）停止。
+    HomingMethod_17 = 0x11
+    # 机械原点：正限位开关
+    # 正限位开关为无效时，以正向高速开始回零，遇到正限位开关为有效时（沿变化），减速，
+    # 反向，反向低速运行，遇到正限位开关无效时（沿变化）停止。
+    # 正限位开关为有效时，直接反向低速开始回零，遇到正限位开关为无效时（沿变化）停止。
+    HomingMethod_18 = 0x12
+    # 原点开关为无效时，以正向高速开始回零，遇到原点开关为有效时（沿变化），减速，反
+    # 向，反向低速运行，遇到原点开关无效时（沿变化）停止；原点开关为有效时，直接反向
+    # 低速开始回零，遇到原点开关为无效时（沿变化）停止。
+    HomingMethod_19 = 0x13
+    # 原点开关为无效时，直接正向低速开始回零，遇到原点开关为有效时（沿变化）停止；原
+    # 点开关为有效时，以反向高速开始回零，遇到原点开关为无效时（沿变化），减速，反向，
+    # 正向低速运行，遇到原点开关有效时（沿变化）停止。
+    HomingMethod_20 = 0x14
+    # 原点开关为无效时，以反向高速开始回零，遇到原点开关为有效时（沿变化），减速，反
+    # 向，正向低速运行，遇到原点开关无效时（沿变化）停止；原点开关为有效时，直接正向
+    # 低速开始回零，遇到原点开关为无效时（沿变化）停止。
+    HomingMethod_21 = 0x15
+    # 原点开关为无效时，直接反向低速开始回零，遇到原点开关为有效时（沿变化）停止；原
+    # 点开关为有效时，以正向高速开始回零，遇到原点开关为无效时（沿变化），减速，反向，
+    # 反向低速运行，遇到原点开关有效时（沿变化）停止。
+    HomingMethod_22 = 0x16
+    # a.原点开关为无效时，未遇到正限位开关时，以正向高速开始回零，遇到原点开关为有效时（沿
+    # 变化），减速，反向，反向低速运行，遇到原点开关无效时（沿变化）停止；
+    # b.原点开关为无效时，以正向高速开始回零，遇到正限位开关，反向，反向高速运行，遇到原
+    # 点开关有效时（沿变化），减速，继续反向低速运行，遇到原点开关无效时（沿变化）停止；
+    # c.原点开关为有效时，直接反向低速开始回零，遇到原点开关为无效时（沿变化）停止。
+    HomingMethod_23 = 0x17
+    # a.原点开关为无效时，未遇到正限位开关时，以正向高速开始回零，遇到原点开关为有效时（沿
+    # 变化），减速，反向，反向低速运行，遇到原点开关无效时（沿变化），反向，正向低速运
+    # 行，遇到原点开关有效时（沿变化）停止；
+    # b.原点开关为无效时，以正向高速开始回零，遇到正限位开关，反向，反向高速运行，遇到原
+    # 点开关有效时（沿变化），减速，反向低速运行，遇到原点开关无效时（沿变化），反向，
+    # 正向低速运行，遇到原点开关有效时（沿变化）停止；
+    # c.原点开关为有效时，直接反向低速开始回零，遇到原点开关为无效时（沿变化），反向，正
+    # 向低速运行，遇到原点开关为有效时（沿变化）停止。
+    HomingMethod_24 = 0x18
+    # a.原点开关为无效时，未遇到正限位开关时，以正向高速开始回零，遇到原点开关为有效时（沿
+    # 变化），减速，正向低速运行，遇到原点开关无效时（沿变化），反向，反向低速运行，遇
+    # 到原点开关有效时（沿变化）停止；
+    # b.原点开关为无效时，以正向高速开始回零，遇到正限位开关，反向，反向高速运行，遇到原
+    # 点开关有效时（沿变化），减速，正向低速运行，遇到原点开关无效时（沿变化），反向，
+    # 反向低速运行，遇到原点开关有效时（沿变化）停止；
+    # c.原点开关为有效时，直接正向低速开始回零，遇到原点开关为无效时（沿变化），反向，反
+    # 向低速运行，遇到原点开关为有效时（沿变化）停止。
+    HomingMethod_25 = 0x19
+    # a.原点开关为无效时，未遇到正限位开关时，以正向高速开始回零，遇到原点开关为有效时（沿
+    # 变化），减速，正向低速运行，遇到原点开关无效时（沿变化）停止；
+    # b.原点开关为无效时，以正向高速开始回零，遇到正限位开关，反向，反向高速运行，遇到原
+    # 点开关有效时（沿变化），减速，正向低速运行，遇到原点开关无效时（沿变化）停止；
+    # c.原点开关为有效时，直接正向低速开始回零，遇到原点开关为无效时（沿变化）停止。
+    HomingMethod_26 = 0x1A
+    # a.原点开关为无效时，未遇到负限位开关时，以反向高速开始回零，遇到原点开关为有效时（沿
+    # 变化），减速，反向，正向低速运行，遇到原点开关无效时（沿变化）停止；
+    # b.原点开关为无效时，以反向高速开始回零，遇到负限位开关，反向，正向高速运行，遇到原
+    # 点开关有效时（沿变化），减速，继续正向低速运行，遇到原点开关无效时（沿变化）停止；
+    # c.原点开关为有效时，直接正向低速开始回零，遇到原点开关为无效时（沿变化）停止。
+    HomingMethod_27 = 0x1B
+    # a.原点开关为无效时，未遇到负限位开关时，以反向高速开始回零，遇到原点开关为有效时（沿
+    # 变化），减速，反向，正向低速运行，遇到原点开关无效时（沿变化），反向，反向低速运
+    # 行，遇到原点开关有效时（沿变化）停止；
+    # b.原点开关为无效时，以反向高速开始回零，遇到正限位开关，反向，正向高速运行，遇到原
+    # 点开关有效时（沿变化），减速，正向低速运行，遇到原点开关无效时（沿变化），反向，
+    # 反向低速运行，遇到原点开关有效时（沿变化）停止；
+    # c.原点开关为有效时，直接正向低速开始回零，遇到原点开关为无效时（沿变化），反向，反
+    # 向低速运行，遇到原点开关为有效时（沿变化）停止。
+    HomingMethod_28 = 0x1C
+    # a.原点开关为无效时，未遇到负限位开关时，以反向高速开始回零，遇到原点开关为有效时（沿
+    # 变化），减速，反向低速运行，遇到原点开关无效时（沿变化），反向，正向低速运行，遇
+    # 到原点开关有效时（沿变化）停止；
+    # b.原点开关为无效时，以反向高速开始回零，遇到负限位开关，反向，正向高速运行，遇到原
+    # 点开关有效时（沿变化），减速，反向低速运行，遇到原点开关无效时（沿变化），反向，
+    # 正向低速运行，遇到原点开关有效时（沿变化）停止；
+    # c.原点开关为有效时，直接反向低速开始回零，遇到原点开关为无效时（沿变化），反向，正
+    # 向低速运行，遇到原点开关为有效时（沿变化）停止。
+    HomingMethod_29 = 0x1D
+    # a.原点开关为无效时，未遇到负限位开关时，以反向高速开始回零，遇到原点开关为有效时（沿
+    # 变化），减速，反向低速运行，遇到原点开关无效时（沿变化）停止；
+    # b.原点开关为无效时，以反向高速开始回零，遇到负限位开关，反向，正向高速运行，遇到原
+    # 点开关有效时（沿变化），减速，反向低速运行，遇到原点开关无效时（沿变化）停止；
+    # c.原点开关为有效时，直接反向低速开始回零，遇到原点开关为无效时（沿变化）停止。
+    HomingMethod_30 = 0x1E
+    # 堵转原点回归方式目前只支持闭环控制模式。堵转原点回归方式和前面利用开关找寻原点
+    # 方式类似，所不同之处在于利用堵转检测转矩值代替了限位开关
+    # 按 6099h:02h 速度正向运行
+    HomingMethod_37 = 0x25
+    # 堵转原点回归方式目前只支持闭环控制模式。堵转原点回归方式和前面利用开关找寻原点
+    # 方式类似，所不同之处在于利用堵转检测转矩值代替了限位开关
+    # 按 6099h:02h 速度反向运行
+    HomingMethod_38 = 0x26
 
 
 # Report by Fault Reaction(0x605E)
@@ -154,8 +246,33 @@ class DeviceError(object):
     DE_OVER_VOLTAGE = 0x3210  # 电源过电压(Over voltage)
     DE_UNDER_VOLTAGE = 0x3220  # 电源欠电压(Under voltage)
     DE_OVER_TEMPERATURE = 0x4210  # 温度过高报警(Over temperature)
-    DE_UNDER_TEMPERATURE = 0x4210  # 温度过低报警(Under temperature)
-    # TODO 错误代码未完成
+    DE_UNDER_TEMPERATURE = 0x4220  # 温度过低报警(Under temperature)
+    DE_DRIVER_ERROR = 0x5080  # 驱动器故障(Driver error)
+    DE_FLASH_OPERATION_ERROR = 0x5540  # Flash 操作故障(Flash operation error)
+    DE_FLASH_INITIALIZATION_ERROR = 0x5541  # Flash 初始化故障(Flash initialization error)
+    DE_FLASH_CRC_ERROR = 0x5542  # Flash 校验错误警告(Flash CRC error)
+    DE_FLASH_INVALID_PARAM_ERROR = 0x5543  # Flash 用户区无参数(Flash invalid param error)
+    DE_POSITION_POWER_LOST = 0x5544  # 掉电位置存储异常(Position power lost)
+    DE_DATA_POWER_LOST = 0x5545  # 掉电保存数据未存储(Data power lost)
+    DE_HARDWARE_INITIALIZATION_ERROR = 0x6000  # 硬件初始化故障(Hardware initialization error)
+    DE_PARAM_SETTING_ERROR = 0x6320  # 参数设置错误(Param setting error)
+    DE_REGISTER_ERROR = 0x6321  # 注册故障(Register error)
+    DE_Z_PULSE_ERROR = 0x7305  # Z 脉冲故障(Z pulse error)
+    DE_ENCODER_ERROR = 0x7306  # 编码器故障(Encoder error)
+    DE_ENCODER_WARNING = 0x7307  # 编码器警告(Encoder warning)
+    DE_ENCODER_CALIBRATE_FAILED = 0x7308  # 编码器校正失败(Encoder calibrate failed)
+    DE_OVER_VELOCITY = 0x7310  # 超速(Over velocity)
+    DE_COMMUNICATION_ERROR = 0x7501  # 通信故障(Communication error)
+    DE_TORQUE_PROTECTION = 0x8311  # 通信故障(Torque protection)
+    DE_HOMING_TIMEOUT = 0x8610  # 原点回归超时(Homing timed out)
+    DE_MOTION_CONTROL_ERROR = 0x8611  # 位置超差(Motion control error)
+    DE_SOFTWARE_POSITION_LIMIT = 0x8613  # 软件限位错误(Software position limit)
+    DE_HARDWARE_POSITION_LIMIT = 0x8614  # 限位开关错误(Hardware position limit)
+    DE_TRAJECTORY_CALC_ERROR = 0x8615  # 曲线规划计算错误(Trajectory calc error)
+    DE_TARGET_POSITION_ERROR = 0x8616  # 目标位置溢出(Target position error)
+    DE_TRAJECTORY_PARAM_TOO_SMALL = 0x8617  # 曲线规划参数过小(Trajectory param too small)
+    DE_MOTOR_PARAM_ERROR = 0xFF01  # 电机参数识别故障(Motor param error)
+    DE_PARAM_SAVE_ERROR = 0xFF02  # 参数保存故障(Param save error)
 
 
 # /********************************************************************************************************************/
@@ -286,7 +403,250 @@ class ODNiMotion(object):
     OD_POSITION_RECOVER_MODE = (0x2005, 0x18)  # 位置恢复方式
     OD_POSITION_HOMING_TIME_LIMIT = (0x2005, 0x1C)  # 原点回归时间限制
     OD_POSITION_BLOCK = (0x2005, 0x1D)  # 阻挡位置
-    # TODO 未根据文档补全
+    OD_VELOCITY_A_SOURCE = (0x2006, 0x01)  # 主速度指令 A 来源
+    OD_VELOCITY_B_SOURCE = (0x2006, 0x02)  # 辅助速度指令 B 来源
+    OD_VELOCITY_SOURCE_OPTION = (0x2006, 0x03)  # 速度指令选择
+    OD_VELOCITY_KEYBOARD_VALUE = (0x2006, 0x04)  # 速度指令键盘设定值
+    OD_VELOCITY_VALID_VALUE = (0x2006, 0x06)  # 生效的速度设定值
+    OD_VELOCITY_ACC_SLOPE_TIME = (0x2006, 0x07)  # 速度指令加速斜坡时间常数
+    OD_VELOCITY_DEC_SLOPE_TIME = (0x2006, 0x08)  # 速度指令减速斜坡时间常数
+    OD_VELOCITY_MAX_THRESHOLD = (0x2006, 0x09)  # 最大转速阈值
+    OD_VELOCITY_POSITIVE_THRESHOLD = (0x2006, 0x0A)  # 正向速度阈值
+    OD_VELOCITY_NEGATIVE_THRESHOLD = (0x2006, 0x0B)  # 反向速度阈值
+    OD_VELOCITY_FEEDBACK_UNIT = (0x2006, 0x12)  # 选择 606Ch 速度反馈的单位
+    OD_VELOCITY_MAX_TEMPERATURE = (0x2006, 0x21)  # 温度报警的上限阈值
+    OD_TORQUE_MAX_TEMPERATURE = (0x2007, 0x21)  # 温度报警的上限阈值
+    OD_TORQUE_A_SOURCE = (0x2007, 0x01)  # 主转矩指令 A 来源
+    OD_TORQUE_B_SOURCE = (0x2007, 0x02)  # 辅助转矩指令 B 来源
+    OD_TORQUE_SOURCE_OPTION = (0x2007, 0x03)  # 转矩指令选择
+    OD_TORQUE_KEYBOARD_VALUE = (0x2007, 0x04)  # 转矩指令键盘设定值
+    OD_TORQUE_VALID_VALUE = (0x2007, 0x05)  # 生效的转矩指令设定值
+    OD_TORQUE_FILTER_TIME = (0x2007, 0x06)  # 转矩指令滤波时间常数
+    OD_TORQUE_POSITIVE_LIMIT = (0x2007, 0x0A)  # 正内部转矩限制
+    OD_TORQUE_NEGATIVE_LIMIT = (0x2007, 0x0B)  # 反内部转矩限制
+    OD_TORQUE_POSITIVE_VELOCITY_LIMIT = (0x2007, 0x10)  # 转矩控制正向速度限制值
+    OD_TORQUE_NEGATIVE_VELOCITY_LIMIT = (0x2007, 0x11)  # 转矩控制反向速度限制值
+    OD_TORQUE_HOMING = (0x2007, 0x13)  # 堵转找寻原点时的检测转矩
+    OD_TORQUE_HOMING_TIME = (0x2007, 0x15)  # 堵转找寻原点时的检测时间
+    OD_GAIN_VELOCITY_LOOP = (0x2008, 0x01)  # 速度环增益
+    OD_GAIN_VELOCITY_LOOP_INTEGRATION_TIME = (0x2008, 0x02)  # 速度环积分时间常数
+    OD_GAIN_POSITION_LOOP = (0x2008, 0x03)  # 位置环增益
+    OD_GAIN_SECOND_VELOCITY_LOOP = (0x2008, 0x04)  # 第二速度环增益
+    OD_GAIN_SECOND_VELOCITY_LOOP_INTEGRATION_TIME = (0x2008, 0x05)  # 第二速度环积分时间常数
+    OD_GAIN_SECOND_POSITION_LOOP = (0x2008, 0x06)  # 第二位置环增益
+    OD_GAIN_SECOND_MODE_SETTING = (0x2008, 0x08)  # 第二增益模式设置
+    OD_GAIN_TOGGLE_CONDITION_SELECTION = (0x2008, 0x09)  # 增益切换条件选择
+    OD_GAIN_TOGGLE_DELAY_TIME = (0x2008, 0x0A)  # 增益切换延迟时间
+    OD_GAIN_TOGGLE_LEVEL = (0x2008, 0x0B)  # 增益切换等级
+    OD_GAIN_TOGGLE_TIME_LAG = (0x2008, 0x0C)  # 增益切换时滞
+    OD_GAIN_FEEDFORWARD_FILTER_TIME = (0x2008, 0x0F)  # 速度前馈滤波时间常数
+    OD_GAIN_VELOCITY_FEEDFORWARD = (0x2008, 0x10)  # 速度前馈增益
+    OD_GAIN_TORQUE_FEEDFORWARD_TIME = (0x2008, 0x11)  # 转矩前馈滤波时间常数
+    OD_GAIN_TORQUE_FEEDFORWARD = (0x2008, 0x12)  # 转矩前馈增益
+    OD_GAIN_CUTOFF_FREQUENCY = (0x2008, 0x14)  # 速度反馈低通滤波截止频率
+    OD_GAIN_OFFLINE_INERTIA_AUTO_TUN_MODE = (0x2009, 0x06)  # OfflInertiaAutoTunMode
+    OD_GAIN_NOTCH_FREQUENCY1 = (0x2009, 0x0D)  # 第 1 组陷波器频率
+    OD_GAIN_NOTCH_WIDTH1 = (0x2009, 0x0E)  # 第 1 组陷波器陷波宽度
+    OD_GAIN_NOTCH_DEPTH1 = (0x2009, 0x0F)  # 第 1 组陷波器深度
+    OD_GAIN_NOTCH_FREQUENCY2 = (0x2009, 0x10)  # 第 2 组陷波器频率
+    OD_GAIN_NOTCH_WIDTH2 = (0x2009, 0x11)  # 第 2 组陷波器陷波宽度
+    OD_GAIN_NOTCH_DEPTH2 = (0x2009, 0x12)  # 第 2 组陷波器深度
+    OD_GAIN_NOTCH_FREQUENCY3 = (0x2009, 0x13)  # 第 3 组陷波器频率
+    OD_GAIN_NOTCH_WIDTH3 = (0x2009, 0x14)  # 第 3 组陷波器陷波宽度
+    OD_GAIN_NOTCH_DEPTH3 = (0x2009, 0x15)  # 第 3 组陷波器深度
+    OD_GAIN_NOTCH_FREQUENCY4 = (0x2009, 0x16)  # 第 4 组陷波器频率
+    OD_GAIN_NOTCH_WIDTH4 = (0x2009, 0x17)  # 第 4 组陷波器陷波宽度
+    OD_GAIN_NOTCH_DEPTH4 = (0x2009, 0x18)  # 第 4 组陷波器深度
+    OD_PROTECTION_OVER_VELOCITY = (0x200A, 0x06)  # 超速故障阈值
+    OD_MONITOR_DRIVER_STATE = (0x200B, 0x01)  # 电机驱动器内部状态
+    OD_MONITOR_ACTURAL_VELOCITY = (0x200B, 0x02)  # 实际电机转速
+    OD_MONITOR_TORQUE = (0x200B, 0x04)  # 内部转矩指令
+    OD_MONITOR_DI_SIGNAL = (0x200B, 0x05)  # 输入信号(DI 信号)监视
+    OD_MONITOR_DO_SIGNAL = (0x200B, 0x06)  # 输出信号(DO 信号)监视
+    OD_MONITOR_PWM_FREQUENCY = (0x200B, 0x0A)  # 输入 PWM 频率
+    OD_MONITOR_ENABLE_TIME = (0x200B, 0x0F)  # 总上电时间
+    OD_MONITOR_AI1_SAMPLE_VOLTAGE = (0x200B, 0x10)  # AI1 采样电压值
+    OD_MONITOR_AI2_SAMPLE_VOLTAGE = (0x200B, 0x11)  # AI2 采样电压值
+    OD_MONITOR_A_PHASE_CURRENT = (0x200B, 0x12)  # A 相电流有效值
+    OD_MONITOR_B_PHASE_CURRENT = (0x200B, 0x13)  # B 相电流有效值
+    OD_MONITOR_C_PHASE_CURRENT = (0x200B, 0x14)  # C 相电流有效值
+    OD_MONITOR_BUS_VOLTAGE = (0x200B, 0x15)  # 母线电压值
+    OD_MONITOR_TEMPERATURE = (0x200B, 0x16)  # 模块温度值
+    OD_MONITOR_ACTURAL_MOTOR_VELOCITY = (0x200B, 0x2D)  # 实际电机转速
+    OD_COMMUNICATION_MODE_OPTION = (0x200C, 0x01)  # 通信方式选择
+    OD_COMMUNICATION_AXIS_ID = (0x200C, 0x02)  # 驱动器轴地址
+    OD_COMMUNICATION_BAUDRATE = (0x200C, 0x03)  # 串口波特率设置
+    OD_ERROR_MOTOR_OVER_LOAD = (0x200E, 0x01)  # 电机过载
+    OD_ERROR_MOTOR_BLOCKED = (0x200E, 0x02)  # 电机堵转
+    OD_ERROR_OVER_VOLTAGE = (0x200E, 0x03)  # 电源过压
+    OD_ERROR_UNDER_VOLTAGE = (0x200E, 0x04)  # 电源欠压
+    OD_ERROR_OVER_TEMPERATURE = (0x200E, 0x05)  # 温度过高
+    OD_ERROR_UNDER_TEMPERATURE = (0x200E, 0x06)  # 温度过低
+    OD_ERROR_PARAM_SETTING = (0x200E, 0x07)  # 参数设置错误
+    OD_ERROR_OVER_VELOCITY = (0x200E, 0x08)  # 电机超速
+    OD_ERROR_COMMUNICATION = (0x200E, 0x09)  # 通信故障
+    OD_ERROR_HOMING_TIMEOUT = (0x200E, 0x0A)  # 原点回归超时错误
+    OD_ERROR_CONTROL_ERROR = (0x200E, 0x0B)  # 位置超差错误
+    OD_ERROR_SOFTWARE_LIMIT = (0x200E, 0x0C)  # 软件超限故障
+    OD_ERROR_HARDWARE_LIMIT = (0x200E, 0x0D)  # 超限开关故障
+    OD_ERROR_PHASE = (0x200E, 0x0E)  # 输出相故障
+    OD_ERROR_TRAJECTORY_CALC = (0x200E, 0x0F)  # 曲线规划计算错误
+    OD_ERROR_TARGET_POSITION = (0x200E, 0x10)  # 目标位置溢出
+    OD_ERROR_TRAJECTORY_PARAM_TOO_SMALL = (0x200E, 0x11)  # 曲线规划参数过小
+    OD_MULTI_POSITION_MODE = (0x2011, 0x01)  # 多段位置运行方式
+    OD_MULTI_POSITION_END_SEGMENT_NUMBER = (0x2011, 0x02)  # 位置指令终点段数
+    OD_MULTI_POSITION_LOOP_COUNT = (0x2011, 0x04)  # 多段位置循环次数
+    OD_MULTI_POSITION_TYPE = (0x2011, 0x05)  # 位置指令类型选择
+    OD_MULTI_POSITION_START = (0x2011, 0x06)  # 多段位置循环起点段
+    OD_MULTI_POSITION_SEGMENT1 = (0x2011, 0x07)  # 第 1 段移动位移
+    OD_MULTI_POSITION_SEGMENT1_VELOCITY = (0x2011, 0x08)  # 第 1 段位移最大运行速度
+    OD_MULTI_POSITION_SEGMENT1_ACCELERATION = (0x2011, 0x09)  # 第 1 段位移加减速时间
+    OD_MULTI_POSITION_SEGMENT1_WAIT_TIME = (0x2011, 0x0A)  # 第 1 段位移完成后等待时间
+    OD_MULTI_POSITION_SEGMENT2 = (0x2011, 0x0B)  # 第 2 段移动位移
+    OD_MULTI_POSITION_SEGMENT2_VELOCITY = (0x2011, 0x0C)  # 第 2 段位移最大运行速度
+    OD_MULTI_POSITION_SEGMENT2_ACCELERATION = (0x2011, 0x0D)  # 第 2 段位移加减速时间
+    OD_MULTI_POSITION_SEGMENT2_WAIT_TIME = (0x2011, 0x0E)  # 第 2 段位移完成后等待时间
+    OD_MULTI_POSITION_SEGMENT3 = (0x2011, 0x0F)  # 第 3 段移动位移
+    OD_MULTI_POSITION_SEGMENT3_VELOCITY = (0x2011, 0x10)  # 第 3 段位移最大运行速度
+    OD_MULTI_POSITION_SEGMENT3_ACCELERATION = (0x2011, 0x11)  # 第 3 段位移加减速时间
+    OD_MULTI_POSITION_SEGMENT3_WAIT_TIME = (0x2011, 0x12)  # 第 3 段位移完成后等待时间
+    OD_MULTI_POSITION_SEGMENT4 = (0x2011, 0x13)  # 第 4 段移动位移
+    OD_MULTI_POSITION_SEGMENT4_VELOCITY = (0x2011, 0x14)  # 第 4 段位移最大运行速度
+    OD_MULTI_POSITION_SEGMENT4_ACCELERATION = (0x2011, 0x15)  # 第 4 段位移加减速时间
+    OD_MULTI_POSITION_SEGMENT4_WAIT_TIME = (0x2011, 0x16)  # 第 4 段位移完成后等待时间
+    OD_MULTI_POSITION_SEGMENT5 = (0x2011, 0x17)  # 第 5 段移动位移
+    OD_MULTI_POSITION_SEGMENT5_VELOCITY = (0x2011, 0x18)  # 第 5 段位移最大运行速度
+    OD_MULTI_POSITION_SEGMENT5_ACCELERATION = (0x2011, 0x19)  # 第 5 段位移加减速时间
+    OD_MULTI_POSITION_SEGMENT5_WAIT_TIME = (0x2011, 0x1A)  # 第 5 段位移完成后等待时间
+    OD_MULTI_POSITION_SEGMENT6 = (0x2011, 0x1B)  # 第 6 段移动位移
+    OD_MULTI_POSITION_SEGMENT6_VELOCITY = (0x2011, 0x1C)  # 第 6 段位移最大运行速度
+    OD_MULTI_POSITION_SEGMENT6_ACCELERATION = (0x2011, 0x1D)  # 第 6 段位移加减速时间
+    OD_MULTI_POSITION_SEGMENT6_WAIT_TIME = (0x2011, 0x1E)  # 第 6 段位移完成后等待时间
+    OD_MULTI_POSITION_SEGMENT7 = (0x2011, 0x1F)  # 第 7 段移动位移
+    OD_MULTI_POSITION_SEGMENT7_VELOCITY = (0x2011, 0x20)  # 第 7 段位移最大运行速度
+    OD_MULTI_POSITION_SEGMENT7_ACCELERATION = (0x2011, 0x21)  # 第 7 段位移加减速时间
+    OD_MULTI_POSITION_SEGMENT7_WAIT_TIME = (0x2011, 0x22)  # 第 7 段位移完成后等待时间
+    OD_MULTI_POSITION_SEGMENT8 = (0x2011, 0x23)  # 第 8 段移动位移
+    OD_MULTI_POSITION_SEGMENT8_VELOCITY = (0x2011, 0x24)  # 第 8 段位移最大运行速度
+    OD_MULTI_POSITION_SEGMENT8_ACCELERATION = (0x2011, 0x25)  # 第 8 段位移加减速时间
+    OD_MULTI_POSITION_SEGMENT8_WAIT_TIME = (0x2011, 0x26)  # 第 8 段位移完成后等待时间
+    OD_MULTI_POSITION_SEGMENT9 = (0x2011, 0x27)  # 第 9 段移动位移
+    OD_MULTI_POSITION_SEGMENT9_VELOCITY = (0x2011, 0x28)  # 第 9 段位移最大运行速度
+    OD_MULTI_POSITION_SEGMENT9_ACCELERATION = (0x2011, 0x29)  # 第 9 段位移加减速时间
+    OD_MULTI_POSITION_SEGMENT9_WAIT_TIME = (0x2011, 0x2A)  # 第 9 段位移完成后等待时间
+    OD_MULTI_POSITION_SEGMENT10 = (0x2011, 0x2B)  # 第 10 段移动位移
+    OD_MULTI_POSITION_SEGMENT10_VELOCITY = (0x2011, 0x2C)  # 第 10 段位移最大运行速度
+    OD_MULTI_POSITION_SEGMENT10_ACCELERATION = (0x2011, 0x2D)  # 第 10 段位移加减速时间
+    OD_MULTI_POSITION_SEGMENT10_WAIT_TIME = (0x2011, 0x2E)  # 第 10 段位移完成后等待时间
+    OD_MULTI_POSITION_SEGMENT11 = (0x2011, 0x2F)  # 第 11 段移动位移
+    OD_MULTI_POSITION_SEGMENT11_VELOCITY = (0x2011, 0x30)  # 第 11 段位移最大运行速度
+    OD_MULTI_POSITION_SEGMENT11_ACCELERATION = (0x2011, 0x31)  # 第 11 段位移加减速时间
+    OD_MULTI_POSITION_SEGMENT11_WAIT_TIME = (0x2011, 0x32)  # 第 11 段位移完成后等待时间
+    OD_MULTI_POSITION_SEGMENT12 = (0x2011, 0x33)  # 第 12 段移动位移
+    OD_MULTI_POSITION_SEGMENT12_VELOCITY = (0x2011, 0x34)  # 第 12 段位移最大运行速度
+    OD_MULTI_POSITION_SEGMENT12_ACCELERATION = (0x2011, 0x35)  # 第 12 段位移加减速时间
+    OD_MULTI_POSITION_SEGMENT12_WAIT_TIME = (0x2011, 0x36)  # 第 12 段位移完成后等待时间
+    OD_MULTI_POSITION_SEGMENT13 = (0x2011, 0x37)  # 第 13 段移动位移
+    OD_MULTI_POSITION_SEGMENT13_VELOCITY = (0x2011, 0x38)  # 第 13 段位移最大运行速度
+    OD_MULTI_POSITION_SEGMENT13_ACCELERATION = (0x2011, 0x39)  # 第 13 段位移加减速时间
+    OD_MULTI_POSITION_SEGMENT13_WAIT_TIME = (0x2011, 0x3A)  # 第 13 段位移完成后等待时间
+    OD_MULTI_POSITION_SEGMENT14 = (0x2011, 0x3B)  # 第 14 段移动位移
+    OD_MULTI_POSITION_SEGMENT14_VELOCITY = (0x2011, 0x3C)  # 第 14 段位移最大运行速度
+    OD_MULTI_POSITION_SEGMENT14_ACCELERATION = (0x2011, 0x3D)  # 第 14 段位移加减速时间
+    OD_MULTI_POSITION_SEGMENT14_WAIT_TIME = (0x2011, 0x3E)  # 第 14 段位移完成后等待时间
+    OD_MULTI_POSITION_SEGMENT15 = (0x2011, 0x3F)  # 第 15 段移动位移
+    OD_MULTI_POSITION_SEGMENT15_VELOCITY = (0x2011, 0x40)  # 第 15 段位移最大运行速度
+    OD_MULTI_POSITION_SEGMENT15_ACCELERATION = (0x2011, 0x41)  # 第 15 段位移加减速时间
+    OD_MULTI_POSITION_SEGMENT15_WAIT_TIME = (0x2011, 0x42)  # 第 15 段位移完成后等待时间
+    OD_MULTI_POSITION_SEGMENT16 = (0x2011, 0x43)  # 第 16 段移动位移
+    OD_MULTI_POSITION_SEGMENT16_VELOCITY = (0x2011, 0x44)  # 第 16 段位移最大运行速度
+    OD_MULTI_POSITION_SEGMENT16_ACCELERATION = (0x2011, 0x45)  # 第 16 段位移加减速时间
+    OD_MULTI_POSITION_SEGMENT16_WAIT_TIME = (0x2011, 0x46)  # 第 16 段位移完成后等待时间
+    OD_MULTI_VELOCITY_MODE = (0x2012, 0x01)  # 多段速度指令运行方式
+    OD_MULTI_VELOCITY_END_SEGMENT_NUMBER = (0x2012, 0x02)  # 速度指令终点段数选择
+    OD_MULTI_VELOCITY_LOOP_COUNT = (0x2012, 0x03)  # 多段速度循环次数
+    OD_MULTI_VELOCITY_SEGMENT1 = (0x2012, 0x0C)  # 第 1 段速度指令
+    OD_MULTI_VELOCITY_SEGMENT1_TIME = (0x2012, 0x0D)  # 第 1 段指令运行时间
+    OD_MULTI_VELOCITY_SEGMENT1_ACCELERATION = (0x2012, 0x0E)  # 第 1 段加减速时间
+    OD_MULTI_VELOCITY_SEGMENT2 = (0x2012, 0x0F)  # 第 2 段速度指令
+    OD_MULTI_VELOCITY_SEGMENT2_TIME = (0x2012, 0x10)  # 第 2 段指令运行时间
+    OD_MULTI_VELOCITY_SEGMENT2_ACCELERATION = (0x2012, 0x11)  # 第 2 段加减速时间
+    OD_MULTI_VELOCITY_SEGMENT3 = (0x2012, 0x12)  # 第 3 段速度指令
+    OD_MULTI_VELOCITY_SEGMENT3_TIME = (0x2012, 0x13)  # 第 3 段指令运行时间
+    OD_MULTI_VELOCITY_SEGMENT3_ACCELERATION = (0x2012, 0x14)  # 第 3 段加减速时间
+    OD_MULTI_VELOCITY_SEGMENT4 = (0x2012, 0x15)  # 第 4 段速度指令
+    OD_MULTI_VELOCITY_SEGMENT4_TIME = (0x2012, 0x16)  # 第 4 段指令运行时间
+    OD_MULTI_VELOCITY_SEGMENT4_ACCELERATION = (0x2012, 0x17)  # 第 4 段加减速时间
+    OD_MULTI_VELOCITY_SEGMENT5 = (0x2012, 0x18)  # 第 5 段速度指令
+    OD_MULTI_VELOCITY_SEGMENT5_TIME = (0x2012, 0x19)  # 第 5 段指令运行时间
+    OD_MULTI_VELOCITY_SEGMENT5_ACCELERATION = (0x2012, 0x1A)  # 第 5 段加减速时间
+    OD_MULTI_VELOCITY_SEGMENT6 = (0x2012, 0x1B)  # 第 6 段速度指令
+    OD_MULTI_VELOCITY_SEGMENT6_TIME = (0x2012, 0x1C)  # 第 6 段指令运行时间
+    OD_MULTI_VELOCITY_SEGMENT6_ACCELERATION = (0x2012, 0x1D)  # 第 6 段加减速时间
+    OD_MULTI_VELOCITY_SEGMENT7 = (0x2012, 0x1E)  # 第 7 段速度指令
+    OD_MULTI_VELOCITY_SEGMENT7_TIME = (0x2012, 0x1F)  # 第 7 段指令运行时间
+    OD_MULTI_VELOCITY_SEGMENT7_ACCELERATION = (0x2012, 0x20)  # 第 7 段加减速时间
+    OD_MULTI_VELOCITY_SEGMENT8 = (0x2012, 0x21)  # 第 8 段速度指令
+    OD_MULTI_VELOCITY_SEGMENT8_TIME = (0x2012, 0x22)  # 第 8 段指令运行时间
+    OD_MULTI_VELOCITY_SEGMENT8_ACCELERATION = (0x2012, 0x23)  # 第 8 段加减速时间
+    OD_MULTI_VELOCITY_SEGMENT9 = (0x2012, 0x24)  # 第 9 段速度指令
+    OD_MULTI_VELOCITY_SEGMENT9_TIME = (0x2012, 0x25)  # 第 9 段指令运行时间
+    OD_MULTI_VELOCITY_SEGMENT9_ACCELERATION = (0x2012, 0x26)  # 第 9 段加减速时间
+    OD_MULTI_VELOCITY_SEGMENT10 = (0x2012, 0x27)  # 第 10 段速度指令
+    OD_MULTI_VELOCITY_SEGMENT10_TIME = (0x2012, 0x28)  # 第 10 段指令运行时间
+    OD_MULTI_VELOCITY_SEGMENT10_ACCELERATION = (0x2012, 0x29)  # 第 10 段加减速时间
+    OD_MULTI_VELOCITY_SEGMENT11 = (0x2012, 0x2A)  # 第 11 段速度指令
+    OD_MULTI_VELOCITY_SEGMENT11_TIME = (0x2012, 0x2B)  # 第 11 段指令运行时间
+    OD_MULTI_VELOCITY_SEGMENT11_ACCELERATION = (0x2012, 0x2C)  # 第 11 段加减速时间
+    OD_MULTI_VELOCITY_SEGMENT12 = (0x2012, 0x2D)  # 第 12 段速度指令
+    OD_MULTI_VELOCITY_SEGMENT12_TIME = (0x2012, 0x2E)  # 第 12 段指令运行时间
+    OD_MULTI_VELOCITY_SEGMENT12_ACCELERATION = (0x2012, 0x2F)  # 第 12 段加减速时间
+    OD_MULTI_VELOCITY_SEGMENT13 = (0x2012, 0x30)  # 第 13 段速度指令
+    OD_MULTI_VELOCITY_SEGMENT13_TIME = (0x2012, 0x31)  # 第 13 段指令运行时间
+    OD_MULTI_VELOCITY_SEGMENT13_ACCELERATION = (0x2012, 0x32)  # 第 13 段加减速时间
+    OD_MULTI_VELOCITY_SEGMENT14 = (0x2012, 0x33)  # 第 14 段速度指令
+    OD_MULTI_VELOCITY_SEGMENT14_TIME = (0x2012, 0x34)  # 第 14 段指令运行时间
+    OD_MULTI_VELOCITY_SEGMENT14_ACCELERATION = (0x2012, 0x35)  # 第 14 段加减速时间
+    OD_MULTI_VELOCITY_SEGMENT15 = (0x2012, 0x36)  # 第 15 段速度指令
+    OD_MULTI_VELOCITY_SEGMENT15_TIME = (0x2012, 0x37)  # 第 15 段指令运行时间
+    OD_MULTI_VELOCITY_SEGMENT15_ACCELERATION = (0x2012, 0x38)  # 第 15 段加减速时间
+    OD_MULTI_VELOCITY_SEGMENT16 = (0x2012, 0x39)  # 第 16 段速度指令
+    OD_MULTI_VELOCITY_SEGMENT16_TIME = (0x2012, 0x3A)  # 第 16 段指令运行时间
+    OD_MULTI_VELOCITY_SEGMENT16_ACCELERATION = (0x2012, 0x3B)  # 第 16 段加减速时间
+    OD_SIMULATOR_IO_VDI1_FUNCTION_OPTION = (0x2017, 0x01)  # VDI1 端子功能选择
+    OD_SIMULATOR_IO_VDI1_LOGIC_OPTION = (0x2017, 0x02)  # VDI1 端子逻辑选择
+    OD_SIMULATOR_IO_VDI2_FUNCTION_OPTION = (0x2017, 0x03)  # VDI2 端子功能选择
+    OD_SIMULATOR_IO_VDI2_LOGIC_OPTION = (0x2017, 0x04)  # VDI2 端子逻辑选择
+    OD_SIMULATOR_IO_VDI3_FUNCTION_OPTION = (0x2017, 0x05)  # VDI3 端子功能选择
+    OD_SIMULATOR_IO_VDI3_LOGIC_OPTION = (0x2017, 0x06)  # VDI3 端子逻辑选择
+    OD_SIMULATOR_IO_VDI4_FUNCTION_OPTION = (0x2017, 0x07)  # VDI4 端子功能选择
+    OD_SIMULATOR_IO_VDI4_LOGIC_OPTION = (0x2017, 0x08)  # VDI4 端子逻辑选择
+    OD_SIMULATOR_IO_VDI5_FUNCTION_OPTION = (0x2017, 0x09)  # VDI5 端子功能选择
+    OD_SIMULATOR_IO_VDI5_LOGIC_OPTION = (0x2017, 0x0A)  # VDI5 端子逻辑选择
+    OD_SIMULATOR_IO_VDI6_FUNCTION_OPTION = (0x2017, 0x0B)  # VDI6 端子功能选择
+    OD_SIMULATOR_IO_VDI6_LOGIC_OPTION = (0x2017, 0x0C)  # VDI6 端子逻辑选择
+    OD_SIMULATOR_IO_VDI7_FUNCTION_OPTION = (0x2017, 0x0D)  # VDI7 端子功能选择
+    OD_SIMULATOR_IO_VDI7_LOGIC_OPTION = (0x2017, 0x0E)  # VDI7 端子逻辑选择
+    OD_SIMULATOR_IO_VDI8_FUNCTION_OPTION = (0x2017, 0x0F)  # VDI8 端子功能选择
+    OD_SIMULATOR_IO_VDI8_LOGIC_OPTION = (0x2017, 0x10)  # VDI8 端子逻辑选择
+    OD_SIMULATOR_IO_VDI9_FUNCTION_OPTION = (0x2017, 0x11)  # VDI9 端子功能选择
+    OD_SIMULATOR_IO_VDI9_LOGIC_OPTION = (0x2017, 0x12)  # VDI9 端子逻辑选择
+    OD_SIMULATOR_IO_VDI10_FUNCTION_OPTION = (0x2017, 0x13)  # VDI10 端子功能选择
+    OD_SIMULATOR_IO_VDI10_LOGIC_OPTION = (0x2017, 0x14)  # VDI10 端子逻辑选择
+    OD_SIMULATOR_IO_VDI11_FUNCTION_OPTION = (0x2017, 0x15)  # VDI11 端子功能选择
+    OD_SIMULATOR_IO_VDI11_LOGIC_OPTION = (0x2017, 0x16)  # VDI11 端子逻辑选择
+    OD_SIMULATOR_IO_VDI12_FUNCTION_OPTION = (0x2017, 0x17)  # VDI12 端子功能选择
+    OD_SIMULATOR_IO_VDI12_LOGIC_OPTION = (0x2017, 0x18)  # VDI12 端子逻辑选择
+    OD_SIMULATOR_IO_VDI13_FUNCTION_OPTION = (0x2017, 0x19)  # VDI13 端子功能选择
+    OD_SIMULATOR_IO_VDI13_LOGIC_OPTION = (0x2017, 0x1A)  # VDI13 端子逻辑选择
+    OD_SIMULATOR_IO_VDI14_FUNCTION_OPTION = (0x2017, 0x1B)  # VDI14 端子功能选择
+    OD_SIMULATOR_IO_VDI14_LOGIC_OPTION = (0x2017, 0x1C)  # VDI14 端子逻辑选择
+    OD_SIMULATOR_IO_VDI15_FUNCTION_OPTION = (0x2017, 0x1D)  # VDI15 端子功能选择
+    OD_SIMULATOR_IO_VDI15_LOGIC_OPTION = (0x2017, 0x1E)  # VDI15 端子逻辑选择
+    OD_SIMULATOR_IO_VDI16_FUNCTION_OPTION = (0x2017, 0x1F)  # VDI16 端子功能选择
+    OD_SIMULATOR_IO_VDI16_LOGIC_OPTION = (0x2017, 0x20)  # VDI16 端子逻辑选择
+    OD_VDI = (0x2031, 0x01)  # 通信给定 VDI 虚拟电平
+    OD_DO = (0x2031, 0x02)  # 通信给定 DO 输出状态
 
     # Standardised Device Profile Area
     OD_ERROR_CODE = (0x603F, 0x00)  # 错误代码（Error code）

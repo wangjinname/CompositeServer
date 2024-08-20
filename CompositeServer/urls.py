@@ -251,7 +251,6 @@ urlpatterns = [
     path('network/clients/', NetworkClientsView.as_view()),
 
     ######################################################################
-    # TODO 测试接口
     # 2023.02.21 sjhunag add
     path('synchronization/area/', SynchronizationAreaView.as_view()),
 
@@ -306,7 +305,6 @@ urlpatterns = [
     path('event/', websocket_event),
 
     # 2023.11.21 nyz add
-    # TODO re_path报错
     re_path(r'temp_file/(?P<path>.*)$', serve, {'document_root': DATA_PATH}),
 
     # 2024.05.22 sjhuang update

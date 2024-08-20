@@ -5991,6 +5991,9 @@ class RobotDriver(object):
 
     def read_robot_status(self):
         return self.__status_manager.read_robot_status()
+
+    def get_status_start_time(self):
+        return self.__status_manager.get_status_start_time()
     # update by nyz 2024.2.6 state manager end
     # endregion
 

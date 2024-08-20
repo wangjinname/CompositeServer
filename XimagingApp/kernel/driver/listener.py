@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import datetime
 import time
 import threading
 
@@ -148,7 +149,7 @@ class Poller(threading.Thread):
         location_check = False
         auto_charge = False
         charge_params = {'charge_need': 50, 'charge_only': 20, 'charged_full': 90, 'charged_ok': 40,
-                         'charge_point': 'CP1', 'park_point': 'LM2'}
+                         'wait_time': 600, 'charge_point': 'CP1', 'park_point': 'LM2'}
         if self.__interface.vehicle_model == "SEER":
             location_check = True
             if 'enable' in self.__interface.vehicle_auto_charge.keys() \
@@ -156,6 +157,7 @@ class Poller(threading.Thread):
                     and 'charge_only' in self.__interface.vehicle_auto_charge.keys() \
                     and 'charged_full' in self.__interface.vehicle_auto_charge.keys() \
                     and 'charged_ok' in self.__interface.vehicle_auto_charge.keys() \
+                    and 'wait_time' in self.__interface.vehicle_auto_charge.keys() \
                     and 'charge_point' in self.__interface.vehicle_auto_charge.keys() \
                     and 'park_point' in self.__interface.vehicle_auto_charge.keys():
                 if int(self.__interface.vehicle_auto_charge['enable']):
@@ -164,6 +166,7 @@ class Poller(threading.Thread):
                                      'charge_only': self.__interface.vehicle_auto_charge['charge_only'],
                                      'charged_full': self.__interface.vehicle_auto_charge['charged_full'],
                                      'charged_ok': self.__interface.vehicle_auto_charge['charged_ok'],
+                                     'wait_time': self.__interface.vehicle_auto_charge['wait_time'],
                                      'charge_point': self.__interface.vehicle_auto_charge['charge_point'],
                                      'park_point': self.__interface.vehicle_auto_charge['park_point']}
         while self.__is_active:
@@ -204,18 +207,19 @@ class Poller(threading.Thread):
             if self.__access_token.Controller is None:
                 # update by nyz 2024.2.22 state manager
                 if not charging:
-                    if battery_level < charge_params["charge_need"]:
-                        if self.__interface.read_robot_status() == EQUIP_STATUS_READY \
-                                and self.__interface.cache.get_grip() == GripStatus.Empty:
-                            self.__interface.set_robot_status(EQUIP_STATUS_BUSY)
-                            self.__interface.move_to(charge_params['charge_point'])
-                            self.__interface.set_robot_status(EQUIP_STATUS_READY)
-                    elif battery_level < charge_params['charge_only']:
+                    if battery_level < charge_params['charge_only']:
                         self.__interface.is_available = False
                         if self.__interface.read_robot_status() == EQUIP_STATUS_READY \
                                 and self.__interface.cache.get_grip() == GripStatus.Empty:
                             self.__interface.set_robot_status(EQUIP_STATUS_BUSY)
                             self.__interface.move_to(charge_params['charge_point'])
+                    elif battery_level < charge_params["charge_need"]:
+                        if self.__interface.read_robot_status() == EQUIP_STATUS_READY \
+                                and self.__interface.cache.get_grip() == GripStatus.Empty \
+                                and (datetime.datetime.now() - self.__interface.get_status_start_time()).total_seconds() > charge_params['wait_time']:
+                            self.__interface.set_robot_status(EQUIP_STATUS_BUSY)
+                            self.__interface.move_to(charge_params['charge_point'])
+                            self.__interface.set_robot_status(EQUIP_STATUS_READY)
                     else:
                         self.__interface.is_available = True
                 else:

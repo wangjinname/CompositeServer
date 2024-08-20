@@ -112,7 +112,7 @@ address = {'ip': '192.168.193.5'} _# AGV通讯地址_
 vel = 0.0 _# AGV运行速度_  
 acc = 0.0 _# AGV运行加速度_  
 auto_charge = {'enable': 1, 'charge_need': 45, 'charge_only': 20, 'charged_full': 50, 
-'charged_ok': 40, 'charge_point': 'CP19', 'park_point': 'LM9'} _# 自动充电参数_  
+'charged_ok': 40, 'wait_time': 600, 'charge_point': 'CP19', 'park_point': 'LM9'} _# 自动充电参数_  
 
 - Omni模块  
 model = Omni_XXXX _# AGV型号_  

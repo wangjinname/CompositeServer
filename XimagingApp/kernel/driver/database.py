@@ -927,6 +927,7 @@ class Database(object):
             elif rotation == RotationType.Adapting:
                 actionOpen = "Gripper,Open,"
                 actionClose = "Gripper,Close,"
+            no_action = "Other,Inaction,"
 
             maxWaypointsPoseid = 0
             safePose = []
@@ -981,19 +982,19 @@ class Database(object):
                 prdid_pk = prdid_pk + 1
                 # Pick--Turn
                 if "Turn" in pose:
-                    sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Turn', 'JMove', actionOpen,
+                    sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Turn', 'JMove', no_action,
                         0, self.checkGraspValue(areaType, 0), self.getIsOffsetValue("Turn", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Pick--Out
                 if "Out" in pose:
-                    sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Out', 'LMove', actionOpen,
+                    sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Out', 'LMove', no_action,
                         0, self.checkGraspValue(areaType, 0), self.getIsOffsetValue("Out", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Pick--Prepare
                 if "Prepare" in pose:
-                    sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Prepare', 'LMove', actionOpen,
+                    sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Prepare', 'LMove', no_action,
                         0, self.checkGraspValue(areaType, 0), self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
@@ -1012,19 +1013,19 @@ class Database(object):
                 # Pick--Prepare2
                 if "Prepare" in pose:
                     sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                        actionClose, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("Prepare", areaType, area_kind))
+                        no_action, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Pick--Out2
                 if "Out" in pose:
                     sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Out', 'LMove',
-                        actionClose, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("Out", areaType, area_kind))
+                        no_action, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("Out", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Pick--Turn2
                 if "Turn" in pose:
                     sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
-                        actionClose, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("Turn", areaType, area_kind))
+                        no_action, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("Turn", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Pick--Base2
@@ -1045,21 +1046,21 @@ class Database(object):
                 # Place--Turn
                 if "Turn" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Turn', 'JMove',
-                                                     actionClose, 0, self.checkGraspValue(areaType, 1),
+                                                     no_action, 0, self.checkGraspValue(areaType, 1),
                                                      self.getIsOffsetValue("Turn", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Place--Out
                 if "Out" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Out', 'LMove',
-                                                     actionClose, 0, self.checkGraspValue(areaType, 1),
+                                                     no_action, 0, self.checkGraspValue(areaType, 1),
                                                      self.getIsOffsetValue("Out", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Place--Prepare
                 if "Prepare" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                                                     actionClose, 0, self.checkGraspValue(areaType, 1),
+                                                     no_action, 0, self.checkGraspValue(areaType, 1),
                                                      self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
@@ -1080,21 +1081,21 @@ class Database(object):
                 # Place--Prepare2
                 if "Prepare" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                                                     actionOpen, 0, self.checkGraspValue(areaType, 0),
+                                                     no_action, 0, self.checkGraspValue(areaType, 0),
                                                      self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Place--Out2
                 if "Out" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Out', 'LMove',
-                                                     actionOpen, 0, self.checkGraspValue(areaType, 0),
+                                                     no_action, 0, self.checkGraspValue(areaType, 0),
                                                      self.getIsOffsetValue("Out", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                 # Place--Turn2
                 if "Turn" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
-                                                     actionOpen, 0, self.checkGraspValue(areaType, 0),
+                                                     no_action, 0, self.checkGraspValue(areaType, 0),
                                                      self.getIsOffsetValue("Turn", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
@@ -1117,18 +1118,18 @@ class Database(object):
                     # Work--ROTATION--Turn
                     if "Turn" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'JMove',
-                                                         actionClose, 0, 1, self.getIsOffsetValue("Turn", areaType, area_kind))
+                                                         no_action, 0, 1, self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--ROTATION--Out
                     if "Out" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
-                                                         actionClose, 0, 1, self.getIsOffsetValue("Turn", areaType, area_kind))
+                                                         no_action, 0, 1, self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--ROTATION--Prepare
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                                                     actionClose, 0, 1, self.getIsOffsetValue("Prepare", areaType, area_kind))
+                                                     no_action, 0, 1, self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                     # Work--ROTATION--On
@@ -1162,19 +1163,19 @@ class Database(object):
                         prdid_pk = prdid_pk + 1
                     # Work--ROTATION--Prepare3
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                                                     actionClose, 0, 1, self.getIsOffsetValue("Prepare", areaType, area_kind))
+                                                     no_action, 0, 1, self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                     # Work--ROTATION--Out2
                     if "Out" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Out', 'LMove',
-                                                         actionClose, 0, 1, self.getIsOffsetValue("Out", areaType, area_kind))
+                                                         no_action, 0, 1, self.getIsOffsetValue("Out", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--ROTATION--Turn2
                     if "Turn" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
-                                                         actionClose, 0, 1, self.getIsOffsetValue("Turn", areaType, area_kind))
+                                                         no_action, 0, 1, self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--ROTATION--Base2
@@ -1194,14 +1195,14 @@ class Database(object):
                     # Work--Scan--Turn
                     if "Turn" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'JMove',
-                                                         actionClose, 0, self.checkGraspValue(areaType, 1),
+                                                         no_action, 0, self.checkGraspValue(areaType, 1),
                                                          self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--Scan--Out
                     if "Out" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
-                                                         actionClose, 0, self.checkGraspValue(areaType, 1),
+                                                         no_action, 0, self.checkGraspValue(areaType, 1),
                                                          self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
@@ -1234,21 +1235,21 @@ class Database(object):
                         prdid_pk = prdid_pk + 1
                     # Work--Scan--Prepare2
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                                                     actionClose, 0, self.checkGraspValue(areaType, 1),
+                                                     no_action, 0, self.checkGraspValue(areaType, 1),
                                                      self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk = prdid_pk + 1
                     # Work--Scan--Out2
                     if "Out" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Out', 'LMove',
-                                                         actionClose, 0, self.checkGraspValue(areaType, 1),
+                                                         no_action, 0, self.checkGraspValue(areaType, 1),
                                                          self.getIsOffsetValue("Out", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--Scan--Turn2
                     if "Turn" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
-                                                         actionClose, 0, self.checkGraspValue(areaType, 1),
+                                                         no_action, 0, self.checkGraspValue(areaType, 1),
                                                          self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
@@ -1269,19 +1270,19 @@ class Database(object):
                     # Work--TagArea--Turn
                     if "Turn" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'JMove',
-                                                         actionClose, 0, 0, 0)
+                                                         no_action, 0, 0, 0)
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--TagArea--Out
                     if "Out" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
-                                                         actionClose, 0, 0, 0)
+                                                         no_action, 0, 0, 0)
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--TagArea--Prepare
                     if "Prepare" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                                                         actionClose, 0, 0, 0)
+                                                         no_action, 0, 0, 0)
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--TagArea--On
@@ -1293,30 +1294,30 @@ class Database(object):
                     # Work--TagArea--Prepare2
                     if "Prepare" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                                                         actionClose, 0, 0, 0)
+                                                         no_action, 0, 0, 0)
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--TagArea--Out2
                     if "Out" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Out', 'LMove',
-                                                         actionClose, 0, 0, 0)
+                                                         no_action, 0, 0, 0)
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--TagArea--Turn2
                     if "Turn" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
-                                                         actionClose, 0, 0, 0)
+                                                         no_action, 0, 0, 0)
                         sqlTxtList.append(sqltxt)
                         prdid_pk = prdid_pk + 1
                     # Work--TagArea--Base2
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', ('JMove' if "Turn" in pose else 'LMove'),
-                                                     actionClose, 1, 0, 0)
+                                                     no_action, 1, 0, 0)
                     sqlTxtList.append(sqltxt)
                     # endregion
                 else:
                     prdid_pk = 0
                     sqltxt = self.editSqlTextProcess0('Work', areaData["areaName"], prdid_pk, 'Base', 'JMove',
-                                                     actionOpen, 1, self.checkGraspValue(areaType, 0),
+                                                     no_action, 1, self.checkGraspValue(areaType, 0),
                                                      self.getIsOffsetValue("Base", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                 # endregion

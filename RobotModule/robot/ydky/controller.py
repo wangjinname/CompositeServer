@@ -621,7 +621,7 @@ class YDKY(object):
         """
         self.linear_velocity = maxvel
 
-    def move_joint(self, joints, pos, ori, block=True, index=None):
+    def move_joint(self, joints, pos, ori, block=True, index=None, advance=False):
         """
             机械臂轴动
 
@@ -652,7 +652,7 @@ class YDKY(object):
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
-    def move_line(self, joints, pos, ori, block=True):
+    def move_line(self, joints, pos, ori, block=True, advance=False):
         """
             机械臂保持当前姿态直线运动
 

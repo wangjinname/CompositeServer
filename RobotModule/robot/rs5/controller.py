@@ -619,7 +619,7 @@ class RS5(object):
         """
         self.linear_velocity = maxvel
 
-    def move_joint(self, joints, pos, ori, block=True, index=None, stepping=False):
+    def move_joint(self, joints, pos, ori, block=True, index=None, stepping=False, advance=False):
         """
             机械臂轴动
 
@@ -629,6 +629,7 @@ class RS5(object):
             :param block: 运动是否阻塞
             :param index: 关节序号
             :param stepping: 是否步进运动
+            :param advance: 是否提前结束运动
 
             :return:
         """
@@ -640,7 +641,8 @@ class RS5(object):
             joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2]),
                       math.degrees(joints[3]), math.degrees(joints[4])]
             if index is None or not isinstance(index, list):
-                self.robot.move_joints(joint_ids, joints, self.joint_velocity, self.joint_acceleration, block)
+                self.robot.move_joints(joint_ids, joints, velocity=self.joint_velocity,
+                                       acceleration=self.joint_acceleration, block=block, advance=advance)
             else:
                 joint_ids_avaliable = []
                 joints_avaliable = []
@@ -649,7 +651,8 @@ class RS5(object):
                         joint_ids_avaliable.append(joint_ids[i])
                         joints_avaliable.append(joints[i])
                 self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
-                                       self.joint_velocity, self.joint_acceleration, block)
+                                       velocity=self.joint_velocity, acceleration=self.joint_acceleration,
+                                       block=block, advance=advance)
                 # if '2' in joint_ids_avaliable or stepping:
                 #     self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
                 #                            self.joint_velocity, self.joint_acceleration, block)
@@ -659,7 +662,7 @@ class RS5(object):
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
-    def move_line(self, joints, pos, ori, block=True):
+    def move_line(self, joints, pos, ori, block=True, advance=False):
         """
             机械臂保持当前姿态直线运动
 
@@ -667,6 +670,7 @@ class RS5(object):
             :param pos: 位置目标[x, y, z]
             :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
             :param block: 运动是否阻塞
+            :param advance: 是否提前结束运动
 
             :return:
         """
@@ -681,10 +685,10 @@ class RS5(object):
             #                        euler, self.linear_velocity, self.linear_acceleration, block)
             if o_point.module() < 2 or abs(o_point.z) > 2:
                 self.robot.move_endpos([axis * 1000 for axis in pos],
-                                       euler, self.linear_velocity, self.linear_acceleration, block)
+                                       euler, self.linear_velocity, self.linear_acceleration, block=block, advance=advance)
             else:
                 self.robot.movel([axis * 1000 for axis in pos],
-                                 euler, self.linear_velocity, self.linear_acceleration, block)
+                                 euler, self.linear_velocity, self.linear_acceleration, block=block, advance=advance)
             # joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2]),
             #           math.degrees(joints[3]), math.degrees(joints[4])]
             # self.robot.movej(self.robot.get_joint_ids(), joints, self.joint_velocity, self.joint_acceleration, block)

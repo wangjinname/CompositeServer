@@ -329,7 +329,7 @@ class ABBRobot:
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_ExecuteError, repr(err))
 
-    def move_line(self, joints, pos, ori, block=True):
+    def move_line(self, joints, pos, ori, block=True, advance=False):
         """
             机械臂保持当前姿态直线运动
 

@@ -793,7 +793,7 @@ class Auboi5Robot:
         else:
             raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
-    def move_line(self, joints, pos, ori, block=True):
+    def move_line(self, joints, pos, ori, block=True, advance=False):
         """
             机械臂保持当前姿态直线运动
 

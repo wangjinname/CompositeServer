@@ -319,7 +319,7 @@ class EpsonRobot(object):
             + str(math.degrees(joints[5]))
         self.robot.execute(CMD_MOVE_JA, parameter=parameter, issync=block, time_out=60000)
 
-    def move_line(self, joints, pos, ori, block=True):
+    def move_line(self, joints, pos, ori, block=True, advance=False):
         """
             机械臂保持当前姿态直线运动
 

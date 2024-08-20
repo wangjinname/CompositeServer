@@ -398,7 +398,7 @@ class JakaRobot(object):
         if self.linear_speed > 500:
             self.linear_speed = 500
 
-    def move_joint(self, joints, pos, ori, block=True, index=None):
+    def move_joint(self, joints, pos, ori, block=True, index=None, advance=False):
         """
             机械臂轴动
 
@@ -427,7 +427,7 @@ class JakaRobot(object):
                     raise RobotError(RobotErrorType.RobotError_MoveError,
                                      "Move joint error! Get robot status error code: {0}".format(robot_status[1][0]))
 
-    def move_line(self, joints, pos, ori, block=True):
+    def move_line(self, joints, pos, ori, block=True, advance=False):
         """
             机械臂保持当前姿态直线运动
 

@@ -1647,10 +1647,12 @@ class RobotDriver(object):
         if (self.cache.get_rotation() != origin and origin != RotationType.Adapting) \
                 or (origin != rotation and origin != RotationType.Adapting):
             # Modify by sjhuang 20240717 旋转板位改为异步旋转，加快流程的并行动作
+            # FIXME 没有旋转板位时，遇到板位方向不同的区域，会强制控制板位旋转
             self.__peripheral_rotation(self.__get_peripheral_rotary(), PeripheralRotaryActionType.RotationAsync, origin)
         # 从旋转板位抓取，将旋转板位转向与目标工作区域一致
         if self.__get_area_type(source) == AreaType.Rotary \
                 and self.cache.get_rotation() != rotation and rotation != RotationType.Adapting:
+            # FIXME 没有旋转板位时，遇到板位方向不同的区域，会强制控制板位旋转
             self.__peripheral_rotation(self.__get_peripheral_rotary(), PeripheralRotaryActionType.Rotation, rotation)
 
         to_source = False  # 是否到达source标志位

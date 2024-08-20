@@ -1113,11 +1113,12 @@ class RobotDriver(object):
             raise AssertError(XIMAGING_ERROR_EXECUTE, err.message)
 
         # Check Vehicle event
-        try:
-            self.vehicle.check_event()
-        except vehicle_defines.VehicleError as err:
-            logger.error(err.message)
-            raise AssertError(XIMAGING_ERROR_EXECUTE, err.message)
+        if self.vehicle_enable:
+            try:
+                self.vehicle.check_event()
+            except vehicle_defines.VehicleError as err:
+                logger.error(err.message)
+                raise AssertError(XIMAGING_ERROR_EXECUTE, err.message)
 
         # Check event
         if self.events:

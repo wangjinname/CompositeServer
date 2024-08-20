@@ -704,7 +704,7 @@ class Motor(MotorBase):
                 # if self.node.state != 'OPERATION ENABLED':
                 self.power_on(set_mode=False)
                 # Clear Command Trigger
-                self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED
+                self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED | StateZeroErr.CW_PP_CHANGE_SET_IMMEDIATELY
                 # Set motion parameters
                 (index, subindex) = ODZeroErr.OD_TARGET_POSITION
                 self.node.sdo[index].raw = unit_position
@@ -729,9 +729,9 @@ class Motor(MotorBase):
             if self.mode == ONLINE:
                 # Motion start (Set new point and Immediate update)
                 self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED \
-                    | StateZeroErr.CW_PP_NEW_SET_POINT
+                    | StateZeroErr.CW_PP_NEW_SET_POINT | StateZeroErr.CW_PP_CHANGE_SET_IMMEDIATELY
                 # Wait for Target value acknowledge
-                timeout = time.monotonic() + 0.5
+                timeout = time.monotonic() + 1.0
                 while True:
                     statusword = self.node.check_statusword()
                     (mask, bits) = StateZeroErr.SW_MASK['INTERNAL LIMIT ACTIVE']
@@ -748,19 +748,24 @@ class Motor(MotorBase):
                     time.sleep(0.01)
                 # Clear Command Trigger
                 time.sleep(0.01)
-                self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED
+                self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED | StateZeroErr.CW_PP_CHANGE_SET_IMMEDIATELY
                 # Wait for MOTION COMPLETE reset
-                if self.motion_range > 0.2:
+                if self.motion_range > 2.0:
                     timeout = time.monotonic() + 1.0
                     while True:
                         statusword = self.node.check_statusword()
-                        print("Current statusword: %s" % statusword)
                         (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
                         if statusword & mask == 0x00:
                             break
                         if time.monotonic() > timeout:
-                            self.power_off()
-                            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, self.message_filter("motion reset timed out"))
+                            current_position = self.read("read_position")
+                            offset = abs(current_position - self.motion_position)
+                            print("Current statusword: %s, range: %s, offset: %s"
+                                  % (statusword, self.motion_range, offset))
+                            if offset < 0.5:
+                                self.power_off()
+                                raise ConnError(XIMAGING_ERROR_DRIVER_CONN,
+                                                self.message_filter("motion reset timed out"))
                         time.sleep(0.01)
             # Records motion variables
             self.motion_start_time = time.monotonic()

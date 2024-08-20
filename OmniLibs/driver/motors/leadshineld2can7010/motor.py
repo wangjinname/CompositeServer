@@ -711,7 +711,8 @@ class Motor(MotorBase):
                 if self.node.state != 'OPERATION ENABLED':
                     self.power_on(set_mode=False)
                 # Clear Command Trigger
-                self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED
+                self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED \
+                    | StateLD2CAN7010.CW_PP_CHANGE_SET_IMMEDIATELY
                 # Set motion parameters
                 (index, subindex) = ODLD2CAN7010.OD_TARGET_POSITION
                 self.node.sdo[index].raw = unit_position
@@ -742,7 +743,8 @@ class Motor(MotorBase):
             if self.mode == ONLINE:
                 # Motion start (Set new point and Immediate update)
                 self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED \
-                                        | StateLD2CAN7010.CW_PP_NEW_SET_POINT
+                                        | StateLD2CAN7010.CW_PP_NEW_SET_POINT \
+                                        | StateLD2CAN7010.CW_PP_CHANGE_SET_IMMEDIATELY
                 # Wait for MOTION COMPLETE reset
                 start = time.monotonic()
                 while True:

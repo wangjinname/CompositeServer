@@ -438,7 +438,6 @@ class Auboi5Robot:
 
             :return:
         """
-        self.check_event()
         if self.rshd >= 0 and self.connected:
             self.set_robot_event_callback(self.robot_event_callback)
         else:
@@ -508,7 +507,6 @@ class Auboi5Robot:
                  "type": IO类型
                  "value": IO当前值},]
         """
-        self.check_event()
         if self.rshd >= 0 and self.connected:
             return libpyauboi5.get_board_io_config(self.rshd, io_type)
         else:
@@ -568,7 +566,6 @@ class Auboi5Robot:
             :return:
                 IO状态 double数值(数字IO，返回0或1,模拟IO返回浮点数）
         """
-        self.check_event()
         if self.rshd >= 0 and self.connected:
             board_io_status = libpyauboi5.get_board_io_status(self.rshd, io_type, io_name)
             if board_io_status is None:
@@ -625,7 +622,6 @@ class Auboi5Robot:
                     RobotToolPowerType.OUT_12V
                     RobotToolPowerType.OUT_24V
         """
-        self.check_event()
         if self.rshd >= 0 and self.connected:
             tool_power_type = libpyauboi5.get_tool_power_type(self.rshd)
             if tool_power_type is None:
@@ -663,7 +659,6 @@ class Auboi5Robot:
             :return:
                 返回电压数值，单位（伏特）
         """
-        self.check_event()
         if self.rshd >= 0 and self.connected:
             tool_power_voltage = libpyauboi5.get_tool_power_voltage(self.rshd)
             if tool_power_voltage is None:
@@ -681,7 +676,6 @@ class Auboi5Robot:
 
             :return: 返回工具端IO状态
         """
-        self.check_event()
         if self.rshd >= 0 and self.connected:
             tool_io_status = libpyauboi5.get_tool_io_status(self.rshd, io_name)
             if tool_io_status is None:
@@ -1004,7 +998,6 @@ class Auboi5Robot:
                 位置 'pos': []
                 姿态 'ori': []}
         """
-        self.check_event()
         if self.rshd >= 0 and self.connected:
             return libpyauboi5.get_current_waypoint(self.rshd)
         else:
@@ -1020,7 +1013,6 @@ class Auboi5Robot:
                     机械臂当前暂停:RobotStatus.Paused
                     机械臂当前暂停:RobotStatus.Error
         """
-        self.check_event()
         if self.rshd >= 0 and self.connected:
             return libpyauboi5.get_robot_state(self.rshd)
         else:
@@ -1036,7 +1028,6 @@ class Auboi5Robot:
 
             :return: 最大值时关节角度
         """
-        self.check_event()
         c_waypoint = self.get_current_waypoint()
         waypoint = None
         # 工作范围

@@ -2367,10 +2367,10 @@ class RobotDriver(object):
         # 重置机械臂事件
         try:
             if is_robot_error:
-                # 重新加载机器人
-                self.load_robot()
                 # 重置机器人控制器内部错误事件
                 self.robot.reset_event()
+                # 重新加载机器人
+                self.load_robot()
                 # 清除相关事件
                 for key in list(self.events.keys()):
                     if self.events[key].model == self.robot_model \
@@ -2388,10 +2388,10 @@ class RobotDriver(object):
         # 重置下装移动工具事件
         try:
             if self.vehicle_enable and is_vehicle_error:
-                # 重新加载下装移动工具
-                self.load_vehicle()
                 # 重置下装移动工具控制器内部错误事件
                 self.vehicle.vehicle_reset()
+                # 重新加载下装移动工具
+                self.load_vehicle()
                 # 清除相关事件
                 for key in list(self.events.keys()):
                     if self.events[key].model == self.vehicle_model \

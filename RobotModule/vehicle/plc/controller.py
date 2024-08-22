@@ -853,6 +853,14 @@ class PLC(object):
     # ///////////////////////////////////////////////////////////
     # Callback function declarations
     # ///////////////////////////////////////////////////////////
+    def check_event(self):
+        """
+            检查PLC是否发生异常事件
+
+            :return:
+        """
+        pass
+
     # Add by sjhuang 20240617
     def enable_vehicle_event(self):
         """

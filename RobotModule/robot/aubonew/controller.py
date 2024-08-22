@@ -740,7 +740,7 @@ class Auboi5RobotNew:
         else:
             raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
-    def move_joint(self, joints, pos, ori, block=True, index=None, advance=False):
+    def move_joint(self, joints, pos, ori, block=True, index=None, stepping=False, advance=False):
         """
             机械臂轴动
 
@@ -749,6 +749,8 @@ class Auboi5RobotNew:
             :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
             :param block: 运动是否阻塞
             :param index: 关节序号
+            :param stepping: 是否步进运动
+            :param advance: 是否提前结束运动
 
             :return:
         """
@@ -774,6 +776,7 @@ class Auboi5RobotNew:
             :param pos: 位置目标[x, y, z]
             :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
             :param block: 运动是否阻塞
+            :param advance: 是否提前结束运动
 
             :return:
         """
@@ -931,7 +934,7 @@ class Auboi5RobotNew:
             :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
             :param index: 关节序号
 
-            :return:
+            :return
         """
         self.motion_target = {'joint': joints, 'pos': pos, 'ori': ori}
         self.motion_process = multiprocessing.Process(target=self.teach_motion, args=(self.motion_queue,))

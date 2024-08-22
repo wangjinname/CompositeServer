@@ -307,7 +307,7 @@ class ABBRobot:
         except Exception as err:
             self.raise_error(RobotErrorType.RobotError_ExecuteError, repr(err))
 
-    def move_joint(self, joints, pos, ori, block=True, index=None):
+    def move_joint(self, joints, pos, ori, block=True, index=None, stepping=False, advance=False):
         """
             机械臂轴动
 
@@ -316,6 +316,8 @@ class ABBRobot:
             :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
             :param block: 运动是否阻塞
             :param index: 关节序号
+            :param stepping: 是否步进运动
+            :param advance: 是否提前结束运动
 
             :return:
         """
@@ -337,6 +339,7 @@ class ABBRobot:
             :param pos: 位置目标[x, y, z]
             :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
             :param block: 运动是否阻塞
+            :param advance: 是否提前结束运动
 
             :return:
         """

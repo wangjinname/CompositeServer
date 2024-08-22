@@ -182,7 +182,7 @@ class OMNI(object):
 
     def check_event(self):
         """
-            检查机械臂是否发生异常事件
+            检查Omni下装是否发生异常事件
 
             :return:
         """

@@ -152,11 +152,11 @@ class SWWW(IKinematics):
         """
             Get work range edge point base on joint angles
 
-            :param joints: joint angles.
-            :param direction: edge direction.
+            :param joints: Joint angles.
+            :param direction: Edge direction.
             :param coordinate_type: Coordinate type
 
-            :return: point and euler
+            :return: Point and Euler
         """
         # Get egde point
         edge_joints = copy.deepcopy(joints)
@@ -185,17 +185,27 @@ class SWWW(IKinematics):
         elif direction == RY_REVERSE:
             point, euler = self.forward(edge_joints)
         elif direction == RZ_FORWARD:
-            point, euler = self.forward(edge_joints)
-            euler = Euler(euler.roll, euler.pitch, euler.yaw)
+            point, euler = self.__calc_ori_edge(edge_joints, 0, 0, 20, -5, coordinate_type)
         elif direction == RZ_REVERSE:
-            point, euler = self.forward(edge_joints)
-            euler = Euler(euler.roll, euler.pitch, euler.yaw)
+            point, euler = self.__calc_ori_edge(edge_joints, 0, 0, -20, -5, coordinate_type)
         else:
             raise AssertError(XIMAGING_ERROR_KINEMATIC_ASSERT, "No supported direction")
         return point, euler
     # Add by sjhuang 20240523 end
 
     def __calc_edge(self, joints, x_offset, y_offset, z_offset, ratio, coordinate_type):
+        """
+            Calc work range edge point base on joint angles
+
+            :param joints: Joint angles.
+            :param x_offset: X position offset.
+            :param y_offset: Y position offset.
+            :param z_offset: Z position offset.
+            :param ratio: Offset ratio
+            :param coordinate_type: Coordinate type
+
+            :return: Point and Euler
+        """
         c_point, c_euler = self.forward(joints)
         last_point = Point3D.fromlist(c_point.tolist())
         new_point = Point3D.fromlist(c_point.tolist())
@@ -253,17 +263,94 @@ class SWWW(IKinematics):
         euler = Euler.fromlist(c_euler.degree())
         return point, euler
 
+    def __calc_ori_edge(self, joints, rx_offset, ry_offset, rz_offset, ratio, coordinate_type):
+        """
+            Calc work range edge point base on joint angles
+
+            :param joints: Joint angles.
+            :param rx_offset: X Orientation offset.
+            :param ry_offset: Y Orientation offset.
+            :param rz_offset: Z Orientation offset.
+            :param ratio: Offset ratio
+            :param coordinate_type: Coordinate type
+
+            :return: Point and Euler
+        """
+        c_point, c_euler = self.forward(joints)
+        last_euler = Euler.fromlist(c_euler.degree())
+        new_euler = Euler.fromlist(c_euler.degree())
+        while True:
+            if coordinate_type == COOR_TOOL:
+                # Base Matrix
+                base_matrix = numpy.array(OrientationMethod.euler_matrix(new_euler.roll,
+                                                                         new_euler.pitch,
+                                                                         new_euler.yaw))
+                # Offset Matrix
+                offset_matrix = numpy.array(OrientationMethod.euler_matrix(rx_offset, ry_offset, rz_offset))
+                new_matrix = numpy.dot(base_matrix, offset_matrix)
+                new_euler = OrientationMethod.euler_from_matrix(new_matrix)
+            else:
+                # Base Matrix
+                base_matrix = numpy.array(OrientationMethod.euler_matrix(new_euler.roll,
+                                                                         new_euler.pitch,
+                                                                         new_euler.yaw))
+                # Offset Matrix
+                offset_matrix = numpy.array(OrientationMethod.euler_matrix(rx_offset, ry_offset, rz_offset))
+                new_matrix = numpy.dot(offset_matrix, base_matrix)
+                new_euler = OrientationMethod.euler_from_matrix(new_matrix)
+
+            try:
+                self.inverse(c_point, new_euler, joints)
+                last_euler = Euler.fromlist(new_euler.degree())
+            except ExecuteError:
+                while True:
+                    if coordinate_type == COOR_TOOL:
+                        # Base Matrix
+                        base_matrix = numpy.array(OrientationMethod.euler_matrix(new_euler.roll,
+                                                                                 new_euler.pitch,
+                                                                                 new_euler.yaw))
+                        # Offset Matrix
+                        offset_matrix = numpy.array(OrientationMethod.euler_matrix(rx_offset / ratio,
+                                                                                   ry_offset / ratio,
+                                                                                   rz_offset / ratio))
+                        new_matrix = numpy.dot(base_matrix, offset_matrix)
+                        new_euler = OrientationMethod.euler_from_matrix(new_matrix)
+                    else:
+                        # Base Matrix
+                        base_matrix = numpy.array(OrientationMethod.euler_matrix(new_euler.roll,
+                                                                                 new_euler.pitch,
+                                                                                 new_euler.yaw))
+                        # Offset Matrix
+                        offset_matrix = numpy.array(OrientationMethod.euler_matrix(rx_offset / ratio,
+                                                                                   ry_offset / ratio,
+                                                                                   rz_offset / ratio))
+                        new_matrix = numpy.dot(offset_matrix, base_matrix)
+                        new_euler = OrientationMethod.euler_from_matrix(new_matrix)
+
+                    try:
+                        self.inverse(c_point, new_euler, joints)
+                        last_euler = Euler.fromlist(new_euler.degree())
+                        break
+                    except ExecuteError:
+                        time.sleep(0.001)
+                        continue
+                break
+            time.sleep(0.001)
+        point = Point3D.fromlist(c_point.tolist())
+        euler = Euler.fromlist(last_euler.degree())
+        return point, euler
+
     # Add by sjhuang 20240523
     def get_stepping_point(self, joints, step_point, step_euler, coordinate_type=COOR_BASE):
         """
             Get stepping point base on joints and stepping value
 
-            :param joints: current joints
-            :param step_point: stepping value.
-            :param step_euler: stepping value.
+            :param joints: Current joints
+            :param step_point: Stepping position value.
+            :param step_euler: Stepping orientation value.
             :param coordinate_type: Coordinate type
 
-            :return: point and euler
+            :return: Point and Euler
         """
         base_point, base_euler = self.forward(joints)
         # 位置步进

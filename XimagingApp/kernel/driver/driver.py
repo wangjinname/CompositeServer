@@ -3492,16 +3492,8 @@ class RobotDriver(object):
             self.robot.set_joint_vel(jvel)
             # 设置关节最大加速度
             self.robot.set_joint_acc(jacc)
-            params = dict()
-            params['joints'] = joints
-            params['pos'] = waypoint['pos']
-            params['ori'] = waypoint['ori']
-            params['block'] = block
-            params['index'] = joint_index
-            params['stepping'] = True
-            func = getattr(self.robot, 'move_joint')
-            func(**params)
-            # self.robot.move_joint(joints, waypoint['pos'], waypoint['ori'], block=block, index=joint_index)
+            self.robot.move_joint(joints, waypoint['pos'], waypoint['ori'],
+                                  block=block, index=joint_index, stepping=True)
 
     @_initialized
     def set_pose_stepping(self, steps, velocity, acceleration, block=True):
@@ -3556,7 +3548,7 @@ class RobotDriver(object):
                 self.robot.set_joint_acc(jacc)
                 self.robot.move_joint(stepping_waypoint['joint'],
                                       stepping_waypoint['pos'],
-                                      stepping_waypoint['ori'], block=block)
+                                      stepping_waypoint['ori'], block=block, stepping=True)
             else:
                 lvel = self.lvel * motion_vel_percent
                 lacc = self.lacc * motion_acc_percent
@@ -3564,7 +3556,7 @@ class RobotDriver(object):
                 self.robot.set_line_acc(lacc)
                 self.robot.move_line(stepping_waypoint['joint'],
                                      stepping_waypoint['pos'],
-                                     stepping_waypoint['ori'], block=block)
+                                     stepping_waypoint['ori'], block=block, stepping=True)
 
     def set_pose_tuning(self, directions, vel, acc):
         """

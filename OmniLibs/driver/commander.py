@@ -1708,7 +1708,7 @@ class Commander:
                 or self.__motion_status.value & ST_BIT1 \
                 or self.__motion_status.value & ST_BIT4 \
                 or (not self.__motion_status.value & ST_BIT8):
-            error_message = "It can't create PVT motion when it's not ready"
+            error_message = "It can't create PVT motion when it's not ready: %s" % self.__motion_status.value
             raise AssertError(XIMAGING_ERROR_DRIVER_CONFLICT, error_message)
 
         if self.__pvt_motion is not None:

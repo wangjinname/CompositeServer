@@ -24,7 +24,7 @@ class SWWW(IKinematics):
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
-    def inverse(self, point, euler, previews, handtype_match=False):
+    def inverse(self, point, euler, previews, handtype_match=True):
         # Solutions
         solutions = list()
         if euler.roll != 0.0 or euler.pitch != 0.0:
@@ -68,10 +68,11 @@ class SWWW(IKinematics):
 
         # Check handtype
         handtype = KINEMATIC_HANDTYPE_FREE
-        if previews[2] + th3 > 0:
+        handtype_define = self.adjust(math.radians(previews[2]) - th3)
+        if handtype_define < 0:
             handtype = KINEMATIC_HANDTYPE_LEFT
-        if previews[2] + th3 > 0:
-            handtype = KINEMATIC_HANDTYPE_LEFT
+        if handtype_define > 0:
+            handtype = KINEMATIC_HANDTYPE_RIGHT
 
         c2 = (math.pow(px, 2) + math.pow(py, 2) - math.pow(a3, 2) - math.pow(a4, 2)) / (2 * a3 * a4)
         c2_r = 1.0 - math.pow(c2, 2)
@@ -110,19 +111,24 @@ class SWWW(IKinematics):
 
             # Judgment of left and right hand
             if not handtype_match:
+                handtype_judge = self.adjust(math.radians(solution[2]) - th3)
                 if self.handtype == KINEMATIC_HANDTYPE_LEFT:
-                    if solution[2] + th3 < 0:
+                    if handtype_judge > 0:
                         continue
                 elif self.handtype == KINEMATIC_HANDTYPE_RIGHT:
-                    if solution[2] + th3 > 0:
+                    if handtype_judge < 0:
                         continue
             else:
+                handtype_judge = self.adjust(math.radians(solution[2]) - th3)
                 if handtype == KINEMATIC_HANDTYPE_LEFT:
-                    if solution[2] + th3 < 0:
+                    if handtype_judge > 0:
                         continue
                 elif handtype == KINEMATIC_HANDTYPE_RIGHT:
-                    if solution[2] + th3 > 0:
+                    if handtype_judge < 0:
                         continue
+
+                if solution[3] * previews[3] < 0:
+                    continue
             # Calc distance
             if previews is not None:
                 joint_dis = 0.0
@@ -180,10 +186,10 @@ class SWWW(IKinematics):
             point, euler = self.forward(edge_joints)
         elif direction == RZ_FORWARD:
             point, euler = self.forward(edge_joints)
-            euler = Euler(euler.roll, euler.pitch, 179.0)
+            euler = Euler(euler.roll, euler.pitch, euler.yaw)
         elif direction == RZ_REVERSE:
             point, euler = self.forward(edge_joints)
-            euler = Euler(euler.roll, euler.pitch, -179.0)
+            euler = Euler(euler.roll, euler.pitch, euler.yaw)
         else:
             raise AssertError(XIMAGING_ERROR_KINEMATIC_ASSERT, "No supported direction")
         return point, euler
@@ -212,7 +218,7 @@ class SWWW(IKinematics):
                                     new_point.y + y_offset,
                                     new_point.z + z_offset)
             try:
-                self.inverse(new_point, c_euler, joints, handtype_match=True)
+                self.inverse(new_point, c_euler, joints)
                 last_point = Point3D.fromlist(new_point.tolist())
             except ExecuteError:
                 while True:
@@ -235,7 +241,7 @@ class SWWW(IKinematics):
                                             new_point.y + y_offset / ratio,
                                             new_point.z + z_offset / ratio)
                     try:
-                        self.inverse(new_point, c_euler, joints, handtype_match=True)
+                        self.inverse(new_point, c_euler, joints)
                         last_point = Point3D.fromlist(new_point.tolist())
                         break
                     except ExecuteError:
@@ -260,30 +266,46 @@ class SWWW(IKinematics):
             :return: point and euler
         """
         base_point, base_euler = self.forward(joints)
-        # Base Matrix
-        base_matrix = numpy.array(OrientationMethod.euler_matrix(base_euler.roll,
-                                                                 base_euler.pitch,
-                                                                 base_euler.yaw))
-        base_matrix[0, 3] = base_point.x
-        base_matrix[1, 3] = base_point.y
-        base_matrix[2, 3] = base_point.z
-        # Stepping Matrix
-        stepping_matrix = numpy.array(OrientationMethod.euler_matrix(step_euler.roll,
-                                                                     step_euler.pitch,
-                                                                     step_euler.yaw))
-        stepping_matrix[0, 3] = step_point.x
-        stepping_matrix[1, 3] = step_point.y
-        stepping_matrix[2, 3] = step_point.z
-        # Calc
-        if coordinate_type == COOR_TOOL:
-            new_matrix = numpy.dot(base_matrix, stepping_matrix)
+        # 位置步进
+        if step_point.module() > EPS:
+            # Base Matrix
+            base_matrix = numpy.array(OrientationMethod.euler_matrix(base_euler.roll,
+                                                                     base_euler.pitch,
+                                                                     base_euler.yaw))
+            base_matrix[0, 3] = base_point.x
+            base_matrix[1, 3] = base_point.y
+            base_matrix[2, 3] = base_point.z
+            # Stepping Matrix
+            stepping_matrix = numpy.array(OrientationMethod.euler_matrix(step_euler.roll,
+                                                                         step_euler.pitch,
+                                                                         step_euler.yaw))
+            stepping_matrix[0, 3] = step_point.x
+            stepping_matrix[1, 3] = step_point.y
+            stepping_matrix[2, 3] = step_point.z
+            # Calc
+            if coordinate_type == COOR_TOOL:
+                new_matrix = numpy.dot(base_matrix, stepping_matrix)
+            else:
+                new_matrix = numpy.dot(stepping_matrix, base_matrix)
+        # 姿态步进
         else:
-            new_matrix = numpy.dot(stepping_matrix, base_matrix)
+            # Base Matrix
+            base_matrix = numpy.array(OrientationMethod.euler_matrix(base_euler.roll,
+                                                                     base_euler.pitch,
+                                                                     base_euler.yaw))
+            # Stepping Matrix
+            stepping_matrix = numpy.array(OrientationMethod.euler_matrix(step_euler.roll,
+                                                                         step_euler.pitch,
+                                                                         step_euler.yaw))
+            # Calc
+            if coordinate_type == COOR_TOOL:
+                new_matrix = numpy.dot(base_matrix, stepping_matrix)
+            else:
+                new_matrix = numpy.dot(stepping_matrix, base_matrix)
+            new_matrix[0, 3] = base_point.x
+            new_matrix[1, 3] = base_point.y
+            new_matrix[2, 3] = base_point.z
         new_point = Point3D(new_matrix[0, 3], new_matrix[1, 3], new_matrix[2, 3])
         new_euler = OrientationMethod.euler_from_matrix(new_matrix)
-        new_joint = self.inverse(new_point, new_euler, joints)
-        offset = sum([abs(new_joint[i] - joints[i]) for i in range(len(joints))])
-        if offset > 10:
-            raise AssertError(XIMAGING_ERROR_KINEMATIC_ASSERT, "Stepping limit execced")
         return new_point, new_euler
     # Add by sjhuang 20240523 end

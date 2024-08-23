@@ -429,7 +429,7 @@ class JakaRobot(object):
                     raise RobotError(RobotErrorType.RobotError_MoveError,
                                      "Move joint error! Get robot status error code: {0}".format(robot_status[1][0]))
 
-    def move_line(self, joints, pos, ori, block=True, advance=False):
+    def move_line(self, joints, pos, ori, block=True, stepping=False, advance=False):
         """
             机械臂保持当前姿态直线运动
 
@@ -437,6 +437,7 @@ class JakaRobot(object):
             :param pos: 位置目标[x, y, z]
             :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
             :param block: 运动是否阻塞
+            :param stepping: 是否步进运动
             :param advance: 是否提前结束运动
 
             :return:

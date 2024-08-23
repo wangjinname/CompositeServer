@@ -607,7 +607,9 @@ class ITask(object):
         try:
             start = time.monotonic()
             while True:
-                if time.monotonic() - start > timeout:
+                if timeout == 0:
+                    break
+                elif (time.monotonic() - start > timeout) and timeout != 0:
                     raise Exception("Can not Post")
                 else:
                     try:

@@ -2170,6 +2170,9 @@ class Driver:
 
             :return:
         """
+        if self.__mode == OFFLINE:
+            return
+
         # Load collision
         if module is None:
             self.__collision_name = self.__config.get_collision()
@@ -2235,6 +2238,9 @@ class Driver:
 
             :return:
         """
+        if self.__mode == OFFLINE:
+            return
+
         # Load teaching
         if module is None:
             self.__teaching_name = self.__config.get_teaching()

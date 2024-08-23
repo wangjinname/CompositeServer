@@ -635,13 +635,15 @@ class YDKY(object):
 
             :return:
         """
+        self.check_event()
         try:
             joint_ids = self.robot.get_joint_ids()
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
                 raise RobotError(RobotErrorType.RobotError_IllegalParams, "Illegal joints size")
             joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2])]
             if index is None or not isinstance(index, list):
-                self.robot.move_joints(joint_ids, joints, self.joint_velocity, self.joint_acceleration, block)
+                self.robot.move_joints(joint_ids, joints, velocity=self.joint_velocity,
+                                       acceleration=self.joint_acceleration, block=block, advance=advance)
             else:
                 joint_ids_avaliable = []
                 joints_avaliable = []
@@ -650,11 +652,12 @@ class YDKY(object):
                         joint_ids_avaliable.append(joint_ids[i])
                         joints_avaliable.append(joints[i])
                 self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
-                                       self.joint_velocity, self.joint_acceleration, block)
+                                       velocity=self.joint_velocity, acceleration=self.joint_acceleration,
+                                       block=block, advance=advance)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
-    def move_line(self, joints, pos, ori, block=True, advance=False):
+    def move_line(self, joints, pos, ori, block=True, stepping=False, advance=False):
         """
             机械臂保持当前姿态直线运动
 
@@ -662,6 +665,7 @@ class YDKY(object):
             :param pos: 位置目标[x, y, z]
             :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
             :param block: 运动是否阻塞
+            :param stepping: 是否步进运动
             :param advance: 是否提前结束运动
 
             :return:
@@ -675,10 +679,12 @@ class YDKY(object):
             o_point = c_point - point
             if o_point.module() < 4 or abs(o_point.z) > 0.1:
                 self.robot.move_endpos([axis * 1000 for axis in pos],
-                                       euler, self.linear_velocity, self.linear_acceleration, block)
+                                       euler, self.linear_velocity, self.linear_acceleration,
+                                       block=block, advance=advance)
             else:
                 self.robot.movel([axis * 1000 for axis in pos],
-                                 euler, self.linear_velocity, self.linear_acceleration, block)
+                                 euler, self.linear_velocity, self.linear_acceleration,
+                                 block=block, advance=advance)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
@@ -934,29 +940,29 @@ class YDKY(object):
     # ///////////////////////////////////////////////////////////
     # Coordinate function declarations
     # ///////////////////////////////////////////////////////////
-    # def set_coordinate(self, coordinate):
-    #     """
-    #         设置坐标系
-    #         coordinate = {'name': 'Coordinate name',
-    #                       'coord_type': 'base' or 'tool' or 'user',
-    #                       'pos': [0.0, 0.0, 0.0], # X, Y, Z
-    #                       'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
-    #
-    #         :return:
-    #     """
-    #     self.coordinate = coordinate
-    #
-    # def get_coordinate(self):
-    #     """
-    #         获取当前坐标系
-    #         coordinate = {'name': 'Coordinate name',
-    #                       'coord_type': 'base' or 'tool' or 'user',
-    #                       'pos': [0.0, 0.0, 0.0], # X, Y, Z
-    #                       'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
-    #
-    #         :return: 当前坐标系
-    #     """
-    #     return self.coordinate
+    def set_coordinate(self, coordinate):
+        """
+            设置坐标系
+            coordinate = {'name': 'Coordinate name',
+                          'coord_type': 'base' or 'tool' or 'user',
+                          'pos': [0.0, 0.0, 0.0], # X, Y, Z
+                          'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
+
+            :return:
+        """
+        self.coordinate = coordinate
+
+    def get_coordinate(self):
+        """
+            获取当前坐标系
+            coordinate = {'name': 'Coordinate name',
+                          'coord_type': 'base' or 'tool' or 'user',
+                          'pos': [0.0, 0.0, 0.0], # X, Y, Z
+                          'ori': [1.0, 0.0, 0.0, 0.0], # Quaternion (W, X, Y, Z)}
+
+            :return: 当前坐标系
+        """
+        return self.coordinate
 
     # ///////////////////////////////////////////////////////////
     # Hold/Release function declarations

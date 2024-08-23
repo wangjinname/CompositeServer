@@ -251,6 +251,14 @@ class FAO(metaclass=FAOSingleton):
 
     # 2023.07.21 nyz add
     def GetMethods(self, response=None, equip_status=None):
+        """
+            获取方法（方法同步）
+
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
         methods = list()
         for interface in self.interfaces:
             if hasattr(self, interface):

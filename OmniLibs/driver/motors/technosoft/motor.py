@@ -380,7 +380,7 @@ class Motor(MotorBase):
 
             :return:
         """
-        self.motion_mode = MOTION_TORQUE
+        self.motion_mode = MOTION_PT
         if self.mode == OFFLINE:
             return
         else:

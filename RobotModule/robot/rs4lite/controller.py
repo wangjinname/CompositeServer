@@ -398,12 +398,13 @@ class RS4Lite(object):
             robot_parameters = None
             if "parameters" in self.config.keys():
                 robot_parameters = self.config["parameters"]
-            self.robot.load(self.NAME, mode=robot_mode, parameters=robot_parameters)
-            if 'inborn_gripper' in self.config.keys():
-                inborn_gripper = self.config["inborn_gripper"]
-                if inborn_gripper is not None:
-                    self.grip.load(self.robot, inborn_gripper)
-            self.statelight = self.robot.statelight
+            if self.robot.isInitialized != omni.INITIALIZED:
+                self.robot.load(self.NAME, mode=robot_mode, parameters=robot_parameters)
+                if 'inborn_gripper' in self.config.keys():
+                    inborn_gripper = self.config["inborn_gripper"]
+                    if inborn_gripper is not None:
+                        self.grip.load(self.robot, inborn_gripper)
+                self.statelight = self.robot.statelight
             self.connected = True
             self.is_calibrated = False
         except omni.OmniError as err:
@@ -453,6 +454,8 @@ class RS4Lite(object):
     def check_event(self):
         """
             检查机械臂是否发生异常事件
+
+            :return:
         """
         if self.last_error is not None:
             raise self.last_error
@@ -461,8 +464,10 @@ class RS4Lite(object):
 
     def reset_event(self):
         """
-            重置机械臂异常
-        """
+             重置机械臂异常
+
+             :return:
+         """
         # 清除机械臂错误
         if self.last_error is not None:
             try:
@@ -482,19 +487,17 @@ class RS4Lite(object):
                     robot_parameters = None
                     if "parameters" in self.config.keys():
                         robot_parameters = self.config["parameters"]
-                    self.robot.load(self.NAME, mode=robot_mode, parameters=robot_parameters)
-                    if 'inborn_gripper' in self.config.keys():
-                        inborn_gripper = self.config["inborn_gripper"]
-                        self.grip.load(self.robot, inborn_gripper)
-                    # 重新绑定事件
-                    self.robot.set_event_callback(self.robot_event_callback)
-                    self.is_calibrated = False
+                    if self.robot.isInitialized != omni.INITIALIZED:
+                        self.robot.load(self.NAME, mode=robot_mode, parameters=robot_parameters)
+                        if 'inborn_gripper' in self.config.keys():
+                            inborn_gripper = self.config["inborn_gripper"]
+                            self.grip.load(self.robot, inborn_gripper)
+                        # 重新绑定事件
+                        self.robot.set_event_callback(self.robot_event_callback)
+                        self.is_calibrated = False
                 self.last_error = None
             except omni.OmniError as err:
-                event = {'event_type': omni.EVENT_DISCONNECTED,
-                         'error_code': err.message_code,
-                         'content': err.message}
-                self.robot_event_callback(event)
+                print("reset_event: %s" % repr(err))
 
     # ///////////////////////////////////////////////////////////
     # Callback function declarations
@@ -637,6 +640,7 @@ class RS4Lite(object):
 
             :return:
         """
+        self.check_event()
         try:
             joint_ids = self.robot.get_joint_ids()
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
@@ -644,7 +648,8 @@ class RS4Lite(object):
             joints = [math.degrees(joints[0]), joints[1] * 1000,
                       math.degrees(joints[2]), math.degrees(joints[3])]
             if index is None or not isinstance(index, list):
-                self.robot.move_joints(joint_ids, joints, self.joint_velocity, self.joint_acceleration, block)
+                self.robot.move_joints(joint_ids, joints, velocity=self.joint_velocity,
+                                       acceleration=self.joint_acceleration, block=block, advance=advance)
             else:
                 joint_ids_avaliable = []
                 joints_avaliable = []
@@ -653,11 +658,12 @@ class RS4Lite(object):
                         joint_ids_avaliable.append(joint_ids[i])
                         joints_avaliable.append(joints[i])
                 self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
-                                       self.joint_velocity, self.joint_acceleration, block)
+                                       velocity=self.joint_velocity, acceleration=self.joint_acceleration,
+                                       block=block, advance=advance)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
-    def move_line(self, joints, pos, ori, block=True, advance=False):
+    def move_line(self, joints, pos, ori, block=True, stepping=False, advance=False):
         """
             机械臂保持当前姿态直线运动
 
@@ -665,6 +671,7 @@ class RS4Lite(object):
             :param pos: 位置目标[x, y, z]
             :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
             :param block: 运动是否阻塞
+            :param stepping: 是否步进运动
             :param advance: 是否提前结束运动
 
             :return:
@@ -678,10 +685,12 @@ class RS4Lite(object):
             o_point = c_point - point
             if o_point.module() < 4 or abs(o_point.z) > 4:
                 self.robot.move_endpos([axis * 1000 for axis in pos],
-                                       euler, self.linear_velocity, self.linear_acceleration, block)
+                                       euler, self.linear_velocity, self.linear_acceleration,
+                                       block=block, advance=advance)
             else:
                 self.robot.movel([axis * 1000 for axis in pos],
-                                 euler, self.linear_velocity, self.linear_acceleration, block)
+                                 euler, self.linear_velocity, self.linear_acceleration,
+                                 block=block, advance=advance)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
@@ -969,6 +978,36 @@ class RS4Lite(object):
             :return: 当前坐标系
         """
         return self.coordinate
+
+    # ///////////////////////////////////////////////////////////
+    # Hold/Release function declarations
+    # ///////////////////////////////////////////////////////////
+    def release(self):
+        try:
+            self.robot.release(self.robot.get_joint_ids())
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+
+    def hold(self):
+        try:
+            self.robot.hold(self.robot.get_joint_ids())
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+
+    # ///////////////////////////////////////////////////////////
+    # Identify function declarations
+    # ///////////////////////////////////////////////////////////
+    def teaching_identify(self):
+        try:
+            self.robot.teaching_identify()
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+
+    def collision_identify(self):
+        try:
+            self.robot.collision_identify()
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
     # ///////////////////////////////////////////////////////////
     # Calibration function declarations

@@ -3,11 +3,12 @@ import datetime
 import time
 import threading
 
+from RobotModule.vehicle.defines import VehicleErrorType
 from XimagingApp.views.utils.accesstoken import AccessToken
 
 from ..utils.defines import PoseModelType, GripStatus
 
-from Utils.error import BaseError
+from Utils.error import BaseError, ExecuteError
 from Utils.defines import *
 from Utils.logger import LoggerManager
 logger = LoggerManager().getLogger('listener')
@@ -180,7 +181,7 @@ class Poller(threading.Thread):
                 try:
                     self.auto_charge(auto_charge, charge_params)
                 except Exception as err:
-                    logger.warning("Location checking failed with error: %s" % repr(err))
+                    logger.warning("auto_charge failed with error: %s" % repr(err))
                     time.sleep(10)
             time.sleep(1)
 
@@ -210,26 +211,52 @@ class Poller(threading.Thread):
                     if battery_level < charge_params['charge_only']:
                         self.__interface.is_available = False
                         if self.__interface.read_robot_status() == EQUIP_STATUS_READY \
-                                and self.__interface.cache.get_grip() == GripStatus.Empty:
+                                and self.__interface.cache.get_grip() == GripStatus.Empty \
+                                and self.__interface.get_charge_flag():
+                            print("auto charge charge_only set_robot_status BUSY")
                             self.__interface.set_robot_status(EQUIP_STATUS_BUSY)
-                            self.__interface.move_to(charge_params['charge_point'])
+                            try:
+                                print("auto charge charge_only move")
+                                self.__interface.move_to(charge_params['charge_point'])
+                                print("auto charge charge_only move ok")
+                            except ExecuteError as err:
+                                if err.message_code in [VehicleErrorType.VehicleError_AuthorityError, VehicleErrorType.VehicleError_EmergencyStop]:
+                                    print("auto_charge charge_only error Authority or EmergencyStop : {0}".format(err))
+                                else:
+                                    print("auto_charge charge_only error : {0}".format(err))
+                                    self.__interface.move_to(charge_params['park_point'])
                     elif battery_level < charge_params["charge_need"]:
                         if self.__interface.read_robot_status() == EQUIP_STATUS_READY \
                                 and self.__interface.cache.get_grip() == GripStatus.Empty \
+                                and self.__interface.get_charge_flag() \
                                 and (datetime.datetime.now() - self.__interface.get_status_start_time()).total_seconds() > charge_params['wait_time']:
+                            print("auto charge charge_need set_robot_status BUSY")
                             self.__interface.set_robot_status(EQUIP_STATUS_BUSY)
-                            self.__interface.move_to(charge_params['charge_point'])
+                            try:
+                                print("auto charge charge_need move")
+                                self.__interface.move_to(charge_params['charge_point'])
+                                print("auto charge charge_need move ok")
+                            except ExecuteError as err:
+                                if err.message_code in [VehicleErrorType.VehicleError_AuthorityError, VehicleErrorType.VehicleError_EmergencyStop]:
+                                    print("auto_charge charge_need error Authority or EmergencyStop : {0}".format(err))
+                                else:
+                                    print("auto_charge charge_need error : {0}".format(err))
+                                    self.__interface.move_to(charge_params['park_point'])
+                            print("auto_charge charge_need set_robot_status READY ")
                             self.__interface.set_robot_status(EQUIP_STATUS_READY)
                     else:
                         self.__interface.is_available = True
                 else:
+                    # AGV在离开充电桩的运动过程中，离开动作已经开始，但最初的一段时间AGV依然接通着电，依然会处于充电中状态。
                     if battery_level > charge_params['charged_full']:
                         self.__interface.move_to(charge_params['park_point'])
                         self.__interface.is_available = True
-                        if self.__interface.read_robot_status() == EQUIP_STATUS_BUSY:
+                        if self.__interface.read_robot_status() == EQUIP_STATUS_BUSY and self.__interface.get_charge_flag():
+                            print("auto_charge charged_full set_robot_status READY ")
                             self.__interface.set_robot_status(EQUIP_STATUS_READY)
                     elif battery_level > charge_params['charged_ok']:
-                        if self.__interface.read_robot_status() == EQUIP_STATUS_BUSY:
+                        if self.__interface.read_robot_status() == EQUIP_STATUS_BUSY and self.__interface.get_charge_flag():
+                            print("auto_charge charged_ok set_robot_status READY ")
                             self.__interface.set_robot_status(EQUIP_STATUS_READY)
                         self.__interface.is_available = True
                 # update by nyz 2024.2.22 state manager end

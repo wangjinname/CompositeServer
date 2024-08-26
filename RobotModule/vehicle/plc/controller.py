@@ -238,6 +238,15 @@ class Listener(threading.Thread):
                 time.sleep(1)
                 pass
 
+    def check_event(self):
+        if self.__error_data[0] != 0:
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError, "发生过急停或断电,需安全复位.")
+        if self.__error_data[1] != 0:
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError, "驱动器发生故障.")
+        if self.read_emergency_stop() == 1:
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError, "emergency stop.")
+
+
     def reset_error_data(self):
         self.__error_data = [0, 0]
 

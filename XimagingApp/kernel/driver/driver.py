@@ -186,7 +186,10 @@ class RobotDriver(object):
             self.robot_config["lvel"] = self.lvel
             self.lacc = float(self.config_loader.get_config("ROBOT", "lacc"))
             self.robot_config["lacc"] = self.lacc
-            self.robot_advance = ast.literal_eval(self.config_loader.get_config("ROBOT", "advance"))
+            if self.config_loader.check_config("ROBOT", "advance"):
+                self.robot_advance = ast.literal_eval(self.config_loader.get_config("ROBOT", "advance"))
+            else:
+                self.robot_advance = 0
             # Modify by sjhuang 20230919 end
             # Modify by sjhuang 20240301
             self.inborn_gripper = None
@@ -1447,6 +1450,9 @@ class RobotDriver(object):
         vel, acc = self.__motion_input_check(vel, acc)
         consumable = self.__consumable_check(consumable)
         self.__to_safe(self.cache.get_area(), vel=vel, acc=acc, consumable=consumable)
+
+    def get_cache_switch(self):
+        return self.cache.get_switch()
 
     @_initialized
     def ready_to(self, target, vel=None, acc=None, consumable=None):
@@ -3361,20 +3367,6 @@ class RobotDriver(object):
                 svel = self.vehicle_vel * vel
                 sacc = self.vehicle_acc * acc
                 self.vehicle.vehicle_goto_position(location, svel, sacc)
-                # if ret == vehicle_defines.VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR:
-                #     # 清除定位信息
-                #     self.__clear_cur_location_offset()
-
-                # if self.vehicle_model == "SEER":
-                #     if self.vehicle.GetLocation() != location:
-                #         self.vehicle.move_to(location)
-                #         # 清除定位信息
-                #         self.__clear_cur_location_offset()
-                # else:
-                #     svel = self.vehicle_vel * vel
-                #     sacc = self.vehicle_acc * acc
-                #     return self.vehicle.servo_set_position(location, svel, sacc)
-                # 2023.01.19 nyz update end
             else:
                 time.sleep(1)
         except vehicle_defines.VehicleError as err:
@@ -5990,6 +5982,12 @@ class RobotDriver(object):
 
     def read_robot_status(self):
         return self.__status_manager.read_robot_status()
+
+    def set_charge_flag(self, flag):
+        self.__status_manager.set_charge_flag(flag)
+
+    def get_charge_flag(self):
+        return self.__status_manager.get_charge_flag()
 
     def get_status_start_time(self):
         return self.__status_manager.get_status_start_time()

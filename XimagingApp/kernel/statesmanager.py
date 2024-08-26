@@ -17,44 +17,66 @@ class StatusManager(metaclass=StatusManagerSingleton):
     def __init__(self):
         self.__robot_status = EQUIP_STATUS_READY
         self.__status_start_time = datetime.datetime.now()
+        # 自动充电flag 业务需要而设置的临时关闭自动回充的flag （true 可回充，false 不可回充）
+        self.__auto_charge_flg = True
+
+    def set_charge_flag(self, flag):
+        self.__auto_charge_flg = flag
+        self.__status_start_time = datetime.datetime.now()
+        print("set_charge_flag : {0}".format(self.__auto_charge_flg))
+
+    def get_charge_flag(self):
+        return self.__auto_charge_flg
 
     def set_robot_status(self, status):
-        if status == EQUIP_STATUS_BUSY:
-            if self.__robot_status == EQUIP_STATUS_READY:
-                self.__robot_status = EQUIP_STATUS_BUSY
-                self.__status_start_time = datetime.datetime.now()
-            else:
+        print("set_robot_status : {0}".format(status))
+        try:
+            if status == EQUIP_STATUS_BUSY:
+                if self.__robot_status == EQUIP_STATUS_READY:
+                    self.__robot_status = EQUIP_STATUS_BUSY
+                    self.__status_start_time = datetime.datetime.now()
+                else:
+                    if self.__robot_status == EQUIP_STATUS_BUSY:
+                        raise BaseError("set status error", XIMAGING_ERROR_STATUS,
+                                        "The robot is busy, please try again later.", status=self.__robot_status)
+                    elif self.__robot_status == EQUIP_STATUS_TEACHING_READY \
+                            or self.__robot_status == EQUIP_STATUS_TEACHING_BUSY:
+                        raise BaseError("set status error", XIMAGING_ERROR_TEACHING_STATUS,
+                                        "Please exit teaching status then try again.", status=self.__robot_status)
+                    elif self.__robot_status == EQUIP_STATUS_ERROR:
+                        raise BaseError("ROBOT ERROR", XIMAGING_ERROR_STATUS,
+                                        "robot status error. Please handle the error and reset robot.", status=self.__robot_status)
+                    else:
+                        raise BaseError("set status error", XIMAGING_ERROR_EXECUTE,
+                                        self.get_status_txt(), status=self.__robot_status)
+            elif status == EQUIP_STATUS_READY:
+                if self.__robot_status != EQUIP_STATUS_READY and self.__robot_status != EQUIP_STATUS_ERROR:
+                    self.__robot_status = EQUIP_STATUS_READY
+                    self.__status_start_time = datetime.datetime.now()
+            elif status == EQUIP_STATUS_TEACHING_READY:
                 if self.__robot_status == EQUIP_STATUS_BUSY:
-                    raise BaseError(XIMAGING_ERROR_STATUS, TS_RETRY_OR_ABORT,
+                    raise BaseError("set status error", XIMAGING_ERROR_STATUS,
                                     "The robot is busy, please try again later.", status=self.__robot_status)
-                elif self.__robot_status == EQUIP_STATUS_TEACHING_READY \
-                        or self.__robot_status == EQUIP_STATUS_TEACHING_BUSY:
-                    raise BaseError(XIMAGING_ERROR_EXECUTE, TS_RETRY_OR_ABORT,
-                                    "Please exit teaching status then try again.", status=self.__robot_status)
+                else:
+                    if self.__robot_status != EQUIP_STATUS_TEACHING_READY:
+                        self.__robot_status = EQUIP_STATUS_TEACHING_READY
+                        self.__status_start_time = datetime.datetime.now()
+            elif status == EQUIP_STATUS_TEACHING_BUSY:
+                if self.__robot_status == EQUIP_STATUS_TEACHING_READY or EQUIP_STATUS_READY:
+                    self.__robot_status = EQUIP_STATUS_TEACHING_BUSY
+                    self.__status_start_time = datetime.datetime.now()
                 else:
                     raise BaseError(XIMAGING_ERROR_EXECUTE, TS_RETRY_OR_ABORT,
                                     self.get_status_txt(), status=self.__robot_status)
-        elif status == EQUIP_STATUS_READY:
-            if self.__robot_status != EQUIP_STATUS_READY:
-                self.__robot_status = EQUIP_STATUS_READY
-                self.__status_start_time = datetime.datetime.now()
-        elif status == EQUIP_STATUS_TEACHING_READY:
-            if self.__robot_status == EQUIP_STATUS_BUSY:
-                raise BaseError(XIMAGING_ERROR_STATUS, TS_RETRY_OR_ABORT,
-                                "The robot is busy, please try again later.", status=self.__robot_status)
-            else:
-                if self.__robot_status != EQUIP_STATUS_TEACHING_READY:
-                    self.__robot_status = EQUIP_STATUS_TEACHING_READY
-                    self.__status_start_time = datetime.datetime.now()
-        elif status == EQUIP_STATUS_TEACHING_BUSY:
-            if self.__robot_status == EQUIP_STATUS_TEACHING_READY or EQUIP_STATUS_READY:
-                self.__robot_status = EQUIP_STATUS_TEACHING_BUSY
+            elif status == EQUIP_STATUS_ERROR:
+                self.__robot_status = EQUIP_STATUS_ERROR
                 self.__status_start_time = datetime.datetime.now()
             else:
-                raise BaseError(XIMAGING_ERROR_EXECUTE, TS_RETRY_OR_ABORT,
-                                self.get_status_txt(), status=self.__robot_status)
-        else:
-            raise BaseError(XIMAGING_ERROR_EXECUTE, TS_ABORT, "invalid status.", status=self.__robot_status)
+                raise BaseError(XIMAGING_ERROR_EXECUTE, TS_ABORT, "invalid status.", status=self.__robot_status)
+        except BaseError as err:
+            raise err
+        finally:
+            print("now status is {0}".format(self.__robot_status))
 
     def force_set_robot_status(self, status):
         self.__robot_status = status

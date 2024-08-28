@@ -77,7 +77,7 @@ class Kinematics:
             Load kinematics module
 
             :param dh_table: DH params.
-            :param handtype: hand type for kinematics.
+            :param handtype: Hand-type for kinematics.
 
             :return:
         """
@@ -133,9 +133,9 @@ class Kinematics:
         """
             Transfrom joints of robot to position and orientation of robot end
 
-            :param joints: joint angles.
+            :param joints: Joint angles.
 
-            :return: point and euler
+            :return: Point and Euler
         """
         # Check param
         if not CheckTypes.is_list_of_numbers(joints, self.__joint_size):
@@ -153,15 +153,17 @@ class Kinematics:
             raise ExecuteError(XIMAGING_ERROR_KINEMATIC_FORWARD, error_message)
 
     @inverse_check
-    def inverse(self, point, euler, previews):
+    def inverse(self, point, euler, previews, handtype_match=True, closer=False):
         """
             Transfrom position and orientation of robot end to joints of robot
 
-            :param point: position of robot end.
-            :param euler: orientation of robot end.
-            :param previews: base joints of robot.
+            :param point: Position of robot end.
+            :param euler: Orientation of robot end.
+            :param previews: Base joints of robot.
+            :param handtype_match: Matching hand-type of previews
+            :param closer: As closer as previews
 
-            :return: joints of robot
+            :return: Joints of robot
         """
         # Check param
         if not isinstance(point, Point3D):
@@ -182,7 +184,8 @@ class Kinematics:
 
         # Inverse kinematics
         try:
-            return self.__kinematics.inverse(copy.deepcopy(point), copy.deepcopy(euler), copy.deepcopy(previews))
+            return self.__kinematics.inverse(copy.deepcopy(point), copy.deepcopy(euler), copy.deepcopy(previews),
+                                             handtype_match=handtype_match, closer=closer)
         except OmniError as err:
             raise err
         except Exception as err:
@@ -193,7 +196,7 @@ class Kinematics:
         """
             Set hand type for kinematics
 
-            :param handtype: hand type.
+            :param handtype: Hand-type.
 
             :return:
         """
@@ -220,8 +223,8 @@ class Kinematics:
         """
             Set end offset for kinematics
 
-            :param point: position of end pos.
-            :param euler: orientation of end pos.
+            :param point: Position of end pos.
+            :param euler: Orientation of end pos.
 
             :return:
         """
@@ -249,8 +252,8 @@ class Kinematics:
         """
             Set base offset for kinematics
 
-            :param point: position of base pos.
-            :param euler: orientation of base pos.
+            :param point: Position of base pos.
+            :param euler: Orientation of base pos.
 
             :return:
         """
@@ -279,11 +282,11 @@ class Kinematics:
         """
             Get work range edge point base on joint angles
 
-            :param joints: joint angles.
-            :param direction: edge direction.
+            :param joints: Joint angles.
+            :param direction: Edge direction.
             :param coordinate_type: Coordinate type
 
-            :return: point and euler
+            :return: Point, Euler and Joint
         """
         # Check param
         if not CheckTypes.is_list_of_numbers(joints, self.__joint_size):
@@ -306,12 +309,12 @@ class Kinematics:
         """
             Get stepping point base on joints and stepping value
 
-            :param joints: current joints
-            :param step_point: stepping value.
-            :param step_euler: stepping value.
+            :param joints: Current joints
+            :param step_point: Stepping value.
+            :param step_euler: Stepping value.
             :param coordinate_type: Coordinate type
 
-            :return: point and euler
+            :return: Point, Euler and Joint
         """
         # Check param
         if not CheckTypes.is_list_of_numbers(joints, self.__joint_size):

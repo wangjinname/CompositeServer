@@ -1625,13 +1625,15 @@ class Driver:
                     time.sleep(0.001)
             if trajectory_type == 'movel':
                 joint_size = len(ids)
+                # Cache
+                lastproc = 0
+                initial_position = None
+                last_point = None
+                second_last_point = None
+                last_flag = list()
+                last_previews = copy.deepcopy(previews)
                 # Add trajectory points into pvt motion
                 pvts = list()
-                lastproc = 0
-                second_last_point = None
-                last_point = None
-                initial_position = None
-                last_flag = list()
                 send_count = 0
                 while True:
                     line, info = trajectory.get()
@@ -1650,17 +1652,17 @@ class Driver:
                         #            for index in range(joint_size)]
                         # lastproc = info.rate_section
                         # pt, eu = self.__kinematics.forward(predict)
-                        is_preview = list()
-                        inv = self.__kinematics.inverse(line[0], euler, previews)
+                        is_motion_complete = list()
+                        inv = self.__kinematics.inverse(line[0], euler, last_previews, closer=True)
                         for i in range(len(inv)):
                             if abs(joints[i] - inv[i]) < motion_complete_preview[i] and advance:
-                                is_preview.append(True)
+                                is_motion_complete.append(True)
                             else:
-                                is_preview.append(False)
-                        # previews = inv
+                                is_motion_complete.append(False)
+                        last_previews = inv
                         if not initial_position:
                             initial_position = inv
-                        if False not in is_preview:
+                        if False not in is_motion_complete:
                             pvts.append([inv, None, PVT_DURATION])
                             last_flag.append(True)
                         else:

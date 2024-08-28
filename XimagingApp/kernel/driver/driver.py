@@ -553,13 +553,14 @@ class RobotDriver(object):
                                     ori = ast.literal_eval(coordinate["Ori"])
                                     self.robot.set_coordinate({"name": name, "coord_type": coord_type,
                                                                "pos": pos, "ori": ori})
+                                    logger.info("Set coordinate")
                             # 初始化成功
                             self.is_robot_connected = True
                         except robot_defines.RobotError as err:
-                            # 清理机械臂加载错误
-                            self.robot.reset_event()
                             error_message = "Connect Robot failed with error: %s" % err.message
                             logger.error(error_message)
+                            # 清理机械臂加载错误
+                            self.robot.reset_event()
                             raise ExecuteError(XIMAGING_ERROR_INIT, error_message)
                     # 加载外围设备
                     self.load_peripherals()

@@ -24,7 +24,18 @@ class SWWW(IKinematics):
     # ///////////////////////////////////////////////////////////
     # Main function declarations
     # ///////////////////////////////////////////////////////////
-    def inverse(self, point, euler, previews, handtype_match=True):
+    def inverse(self, point, euler, previews, handtype_match=True, closer=False):
+        """
+            Transfrom position and orientation of robot end to joints of robot
+
+            :param point: Position of robot end.
+            :param euler: Orientation of robot end.
+            :param previews: Base joints of robot.
+            :param handtype_match: Matching hand-type of previews
+            :param closer: As closer as previews
+
+            :return: Joints of robot
+        """
         # Solutions
         solutions = list()
         if euler.roll != 0.0 or euler.pitch != 0.0:
@@ -56,6 +67,9 @@ class SWWW(IKinematics):
         th2 = math.radians(self.dh_table["link2"]["theta"])
         th3 = math.radians(self.dh_table["link3"]["theta"])
         th4 = math.radians(self.dh_table["link4"]["theta"])
+
+        upper4 = self.dh_table["joint4"]["upper"]
+        lower4 = self.dh_table["joint4"]["lower"]
 
         _px = rotation[0][3]
         _py = rotation[1][3]
@@ -127,6 +141,7 @@ class SWWW(IKinematics):
                     if handtype_judge < 0:
                         continue
 
+            if closer and (abs(previews[3] - solution[3]) > abs(upper4 - lower4) * 0.8):
                 if solution[3] * previews[3] < 0:
                     continue
             # Calc distance
@@ -156,18 +171,18 @@ class SWWW(IKinematics):
             :param direction: Edge direction.
             :param coordinate_type: Coordinate type
 
-            :return: Point and Euler
+            :return: Point, Euler and Joint
         """
         # Get egde point
         edge_joints = copy.deepcopy(joints)
         if direction == X_FORWARD:
-            point, euler = self.__calc_edge(edge_joints, 30, 0, 0, -15, coordinate_type)
+            point, euler, edge_joints = self.__calc_edge(copy.deepcopy(joints), 30, 0, 0, -15, coordinate_type)
         elif direction == X_REVERSE:
-            point, euler = self.__calc_edge(edge_joints, -30, 0, 0, -15, coordinate_type)
+            point, euler, edge_joints = self.__calc_edge(copy.deepcopy(joints), -30, 0, 0, -15, coordinate_type)
         elif direction == Y_FORWARD:
-            point, euler = self.__calc_edge(edge_joints, 0, 30, 0, -15, coordinate_type)
+            point, euler, edge_joints = self.__calc_edge(copy.deepcopy(joints), 0, 30, 0, -15, coordinate_type)
         elif direction == Y_REVERSE:
-            point, euler = self.__calc_edge(edge_joints, 0, -30, 0, -15, coordinate_type)
+            point, euler, edge_joints = self.__calc_edge(copy.deepcopy(joints), 0, -30, 0, -15, coordinate_type)
         elif direction == Z_FORWARD:
             upper = self.dh_table["joint1"]["upper"]
             edge_joints[0] = upper - 1
@@ -185,12 +200,12 @@ class SWWW(IKinematics):
         elif direction == RY_REVERSE:
             point, euler = self.forward(edge_joints)
         elif direction == RZ_FORWARD:
-            point, euler = self.__calc_ori_edge(edge_joints, 0, 0, 20, -5, coordinate_type)
+            point, euler, edge_joints = self.__calc_ori_edge(copy.deepcopy(joints), 0, 0, 20, -5, coordinate_type)
         elif direction == RZ_REVERSE:
-            point, euler = self.__calc_ori_edge(edge_joints, 0, 0, -20, -5, coordinate_type)
+            point, euler, edge_joints = self.__calc_ori_edge(copy.deepcopy(joints), 0, 0, -20, -5, coordinate_type)
         else:
             raise AssertError(XIMAGING_ERROR_KINEMATIC_ASSERT, "No supported direction")
-        return point, euler
+        return point, euler, edge_joints
     # Add by sjhuang 20240523 end
 
     def __calc_edge(self, joints, x_offset, y_offset, z_offset, ratio, coordinate_type):
@@ -204,8 +219,9 @@ class SWWW(IKinematics):
             :param ratio: Offset ratio
             :param coordinate_type: Coordinate type
 
-            :return: Point and Euler
+            :return: Point, Euler and Joint
         """
+        edge_joints = copy.deepcopy(joints)
         c_point, c_euler = self.forward(joints)
         last_point = Point3D.fromlist(c_point.tolist())
         new_point = Point3D.fromlist(c_point.tolist())
@@ -228,7 +244,7 @@ class SWWW(IKinematics):
                                     new_point.y + y_offset,
                                     new_point.z + z_offset)
             try:
-                self.inverse(new_point, c_euler, joints)
+                edge_joints = self.inverse(new_point, c_euler, joints, closer=True)
                 last_point = Point3D.fromlist(new_point.tolist())
             except ExecuteError:
                 while True:
@@ -251,7 +267,7 @@ class SWWW(IKinematics):
                                             new_point.y + y_offset / ratio,
                                             new_point.z + z_offset / ratio)
                     try:
-                        self.inverse(new_point, c_euler, joints)
+                        edge_joints = self.inverse(new_point, c_euler, joints, closer=True)
                         last_point = Point3D.fromlist(new_point.tolist())
                         break
                     except ExecuteError:
@@ -261,7 +277,7 @@ class SWWW(IKinematics):
             time.sleep(0.001)
         point = Point3D.fromlist(last_point.tolist())
         euler = Euler.fromlist(c_euler.degree())
-        return point, euler
+        return point, euler, edge_joints
 
     def __calc_ori_edge(self, joints, rx_offset, ry_offset, rz_offset, ratio, coordinate_type):
         """
@@ -274,8 +290,9 @@ class SWWW(IKinematics):
             :param ratio: Offset ratio
             :param coordinate_type: Coordinate type
 
-            :return: Point and Euler
+            :return: Point, Euler and Joint
         """
+        edge_joints = copy.deepcopy(joints)
         c_point, c_euler = self.forward(joints)
         last_euler = Euler.fromlist(c_euler.degree())
         new_euler = Euler.fromlist(c_euler.degree())
@@ -300,7 +317,7 @@ class SWWW(IKinematics):
                 new_euler = OrientationMethod.euler_from_matrix(new_matrix)
 
             try:
-                self.inverse(c_point, new_euler, joints)
+                edge_joints = self.inverse(c_point, new_euler, joints, closer=True)
                 last_euler = Euler.fromlist(new_euler.degree())
             except ExecuteError:
                 while True:
@@ -328,7 +345,7 @@ class SWWW(IKinematics):
                         new_euler = OrientationMethod.euler_from_matrix(new_matrix)
 
                     try:
-                        self.inverse(c_point, new_euler, joints)
+                        edge_joints = self.inverse(c_point, new_euler, joints, closer=True)
                         last_euler = Euler.fromlist(new_euler.degree())
                         break
                     except ExecuteError:
@@ -338,7 +355,7 @@ class SWWW(IKinematics):
             time.sleep(0.001)
         point = Point3D.fromlist(c_point.tolist())
         euler = Euler.fromlist(last_euler.degree())
-        return point, euler
+        return point, euler, edge_joints
 
     # Add by sjhuang 20240523
     def get_stepping_point(self, joints, step_point, step_euler, coordinate_type=COOR_BASE):
@@ -350,7 +367,7 @@ class SWWW(IKinematics):
             :param step_euler: Stepping orientation value.
             :param coordinate_type: Coordinate type
 
-            :return: Point and Euler
+            :return: Point, Euler and Joint
         """
         base_point, base_euler = self.forward(joints)
         # 位置步进
@@ -394,5 +411,6 @@ class SWWW(IKinematics):
             new_matrix[2, 3] = base_point.z
         new_point = Point3D(new_matrix[0, 3], new_matrix[1, 3], new_matrix[2, 3])
         new_euler = OrientationMethod.euler_from_matrix(new_matrix)
-        return new_point, new_euler
+        new_joints = self.inverse(new_point, new_euler, joints, closer=True)
+        return new_point, new_euler, new_joints
     # Add by sjhuang 20240523 end

@@ -94,6 +94,8 @@ class CANBusCustom(threading.Thread):
     """
     # Transmit timed out
     TIMEOUT = 0.5
+    # Transmit max retry times
+    MAX_TIMES = 3
 
     def __init__(self, aid, bus: can.interface.BusABC, notifier: can.Notifier):
         threading.Thread.__init__(self)
@@ -138,19 +140,30 @@ class CANBusCustom(threading.Thread):
             else:
                 try:
                     # print(msg.uuid, msg.message)
-                    # Send message and check return
-                    self.__bus.send(msg.message, timeout=self.TIMEOUT)
-                    # Wait for receiving message
-                    timeout = time.monotonic() + self.TIMEOUT
+                    times = 0
                     while True:
-                        if time.monotonic() > timeout:
-                            raise Exception("timed out")
-                        if self.__recv_cob_id in self.__listener.dpool:
-                            if self.__listener.dpool[self.__recv_cob_id].timestamp >= msg.message.timestamp:
-                                self.__recv_pool[msg.uuid] = self.__listener.dpool[self.__recv_cob_id]
-                                self.__listener.dpool.pop(self.__recv_cob_id)
-                                break
-                        time.sleep(0.005)
+                        # Send message and check return
+                        self.__bus.send(msg.message, timeout=self.TIMEOUT)
+                        # Wait for receiving message
+                        try:
+                            timeout = time.monotonic() + self.TIMEOUT
+                            while True:
+                                if time.monotonic() > timeout:
+                                    raise Exception("timed out")
+                                if self.__recv_cob_id in self.__listener.dpool:
+                                    if self.__listener.dpool[self.__recv_cob_id].timestamp >= msg.message.timestamp:
+                                        self.__recv_pool[msg.uuid] = self.__listener.dpool[self.__recv_cob_id]
+                                        self.__listener.dpool.pop(self.__recv_cob_id)
+                                        break
+                                time.sleep(0.005)
+                            break
+                        except Exception as err:
+                            print(str(err))
+                            times += 1
+                            if str(err) == "timed out" and times < self.MAX_TIMES:
+                                continue
+                            else:
+                                raise err
                 except Exception as err:
                     self.__recv_pool[msg.uuid] = err
 
@@ -238,6 +251,10 @@ class MultiCANBusCustom(threading.Thread):
     """
     # Transmit timed out
     TIMEOUT = 0.5
+    # Respone interval
+    INTERVAL = 0.5
+    # Transmit max retry times
+    MAX_TIMES = 3
 
     def __init__(self, aid, bus: can.interface.BusABC, notifier: can.Notifier):
         threading.Thread.__init__(self)
@@ -282,19 +299,62 @@ class MultiCANBusCustom(threading.Thread):
             else:
                 try:
                     # print(msg.uuid, msg.message)
-                    # Send message and check return
-                    self.__bus.send(msg.message, timeout=self.TIMEOUT)
-                    # Wait for receiving message
-                    timeout = time.monotonic() + self.TIMEOUT
+                    times = 0
                     while True:
-                        if time.monotonic() > timeout:
-                            raise Exception("timed out")
-                        if self.__recv_cob_id in self.__listener.dpool:
-                            if self.__listener.dpool[self.__recv_cob_id].timestamp >= msg.message.timestamp:
-                                self.__recv_pool[msg.uuid] = self.__listener.dpool[self.__recv_cob_id]
-                                self.__listener.dpool.pop(self.__recv_cob_id)
-                                break
-                        time.sleep(0.005)
+                        # Send message and check return
+                        timestamp = time.monotonic()
+                        if len(msg.message) > 8:
+                            # Split message package
+                            for i in range(int(len(msg.message) / 8) + 1):
+                                istart = i * 8
+                                if istart + 8 > len(msg.message):
+                                    iend = len(msg.message)
+                                else:
+                                    iend = istart + 8
+                                sub_msg = msg.message[istart: iend]
+                                timestamp = time.monotonic()
+                                transmit_sub_msg = can.Message(timestamp=timestamp,
+                                                               arbitration_id=self.__send_cob_id,
+                                                               data=sub_msg, is_extended_id=False)
+                                self.__bus.send(transmit_sub_msg, timeout=self.TIMEOUT)
+                        else:
+                            timestamp = time.monotonic()
+                            transmit_msg = can.Message(timestamp=timestamp,
+                                                       arbitration_id=self.__send_cob_id,
+                                                       data=msg.message, is_extended_id=False)
+                            self.__bus.send(transmit_msg, timeout=self.TIMEOUT)
+
+                        try:
+                            # Wait for receiving message
+                            timeout = time.monotonic() + self.TIMEOUT
+                            interval = time.monotonic()
+                            # Response
+                            recv = ""
+                            is_recv = False
+                            while True:
+                                if not is_recv and time.monotonic() > timeout:
+                                    raise Exception("timed out")
+                                if self.__recv_cob_id in self.__listener.dpool:
+                                    if self.__listener.dpool[self.__recv_cob_id].timestamp >= timestamp:
+                                        recv_message = self.__listener.dpool[self.__recv_cob_id]
+                                        if isinstance(recv_message, can.Message):
+                                            recv += recv_message.data.hex().upper()
+                                        self.__listener.dpool.pop(self.__recv_cob_id)
+                                        interval = time.monotonic()
+                                        is_recv = True
+                                if is_recv:
+                                    if time.monotonic() - interval > self.INTERVAL:
+                                        self.__recv_pool[msg.uuid] = recv
+                                        break
+                                time.sleep(0.005)
+                            break
+                        except Exception as err:
+                            print(str(err))
+                            times += 1
+                            if str(err) == "timed out" and times < self.MAX_TIMES:
+                                continue
+                            else:
+                                raise err
                 except Exception as err:
                     self.__recv_pool[msg.uuid] = err
 
@@ -353,9 +413,7 @@ class MultiCANBusCustom(threading.Thread):
         data = raw_value
         # Generate CAN bus message
         transmit_uuid = uuid.uuid1()
-        transmit_msg = can.Message(timestamp=time.monotonic(),
-                                   arbitration_id=self.__send_cob_id,
-                                   data=data, is_extended_id=False)
+        transmit_msg = data
         message = ICANBusMessage(transmit_uuid, transmit_msg)
         # Put into send queue
         self.__send_queue.put(message)

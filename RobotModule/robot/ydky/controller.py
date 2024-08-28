@@ -467,9 +467,6 @@ class YDKY(object):
         # 清除机械臂错误
         if self.last_error is not None:
             try:
-                if self.last_error.message_code == RobotErrorType.RobotError_Collision \
-                        or self.last_error.message_code == RobotErrorType.RobotError_EmergencyStop:
-                    self.robot.recover()
                 if self.last_error.message_code == RobotErrorType.RobotError_Disconnected:
                     # Finalize
                     try:
@@ -490,6 +487,8 @@ class YDKY(object):
                             self.grip.load(self.robot, inborn_gripper)
                         # 重新绑定事件
                         self.robot.set_event_callback(self.robot_event_callback)
+                else:
+                    self.robot.recover()
                 self.last_error = None
             except omni.OmniError as err:
                 print("reset_event: %s" % repr(err))
@@ -677,7 +676,7 @@ class YDKY(object):
             euler = OrientationMethod.euler_from_matrix(matrix)
             c_point, c_euler = self.robot.get_endpos()
             o_point = c_point - point
-            if o_point.module() < 4 or abs(o_point.z) > 0.1:
+            if o_point.module() < 2 or abs(o_point.z) > 2 or stepping:
                 self.robot.move_endpos([axis * 1000 for axis in pos],
                                        euler, self.linear_velocity, self.linear_acceleration,
                                        block=block, advance=advance)
@@ -741,47 +740,6 @@ class YDKY(object):
             return result
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
-
-    # def set_vel(self, vel):
-    #     """
-    #         设置示教速度
-    #
-    #         :params vel: 示教速度
-    #     """
-    #     pass
-    #
-    # def set_rotate(self, direction, angle):
-    #     """
-    #         转动姿态
-    #
-    #         :params direction: 转动方向
-    #         :params angle: 转动角度
-    #
-    #         :return
-    #         成功返回: RobotErrorType.RobotError_SUCC
-    #         失败返回: 其他
-    #     """
-    #     try:
-    #         self.move_state = True
-    #         current_waypoint = self.get_current_waypoint()
-    #         if direction == "rx":
-    #             offset_angle = [angle, 0.0, 0.0]
-    #         elif direction == "ry":
-    #             offset_angle = [0.0, angle, 0.0]
-    #         elif direction == "rz":
-    #             offset_angle = [0.0, 0.0, angle]
-    #         else:
-    #             offset_angle = [0.0, 0.0, 0.0]
-    #         matrix_origin = OrientationMethod.quaternion_matrix(current_waypoint['ori'])
-    #         matrix_offset = OrientationMethod.euler_matrix(offset_angle[0], offset_angle[1], offset_angle[2])
-    #         matrix = numpy.dot(numpy.array(matrix_origin), numpy.array(matrix_offset))
-    #         ori = OrientationMethod.quaternion_from_matrix(matrix)
-    #         waypoint = self.inverse_kin(current_waypoint['joint'], current_waypoint['pos'], ori)
-    #         return self.move_joint(waypoint['joint'], waypoint['pos'], waypoint['ori'], block=False)
-    #     except RobotError as err:
-    #         raise err
-    #     except Exception as err:
-    #         self.raise_error(RobotErrorType.RobotError_Base, RobotErrorType.RobotError_Base, repr(err))
 
     def teach_motion_start(self, move_type, joints, pos, ori, index=None):
         """
@@ -889,15 +847,16 @@ class YDKY(object):
             # 工作范围
             joints = self.robot.get_joints(self.robot.get_joint_ids())
             if not self.coordinate or self.coordinate['coord_type'] == RobotCoordType.Base_Coordinate:
-                point, euler = self.robot.kinematics.get_edge_point(joints, direction.lower())
+                point, euler, edge_joints = self.robot.kinematics.get_edge_point(joints, direction.lower())
             else:
                 # Calc by tool coordinate
-                point, euler = self.robot.kinematics.get_edge_point(joints, direction.lower(), 1)
+                point, euler, edge_joints = self.robot.kinematics.get_edge_point(joints, direction.lower(), 1)
             matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
             quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-            joints = self.robot.kinematics.inverse(point, euler, previews=joints)
-            joints = [math.radians(joints[0]), joints[1] / 1000, math.radians(joints[2])]
-            return {'joint': joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
+            edge_joints = [math.radians(edge_joints[0]),
+                           edge_joints[1] / 1000,
+                           math.radians(edge_joints[2])]
+            return {'joint': edge_joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
@@ -919,15 +878,16 @@ class YDKY(object):
         joints = self.robot.get_joints(self.robot.get_joint_ids())
         # 步进距离计算
         if not self.coordinate or self.coordinate['coord_type'] == RobotCoordType.Base_Coordinate:
-            point, euler = self.robot.kinematics.get_stepping_point(joints, point, euler)
+            point, euler, stepping_joints = self.robot.kinematics.get_stepping_point(joints, point, euler)
         else:
             # Calc by tool coordinate
-            point, euler = self.robot.kinematics.get_stepping_point(joints, point, euler, 1)
+            point, euler, stepping_joints = self.robot.kinematics.get_stepping_point(joints, point, euler, 1)
         matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
         quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-        joints = self.robot.kinematics.inverse(point, euler, previews=joints)
-        joints = self.robot.kinematics.inverse(point, euler, previews=joints)
-        return {'joint': joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
+        stepping_joints = [math.radians(stepping_joints[0]),
+                           stepping_joints[1] / 1000,
+                           math.radians(stepping_joints[2])]
+        return {'joint': stepping_joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
 
     def is_move(self):
         """

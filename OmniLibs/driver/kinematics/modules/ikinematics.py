@@ -74,9 +74,9 @@ class IKinematics(object):
         """
             Transfrom joints of robot to position and orientation of robot end
 
-            :param joints: joint angles.
+            :param joints: Joint angles.
 
-            :return: point and euler
+            :return: Point and Euler
         """
         # Check limit
         for i in range(self.joint_size):
@@ -126,15 +126,17 @@ class IKinematics(object):
         return point, euler
 
     # Virtual function
-    def inverse(self, point, euler, previews):
+    def inverse(self, point, euler, previews, handtype_match=True, closer=False):
         """
             Transfrom position and orientation of robot end to joints of robot
 
-            :param point: position of robot end.
-            :param euler: orientation of robot end.
-            :param previews: base joints of robot.
+            :param point: Position of robot end.
+            :param euler: Orientation of robot end.
+            :param previews: Base joints of robot.
+            :param handtype_match: Matching hand-type of previews
+            :param closer: As closer as previews
 
-            :return: joints of robot
+            :return: Joints of robot
         """
         pass
 
@@ -142,7 +144,7 @@ class IKinematics(object):
         """
             Set base offset matrix for kinematics
 
-            :param base_offset: base offset matrix.
+            :param base_offset: Base offset matrix.
 
             :return:
         """
@@ -153,7 +155,7 @@ class IKinematics(object):
         """
             Set end offset matrix for kinematics
 
-            :param end_offset: end offset matrix.
+            :param end_offset: End offset matrix.
 
             :return:
         """
@@ -164,7 +166,7 @@ class IKinematics(object):
         """
             Set hand-type for kinematics
 
-            :param handtype: hand-type.
+            :param handtype: Hand-type.
 
             :return:
         """
@@ -175,11 +177,11 @@ class IKinematics(object):
         """
             Get work range edge point base on joint angles
 
-            :param joints: joint angles.
-            :param direction: edge direction.
+            :param joints: Joint angles.
+            :param direction: Edge direction.
             :param coordinate_type: Coordinate type
 
-            :return: point and euler
+            :return: Point, Euler and Joint
         """
         raise AssertError(XIMAGING_ERROR_KINEMATIC_ASSERT, "No supported")
     # Add by sjhuang 20240509 end
@@ -189,12 +191,12 @@ class IKinematics(object):
         """
             Get stepping point base on joints and stepping value
 
-            :param joints: current joints
-            :param step_point: stepping value.
-            :param step_euler: stepping value.
+            :param joints: Current joints
+            :param step_point: Stepping value.
+            :param step_euler: Stepping value.
             :param coordinate_type: Coordinate type
 
-            :return: point and euler
+            :return: Point, Euler and Joint
         """
         raise AssertError(XIMAGING_ERROR_KINEMATIC_ASSERT, "No supported")
     # Add by sjhuang 20240523 end

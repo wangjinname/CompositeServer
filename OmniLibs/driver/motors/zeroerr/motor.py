@@ -743,6 +743,8 @@ class Motor(MotorBase):
                     if statusword & mask == bits:
                         break
                     if time.monotonic() > timeout:
+                        logger.warning(self.message_filter("wait for TARGET VALUE ACKNOWLEDGE timed out, "
+                                                           "Current statusword: %s" % statusword))
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN,
                                         self.message_filter("wait for TARGET VALUE ACKNOWLEDGE timed out"))
                     time.sleep(0.01)
@@ -751,6 +753,7 @@ class Motor(MotorBase):
                 self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED | StateZeroErr.CW_PP_CHANGE_SET_IMMEDIATELY
                 # Wait for MOTION COMPLETE reset
                 if self.motion_range > 2.0:
+                    # TODO 有BUG待检验
                     timeout = time.monotonic() + 1.0
                     while True:
                         statusword = self.node.check_statusword()
@@ -760,12 +763,15 @@ class Motor(MotorBase):
                         if time.monotonic() > timeout:
                             current_position = self.read("read_position")
                             offset = abs(current_position - self.motion_position)
-                            print("Current statusword: %s, range: %s, offset: %s"
-                                  % (statusword, self.motion_range, offset))
-                            if offset < 0.5:
-                                self.power_off()
+                            logger.warning(self.message_filter("motion reset timed out, "
+                                                               "Current statusword: %s, range: %s, offset: %s"
+                                                               % (statusword, self.motion_range, offset)))
+                            if offset > 0.5:
+                                # self.power_off()
                                 raise ConnError(XIMAGING_ERROR_DRIVER_CONN,
                                                 self.message_filter("motion reset timed out"))
+                            else:
+                                break
                         time.sleep(0.01)
             # Records motion variables
             self.motion_start_time = time.monotonic()

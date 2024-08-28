@@ -186,10 +186,6 @@ class RobotDriver(object):
             self.robot_config["lvel"] = self.lvel
             self.lacc = float(self.config_loader.get_config("ROBOT", "lacc"))
             self.robot_config["lacc"] = self.lacc
-            if self.config_loader.check_config("ROBOT", "advance"):
-                self.robot_advance = ast.literal_eval(self.config_loader.get_config("ROBOT", "advance"))
-            else:
-                self.robot_advance = 0
             # Modify by sjhuang 20230919 end
             # Modify by sjhuang 20240301
             self.inborn_gripper = None
@@ -200,6 +196,11 @@ class RobotDriver(object):
             # Add by sjhuang 20240428
             self.robot_config["robot_detail"] = self.robot_detail.lower()
             # Add by sjhuang 20240428 end
+            # Add by nyz 20240826
+            self.robot_advance = 0
+            if self.config_loader.check_config("ROBOT", "advance"):
+                self.robot_advance = ast.literal_eval(self.config_loader.get_config("ROBOT", "advance"))
+            # Add by nyz 20240826 end
             # endregion
 
             # 机械臂
@@ -1451,9 +1452,6 @@ class RobotDriver(object):
         vel, acc = self.__motion_input_check(vel, acc)
         consumable = self.__consumable_check(consumable)
         self.__to_safe(self.cache.get_area(), vel=vel, acc=acc, consumable=consumable)
-
-    def get_cache_switch(self):
-        return self.cache.get_switch()
 
     @_initialized
     def ready_to(self, target, vel=None, acc=None, consumable=None):

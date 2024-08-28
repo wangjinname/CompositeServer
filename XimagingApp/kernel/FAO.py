@@ -234,6 +234,10 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.events
     # 2023.07.10 sjhuang adjust
 
+    # 2024.08.26 nyz add
+    def GetCacheSwitch(self):
+        return self.__driver.cache.get_switch()
+
     ####################################################################################################################
     #                                                  Biosen                                                          #
     ####################################################################################################################
@@ -1431,10 +1435,6 @@ class FAO(metaclass=FAOSingleton):
     @_type_hints_checking
     def DatabaseFindAreas(self, name, description, rotation, response=None, equip_status=None):
         return self.__driver.database.FindAreas(name, description, rotation)
-
-    # 2023.02.15 nyz add
-    def GetCacheSwitch(self):
-        return self.__driver.get_cache_switch()
 
     @_type_hints_checking
     def DatabaseGetEOATs(self, response=None, equip_status=None):

@@ -59,23 +59,35 @@ def _checking_equip_status(func):
             _equip_status = kwargs["equip_status"]
 
         if _equip_status is not None:
+            print("状态变更修饰器 func: {0} set_robot_status BUSY".format(func.__name__))
             status_manager.set_robot_status(EQUIP_STATUS_BUSY)
+            status_manager.set_charge_flag(False)
             _self.equip_status = EQUIP_STATUS_BUSY
             _equip_status(_self.equip_status)
         else:
+            print("状态变更修饰器 func: {0} set_robot_status TEACHING_BUSY".format(func.__name__))
             status_manager.set_robot_status(EQUIP_STATUS_TEACHING_BUSY)
 
         try:
             ans = func(*args, **kwargs)
             return ans
         except BaseError as err:
+            if not _self.GetCacheSwitch():
+                print("状态变更修饰器 except set_robot_status ERROR")
+                status_manager.set_robot_status(EQUIP_STATUS_ERROR)
             raise FAOError(err.message_code, err.message_text, err.troubleshoot)
         except Exception as err:
+            if not _self.GetCacheSwitch():
+                print("状态变更修饰器 except set_robot_status ERROR")
+                status_manager.set_robot_status(EQUIP_STATUS_ERROR)
             raise FAOError(XIMAGING_ERROR_UNKNOWN, "'%s' raise an unexpected error: %s" % (func.__name__, repr(err)))
         finally:
             if _equip_status is not None:
+                print("状态变更修饰器 finally set_robot_status READY")
                 status_manager.set_robot_status(EQUIP_STATUS_READY)
+                status_manager.set_charge_flag(True)
             else:
+                print("状态变更修饰器 finally set_robot_status TEACHING_READY")
                 status_manager.set_robot_status(EQUIP_STATUS_TEACHING_READY)
     return _wrapped_func
 
@@ -349,8 +361,11 @@ class FAO(metaclass=FAOSingleton):
     # update by nyz 2024.2.22 state manager end
 
     def Loose(self):
-        status_manager.set_robot_status(EQUIP_STATUS_READY)
-        self.__equip_status = EQUIP_STATUS_READY
+        status = status_manager.read_robot_status()
+        if status == EQUIP_STATUS_TEACHING_READY or status == EQUIP_STATUS_READY:
+            print("Loose 权限释放 set_robot_status READY")
+            status_manager.set_robot_status(EQUIP_STATUS_READY)
+            self.__equip_status = EQUIP_STATUS_READY
 
     ####################################################################################################################
     #                                                Interface                                                         #
@@ -400,6 +415,11 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         self.__driver.reset_event(recover, clear)
+        status_manager.set_charge_flag(True)
+        if equip_status is None:
+            status_manager.force_set_robot_status(EQUIP_STATUS_TEACHING_READY)
+        else:
+            status_manager.force_set_robot_status(EQUIP_STATUS_READY)
 
     @_checking_equip_status
     @_type_hints_checking
@@ -1413,6 +1433,9 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.database.FindAreas(name, description, rotation)
 
     # 2023.02.15 nyz add
+    def GetCacheSwitch(self):
+        return self.__driver.get_cache_switch()
+
     @_type_hints_checking
     def DatabaseGetEOATs(self, response=None, equip_status=None):
         return self.__driver.database.GetEOATs()

@@ -105,6 +105,12 @@ class SEER(object):
             # Add by sjhuang 20240709 end
             self.__is_initialized = True
 
+    def check_event(self):
+        if not self.__is_initialized:
+            raise VehicleError(VehicleErrorType.VehicleError_ConnectFailed, "uninitialized.")
+        if self.read_emergency_stop():
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError, "emergency stop.")
+
     def finalize(self):
         """
             SEER下装反初始化
@@ -132,19 +138,19 @@ class SEER(object):
             :return:
         """
         if position is None or position == 0 or position == "":
-            return True
+            return
 
         cur_lock = self.get_cur_lock()
         if cur_lock["locked"] and cur_lock["type"] != CURRENT_LOCK_RDS_CORE:
-            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError,
+            raise VehicleError(VehicleErrorType.VehicleError_AuthorityError,
                                "No control, Please obtain control by RoboshopPro.")
         if cur_lock["locked"] and cur_lock["type"] == CURRENT_LOCK_RDS_CORE:
             # check position
             if position != self.get_vehicle_location():
-                raise VehicleError(VehicleErrorType.VehicleError_ExecuteError,
+                raise VehicleError(VehicleErrorType.VehicleError_AuthorityError,
                                    "vehicle position error, please check the AGV RDS.")
             else:
-                return True
+                return
 
         if len(position.strip()) > 0 and position != 0:
             if position != self.get_vehicle_location():
@@ -154,13 +160,12 @@ class SEER(object):
                 if wait:
                     self.wait_for_navigation(timeout)
                 # return VehicleMoveReturnType.VehicleMove_SUCC_NEED_CLEAR
-                return True
             else:
                 # return VehicleMoveReturnType.VehicleMove_SUCC_NOT_CLEAR
-                return True
+                return
         else:
             # return VehicleMoveReturnType.VehicleMove_SUCC_NOT_CLEAR
-            return True
+            return
     # 2023.01.19 nyz update end
 
     def wait_for_navigation(self, timeout=0):
@@ -177,12 +182,14 @@ class SEER(object):
             if response["task_status"] == 4:
                 break
             if response["task_status"] == 5 or response["task_status"] == 6:
+                print("wait_for_navigation error response: {0}".format(response))
                 raise ExecuteError(XIMAGING_ERROR_SEER_API_NAVI_FAILED, "Navigation failed")
 
             time.sleep(0.5)
             response = self.__seer_status.robot_status_block()
             if response["blocked"]:
                 if time.monotonic() - start > timeout > 0:
+                    print("wait_for_navigation timeout")
                     raise ExecuteError(XIMAGING_ERROR_SEER_API_NAVI_BLOCKED, "Navigation blocked and timeout")
             else:
                 start = time.monotonic()

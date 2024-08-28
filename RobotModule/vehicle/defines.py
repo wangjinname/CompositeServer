@@ -19,11 +19,12 @@ class VehiclePositionType:
 class VehicleErrorType:
     VehicleError_None = 0
     VehicleError_ConnectFailed = 1  # 连接错误
-    VehicleError_ExecuteError = 2  # 交互错误
+    VehicleError_ExecuteError = 2  # 执行错误
     VehicleError_Collision = 3  # 碰撞错误
     VehicleError_EmergencyStop = 4  # 急停错误
     VehicleError_IllegalParams = 5  # 非法参数
     VehicleError_Disconnected = 6  # 断开连接
+    VehicleError_AuthorityError = 7  # 权限错误
 
     # Vehicle set to -2001 ~ -3000
     VehicleError_NotHomed = -2001

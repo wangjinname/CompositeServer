@@ -585,7 +585,6 @@ class Motor(MotorBase):
                     message = {"cmd": "write_register", "address": CONTROL_OPERATION,
                                "value": CONTROL_OPERATION_PATH0}
                     self.mq.transmit(message)
-                    time.sleep(0.5)
                     break
                 except Exception as err:
                     if attempt < MAX_ATTEMPT:
@@ -597,7 +596,29 @@ class Motor(MotorBase):
                         error_message = self.message_filter("failed to set motion trigger with error: %s" % str(err))
                         logger.error(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-
+            # Wait for MOTION COMPLETE reset
+            if self.motion_range > 2.0:
+                timeout = time.monotonic() + 2.0
+                while True:
+                    event_status = self.read("read_event_status")
+                    # MOTION COMPLETE reset
+                    if not event_status:
+                        break
+                    # Timed out
+                    if time.monotonic() > timeout:
+                        current_position = self.read("read_position")
+                        offset = abs(current_position - self.motion_position)
+                        error_message = self.message_filter("motion reset timed out, "
+                                                            "running status: %s, "
+                                                            "target: %s, current: %s"
+                                                            % (self.__read_running_status(),
+                                                               self.motion_position, current_position))
+                        logger.warning(error_message)
+                        if offset > 0.5:
+                            raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+                        else:
+                            break
+        # Records motion variables
         self.motion_start_time = time.monotonic()
 
     def run_velocity_trapezoidal(self, velocity, acceleration):
@@ -1353,6 +1374,7 @@ class Motor(MotorBase):
             # 读取IO
             message = {"cmd": "read_holding_registers", "address": INPUT_IO_STATUS, "count": 1}
             response = self.mq.transmit(message)
+            # 急停信号接入DI2
             if response.registers[0] & 2 == 0:
                 status["fault"] = FORCED_ALARM_INPUT_VALID
                 status["emergency"] = 1
@@ -1395,7 +1417,6 @@ class Motor(MotorBase):
             return self.simulator.get_event_status()
         else:
             running_status = self.__read_running_status()
-            print("0x0B05: %s" % running_status)
             return int((running_status & STATUS_INP) == STATUS_INP)
 
     def __read_running_status(self, times=0):

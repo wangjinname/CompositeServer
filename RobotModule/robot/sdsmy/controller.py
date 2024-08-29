@@ -650,9 +650,17 @@ class SDSMY(object):
                     if abs(index[i]):
                         joint_ids_avaliable.append(joint_ids[i])
                         joints_avaliable.append(joints[i])
-                self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
-                                       velocity=self.joint_velocity, acceleration=self.joint_acceleration,
-                                       block=block, advance=advance)
+                # self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
+                #                        velocity=self.joint_velocity, acceleration=self.joint_acceleration,
+                #                        block=block, advance=advance)
+                if '2' in joint_ids_avaliable or stepping:
+                    self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
+                                           self.joint_velocity, self.joint_acceleration,
+                                           block=block, advance=advance)
+                else:
+                    self.robot.movej(joint_ids_avaliable, joints_avaliable,
+                                     self.joint_velocity, self.joint_acceleration,
+                                     block=block, advance=False)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
@@ -676,17 +684,17 @@ class SDSMY(object):
             euler = OrientationMethod.euler_from_matrix(matrix)
             c_point, c_euler = self.robot.get_endpos()
             o_point = c_point - point
-            self.robot.move_endpos([axis * 1000 for axis in pos],
-                                   euler, self.linear_velocity, self.linear_acceleration,
-                                   block=block, advance=advance)
-            # if o_point.module() < 2 or abs(o_point.z) > 2 or stepping:
-            #     self.robot.move_endpos([axis * 1000 for axis in pos],
-            #                            euler, self.linear_velocity, self.linear_acceleration,
-            #                            block=block, advance=advance)
-            # else:
-            #     self.robot.movel([axis * 1000 for axis in pos],
-            #                      euler, self.linear_velocity, self.linear_acceleration,
-            #                      block=block, advance=advance)
+            # self.robot.move_endpos([axis * 1000 for axis in pos],
+            #                        euler, self.linear_velocity, self.linear_acceleration,
+            #                        block=block, advance=advance)
+            if o_point.module() < 2 or abs(o_point.z) > 2 or stepping:
+                self.robot.move_endpos([axis * 1000 for axis in pos],
+                                       euler, self.linear_velocity, self.linear_acceleration,
+                                       block=block, advance=advance)
+            else:
+                self.robot.movel([axis * 1000 for axis in pos],
+                                 euler, self.linear_velocity, self.linear_acceleration,
+                                 block=block, advance=advance)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 

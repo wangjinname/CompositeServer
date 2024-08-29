@@ -649,9 +649,17 @@ class RS4(object):
                     if abs(index[i]):
                         joint_ids_avaliable.append(joint_ids[i])
                         joints_avaliable.append(joints[i])
-                self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
-                                       velocity=self.joint_velocity, acceleration=self.joint_acceleration,
-                                       block=block, advance=advance)
+                # self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
+                #                        velocity=self.joint_velocity, acceleration=self.joint_acceleration,
+                #                        block=block, advance=advance)
+                if '1' in joint_ids_avaliable or stepping:
+                    self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
+                                           self.joint_velocity, self.joint_acceleration,
+                                           block=block, advance=advance)
+                else:
+                    self.robot.movej(joint_ids_avaliable, joints_avaliable,
+                                     self.joint_velocity, self.joint_acceleration,
+                                     block=block, advance=False)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 

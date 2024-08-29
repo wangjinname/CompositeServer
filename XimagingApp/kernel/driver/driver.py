@@ -2511,7 +2511,10 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
         # 检查计算类型
         _type = CalcType.check(calc_type)
-        vehicle_position_type = self.vehicle.get_vehicle_position_type()
+        # 下装位置类型
+        vehicle_position_type = None
+        if self.vehicle_enable:
+            vehicle_position_type = self.vehicle.get_vehicle_position_type()
         # 无深度板架
         if _type == CalcType.NO_DEEP_HOTEL:
             # 多列多层
@@ -2578,7 +2581,6 @@ class RobotDriver(object):
                                              (row_pos_max[index] - row_pos_min[index]) * col / (area_col - 1)
                             ori = self.__calc_quaternions(row_ori_min, row_ori_max, col / (area_col - 1))
                             if self.vehicle_enable:
-                                vehicle_position_type = self.vehicle.get_vehicle_position_type()
                                 if vehicle_position_type == vehicle_defines.VehiclePositionType.NumberAxis:
                                     location = row_location_min + \
                                                (row_location_max - row_location_min) * col / (area_col - 1)
@@ -2730,7 +2732,6 @@ class RobotDriver(object):
                                              (col_pos_max[index] - col_pos_min[index]) * deep / (area_deep - 1)
                             ori = self.__calc_quaternions(col_ori_min, col_ori_max, deep / (area_deep - 1))
                             if self.vehicle_enable:
-                                vehicle_position_type = self.vehicle.get_vehicle_position_type()
                                 if vehicle_position_type == vehicle_defines.VehiclePositionType.NumberAxis:
                                     location = col_location_min + \
                                                (col_location_max - col_location_min) * deep / (area_deep - 1)
@@ -2789,7 +2790,6 @@ class RobotDriver(object):
                         ori = self.__calc_quaternions(ori1, ori2, col / (area_col - 1))
                         # 2023.01.19 nyz update
                         if self.vehicle_enable:
-                            vehicle_position_type = self.vehicle.get_vehicle_position_type()
                             if vehicle_position_type == vehicle_defines.VehiclePositionType.NumberAxis:
                                 location = location1 + (location2 - location1) * col / (area_col - 1)
                             else:
@@ -3484,7 +3484,7 @@ class RobotDriver(object):
             # 设置关节最大加速度
             self.robot.set_joint_acc(jacc)
             self.robot.move_joint(joints, waypoint['pos'], waypoint['ori'],
-                                  block=block, index=joint_index, stepping=True)
+                                  block=False, index=joint_index, stepping=True)
 
     @_initialized
     def set_pose_stepping(self, steps, velocity, acceleration, block=True):
@@ -3539,7 +3539,7 @@ class RobotDriver(object):
                 self.robot.set_joint_acc(jacc)
                 self.robot.move_joint(stepping_waypoint['joint'],
                                       stepping_waypoint['pos'],
-                                      stepping_waypoint['ori'], block=block, stepping=True)
+                                      stepping_waypoint['ori'], block=False, stepping=True)
             else:
                 lvel = self.lvel * motion_vel_percent
                 lacc = self.lacc * motion_acc_percent
@@ -3547,7 +3547,7 @@ class RobotDriver(object):
                 self.robot.set_line_acc(lacc)
                 self.robot.move_line(stepping_waypoint['joint'],
                                      stepping_waypoint['pos'],
-                                     stepping_waypoint['ori'], block=block, stepping=True)
+                                     stepping_waypoint['ori'], block=False, stepping=True)
 
     def set_pose_tuning(self, directions, vel, acc):
         """

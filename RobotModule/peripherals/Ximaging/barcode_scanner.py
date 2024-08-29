@@ -3,6 +3,7 @@
 import serial
 import threading
 import random
+import time
 
 # Location
 from RobotModule.peripherals.defines import *

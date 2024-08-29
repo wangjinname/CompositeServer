@@ -4816,6 +4816,7 @@ class RobotDriver(object):
 
             :return:
         """
+        time_out = 5
         action_type = GripperActionType.check(action_type)  # 检查类型
         cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
         # cur_grip_status = GripStatus.check(self.cache.get_grip())  # 获取当前抓手状态
@@ -4877,7 +4878,20 @@ class RobotDriver(object):
                     or cur_rotation == RotationType.VAdapting:
                 if self.grip_enable:
                     try:
+                        time_st = datetime.datetime.now()
                         self.grip.set_gripper_position(int(self.grip_position["VOpen"]), block=not access)
+                        # 判断是否成功打开
+                        finish_flag = False
+                        while (datetime.datetime.now() - time_st).total_seconds() < time_out:
+                            position = self.grip.get_gripper_position()
+                            sts = self.grip.get_gripper_status()
+                            if sts != gripper_defines.STATUS_GRIP_NO_CATCH or abs(position - int(self.grip_position["VOpen"])) > 1:
+                                time.sleep(0.1)
+                            else:
+                                finish_flag = True
+                                break
+                        if not finish_flag:
+                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction!")
                     except Exception as err:
                         error_message = "Open Gripper error: %s" % repr(err)
                         logger.error(error_message)
@@ -4890,7 +4904,20 @@ class RobotDriver(object):
                     or cur_rotation == RotationType.HAdapting:
                 if self.grip_enable:
                     try:
+                        time_st = datetime.datetime.now()
                         self.grip.set_gripper_position(int(self.grip_position["HOpen"]), block=not access)
+                        # 判断是否成功打开
+                        finish_flag = False
+                        while (datetime.datetime.now() - time_st).total_seconds() < time_out:
+                            position = self.grip.get_gripper_position()
+                            sts = self.grip.get_gripper_status()
+                            if sts != gripper_defines.STATUS_GRIP_NO_CATCH or abs(position - int(self.grip_position["HOpen"])) > 1:
+                                time.sleep(0.1)
+                            else:
+                                finish_flag = True
+                                break
+                        if not finish_flag:
+                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction!")
                     except Exception as err:
                         error_message = "Open Gripper error: %s" % repr(err)
                         logger.error(error_message)
@@ -5007,6 +5034,7 @@ class RobotDriver(object):
                 try:
                     # update by nyz 2023.07.12
                     # self.grip.set_gripper_position(int(value), block=not access, timeout=self.grip_timeout)
+                    time_st = datetime.datetime.now()
                     self.grip.set_gripper_position(float(value), block=not access)
                     if grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
                         error_message = ""
@@ -5033,6 +5061,18 @@ class RobotDriver(object):
                     if grasp:
                         self.cache.set_grip(GripStatus.InHand)
                     else:
+                        # 判断是否成功打开
+                        finish_flag = False
+                        while (datetime.datetime.now() - time_st).total_seconds() < time_out:
+                            position = self.grip.get_gripper_position()
+                            sts = self.grip.get_gripper_status()
+                            if sts != gripper_defines.STATUS_GRIP_NO_CATCH or abs(position - float(value)) > 1:
+                                time.sleep(0.1)
+                            else:
+                                finish_flag = True
+                                break
+                        if not finish_flag:
+                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction!")
                         self.cache.set_grip(GripStatus.Empty)
                         self.cache.set_offset_z(0.0)
                 except Exception as err:

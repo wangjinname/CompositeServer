@@ -160,7 +160,7 @@ class FAO(metaclass=FAOSingleton):
     interfaces = ["Initialize",  # "Finalize",
                   "ResetRobot", 'Home', 'Transfer', 'Pick', 'Place',
                   'Perform', 'ReadyTo', 'GoToBase', 'Uncover', 'Cover',
-                  'BarcodeScan', 'BarcodeScanEx', 'Scan', 'SwitchEOAT', 'Teach', 'TeachArray',
+                  'BarcodeScan', 'BarcodeScanEx', 'BarcodeScanExContinue', 'Scan', 'SwitchEOAT', 'Teach', 'TeachArray',
                   'GetCurrentPosition',
                   'TrySyncAreas', 'EmergencyStop',
                   'GripAction', 'PeripheralAction',
@@ -191,7 +191,7 @@ class FAO(metaclass=FAOSingleton):
 
     block_function = ["Initialize", "Finalize", "ResetRobot",
                       "Home", "Transfer", "Perform", "Pick", "Place", "Move",
-                      "BarcodeScan", "BarcodeScanEx", "Scan", "SwitchEOAT", "Uncover", "Cover", "GetMethods",
+                      "BarcodeScan", "BarcodeScanEx", "BarcodeScanExContinue", "Scan", "SwitchEOAT", "Uncover", "Cover", "GetMethods",
                       "ReturnToSafe", "GripAction", "PeripheralAction",
                       "VehicleHome", "VehicleSetPosition", "VehicleReset",
                       "ExecScript", "ExecScriptByName", "StopScript", "SaveScript", "DeleteScript",
@@ -669,6 +669,34 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         result = self.__driver.barcode_scan_ex(source, target, scanner, barcode, error_target,
+                                               vel=vel, acc=acc, consumable=consumable, covered=covered)
+        return {"result": result}
+
+    @_checking_equip_status
+    @_type_hints_checking
+    def BarcodeScanExContinue(self, source: str, target: str, scanner: str, error_target: str, barcode: str = None,
+                      vel: float = None, acc: float = None, consumable: int = None,
+                      wait: int = 0, covered: int = 0,
+                      response=None, equip_status=None):
+        """
+            在起始区域抓取，在扫码器区域进行扫码，后放置到目标区域，扫码时进行条码匹配，主动放置到匹配错误的目标区域
+
+            :param source: 起始抓取区域
+            :param target: 目标放置区域
+            :param scanner: 扫码器区域
+            :param error_target: 匹配错误的目标区域，不主动放置
+            :param barcode: 需要匹配的条码，若不传入需要匹配的条码，则为简单扫码指令
+            :param vel: 速度
+            :param acc: 加速度
+            :param consumable: 耗材类型
+            :param wait: 是否在捷径点等待
+            :param covered: 是否带盖
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        result = self.__driver.barcode_scan_ex_continue(source, target, scanner, barcode, error_target,
                                                vel=vel, acc=acc, consumable=consumable, covered=covered)
         return {"result": result}
 

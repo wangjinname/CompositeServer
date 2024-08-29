@@ -2366,6 +2366,47 @@ class RobotDriver(object):
         return result
 
     @_initialized
+    def barcode_scan_ex_continue(self, source, target, scanner, barcode, error_target,
+                        vel=None, acc=None, consumable=None, covered=0):
+        """
+            抓取板，去指定位置扫码，后放置到目标位置
+
+            :param source: 抓取板的工作区域
+            :param target: 放置板的工作区域
+            :param scanner: 扫码位置点
+            :param barcode: 需要验证的板码
+            :param error_target: 扫码不匹配后的工作区域（有实际动作）
+            :param vel: 速度
+            :param acc: 加速度
+            :param consumable: 耗材类型
+            :param covered: 是否带盖
+
+            :return:
+        """
+        self.execute(source, ProcessType.Pick, vel, acc, consumable, covered=covered)
+        result = self.execute(scanner, ProcessType.Work, vel, acc, consumable, covered=covered)
+        logger.info("BarcodeScanEx get barcode: %s" % result["barcode"])
+        if result is None:
+            error_message = "Illegal barcode scan return"
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+        if barcode != "":
+            if result["barcode"] != barcode or result["barcode"] == "":
+                result["matching"] = 0
+                self.execute(error_target, ProcessType.Place, vel, acc, consumable, covered=covered)
+            else:
+                result["matching"] = 1
+                self.execute(target, ProcessType.Place, vel, acc, consumable, covered=covered)
+        else:
+            if result["barcode"] == "":
+                result["matching"] = 0
+                self.execute(error_target, ProcessType.Place, vel, acc, consumable, covered=covered)
+            else:
+                result["matching"] = 1
+                self.execute(target, ProcessType.Place, vel, acc, consumable, covered=covered)
+        return result
+
+    @_initialized
     def reset_event(self, recover, clear):
         """
             重置机器人错误

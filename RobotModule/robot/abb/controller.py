@@ -163,6 +163,14 @@ class ABBRobot:
         # TODO Shutdown RAPID Running
         self.disconnect()
 
+    def robot_stop(self):
+        """
+            结束示教运动
+
+            :return:
+        """
+        self.stop_motion()
+
     def check_event(self):
         """
             检查机械臂是否发生异常事件

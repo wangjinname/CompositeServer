@@ -22,11 +22,12 @@ from RobotModule.vehicle import defines as vehicle_defines
 from RobotModule.gripper import defines as gripper_defines
 
 from RobotModule.peripherals import defines as peripherals_defines
-from RobotModule.peripherals.Ximaging.barcode_scanner import ScanCode
-from RobotModule.peripherals.Ximaging.bewis_sensing import BWSensing
-from RobotModule.peripherals.Ximaging.check_class import Check
-from RobotModule.peripherals.Ximaging.peripheral import Peripheral
-from RobotModule.peripherals.DHMEC485.DHMEC485 import DHMEC485
+from RobotModule.peripherals.ximaging.barcode_scanner import ScanCode
+from RobotModule.peripherals.ximaging.bewis_sensing import BWSensing
+from RobotModule.peripherals.ximaging.check_class import Check
+from RobotModule.peripherals.ximaging.peripheral import Peripheral
+from RobotModule.peripherals.dhmec485.DHMEC485 import DHMEC485
+from RobotModule.peripherals.dhrgi485.DHRGI485 import DHRGI485
 
 from RobotModule.camera import defines as camera_defines
 from RobotModule.camera.Realsense.realsense_localization import RealsenseLocalization
@@ -477,9 +478,11 @@ class RobotDriver(object):
             logger.info("Succeed to load")
         except BaseError as err:
             self.init_error = err
-            logger.error(self.init_error.message)
+            print(self.init_error.message)
         except Exception as err:
-            self.init_error = AssertError(XIMAGING_ERROR_ASSERT, "Load failed with %s" % repr(err))
+            error_message = "Load failed with %s" % repr(err)
+            print(error_message)
+            self.init_error = AssertError(XIMAGING_ERROR_ASSERT, error_message)
 
     def initialize(self, homed, forced):
         """
@@ -818,6 +821,19 @@ class RobotDriver(object):
                         interface.enable_peripheral_event()
                         interface.peripheral_register_callback(name, self.peripherals_callback)
                         self.peripherals[name] = interface
+                    if interface_class == PeripheralClassType.DHRGI.name:
+                        velocity = None
+                        if 'init_velocity' in self.peripheral_interface[name]:
+                            velocity = int(self.peripheral_interface[name]["init_velocity"])  # 抓手速度
+                        velocity_rotary = None
+                        if 'init_velocity_rotary' in self.peripheral_interface[name]:
+                            velocity_rotary = int(self.peripheral_interface[name]["init_velocity_rotary"])  # 旋转速度
+                        interface = DHRGI485(0, address, None)
+                        interface.initialize(enable=enable, velocity=velocity, velocity_rotary=velocity_rotary)
+                        # 设置状态回调
+                        interface.enable_peripheral_event()
+                        interface.peripheral_register_callback(name, self.peripherals_callback)
+                        self.peripherals[name] = interface
             for peripheral in self.peripheral_group.keys():
                 interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
                 peripheral_type = PeripheralType.check(self.peripheral_group[peripheral]["type"])  # 检查类型
@@ -849,6 +865,11 @@ class RobotDriver(object):
                 # 推杆移液枪
                 if peripheral_type == PeripheralType.DHMCEPipette:
                     interface.set_gripper_velocity(int(self.peripheral_group[peripheral]["init_velocity"]))
+                # 旋转夹爪
+                if peripheral_type == PeripheralType.DHRGI:
+                    interface.set_gripper_velocity(int(self.peripheral_group[peripheral]["velocity"]))
+                    interface.set_rotary_velocity(int(self.peripheral_group[peripheral]["velocity_rotary"]))
+                    interface.set_gripper_force(int(self.peripheral_group[peripheral]["force"]))
             logger.info("Peripherals startup successfully")
         except Exception as err:
             error_message = "Peripherals startup error: %s" % repr(err)
@@ -1089,57 +1110,64 @@ class RobotDriver(object):
 
             :return:
         """
-        if inited:
-            if self.is_initialized != INITIALIZED:
-                error_message = "Driver is not initialized"
+        try:
+            if inited:
+                if self.is_initialized != INITIALIZED:
+                    error_message = "Driver is not initialized"
+                    logger.error(error_message)
+                    raise AssertError(XIMAGING_ERROR_INIT, error_message)
+            if not self.is_robot_connected:
+                error_message = "Robot is not connected"
                 logger.error(error_message)
                 raise AssertError(XIMAGING_ERROR_INIT, error_message)
-        if not self.is_robot_connected:
-            error_message = "Robot is not connected"
-            logger.error(error_message)
-            raise AssertError(XIMAGING_ERROR_INIT, error_message)
-        if not self.is_vehicle_connected:
-            error_message = "Vehicle is not connected"
-            logger.error(error_message)
-            raise AssertError(XIMAGING_ERROR_INIT, error_message)
-        if self.is_estop:
-            error_message = "Emergency stop, wait for startup"
-            logger.error(error_message)
-            raise AssertError(XIMAGING_ERROR_ESTOP, error_message)
-        if self.is_software_estop:
-            error_message = "Software Emergency stop"
-            logger.error(error_message)
-            raise AssertError(XIMAGING_ERROR_ESTOP, error_message)
+            if not self.is_vehicle_connected:
+                error_message = "Vehicle is not connected"
+                logger.error(error_message)
+                raise AssertError(XIMAGING_ERROR_INIT, error_message)
+            if self.is_estop:
+                error_message = "Emergency stop, wait for startup"
+                logger.error(error_message)
+                raise AssertError(XIMAGING_ERROR_ESTOP, error_message)
+            if self.is_software_estop:
+                error_message = "Software Emergency stop"
+                logger.error(error_message)
+                raise AssertError(XIMAGING_ERROR_ESTOP, error_message)
 
-        # Check Robot event
-        try:
-            self.robot.check_event()
-        except robot_defines.RobotError as err:
-            logger.error(err.message)
-            raise AssertError(XIMAGING_ERROR_EXECUTE, err.message)
-
-        # Check Vehicle event
-        if self.vehicle_enable:
+            # Check Robot event
             try:
-                self.vehicle.check_event()
-            except vehicle_defines.VehicleError as err:
+                self.robot.check_event()
+            except robot_defines.RobotError as err:
                 logger.error(err.message)
                 raise AssertError(XIMAGING_ERROR_EXECUTE, err.message)
 
-        # Check Peripherals event
-        for name in self.peripherals.keys():
-            try:
-                interface = self.peripherals[name]
-                interface.check_event()
-            except peripherals_defines.PeripheralError as err:
-                logger.error(err.message)
-                raise AssertError(XIMAGING_ERROR_EXECUTE, err.message)
+            # Check Vehicle event
+            if self.vehicle_enable:
+                try:
+                    self.vehicle.check_event()
+                except vehicle_defines.VehicleError as err:
+                    logger.error(err.message)
+                    raise AssertError(XIMAGING_ERROR_EXECUTE, err.message)
 
-        # Check event
-        if self.events:
-            error_message = "Something wrong in events"
-            logger.error(error_message)
-            raise AssertError(XIMAGING_ERROR_EXECUTE, error_message)
+            # Check Peripherals event
+            for name in self.peripherals.keys():
+                try:
+                    interface = self.peripherals[name]
+                    interface.check_event()
+                except peripherals_defines.PeripheralError as err:
+                    logger.error(err.message)
+                    raise AssertError(XIMAGING_ERROR_EXECUTE, err.message)
+
+            # Check event
+            if self.events:
+                error_message = "Something wrong in events"
+                logger.error(error_message)
+                raise AssertError(XIMAGING_ERROR_EXECUTE, error_message)
+        except BaseError as err:
+            self.emergency_stop()
+            raise err
+        except Exception as err:
+            self.emergency_stop()
+            raise AssertError(XIMAGING_ERROR_EXECUTE, "Something wrong in loop check: %s" % str(err))
 
     def __is_link(self, target=None):
         """
@@ -4881,11 +4909,13 @@ class RobotDriver(object):
                         time_st = datetime.datetime.now()
                         self.grip.set_gripper_position(int(self.grip_position["VOpen"]), block=not access)
                         # 判断是否成功打开
+                        # TODO 抓手张开受阻时的动作逻辑!!!此问题会引发碰撞
                         finish_flag = False
                         while (datetime.datetime.now() - time_st).total_seconds() < time_out:
                             position = self.grip.get_gripper_position()
                             sts = self.grip.get_gripper_status()
-                            if sts != gripper_defines.STATUS_GRIP_NO_CATCH or abs(position - int(self.grip_position["VOpen"])) > 1:
+                            if sts != gripper_defines.STATUS_GRIP_NO_CATCH \
+                                    or abs(position - int(self.grip_position["VOpen"])) > 1:
                                 time.sleep(0.1)
                             else:
                                 finish_flag = True
@@ -5204,6 +5234,8 @@ class RobotDriver(object):
             return self.__peripheral_set_switch(action_type, value)
         elif peripheral_type == PeripheralType.Check:
             return self.__peripheral_check(action_type, value)
+        elif peripheral_type == PeripheralType.DHRGI:
+            return self.__peripheral_dhrgi_action(peripheral, action_type, value)
 
     # 2024.07.08 check class by nyz add
     def __peripheral_check(self, check_name, check_value):
@@ -5544,6 +5576,50 @@ class RobotDriver(object):
             interface.set_gripper_position(int(value))
         elif action_type == PeripheralDHMCEPipetteType.Position:
             interface.set_gripper_position(int(value))
+
+    def __peripheral_dhrgi_action(self, peripheral, action_type, value):
+        """
+            大寰RGI旋转抓手
+
+            :param peripheral: 外围设备名称
+            :param action_type: 动作类型
+            :param value: 输入参数
+
+            :return:
+        """
+        action_type = PeripheralDHRGIType.check(action_type)
+        interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
+        timeout = self.peripheral_group[peripheral]["timeout"]
+        if action_type == PeripheralDHRGIType.Home:
+            enable = int(self.peripheral_interface[self.peripheral_group[peripheral]["interface"]]["enable"])
+            velocity = None
+            if 'init_velocity' in self.peripheral_interface[self.peripheral_group[peripheral]["interface"]]:
+                velocity = int(self.peripheral_interface[self.peripheral_group[peripheral]["interface"]]
+                               ["init_velocity"])  # 抓手速度
+            velocity_rotary = None
+            if 'init_velocity_rotary' in self.peripheral_interface[self.peripheral_group[peripheral]["interface"]]:
+                velocity_rotary = int(self.peripheral_interface[self.peripheral_group[peripheral]["interface"]]
+                                      ["init_velocity_rotary"])  # 旋转速度
+            interface.initialize(enable=enable, velocity=velocity, velocity_rotary=velocity_rotary)
+        elif action_type == PeripheralDHRGIType.Open \
+                or action_type == PeripheralDHRGIType.Close:
+            interface.set_gripper_position(int(self.peripheral_group[peripheral]["steps"][action_type.name]))
+        elif action_type == PeripheralDHRGIType.Position:
+            interface.set_gripper_position(int(value))
+        elif action_type == PeripheralDHRGIType.Force:
+            interface.set_gripper_force(int(value))
+        elif action_type == PeripheralDHRGIType.Velocity:
+            interface.set_gripper_velocity(int(value))
+        elif action_type == PeripheralDHRGIType.Rotary:
+            interface.set_rotary_position(int(value))
+        elif action_type == PeripheralDHRGIType.Encap:
+            pass
+        elif action_type == PeripheralDHRGIType.Decap:
+            pass
+        elif action_type == PeripheralDHRGIType.RotaryVelocity:
+            interface.set_rotary_velocity(int(value))
+        elif action_type == PeripheralDHRGIType.RotaryReset:
+            interface.reset_rotary_position()
     # endregion
 
     ####################################################################################################################
@@ -5697,6 +5773,7 @@ class RobotDriver(object):
             peripheral_type = PeripheralType.check(self.peripheral_group[peripheral]["type"])
             if peripheral_type == PeripheralType.Rotary:
                 rotary_action_configuration = dict()
+                rotary_action_configuration['type'] = peripheral_type
                 for action in PeripheralRotaryActionType.names():
                     rotary_action_configuration[action] = dict()
                     if action == PeripheralRotaryActionType.Rotation.name:
@@ -5706,32 +5783,53 @@ class RobotDriver(object):
                 action_configuration[peripheral] = rotary_action_configuration
             elif peripheral_type == PeripheralType.Scanner:
                 scanner_action_configuration = dict()
+                scanner_action_configuration['type'] = peripheral_type
                 for action in PeripheralScannerActionType.names():
                     scanner_action_configuration[action] = dict()
                 action_configuration[peripheral] = scanner_action_configuration
             elif peripheral_type == PeripheralType.PlateSite:
                 plate_site_action_configuration = dict()
+                plate_site_action_configuration['type'] = peripheral_type
                 for action in PeripheralPlateSiteActionType.names():
                     plate_site_action_configuration[action] = dict()
                 action_configuration[peripheral] = plate_site_action_configuration
             elif peripheral_type == PeripheralType.Slider:
                 slider_action_configuration = dict()
+                slider_action_configuration['type'] = peripheral_type
                 for action in PeripheralSliderActionType.names():
                     slider_action_configuration[action] = dict()
                 action_configuration[peripheral] = slider_action_configuration
             elif peripheral_type == PeripheralType.DHMCEPipette:
                 dhmcepipette_action_configuration = dict()
-                for action in PeripheralSliderActionType.names():
+                dhmcepipette_action_configuration['type'] = peripheral_type
+                for action in PeripheralDHMCEPipetteType.names():
                     dhmcepipette_action_configuration[action] = dict()
                 action_configuration[peripheral] = dhmcepipette_action_configuration
+            elif peripheral_type == PeripheralType.DHRGI:
+                dhrgi_action_configuration = dict()
+                dhrgi_action_configuration['type'] = peripheral_type
+                for action in PeripheralDHRGIType.names():
+                    dhrgi_action_configuration[action] = dict()
+                    if action == PeripheralDHRGIType.Position.name \
+                            or action == PeripheralDHRGIType.Force.name \
+                            or action == PeripheralDHRGIType.Velocity.name \
+                            or action == PeripheralDHRGIType.Rotary.name \
+                            or action == PeripheralDHRGIType.RotaryVelocity.name:
+                        dhrgi_action_configuration[action]["upper"] = \
+                            self.peripheral_group[peripheral]["upper"][action]
+                        dhrgi_action_configuration[action]["lower"] = \
+                            self.peripheral_group[peripheral]["lower"][action]
+                action_configuration[peripheral] = dhrgi_action_configuration
             # add by nyz 2023.11.7
             elif peripheral_type == PeripheralType.Switch:
                 io_action_configuration = dict()
+                io_action_configuration['type'] = peripheral_type
                 for action in PeripheralIOName.names():
                     io_action_configuration[action] = dict()
                 action_configuration[peripheral] = io_action_configuration
             # 2024.07.08 check class by nyz add
             elif peripheral_type == PeripheralType.Check:
+                # TODO 需要检视一下直接返回map的作用
                 action_configuration[peripheral] = self.peripheral_group[peripheral]["map"]
             # 2023.07.08 check class by nyz add end
         return action_configuration

@@ -286,6 +286,26 @@ group = {
         }
 ```
 
+- 大寰旋转抓手示例
+```
+interfaces = {
+        'IF1': {
+            'class': 'DHRGI', 'model': '', 'enable': 1, 'init_velocity': 60, 'init_velocity_rotary': 60,
+            'address': {'id': 1, 'port': '/dev/ttyPP1', 'baudrate': 115200, 'bytesize': 8, 
+                           'parity': 'N', 'stopbits': 1, 'timeout': 3}
+        }
+    }
+
+group = {
+        'DHRGI': {
+            'type': 'DHRGI', 'interface': 'IF1', 'velocity': 60, 'velocity_rotary': 60, 'force': 60, 'timeout': 3,
+            'steps': {'Open': 1000, 'Close': 0},
+            'upper': {'Position': 1000, 'Force': 80, 'Velocity': 100, 'Rotary': 4587380, 'RotaryVelocity': 100},
+            'lower': {'Position': 0, 'Force': 20, 'Velocity': 1, 'Rotary': -4587380, 'RotaryVelocity': 1}
+        }
+    }
+```
+
 [~~SCANNER~~] _# 扫码器设置_  
 ~~enable = 0~~ _# 扫码器是否使能_  
 ~~standalone = 1~~ _# 扫码器是否独立放置_ 

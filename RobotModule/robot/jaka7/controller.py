@@ -192,6 +192,15 @@ class JakaRobot7(object):
         """
         self.robot.power_off()
 
+    # 2024.08.29 sjhuang add
+    def robot_stop(self):
+        """
+            停止当前机械臂运动
+
+            :return:
+        """
+        self.stop()
+
     def check_event(self):
         """
             检查机械臂是否发生异常事件

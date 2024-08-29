@@ -190,6 +190,15 @@ class JakaRobot(object):
         """
         self.robot.power_off()
 
+    # 2024.08.29 sjhuang add
+    def robot_stop(self):
+        """
+            停止当前机械臂运动
+
+            :return:
+        """
+        self.stop()
+
     def check_event(self):
         """
             检查机械臂是否发生异常事件
@@ -210,6 +219,7 @@ class JakaRobot(object):
             # update by nyz 2024.1.10
             self.robot.clear_error()
             # update end by nyz 2024.1.10
+            self.is_estop = False
 
     # ///////////////////////////////////////////////////////////
     # Callback function declarations
@@ -234,6 +244,10 @@ class JakaRobot(object):
             :return:
         """
         logger.info("callback event = {0}".format(event))
+        if str(event) == "3182722":
+            self.is_estop = True
+
+        self.last_error = RobotError(RobotErrorType.RobotError_Event, str(event))
         # 外部回调
         if callable(self.callback):
             callback_event = {

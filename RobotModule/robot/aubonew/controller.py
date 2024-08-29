@@ -388,6 +388,19 @@ class Auboi5RobotNew:
         else:
             raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
+    # 2024.05.22 sjhuang add
+    def robot_stop(self):
+        """
+            停止当前机械臂运动
+
+            :return:
+        """
+        self.move_pause()
+        self.move_faststop()
+        if self.motion_process is not None:
+            self.motion_process.terminate()
+        self.move_state = False
+
     def check_event(self):
         """
             检查机械臂是否发生异常事件

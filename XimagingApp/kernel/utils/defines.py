@@ -225,9 +225,10 @@ class PeripheralType(int, BaseEnum):
     Sensing = 4         # 北微电子水平仪
     DHMCEPipette = 5    # 大寰MCE推杆+移液枪
     Switch = 6          # IO开关控制
-# 2024.07.08 check class by nyz add
+    # 2024.07.08 check class by nyz add
     Check = 7           # check库
-# 2023.07.08 check class by nyz add end
+    # 2023.07.08 check class by nyz add end
+    DHRGI = 8           # 大寰RGI旋转抓手
 
 
 # 2023.11.21 nyz add
@@ -242,9 +243,10 @@ class PeripheralClassType(str, BaseEnum):
     ScanCode = 'ScanCode'
     BWSensing = 'BWSensing'
     DHMCE = 'DHMCE'
-# 2024.07.08 check class by nyz add
+    # 2024.07.08 check class by nyz add
     Check = 'Check'           # check库
-# 2023.07.08 check class by nyz add end
+    # 2023.07.08 check class by nyz add end
+    DHRGI = 'DHRGI'           # 大寰RGI抓手
 
 
 # 抓手类型枚举
@@ -354,7 +356,7 @@ class PeripheralSliderActionType(int, BaseEnum):
     SliderRelease = 12
 
 
-# 外围设备-带定位板位动作类型枚举
+# 外围设备-大寰MEC抓手+手动移液枪动作类型枚举
 class PeripheralDHMCEPipetteType(int, BaseEnum):
     Home = 0
     Hold = 1
@@ -362,6 +364,22 @@ class PeripheralDHMCEPipetteType(int, BaseEnum):
     Drain = 3
     Pipette = 4
     Position = 5
+
+
+# 外围设备-大寰RGI旋转抓手动作类型枚举
+class PeripheralDHRGIType(int, BaseEnum):
+    Home = 0
+    Open = 1
+    Close = 2
+    Position = 3
+    Force = 4
+    Velocity = 5
+
+    Rotary = 11
+    Encap = 12
+    Decap = 13
+    RotaryVelocity = 14
+    RotaryReset = 15
 
 
 # 其他--动作参数枚举

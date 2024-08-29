@@ -259,6 +259,14 @@ class Hitbot:
         else:
             raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
+    def stop(self):
+        """
+            结束示教运动
+
+            :return:
+        """
+        self.stop_motion()
+
     def check_event(self):
         """
             检查机械臂是否发生异常事件

@@ -76,6 +76,8 @@ class Monitor(threading.Thread):
         return self.__is_active
 
     def run(self):
+        # Emergency trigger
+        last_estop_flag = self.__interface.is_estop
         self.__is_active = True
         while self.__is_active:
             try:
@@ -95,11 +97,15 @@ class Monitor(threading.Thread):
                         self.__interface.is_estop = True
                     else:
                         self.__interface.is_robot_estop = False
+                    # Emergency Stop
+                    if self.__interface.is_estop and not last_estop_flag:
+                        self.__interface.emergency_stop()
+                    last_estop_flag = self.__interface.is_estop
                     self.__recover_from_estop()
-                time.sleep(1)
+                time.sleep(0.2)
             except Exception as err:
                 print("Listener: %s" % err)
-                self.__is_active = False
+                # self.__is_active = False
 
     def __recover_from_estop(self):
         # 上装机械臂急停后打开
@@ -109,7 +115,7 @@ class Monitor(threading.Thread):
 
         # 下装移动工具急停后打开
         if self.__vehicle_estop_flag and not self.__interface.is_vehicle_estop and not self.__robot_estop_flag:
-            self.__interface.load_vehicle()
+            # self.__interface.load_vehicle()
             self.__vehicle_estop_flag = False
 
         # 急停状态恢复

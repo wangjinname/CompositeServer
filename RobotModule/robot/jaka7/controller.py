@@ -811,39 +811,17 @@ class JakaRobot7(object):
         """
         # 获取当前位置
         current_waypoint = self.get_current_waypoint()
-        if not self.coordinate or self.coordinate['coord_type'] == RobotCoordType.Base_Coordinate:
+        if self.coordinate is not None and self.coordinate['coord_type'] != RobotCoordType.Base_Coordinate:
             rotation_matrix = OrientationMethod.quaternion_matrix(current_waypoint['ori'])
             rotation_matrix[0][3] = current_waypoint["pos"][0]
             rotation_matrix[1][3] = current_waypoint["pos"][1]
             rotation_matrix[2][3] = current_waypoint["pos"][2]
-            if self.coordinate:
-                # 坐标系偏移
-                coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
-                coordinate_matrix[0][3] = self.coordinate["pos"][0]
-                coordinate_matrix[1][3] = self.coordinate["pos"][1]
-                coordinate_matrix[2][3] = self.coordinate["pos"][2]
-                rotation_matrix = numpy.dot(coordinate_matrix, rotation_matrix)
-            # 步进偏移
-            rotation_matrix[0][3] = rotation_matrix[0][3] + steps["pos"][0]
-            rotation_matrix[1][3] = rotation_matrix[1][3] + steps["pos"][1]
-            rotation_matrix[2][3] = rotation_matrix[2][3] + steps["pos"][2]
-            step_matrix = OrientationMethod.quaternion_matrix(steps['ori'])
-            rotation_matrix = numpy.dot(rotation_matrix, step_matrix)
-            # 转换
-            pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
-            matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
-            quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-        else:
-            rotation_matrix = OrientationMethod.quaternion_matrix(current_waypoint['ori'])
-            rotation_matrix[0][3] = current_waypoint["pos"][0]
-            rotation_matrix[1][3] = current_waypoint["pos"][1]
-            rotation_matrix[2][3] = current_waypoint["pos"][2]
-            # 坐标系偏移
-            coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
-            coordinate_matrix[0][3] = self.coordinate["pos"][0]
-            coordinate_matrix[1][3] = self.coordinate["pos"][1]
-            coordinate_matrix[2][3] = self.coordinate["pos"][2]
-            rotation_matrix = numpy.dot(rotation_matrix, coordinate_matrix)
+            # # 坐标系偏移
+            # coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
+            # coordinate_matrix[0][3] = self.coordinate["pos"][0]
+            # coordinate_matrix[1][3] = self.coordinate["pos"][1]
+            # coordinate_matrix[2][3] = self.coordinate["pos"][2]
+            # rotation_matrix = numpy.dot(rotation_matrix, coordinate_matrix)
             # 步进偏移
             offset_matrix = OrientationMethod.quaternion_matrix(steps["ori"])
             offset_matrix[0][3] = offset_matrix[0][3] + steps["pos"][0]
@@ -854,6 +832,39 @@ class JakaRobot7(object):
             pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
             matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
             quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+        else:
+            # 检查是否是位置步进
+            position_module = math.sqrt(math.pow(steps["pos"][0], 2)
+                                        + math.pow(steps["pos"][1], 2)
+                                        + math.pow(steps["pos"][2], 2))
+            if position_module > EPS:
+                rotation_matrix = OrientationMethod.quaternion_matrix(current_waypoint['ori'])
+                rotation_matrix[0][3] = current_waypoint["pos"][0]
+                rotation_matrix[1][3] = current_waypoint["pos"][1]
+                rotation_matrix[2][3] = current_waypoint["pos"][2]
+                # if self.coordinate:
+                #     # 坐标系偏移
+                #     coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
+                #     coordinate_matrix[0][3] = self.coordinate["pos"][0]
+                #     coordinate_matrix[1][3] = self.coordinate["pos"][1]
+                #     coordinate_matrix[2][3] = self.coordinate["pos"][2]
+                #     rotation_matrix = numpy.dot(coordinate_matrix, rotation_matrix)
+                # 步进偏移
+                rotation_matrix[0][3] = rotation_matrix[0][3] + steps["pos"][0]
+                rotation_matrix[1][3] = rotation_matrix[1][3] + steps["pos"][1]
+                rotation_matrix[2][3] = rotation_matrix[2][3] + steps["pos"][2]
+            else:
+                rotation_matrix = OrientationMethod.quaternion_matrix(current_waypoint['ori'])
+                step_matrix = OrientationMethod.quaternion_matrix(steps['ori'])
+                rotation_matrix = numpy.dot(step_matrix, rotation_matrix)
+                rotation_matrix[0][3] = current_waypoint["pos"][0]
+                rotation_matrix[1][3] = current_waypoint["pos"][1]
+                rotation_matrix[2][3] = current_waypoint["pos"][2]
+            # 转换
+            pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
+            matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
+            quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+
         ik_result = self.inverse_kin(current_waypoint['joint'], pos, quaternion)
         if ik_result is not None:
             return {'joint': ik_result["joint"], 'pos': pos, 'ori': quaternion}

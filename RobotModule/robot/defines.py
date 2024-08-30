@@ -20,6 +20,24 @@ class SupportedModule:
     Modules = [ABB, AUBO, AUBONEW, EPSON, JAKA, RS4, RS5, JAKA7, Hitbot, YDKY, SDSMY, RS4Lite]
 
 
+# Edge direction
+X_FORWARD = 'x+'
+X_REVERSE = 'x-'
+Y_FORWARD = 'y+'
+Y_REVERSE = 'y-'
+Z_FORWARD = 'z+'
+Z_REVERSE = 'z-'
+RX_FORWARD = 'rx+'
+RX_REVERSE = 'rx-'
+RY_FORWARD = 'ry+'
+RY_REVERSE = 'ry-'
+RZ_FORWARD = 'rz+'
+RZ_REVERSE = 'rz-'
+
+# Minimum accuracy
+EPS = 0.0000001
+
+
 class RobotErrorType:
     RobotError_None = 0
     RobotError_LibNotInit = 1

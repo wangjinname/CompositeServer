@@ -224,9 +224,9 @@ class Listener(threading.Thread):
                 self.__address3 = self.__master.execute(1, md.READ_COILS, self.ADDRESS3, self.COUNT3)
                 event = None
                 if self.__address3[0] != 0 and self.__address3[0] != self.__error_data[0]:
-                    event = {'type': self.ADDRESS3, 'content': '发生过急停或断电,需安全复位.'}
+                    event = {'type': self.ADDRESS3, 'content': 'In case of emergency stop or power outage, safe reset is required.'}
                 elif self.__address3[1] != 0 and self.__address3[1] != self.__error_data[1]:
-                    event = {'type': self.ADDRESS3 + 1, 'content': '驱动器发生故障.'}
+                    event = {'type': self.ADDRESS3 + 1, 'content': 'The drive has malfunctioned.'}
                     self.__error_data[1] = self.__address3[1]
                 if event is not None:
                     if callable(self.__event_callback):
@@ -240,9 +240,9 @@ class Listener(threading.Thread):
 
     def check_event(self):
         if self.__error_data[0] != 0:
-            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError, "发生过急停或断电,需安全复位.")
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError, "In case of emergency stop or power outage, safe reset is required.")
         if self.__error_data[1] != 0:
-            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError, "驱动器发生故障.")
+            raise VehicleError(VehicleErrorType.VehicleError_ExecuteError, "The drive has malfunctioned.")
         if self.read_emergency_stop() == 1:
             raise VehicleError(VehicleErrorType.VehicleError_ExecuteError, "emergency stop.")
 

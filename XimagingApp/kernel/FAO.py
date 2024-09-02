@@ -158,7 +158,7 @@ class FAO(metaclass=FAOSingleton):
     #                                            TODO !!!!!! 添加接口请补充
     ####################################################################################################################
     interfaces = ["Initialize",  # "Finalize",
-                  "ResetRobot", 'Home', 'Transfer', 'Pick', 'Place',
+                  "ResetRobot", 'RobotPlcReset', 'Home', 'Transfer', 'Pick', 'Place',
                   'Perform', 'ReadyTo', 'GoToBase', 'Uncover', 'Cover',
                   'BarcodeScan', 'BarcodeScanEx', 'BarcodeScanExContinue', 'Scan', 'SwitchEOAT', 'Teach', 'TeachArray',
                   'GetCurrentPosition',
@@ -189,7 +189,7 @@ class FAO(metaclass=FAOSingleton):
                   'GetEnum', 'SetLight',
                   ]
 
-    block_function = ["Initialize", "Finalize", "ResetRobot",
+    block_function = ["Initialize", "Finalize", "ResetRobot", 'RobotPlcReset',
                       "Home", "Transfer", "Perform", "Pick", "Place", "Move",
                       "BarcodeScan", "BarcodeScanEx", "BarcodeScanExContinue", "Scan", "SwitchEOAT", "Uncover", "Cover", "GetMethods",
                       "ReturnToSafe", "GripAction", "PeripheralAction",
@@ -405,6 +405,21 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         self.__driver.finalize()
+
+    @_type_hints_checking
+    def RobotPlcReset(self, response=None, equip_status=None):
+        """
+            重置机器人PLC报警事件，并做相关回零操作
+
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        self.__driver.reset_event(0, 1)
+        self.__driver.peripheral_action("Rotary", "Home", "")
+        self.__driver.peripheral_action("Rotary", "Rotation", "Forward0")
+        self.__driver.vehicle_home()
 
     @_type_hints_checking
     def ResetRobot(self, recover: int = 0, clear: int = 1, response=None, equip_status=None):

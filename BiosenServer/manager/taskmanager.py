@@ -630,9 +630,11 @@ class UploadError(threading.Thread):
     __running = False
 
     def __init__(self, server):
+        super().__init__()
+        self.setDaemon(True)
         self.__fao = FAO()
         self.__configureloader = ConfigureLoader()
-        pass
+        self.__server = server
 
     def run(self):
         """
@@ -646,13 +648,18 @@ class UploadError(threading.Thread):
             while self.__running:
                 try:
                     if len(list(self.__fao.events.keys())) > 0:
+                        cur_events = self.__fao.events
+                        msgList = []
+                        for timestamp in cur_events.keys():
+                            msgList.append(json.loads(str(cur_events[timestamp])))
                         post_timeout = float(self.__configureloader.get_config("DEVICE", "post_timeout"))
                         data = {"equipmentCode": equip_id,
-                                "errorCode": self.equip_ip,
-                                "message": self.__fao.events,
-                                "timestamp": datetime.datetime.now(),
+                                "errorCode": "POSTERROR",
+                                "message": str(msgList),
+                                "timestamp": int(time.time() * 1000),
                                 }
                         params = {'name': hashlib.md5((json.dumps(data, ensure_ascii=False) + TERMINATOR).encode("utf-8")).hexdigest()}
+
                         self.__post(url=url, data=json.dumps(data, ensure_ascii=False),
                                     params=params, headers=headers, timeout=post_timeout)
                         time.sleep(1)
@@ -660,8 +667,8 @@ class UploadError(threading.Thread):
                         post_timeout = float(self.__configureloader.get_config("DEVICE", "post_timeout"))
                         data = {"equipmentCode": equip_id,
                                 "errorCode": "",
-                                "message": {},
-                                "timestamp": datetime.datetime.now(),
+                                "message": '{}',
+                                "timestamp": int(time.time() * 1000),
                                 }
                         params = {'name': hashlib.md5((json.dumps(data, ensure_ascii=False) + TERMINATOR).encode("utf-8")).hexdigest()}
                         self.__post(url=url, data=json.dumps(data, ensure_ascii=False),
@@ -669,6 +676,16 @@ class UploadError(threading.Thread):
                         time.sleep(1)
                 except Exception as err:
                     logger.error("UploadErrorPost execute error: %s." % repr(err))
+
+    def shutdown(self):
+        """
+            关闭任务队列
+
+            :return:
+        """
+        _instance = ITask(None, self.__server)
+        self.add(_instance)
+        self.join()
 
     def __post(self, url, data, params, headers, timeout):
         """
@@ -722,6 +739,7 @@ class TaskManager(threading.Thread):
         # 非阻塞队列执行器和阻塞队列执行器
         self.__executor = Executor(self.__server)
         self.__block_executor = BlockExecutor(self.__server)
+        self.__upload_error = UploadError(self.__server)
 
     def run(self):
         """
@@ -734,6 +752,7 @@ class TaskManager(threading.Thread):
         # 启动队列
         self.__executor.start()
         self.__block_executor.start()
+        self.__upload_error.start()
         # 开始执行
         while self.__running:
             # 获取任务

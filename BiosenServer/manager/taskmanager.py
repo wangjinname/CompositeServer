@@ -16,8 +16,8 @@ from XimagingApp.views.utils.network import Network
 from Utils.defines import *
 from Utils.error import *
 from Utils.logger import LoggerManager
-logger = LoggerManager().getLogger('BiosenServer.taskmanager')
 
+logger = LoggerManager().getLogger('BiosenServer.taskmanager')
 
 # Get equipment info from config file
 configureloader = ConfigureLoader()
@@ -624,6 +624,81 @@ class ITask(object):
                             raise err
         except Exception as err:
             logger.error("Post execute error: %s." % repr(err))
+
+
+class UploadError(threading.Thread):
+    __running = False
+
+    def __init__(self, server):
+        self.__fao = FAO()
+        self.__configureloader = ConfigureLoader()
+        pass
+
+    def run(self):
+        """
+            主线程
+        """
+        if self.__configureloader.check_config("DEVICE", "error_uri"):
+            self.__running = True
+            equip_id = self.__configureloader.get_config("DEVICE", "equipment_id")
+            url = self.__configureloader.get_config("DEVICE", "error_uri")
+            headers = {'Content-Type': 'application/json'}
+            while self.__running:
+                try:
+                    if len(list(self.__fao.events.keys())) > 0:
+                        post_timeout = float(self.__configureloader.get_config("DEVICE", "post_timeout"))
+                        data = {"equipmentCode": equip_id,
+                                "errorCode": self.equip_ip,
+                                "message": self.__fao.events,
+                                "timestamp": datetime.datetime.now(),
+                                }
+                        params = {'name': hashlib.md5((json.dumps(data, ensure_ascii=False) + TERMINATOR).encode("utf-8")).hexdigest()}
+                        self.__post(url=url, data=json.dumps(data, ensure_ascii=False),
+                                    params=params, headers=headers, timeout=post_timeout)
+                        time.sleep(1)
+                    else:
+                        post_timeout = float(self.__configureloader.get_config("DEVICE", "post_timeout"))
+                        data = {"equipmentCode": equip_id,
+                                "errorCode": "",
+                                "message": {},
+                                "timestamp": datetime.datetime.now(),
+                                }
+                        params = {'name': hashlib.md5((json.dumps(data, ensure_ascii=False) + TERMINATOR).encode("utf-8")).hexdigest()}
+                        self.__post(url=url, data=json.dumps(data, ensure_ascii=False),
+                                    params=params, headers=headers, timeout=post_timeout)
+                        time.sleep(1)
+                except Exception as err:
+                    logger.error("UploadErrorPost execute error: %s." % repr(err))
+
+    def __post(self, url, data, params, headers, timeout):
+        """
+            消息推送
+
+            :param url: 推送地址
+            :param data: 推送数据
+            :param params: 推送参数
+            :param headers: 头数据
+            :param timeout: 推送超时
+            :return:
+        """
+        try:
+            start = time.monotonic()
+            while True:
+                if time.monotonic() - start > timeout:
+                    raise Exception("Can not UploadErrorPost")
+                else:
+                    try:
+                        requests.post(url=url, data=data, params=params, headers=headers, timeout=1)
+                        break
+                    except Exception as err:
+                        if "timed out" in str(err):
+                            logger.info("UploadErrorPost timed out.")
+                            time.sleep(0.1)
+                            continue
+                        else:
+                            raise err
+        except Exception as err:
+            logger.error("UploadErrorPost execute error: %s." % repr(err))
 
 
 class TaskManager(threading.Thread):

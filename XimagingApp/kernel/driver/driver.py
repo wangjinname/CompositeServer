@@ -2385,7 +2385,7 @@ class RobotDriver(object):
         """
         self.execute(source, ProcessType.Pick, vel, acc, consumable, covered=covered)
         result = self.execute(scanner, ProcessType.Work, vel, acc, consumable, covered=covered)
-        logger.info("BarcodeScanEx get barcode: %s" % result["barcode"])
+        logger.info("BarcodeScanExContinue get barcode: %s" % result["barcode"])
         if result is None:
             error_message = "Illegal barcode scan return"
             logger.error(error_message)

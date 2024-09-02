@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 # Thirdparty
+import copy
 import numpy
 import math
 import time
@@ -511,13 +512,14 @@ class JakaRobot7(object):
         else:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, "Forward_kin error with code: %s" % ret[0])
 
-    def inverse_kin(self, joints, pos, ori):
+    def inverse_kin(self, joints, pos, ori, last_joints=None):
         """
             逆解
 
             :param joints: 关节目标
             :param pos: 位置目标[x, y, z]
             :param ori: 姿态目标[w, x, y, z]或[q1, q2, q3, q4]
+            :param last_joints: 检查解算连续性
 
             :return:
                 解算后的位姿信息，
@@ -532,9 +534,16 @@ class JakaRobot7(object):
                         math.radians(euler[0]), math.radians(euler[1]), math.radians(euler[2]))
         ret = self.robot.kine_inverse(j6, position_new)
         if ret[0] == 0:
-            j7 = list(ret[1])
-            j7.append(joints[6])
-            ik = {"joint": j7, "pos": pos, "ori": ori}
+            target = list(ret[1])
+            if last_joints is not None:
+                for i in range(len(joints)):
+                    previews = joints[i] - last_joints[i]
+                    offset = target[i] - joints[i]
+                    if previews * offset < 0.0:
+                        raise RobotError(RobotErrorType.RobotError_ExecuteError,
+                                         "Inverse_kin error")
+            target.append(joints[6])
+            ik = {"joint": target, "pos": pos, "ori": ori}
             return ik
         else:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, "Inverse_kin error with code: %s" % ret[0])
@@ -675,131 +684,34 @@ class JakaRobot7(object):
 
             :return: 最大值时关节角度
         """
-        if direction in ("z+", "z-", "x+", "x-", "y+", "y-"):
-            # 获取当前位置
-            current_wp = self.get_current_waypoint()
-            rotation_matrix = OrientationMethod.quaternion_matrix(current_wp['ori'])
-            rotation_matrix[0][3] = current_wp["pos"][0]
-            rotation_matrix[1][3] = current_wp["pos"][1]
-            rotation_matrix[2][3] = current_wp["pos"][2]
-
-            if not self.coordinate:
-                x = current_wp['pos'][0]
-                y = current_wp['pos'][1]
-                z = current_wp['pos'][2]
-                offset_x = 0.0
-                offset_y = 0.0
-                offset_z = 0.0
-                changeflg = -1  # 计算方向转换flg 起始是-1
-                changeV = 0.1  # 步进值 起始是0.1米
-                changeCnt = 0  # 计算方向转换累计次数 每次转换步进值除以10  最大3次转换 1分米/1厘米/1毫米
-                addflg = 1
-                # 分类
-                if direction == "x+":
-                    addflg = 1
-                    x = 0.05 + round(math.sqrt(pow(work_radius, 2) - pow(y, 2) - pow(z, 2)), 5)
-                    offset_x = -0.005
-                elif direction == "x-":
-                    addflg = -1
-                    x = -1 * (0.05 + round(math.sqrt(pow(work_radius, 2) - pow(y, 2) - pow(z, 2)), 5))
-                    offset_x = 0.005
-                elif direction == "y+":
-                    addflg = 1
-                    y = 0.05 + round(math.sqrt(pow(work_radius, 2) - pow(x, 2) - pow(z, 2)), 5)
-                    offset_y = -0.005
-                elif direction == "y-":
-                    addflg = -1
-                    y = -1 * (0.05 + round(math.sqrt(pow(work_radius, 2) - pow(x, 2) - pow(z, 2)), 5))
-                    offset_y = 0.005
-                elif direction == "z+":
-                    addflg = 1
-                    z = 0.05 + round(math.sqrt(pow(work_radius, 2) - pow(x, 2) - pow(y, 2)), 5)
-                    offset_z = -0.005
-                elif direction == "z-":
-                    addflg = -1
-                    z = -1 * (0.05 + round(math.sqrt(pow(work_radius, 2) - pow(x, 2) - pow(y, 2)), 5))
-                    offset_z = 0.005
-                # 迭代次数必须是奇数 精度要1mm 迭代3次/ 0.01mm 迭代5次
-                while changeCnt < 3:
-                    if direction == "x+" or direction == "x-":
-                        x += changeflg * addflg * changeV
-                    elif direction == "y+" or direction == "y-":
-                        y += changeflg * addflg * changeV
-                    elif direction == "z+" or direction == "z-":
-                        z += changeflg * addflg * changeV
-                    ik = self.inverse_kin(current_wp['joint'], (x, y, z), current_wp['ori'])
-                    if (changeflg < 0 and ik is not None) or (changeflg > 0 and ik is None):
-                        changeCnt += 1
-                        changeflg *= -1
-                        changeV *= 0.1
-                ik_result = self.inverse_kin(current_wp['joint'],
-                                             [x + offset_x, y + offset_y, z + offset_z],
-                                             current_wp['ori'])
-                return {'joint': ik_result["joint"],
-                        'pos': [x + offset_x, y + offset_y, z + offset_z],
-                        'ori': current_wp['ori']}
-            else:
-                # TODO 需要优化设置坐标系后的最大值取值功能
-                rate_offset = 1.0
-                if vel > 30:
-                    rate_offset = 0.3
-                elif 10 <= vel <= 30:
-                    rate_offset = vel / 100
-                elif 1 < vel < 10:
-                    rate_offset = 0.05
-                else:
-                    rate_offset = 0.02
-
-                if self.coordinate['coord_type'] == RobotCoordType.Base_Coordinate:
-                    coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
-                    coordinate_matrix[0][3] = self.coordinate["pos"][0]
-                    coordinate_matrix[1][3] = self.coordinate["pos"][1]
-                    coordinate_matrix[2][3] = self.coordinate["pos"][2]
-                    rotation_matrix = numpy.dot(coordinate_matrix, rotation_matrix)
-                    if direction == "x+":
-                        rotation_matrix[0][3] = rotation_matrix[0][3] + rate_offset
-                    elif direction == "x-":
-                        rotation_matrix[0][3] = rotation_matrix[0][3] - rate_offset
-                    elif direction == "y+":
-                        rotation_matrix[1][3] = rotation_matrix[1][3] + rate_offset
-                    elif direction == "y-":
-                        rotation_matrix[1][3] = rotation_matrix[1][3] - rate_offset
-                    elif direction == "z+":
-                        rotation_matrix[2][3] = rotation_matrix[2][3] + rate_offset
-                    elif direction == "z-":
-                        rotation_matrix[2][3] = rotation_matrix[2][3] - rate_offset
-                else:
-                    coordinate_matrix = OrientationMethod.quaternion_matrix(self.coordinate['ori'])
-                    coordinate_matrix[0][3] = self.coordinate["pos"][0]
-                    coordinate_matrix[1][3] = self.coordinate["pos"][1]
-                    coordinate_matrix[2][3] = self.coordinate["pos"][2]
-                    rotation_matrix = numpy.dot(rotation_matrix, coordinate_matrix)
-                    offset_matrix = OrientationMethod.quaternion_matrix([1.0, 0.0, 0.0, 0.0])
-                    if direction == "x+":
-                        offset_matrix[0][3] = offset_matrix[0][3] + rate_offset
-                    elif direction == "x-":
-                        offset_matrix[0][3] = offset_matrix[0][3] - rate_offset
-                    elif direction == "y+":
-                        offset_matrix[1][3] = offset_matrix[1][3] + rate_offset
-                    elif direction == "y-":
-                        offset_matrix[1][3] = offset_matrix[1][3] - rate_offset
-                    elif direction == "z+":
-                        offset_matrix[2][3] = offset_matrix[2][3] + rate_offset
-                    elif direction == "z-":
-                        offset_matrix[2][3] = offset_matrix[2][3] - rate_offset
-                    rotation_matrix = numpy.dot(rotation_matrix, offset_matrix)
-            pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
-            matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
-            quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-            ik_result = self.inverse_kin(current_wp['joint'], pos, quaternion)
-            if ik_result is not None:
-                return {'joint': ik_result["joint"], 'pos': pos, 'ori': quaternion}
-            else:
-                return {'joint': current_wp["joint"],
-                        'pos': [current_wp['pos'][0], current_wp['pos'][1], current_wp['pos'][2]],
-                        'ori': current_wp['ori']}
+        # Get edge point
+        current_wp = self.get_current_waypoint()
+        if direction == X_FORWARD:
+            return self.__calc_edge(current_wp, 0.03, 0, 0, -15)
+        elif direction == X_REVERSE:
+            return self.__calc_edge(current_wp, -0.03, 0, 0, -15)
+        elif direction == Y_FORWARD:
+            return self.__calc_edge(current_wp, 0, 0.03, 0, -15)
+        elif direction == Y_REVERSE:
+            return self.__calc_edge(current_wp, 0, -0.03, 0, -15)
+        elif direction == Z_FORWARD:
+            return self.__calc_edge(current_wp, 0, 0, 0.03, -15)
+        elif direction == Z_REVERSE:
+            return self.__calc_edge(current_wp, 0, 0, -0.03, -15)
+        elif direction == RX_FORWARD:
+            return self.__calc_ori_edge(current_wp, 5, 0, 0, -3)
+        elif direction == RX_REVERSE:
+            return self.__calc_ori_edge(current_wp, -5, 0, 0, -3)
+        elif direction == RY_FORWARD:
+            return self.__calc_ori_edge(current_wp, 0, 5, 0, -3)
+        elif direction == RY_REVERSE:
+            return self.__calc_ori_edge(current_wp, 0, -5, 0, -3)
+        elif direction == RZ_FORWARD:
+            return self.__calc_ori_edge(current_wp, 0, 0, 5, -3)
+        elif direction == RZ_REVERSE:
+            return self.__calc_ori_edge(current_wp, 0, 0, -5, -3)
         else:
-            return None
+            raise RobotError(RobotErrorType.RobotError_IllegalParams, "No supported direction: '%s'" % direction)
 
     def get_stepping_value(self, steps):
         """
@@ -864,14 +776,7 @@ class JakaRobot7(object):
             pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
             matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
             quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-
-        ik_result = self.inverse_kin(current_waypoint['joint'], pos, quaternion)
-        if ik_result is not None:
-            return {'joint': ik_result["joint"], 'pos': pos, 'ori': quaternion}
-        else:
-            return {'joint': current_waypoint["joint"],
-                    'pos': [current_waypoint['pos'][0], current_waypoint['pos'][1], current_waypoint['pos'][2]],
-                    'ori': current_waypoint['ori']}
+        return self.inverse_kin(current_waypoint['joint'], pos, quaternion)
 
     def is_move(self):
         """
@@ -907,3 +812,144 @@ class JakaRobot7(object):
             :return: 当前坐标系
         """
         return self.coordinate
+
+    # ///////////////////////////////////////////////////////////
+    # Private function declarations
+    # ///////////////////////////////////////////////////////////
+    def __calc_edge(self, waypoint, x_offset, y_offset, z_offset, ratio):
+        """
+            Calc work range edge point base on joint angles
+
+            :param waypoint: Current waypoint.
+            :param x_offset: X position offset.
+            :param y_offset: Y position offset.
+            :param z_offset: Z position offset.
+            :param ratio: Offset ratio
+
+            :return 当前位姿信息，
+                六个关节角 {'joint': [],
+                位置 'pos': []
+                姿态 'ori': []}
+        """
+        # last_wp = copy.deepcopy(waypoint)
+        new_wp = copy.deepcopy(waypoint)
+        while True:
+            try:
+                if self.coordinate is not None and self.coordinate['coord_type'] != RobotCoordType.Base_Coordinate:
+                    rotation_matrix = OrientationMethod.quaternion_matrix(new_wp['ori'])
+                    rotation_matrix[0][3] = new_wp["pos"][0]
+                    rotation_matrix[1][3] = new_wp["pos"][1]
+                    rotation_matrix[2][3] = new_wp["pos"][2]
+                    # 步进偏移
+                    offset_matrix = OrientationMethod.quaternion_matrix([1, 0, 0, 0])
+                    offset_matrix[0][3] += x_offset
+                    offset_matrix[1][3] += y_offset
+                    offset_matrix[2][3] += z_offset
+                    rotation_matrix = numpy.dot(rotation_matrix, offset_matrix)
+                    # 转换
+                    pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
+                    matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
+                    quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+                else:
+                    rotation_matrix = OrientationMethod.quaternion_matrix(new_wp['ori'])
+                    rotation_matrix[0][3] = new_wp["pos"][0]
+                    rotation_matrix[1][3] = new_wp["pos"][1]
+                    rotation_matrix[2][3] = new_wp["pos"][2]
+                    # 步进偏移
+                    rotation_matrix[0][3] += x_offset
+                    rotation_matrix[1][3] += y_offset
+                    rotation_matrix[2][3] += z_offset
+                    # 转换
+                    pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
+                    matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
+                    quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+                wp = self.inverse_kin(new_wp['joint'], pos, quaternion)
+                # last_wp = copy.deepcopy(new_wp)
+                new_wp = copy.deepcopy(wp)
+            except RobotError:
+                while True:
+                    try:
+                        if self.coordinate is not None \
+                                and self.coordinate['coord_type'] != RobotCoordType.Base_Coordinate:
+                            rotation_matrix = OrientationMethod.quaternion_matrix(new_wp['ori'])
+                            rotation_matrix[0][3] = new_wp["pos"][0]
+                            rotation_matrix[1][3] = new_wp["pos"][1]
+                            rotation_matrix[2][3] = new_wp["pos"][2]
+                            # 步进偏移
+                            offset_matrix = OrientationMethod.quaternion_matrix([1, 0, 0, 0])
+                            offset_matrix[0][3] += x_offset / ratio
+                            offset_matrix[1][3] += y_offset / ratio
+                            offset_matrix[2][3] += z_offset / ratio
+                            rotation_matrix = numpy.dot(rotation_matrix, offset_matrix)
+                            # 转换
+                            pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
+                            matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
+                            quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+                        else:
+                            rotation_matrix = OrientationMethod.quaternion_matrix(new_wp['ori'])
+                            rotation_matrix[0][3] = new_wp["pos"][0]
+                            rotation_matrix[1][3] = new_wp["pos"][1]
+                            rotation_matrix[2][3] = new_wp["pos"][2]
+                            # 步进偏移
+                            rotation_matrix[0][3] += x_offset / ratio
+                            rotation_matrix[1][3] += y_offset / ratio
+                            rotation_matrix[2][3] += z_offset / ratio
+                            # 转换
+                            pos = [rotation_matrix[0][3], rotation_matrix[1][3], rotation_matrix[2][3]]
+                            matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
+                            quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+                        wp = self.inverse_kin(new_wp['joint'], pos, quaternion)
+                        # last_wp = copy.deepcopy(new_wp)
+                        new_wp = copy.deepcopy(wp)
+                        break
+                    except RobotError:
+                        time.sleep(0.001)
+                        continue
+                break
+            time.sleep(0.001)
+        return new_wp
+
+    def __calc_ori_edge(self, waypoint, rx_offset, ry_offset, rz_offset, ratio):
+        """
+            Calc work range edge point base on joint angles
+
+            :param waypoint: Current waypoint.
+            :param rx_offset: X Orientation offset.
+            :param ry_offset: Y Orientation offset.
+            :param rz_offset: Z Orientation offset.
+            :param ratio: Offset ratio
+
+            :return 当前位姿信息，
+                六个关节角 {'joint': [],
+                位置 'pos': []
+                姿态 'ori': []}
+        """
+        last_wp = copy.deepcopy(waypoint)
+        new_wp = copy.deepcopy(waypoint)
+        while True:
+            try:
+                if self.coordinate is not None and self.coordinate['coord_type'] != RobotCoordType.Base_Coordinate:
+                    # Base Matrix
+                    rotation_matrix = OrientationMethod.quaternion_matrix(new_wp['ori'])
+                    # Offset Matrix
+                    offset_matrix = numpy.array(OrientationMethod.euler_matrix(rx_offset, ry_offset, rz_offset))
+                    rotation_matrix = numpy.dot(rotation_matrix, offset_matrix)
+                    # 转换
+                    matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
+                    quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+                else:
+                    # Base Matrix
+                    rotation_matrix = OrientationMethod.quaternion_matrix(new_wp['ori'])
+                    # Offset Matrix
+                    offset_matrix = numpy.array(OrientationMethod.euler_matrix(rx_offset, ry_offset, rz_offset))
+                    rotation_matrix = numpy.dot(offset_matrix, rotation_matrix)
+                    # 转换
+                    matrix = [rotation_matrix[0][:3], rotation_matrix[1][:3], rotation_matrix[2][:3]]
+                    quaternion = OrientationMethod.quaternion_from_matrix(matrix)
+                wp = self.inverse_kin(new_wp['joint'], new_wp['pos'], quaternion, last_joints=last_wp['joint'])
+                last_wp = copy.deepcopy(new_wp)
+                new_wp = copy.deepcopy(wp)
+            except RobotError:
+                break
+            time.sleep(0.001)
+        return new_wp

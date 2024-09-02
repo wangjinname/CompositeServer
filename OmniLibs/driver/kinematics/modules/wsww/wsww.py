@@ -176,7 +176,7 @@ class WSWW(IKinematics):
 
             :return: Point and Euler
         """
-        # Get egde point
+        # Get edge point
         edge_joints = copy.deepcopy(joints)
         if direction == X_FORWARD:
             point, euler, edge_joints = self.__calc_edge(copy.deepcopy(joints), 30, 0, 0, -15, coordinate_type)

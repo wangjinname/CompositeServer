@@ -1711,9 +1711,11 @@ class RobotDriver(object):
                 self.clear_cur_location_offset()
 
             cur_location = self.get_cur_location_offset()
+            area_tag = self.__get_tag_area_by_area(area)
 
-            if cur_location["Location"] == "" or (cur_location["Location"] != location):
-                area_tag = self.__get_tag_area_by_area(area)
+            if cur_location["Location"] == "" or (cur_location["Location"] != location) \
+                    or not hasattr(self.get_cur_location_offset()["LocationOffset"], area_tag):
+
                 self.__exec_process(area_tag, ProcessType.Work, vel=vel, acc=acc, consumable=consumable,
                                     cover_type=cover_type, covered=covered)
                 # 需要扫码

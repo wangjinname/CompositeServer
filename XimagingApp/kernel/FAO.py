@@ -407,21 +407,6 @@ class FAO(metaclass=FAOSingleton):
         self.__driver.finalize()
 
     @_type_hints_checking
-    def RobotPlcReset(self, response=None, equip_status=None):
-        """
-            重置机器人PLC报警事件，并做相关回零操作
-
-            :param response: Post响应回调
-            :param equip_status: 设备状态回调
-
-            :return:
-        """
-        self.__driver.reset_event(0, 1)
-        self.__driver.peripheral_action("Rotary", "Home", "")
-        self.__driver.peripheral_action("Rotary", "Rotation", "Forward0")
-        self.__driver.vehicle_home()
-
-    @_type_hints_checking
     def ResetRobot(self, recover: int = 0, clear: int = 1, response=None, equip_status=None):
         """
             重置机器人事件，自动修复机器人相关问题
@@ -2184,3 +2169,19 @@ class FAO(metaclass=FAOSingleton):
     def P2BoardGetPose(self, response=None, equip_status=None):
         return self.__driver.p2_board_get_pose_matrix()
     # 2024.03.29 auto teaching by NYZ end
+
+    # TODO 该接口在英矽PLC异常处理时使用，需要标准化
+    @_type_hints_checking
+    def RobotPlcReset(self, response=None, equip_status=None):
+        """
+            重置机器人PLC报警事件，并做相关回零操作
+
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        self.__driver.reset_event(0, 1)
+        self.__driver.peripheral_action("Rotary", "Home", "")
+        self.__driver.peripheral_action("Rotary", "Rotation", "Forward0")
+        self.__driver.vehicle_home()

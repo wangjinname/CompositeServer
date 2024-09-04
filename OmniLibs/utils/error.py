@@ -110,7 +110,8 @@ class OmniError(Exception):
 
     @property
     def message(self):
-        return "%s %s: %s" % (str(self.message_title), str(self.message_code), str(self.message_text))
+        return str(self.message_text)
+        # return "%s %s: %s" % (str(self.message_title), str(self.message_code), str(self.message_text))
 
 
 class ConnError(OmniError):

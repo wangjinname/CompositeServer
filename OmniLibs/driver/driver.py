@@ -786,6 +786,7 @@ class Driver:
         except OmniError as e:
             self.__commander.finalize()
             self.__is_initialized = UNINITIALIZED
+            self.__motion_status.Error(str(e))
             raise e
         logger.info("Initialize the Robot(%s) in mode %s"
                     % (self.__name, 'ONLINE' if self.__mode == ONLINE else 'OFFLINE'))
@@ -895,6 +896,9 @@ class Driver:
             self.enable_teaching()
         except OmniError as err:
             logger.warning(err.message)
+
+        # Set motion state to ready
+        self.__motion_status.Recover()
 
     def finalize(self):
         """

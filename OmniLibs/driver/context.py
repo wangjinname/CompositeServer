@@ -373,6 +373,7 @@ class MotionStatus:
         self.image_status = MStatus()
         self.status = MStatus()
         self.state_light = None
+        self.Halt()
 
     @property
     def value(self):
@@ -380,9 +381,21 @@ class MotionStatus:
 
     def set_state_light(self, state_light):
         self.state_light = state_light
+        if not self.status.ready:
+            state = 'release'
+        elif self.status.run != ST_NONE:
+            state = 'move'
+        elif self.status.quiescence == ST_PAUSE:
+            state = 'pause'
+        elif self.status.quiescence == ST_HALT:
+            state = 'halt'
+        elif self.status.emergency:
+            state = 'error'
+        else:
+            state = 'cease'
         try:
             if self.state_light is not None:
-                self.state_light.set_state("cease")
+                self.state_light.set_state(state)
         except Exception as err:
             logger.warning(err)
 
@@ -504,9 +517,9 @@ class MotionStatus:
             state = 'release'
         elif self.status.run != ST_NONE:
             state = 'move'
-        elif self.status.quiescence != ST_PAUSE:
+        elif self.status.quiescence == ST_PAUSE:
             state = 'pause'
-        elif self.status.quiescence != ST_HALT:
+        elif self.status.quiescence == ST_HALT:
             state = 'halt'
         elif self.status.emergency:
             state = 'error'

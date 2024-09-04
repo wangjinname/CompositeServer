@@ -130,8 +130,9 @@ class BaseError(Exception):
 
     @property
     def message(self):
-        return "[ES: %s][TR: %s]%s %s: %s" % (str(self.status), str(self.troubleshoot),
-                                              str(self.message_title), str(self.message_code), str(self.message_text))
+        return str(self.message_text)
+        # return "[ES: %s][TR: %s]%s %s: %s" % (str(self.status), str(self.troubleshoot),
+        #                                       str(self.message_title), str(self.message_code), str(self.message_text))
 
 
 class InitError(BaseError):
@@ -232,7 +233,8 @@ class FAOError(BaseError):
 
     @property
     def message(self):
-        return "[TR: %s]%s %s: %s" % (str(self.troubleshoot),
-                                      str(self.message_title),
-                                      str(self.message_code),
-                                      str(self.message_text))
+        str(self.message_text)
+        # return "[TR: %s]%s %s: %s" % (str(self.troubleshoot),
+        #                               str(self.message_title),
+        #                               str(self.message_code),
+        #                               str(self.message_text))

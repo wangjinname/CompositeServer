@@ -9,6 +9,8 @@ from queue import Queue
 from OmniLibs.driver.motors.leadshineld2can7010.profile_ld2can7010 import *
 
 # Utils
+from SitePackages.can.interfaces.pcan.pcan import PcanError
+
 from OmniLibs.driver.motors.motor import MotorBase
 from OmniLibs.driver.motors.defines import *
 from OmniLibs.utils.error import *
@@ -253,7 +255,9 @@ class Motor(MotorBase):
             try:
                 self.node.nmt.wait_for_bootup(15)
             except Exception as err:
-                logger.warning(self.message_filter(str(err)))
+                error_message = self.message_filter(str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
             # Set NMT to operational, All data exchanges including SDOs and PDOs are allowed
             self.node.nmt.state = 'OPERATIONAL'
             logger.debug("Set Motor %s NMT to operational, Current NMT state: %s, "
@@ -336,8 +340,16 @@ class Motor(MotorBase):
             self.enabled = True
         except OmniError as err:
             raise err
+        except PcanError as err:
+            error_message = self.message_filter("initialized failed with communication bus error: %s" % str(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        except SdoCommunicationError as err:
+            error_message = self.message_filter("initialized failed with communication error: %s" % str(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
         except Exception as err:
-            error_message = self.message_filter("initialized failed with error: %s" % repr(err))
+            error_message = self.message_filter("initialized failed with unexcepted error: %s" % repr(err))
             logger.error(error_message)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
@@ -529,7 +541,10 @@ class Motor(MotorBase):
                 # Quick stop
                 (quick_stop_index, quick_stop_subindex) = ODLD2CAN7010.OD_QUICK_STOP_OPTION_CODE
                 self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_ENERGIZED
-                self.node.state = 'QUICK STOP ACTIVE'
+                try:
+                    self.node.state = 'QUICK STOP ACTIVE'
+                except Exception as err:
+                    logger.warning(self.message_filter(str(err)))
                 # Make sure quick stop is done
                 while True:
                     (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
@@ -559,7 +574,10 @@ class Motor(MotorBase):
             # Quick stop
             (quick_stop_index, quick_stop_subindex) = ODLD2CAN7010.OD_QUICK_STOP_OPTION_CODE
             self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_TURN_DISABLE
-            self.node.state = 'QUICK STOP ACTIVE'
+            try:
+                self.node.state = 'QUICK STOP ACTIVE'
+            except Exception as err:
+                logger.warning(self.message_filter(str(err)))
             # Make sure quick stop is done
             while True:
                 (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
@@ -1223,6 +1241,12 @@ class Motor(MotorBase):
                 error_status = self.node.tpdo_value[index]
                 status["fault"] = error_status
                 if error_status == DeviceError.DE_IO_EMERGENCY_STOP:
+                    status["emergency"] = 1
+                # 急停信号接入Bit23
+                (index, subindex) = ODLD2CAN7010.OD_DIGITAL_INPUTS
+                signal = self.node.sdo[index].raw
+                if signal & 0x800000 != 0:
+                    status["fault"] = ODLD2CAN7010.OD_DIGITAL_INPUTS
                     status["emergency"] = 1
                 return status
         except OmniError as err:

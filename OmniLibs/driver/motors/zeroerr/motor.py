@@ -9,6 +9,8 @@ from queue import Queue
 from OmniLibs.driver.motors.zeroerr.profile_zeroerr import *
 
 # Utils
+from SitePackages.can.interfaces.pcan.pcan import PcanError
+
 from OmniLibs.driver.motors.motor import MotorBase
 from OmniLibs.driver.motors.defines import *
 from OmniLibs.utils.error import *
@@ -248,7 +250,9 @@ class Motor(MotorBase):
             try:
                 self.node.nmt.wait_for_bootup(15)
             except Exception as err:
-                logger.warning(self.message_filter(str(err)))
+                error_message = self.message_filter(str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
             # Set NMT to operational, All data exchanges including SDOs and PDOs are allowed
             self.node.nmt.state = 'OPERATIONAL'
             logger.debug("Set Motor %s NMT to operational, Current NMT state: %s, "
@@ -359,6 +363,14 @@ class Motor(MotorBase):
             self.enabled = True
         except OmniError as err:
             raise err
+        except PcanError as err:
+            error_message = self.message_filter("initialized failed with communication bus error: %s" % str(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        except SdoCommunicationError as err:
+            error_message = self.message_filter("initialized failed with communication error: %s" % str(err))
+            logger.error(error_message)
+            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
         except Exception as err:
             error_message = self.message_filter("initialized failed with error: %s" % repr(err))
             logger.error(error_message)
@@ -557,7 +569,10 @@ class Motor(MotorBase):
                 # Quick stop
                 # (quick_stop_index, quick_stop_subindex) = ODZeroErr.OD_QUICK_STOP_OPTION_CODE
                 # self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_ENERGIZED
-                self.node.state = 'QUICK STOP ACTIVE'
+                try:
+                    self.node.state = 'QUICK STOP ACTIVE'
+                except Exception as err:
+                    logger.warning(self.message_filter(str(err)))
                 # # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
                 # timeout = time.monotonic() + 0.2
                 # while True:
@@ -606,7 +621,10 @@ class Motor(MotorBase):
             # Quick stop
             # (quick_stop_index, quick_stop_subindex) = ODZeroErr.OD_QUICK_STOP_OPTION_CODE
             # self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_TURN_DISABLE
-            self.node.state = 'QUICK STOP ACTIVE'
+            try:
+                self.node.state = 'QUICK STOP ACTIVE'
+            except Exception as err:
+                logger.warning(self.message_filter(str(err)))
             # # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
             # timeout = time.monotonic() + 0.5
             # while True:

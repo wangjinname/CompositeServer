@@ -175,7 +175,7 @@ class DeviceError(object):
     DE_FIRMWARE_INVALID = 0x6203  # 固件无效/失效（Firmware invalid）
     DE_IO_INPUT_CONFIGURATION_REPEATED = 0x6321  # 输入IO参数重复（I/O input configuration repeated）
     DE_IO_INPUT_PARAMETER_OUT_OF_RANGE = 0x6322  # 输入IO参数超过范围（I/O input parameter out of range）
-    DE_IO_OUTPUT_PARAMETER_OUT_OF_RANGE = 0x6323  # 输入IO参数超过范围（I/O output parameter out of range）
+    DE_IO_OUTPUT_PARAMETER_OUT_OF_RANGE = 0x6323  # 输出IO参数超过范围（I/O output parameter out of range）
     DE_FPGA_WRITE_PARAMETER_ERROR = 0x6329  # FPGA写参数错误（FPGA write parameter error）
     DE_WRONG_MOTOR_MODEL = 0x7122  # 电机型号错误（Wrong motor model）
     DE_ENCODER_DISCONNECTION = 0x7321  # 编码器断线（Encoder disconnection）

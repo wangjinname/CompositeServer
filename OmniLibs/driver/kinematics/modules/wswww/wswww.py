@@ -116,8 +116,21 @@ class WSWWW(IKinematics):
             joint4 = math.atan2(s2, c2) - th4
             joint2 = pz - d1 - d2 - d3 - d4 - d5
             joint5 = math.atan2(ny, nx) - joint3 - math.atan2(s2, c2) - th5
+            joint5 = self.adjust(joint5)
             solutions.append([joint1, joint2, math.degrees(self.adjust(joint3)),
-                              math.degrees(self.adjust(joint4)), math.degrees(self.adjust(joint5))])
+                              math.degrees(self.adjust(joint4)), math.degrees(joint5)])
+            # 拓展末端轴工作空间
+            # 正极限
+            for i in range(int(math.radians(upper5) / math.pi)):
+                joint5_offset = joint5 + math.pi * 2 * (i + 1)
+                solutions.append([joint1, joint2, math.degrees(self.adjust(joint3)),
+                                  math.degrees(self.adjust(joint4)), math.degrees(joint5_offset)])
+            # 负极限
+            for i in range(int(math.radians(lower5) / -math.pi)):
+                joint5_offset = joint5 - math.pi * 2 * (i + 1)
+                solutions.append([joint1, joint2, math.degrees(self.adjust(joint3)),
+                                  math.degrees(self.adjust(joint4)), math.degrees(joint5_offset)])
+
         # Select best solution
         best_solution = None
         distance = MAX_DISTANCE
@@ -151,9 +164,9 @@ class WSWWW(IKinematics):
                     if handtype_judge < 0:
                         continue
 
-            if closer and (abs(previews[4] - solution[4]) > abs(upper5 - lower5) * 0.8):
-                if solution[4] * previews[4] < 0:
-                    continue
+            if closer and (previews[4] - solution[4] > upper5 * 0.8 or previews[4] - solution[4] < lower5 * 0.8):
+                # if solution[4] * previews[4] < 0:
+                continue
             # Calc distance
             if previews is not None:
                 joint_dis = 0.0
@@ -210,9 +223,9 @@ class WSWWW(IKinematics):
         elif direction == RY_REVERSE:
             point, euler = self.forward(edge_joints)
         elif direction == RZ_FORWARD:
-            point, euler, edge_joints = self.__calc_ori_edge(copy.deepcopy(joints), 0, 0, 20, -5, coordinate_type)
+            point, euler, edge_joints = self.__calc_ori_edge(copy.deepcopy(joints), 0, 0, 10, -3, coordinate_type)
         elif direction == RZ_REVERSE:
-            point, euler, edge_joints = self.__calc_ori_edge(copy.deepcopy(joints), 0, 0, -20, -5, coordinate_type)
+            point, euler, edge_joints = self.__calc_ori_edge(copy.deepcopy(joints), 0, 0, -10, -3, coordinate_type)
         else:
             raise AssertError(XIMAGING_ERROR_KINEMATIC_ASSERT, "No supported direction")
         return point, euler, edge_joints
@@ -254,7 +267,7 @@ class WSWWW(IKinematics):
                                     new_point.y + y_offset,
                                     new_point.z + z_offset)
             try:
-                edge_joints = self.inverse(new_point, c_euler, joints, closer=True)
+                edge_joints = self.inverse(new_point, c_euler, edge_joints, closer=True)
                 last_point = Point3D.fromlist(new_point.tolist())
             except ExecuteError:
                 while True:
@@ -277,7 +290,7 @@ class WSWWW(IKinematics):
                                             new_point.y + y_offset / ratio,
                                             new_point.z + z_offset / ratio)
                     try:
-                        edge_joints = self.inverse(new_point, c_euler, joints, closer=True)
+                        edge_joints = self.inverse(new_point, c_euler, edge_joints, closer=True)
                         last_point = Point3D.fromlist(new_point.tolist())
                         break
                     except ExecuteError:
@@ -327,7 +340,7 @@ class WSWWW(IKinematics):
                 new_euler = OrientationMethod.euler_from_matrix(new_matrix)
 
             try:
-                edge_joints = self.inverse(c_point, new_euler, joints, closer=True)
+                edge_joints = self.inverse(c_point, new_euler, edge_joints, closer=True)
                 last_euler = Euler.fromlist(new_euler.degree())
             except ExecuteError:
                 while True:
@@ -355,7 +368,7 @@ class WSWWW(IKinematics):
                         new_euler = OrientationMethod.euler_from_matrix(new_matrix)
 
                     try:
-                        edge_joints = self.inverse(c_point, new_euler, joints, closer=True)
+                        edge_joints = self.inverse(c_point, new_euler, edge_joints, closer=True)
                         last_euler = Euler.fromlist(new_euler.degree())
                         break
                     except ExecuteError:

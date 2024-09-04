@@ -259,7 +259,7 @@ class Hitbot:
         else:
             raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
-    def stop(self):
+    def robot_stop(self):
         """
             结束示教运动
 
@@ -536,11 +536,14 @@ class Hitbot:
             self.new_movej_angle(math.degrees(joints[1]), math.degrees(joints[2]), waypoint["pos"][2] * 1000,
                                  r, self.joint_velocity, 0.4)
             if block:
-                while True:
-                    if self.is_robot_goto_target(waypoint["pos"][0] * 1000, waypoint["pos"][1] * 1000,
-                                                 waypoint["pos"][2] * 1000, r):
-                        break
-                    time.sleep(0.1)
+                result = self.wait_stop()
+                if not result:
+                    raise RobotError(RobotErrorType.RobotError_MoveError, "Unexcepted move error")
+                # while True:
+                #     if self.is_robot_goto_target(waypoint["pos"][0] * 1000, waypoint["pos"][1] * 1000,
+                #                                  waypoint["pos"][2] * 1000, r):
+                #         break
+                #     time.sleep(0.1)
         else:
             raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
@@ -567,10 +570,13 @@ class Hitbot:
             self.movel_xyz(pos[0] * 1000, pos[1] * 1000, pos[2] * 1000,
                            euler[2], self.line_velocity)
             if block:
-                while True:
-                    if self.is_robot_goto_target(pos[0] * 1000, pos[1] * 1000, pos[2] * 1000, euler[2]):
-                        break
-                    time.sleep(0.1)
+                result = self.wait_stop()
+                if not result:
+                    raise RobotError(RobotErrorType.RobotError_MoveError, "Unexcepted move error")
+                # while True:
+                #     if self.is_robot_goto_target(pos[0] * 1000, pos[1] * 1000, pos[2] * 1000, euler[2]):
+                #         break
+                #     time.sleep(0.1)
         else:
             raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 

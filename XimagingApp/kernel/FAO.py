@@ -158,7 +158,7 @@ class FAO(metaclass=FAOSingleton):
     #                                            TODO !!!!!! 添加接口请补充
     ####################################################################################################################
     interfaces = ["Initialize",  # "Finalize",
-                  "ResetRobot", 'RobotPlcReset', 'Home', 'Transfer', 'Pick', 'Place',
+                  "ResetRobot", 'RobotEquipInitialize', 'Home', 'Transfer', 'Pick', 'Place',
                   'Perform', 'ReadyTo', 'GoToBase', 'Uncover', 'Cover',
                   'BarcodeScan', 'BarcodeScanEx', 'BarcodeScanExContinue', 'Scan', 'SwitchEOAT', 'Teach', 'TeachArray',
                   'GetCurrentPosition',
@@ -186,10 +186,10 @@ class FAO(metaclass=FAOSingleton):
                   # 'BlocklySaveProgramXMLTXT', 'BlocklyGetAllProgramName',
                   # 'BlocklyShowProgramByName', 'BlocklyDeleteProgram',
                   'AppStart', 'AppRestart', 'AppStop', 'AppState', 'AppError', 'AppGetList', 'AppEmitSignal',
-                  'GetEnum', 'SetLight',
+                  'GetEnum', 'SetLight', 'GetStatusTXT'
                   ]
 
-    block_function = ["Initialize", "Finalize", "ResetRobot", 'RobotPlcReset',
+    block_function = ["Initialize", "Finalize", "ResetRobot", 'RobotEquipInitialize',
                       "Home", "Transfer", "Perform", "Pick", "Place", "Move",
                       "BarcodeScan", "BarcodeScanEx", "BarcodeScanExContinue", "Scan", "SwitchEOAT", "Uncover", "Cover", "GetMethods",
                       "ReturnToSafe", "GripAction", "PeripheralAction",
@@ -360,7 +360,7 @@ class FAO(metaclass=FAOSingleton):
     def SetStates(self, states):
         status_manager.set_robot_status(states)
 
-    def GetStatusTXT(self):
+    def GetStatusTXT(self, response=None, equip_status=None):
         return status_manager.get_status_txt()
     # update by nyz 2024.2.22 state manager end
 
@@ -2172,7 +2172,7 @@ class FAO(metaclass=FAOSingleton):
 
     # TODO 该接口在英矽PLC异常处理时使用，需要标准化
     @_type_hints_checking
-    def RobotPlcReset(self, response=None, equip_status=None):
+    def RobotEquipInitialize(self, response=None, equip_status=None):
         """
             重置机器人PLC报警事件，并做相关回零操作
 

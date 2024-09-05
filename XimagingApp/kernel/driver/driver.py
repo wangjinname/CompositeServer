@@ -3630,9 +3630,7 @@ class RobotDriver(object):
             :return:
         """
         try:
-            print(directions, vel, acc)
             waypoint = self.robot.get_max_value(directions, float(self.work_radius), vel)
-            print(waypoint)
             if waypoint is None:
                 error_message = "Can not get max value in current waypoint"
                 logger.error(error_message)
@@ -3645,7 +3643,6 @@ class RobotDriver(object):
                 self.motion_start_movel(waypoint['joint'], waypoint['pos'], waypoint['ori'], lvel, lacc)
                 return True
             elif directions in ("rz+", "rz-", "rx+", "rx-", "ry+", "ry-"):
-                print(directions)
                 self.motion_start_move_rotate(waypoint['joint'], waypoint['pos'], waypoint['ori'], lvel, lacc)
                 return True
             else:
@@ -4980,11 +4977,13 @@ class RobotDriver(object):
                         time_st = datetime.datetime.now()
                         self.grip.set_gripper_position(int(self.grip_position["HOpen"]), block=not access)
                         # 判断是否成功打开
+                        # TODO 抓手张开受阻时的动作逻辑!!!此问题会引发碰撞
                         finish_flag = False
                         while (datetime.datetime.now() - time_st).total_seconds() < time_out:
                             position = self.grip.get_gripper_position()
                             sts = self.grip.get_gripper_status()
-                            if sts != gripper_defines.STATUS_GRIP_NO_CATCH or abs(position - int(self.grip_position["HOpen"])) > 1:
+                            if sts != gripper_defines.STATUS_GRIP_NO_CATCH \
+                                    or abs(position - int(self.grip_position["HOpen"])) > 1:
                                 time.sleep(0.1)
                             else:
                                 finish_flag = True
@@ -5135,6 +5134,7 @@ class RobotDriver(object):
                         self.cache.set_grip(GripStatus.InHand)
                     else:
                         # 判断是否成功打开
+                        # TODO 抓手张开受阻时的动作逻辑!!!此问题会引发碰撞
                         finish_flag = False
                         while (datetime.datetime.now() - time_st).total_seconds() < time_out:
                             position = self.grip.get_gripper_position()
@@ -5654,7 +5654,7 @@ class RobotDriver(object):
         elif action_type == PeripheralDHRGIType.Velocity:
             interface.set_gripper_velocity(int(value))
         elif action_type == PeripheralDHRGIType.Rotary:
-            interface.set_rotary_position(int(value))
+            interface.set_rotary_position(int(value), block=False)
         elif action_type == PeripheralDHRGIType.Encap:
             pass
         elif action_type == PeripheralDHRGIType.Decap:
@@ -6123,6 +6123,8 @@ class RobotDriver(object):
         """
         try:
             coordinate = self.coordinate.get_coordinate(name)
+            if coordinate is None:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Coordinate '%s' is not supported" % name)
             name = coordinate["Name"]
             coord_type = CoordType.check(coordinate["CoordType"])
             pos = ast.literal_eval(coordinate["Pos"])

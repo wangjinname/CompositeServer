@@ -534,6 +534,8 @@ class Motor(MotorBase):
         try:
             if self.mode == OFFLINE:
                 self.simulator.stop()
+                if set_mode:
+                    self.motion_mode = MOTION_PP
                 return
 
             (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
@@ -553,6 +555,9 @@ class Motor(MotorBase):
                     time.sleep(0.05)
                 # Power on
                 # self.power_on(set_mode)
+
+            if set_mode:
+                self.set_op_mode(MOTION_PP)
         except OmniError as err:
             raise err
         except Exception as err:

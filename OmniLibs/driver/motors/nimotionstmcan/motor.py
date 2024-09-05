@@ -551,6 +551,8 @@ class Motor(MotorBase):
         try:
             if self.mode == OFFLINE:
                 self.simulator.stop()
+                if set_mode:
+                    self.motion_mode = MOTION_PP
                 return
 
             if not self.read_event_status() and self.node.state == 'OPERATION ENABLED':
@@ -587,6 +589,9 @@ class Motor(MotorBase):
                 # Power on
                 # self.node.state = 'OPERATION ENABLED'
                 # time.sleep(0.2)
+
+            if set_mode:
+                self.set_op_mode(MOTION_PP)
         except OmniError as err:
             logger.warning(err.message)
             # raise err

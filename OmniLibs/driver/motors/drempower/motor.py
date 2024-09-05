@@ -380,6 +380,8 @@ class Motor(MotorBase):
         try:
             if self.mode == OFFLINE:
                 self.simulator.stop()
+                if set_mode:
+                    self.motion_mode = MOTION_PP
                 return
             # Stop Motion
             self.bus.estop()

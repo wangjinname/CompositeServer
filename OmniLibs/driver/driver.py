@@ -1004,23 +1004,6 @@ class Driver:
             :return:
         """
         try:
-            # # Check dynamics module and get initial current
-            # all_joint_ids = self.get_joint_ids()
-            # rne = dict(zip(all_joint_ids, [0.0 for _ in range(len(all_joint_ids))]))
-            # if self.__dynamics:
-            #     joints = self.__commander.get_joints(all_joint_ids)
-            #     q0 = list()
-            #     q1 = list()
-            #     q2 = list()
-            #     for aid in all_joint_ids:
-            #         q0.append(joints[aid])
-            #         q1.append(0.0)
-            #         q2.append(0.0)
-            #     rne = self.__dynamics.rne(q0, q1, q2)
-            #     rne = dict(zip(all_joint_ids, rne))
-            # initial_current = dict()
-            # for aid in joint_ids:
-            #     initial_current[aid] = rne[aid]
             self.__commander.release(joint_ids)
         except OmniError as err:
             logger.error(err.message)
@@ -1068,7 +1051,7 @@ class Driver:
             self.__commander.stop()
             self.__motion_status.Error("Emergency stop")
         except OmniError as err:
-            self.__motion_status.Rollback()
+            # self.__motion_status.Rollback()
             logger.error(err.message)
             raise err
 
@@ -1082,7 +1065,7 @@ class Driver:
         try:
             self.__commander.stop()
         except OmniError as err:
-            self.__motion_status.Rollback()
+            # self.__motion_status.Rollback()
             logger.error(err.message)
             raise err
 
@@ -1096,7 +1079,7 @@ class Driver:
         try:
             self.__commander.halt()
         except OmniError as err:
-            self.__motion_status.Rollback()
+            # self.__motion_status.Rollback()
             logger.error(err.message)
             raise err
 

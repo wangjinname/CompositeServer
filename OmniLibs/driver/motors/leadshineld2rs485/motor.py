@@ -238,6 +238,8 @@ class Motor(MotorBase):
         """
         if self.mode == OFFLINE:
             self.simulator.stop()
+            if set_mode:
+                self.motion_mode = MOTION_PP
             return
 
         attempt = 0
@@ -258,6 +260,9 @@ class Motor(MotorBase):
                     error_message = self.message_filter("failed to stop motor with error: %s" % str(err))
                     logger.warning(error_message)
                     # raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+        if set_mode:
+            self.motion_mode = MOTION_PP
 
     def calibrate(self):
         """

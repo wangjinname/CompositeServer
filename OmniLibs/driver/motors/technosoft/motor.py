@@ -263,7 +263,7 @@ class Motor(MotorBase):
             error_message = self.message_filter("could read SRH register", last_err=True)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-        fault_status = fault_status & 0x8000
+        fault_status &= 0x8000
         if fault_status:
             success, mer_status = tp.TS_ReadStatus(tp.REG_MER)
             if not success:
@@ -411,6 +411,8 @@ class Motor(MotorBase):
         """
         if self.mode == OFFLINE:
             self.simulator.stop()
+            if set_mode:
+                self.motion_mode = MOTION_PP
             return
 
         velocity_limit = self.config.get('velocity_limit')
@@ -437,6 +439,8 @@ class Motor(MotorBase):
         if not tp.TS_Stop():
             error_message = self.message_filter("could not send stop command", last_err=True)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        if set_mode:
+            self.motion_mode = MOTION_PP
 
     def run_position_trapezoidal(self, position, velocity, acceleration):
         """

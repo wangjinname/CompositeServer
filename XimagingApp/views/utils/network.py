@@ -40,7 +40,7 @@ class Network(object):
             :return:
         """
         if not CheckIP(ip):
-            raise ParamError(XIMAGING_ERROR_NETWORK_ILLEGAL_IP_FORM, "Invalid IP format")
+            raise ParamError(XIMAGING_ERROR_NETWORK_ILLEGAL_IP_FORMAT, "Invalid IP format")
 
         sysstr = platform.system()
         if sysstr != 'Windows':
@@ -135,13 +135,13 @@ class Network(object):
     @staticmethod
     def set_netcard(netcard, ip, mask, gateway):
         if not CheckIP(ip):
-            raise ParamError(XIMAGING_ERROR_NETWORK_ILLEGAL_IP_FORM, "Invalid IP format for 'ip' param")
+            raise ParamError(XIMAGING_ERROR_NETWORK_ILLEGAL_IP_FORMAT, "Invalid IP format for 'ip' param")
 
         if not CheckIP(mask):
-            raise ParamError(XIMAGING_ERROR_NETWORK_ILLEGAL_IP_FORM, "Invalid IP format for 'mask' param")
+            raise ParamError(XIMAGING_ERROR_NETWORK_ILLEGAL_IP_FORMAT, "Invalid IP format for 'mask' param")
 
         if not CheckIP(gateway):
-            raise ParamError(XIMAGING_ERROR_NETWORK_ILLEGAL_IP_FORM, "Invalid IP format for 'gateway' param")
+            raise ParamError(XIMAGING_ERROR_NETWORK_ILLEGAL_IP_FORMAT, "Invalid IP format for 'gateway' param")
 
         sysstr = platform.system()
         if sysstr != 'Windows':

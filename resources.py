@@ -21,6 +21,9 @@ DOM_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'database', 'dom'))
 APPLICATION_MODULE_PATH = os.path.abspath(os.path.join(MAIN_PATH, 'Applications'))
 # 2023.07.10 sjhuang add
 NETPLAN_PATH = os.path.abspath(os.path.join('etc', 'netplay', '01-network-manager-all.yaml'))
+# 2024.09.06 sjhuang add
+BACKUP_PATH = os.path.abspath(os.path.join(HOME_PATH, 'Backup'))
+UPGRADE_PATH = os.path.abspath(os.path.join(HOME_PATH, 'Upgrade'))
 
 try:
     with open(DIRECT_PATH, 'r', encoding='UTF-8') as direct_file:
@@ -67,3 +70,9 @@ if not os.path.isdir(DATA_PATH):
 
 if not os.path.isdir(DOM_PATH):
     os.makedirs(DOM_PATH, exist_ok=True)
+
+if not os.path.isdir(BACKUP_PATH):
+    os.makedirs(BACKUP_PATH, exist_ok=True)
+
+if not os.path.isdir(UPGRADE_PATH):
+    os.makedirs(UPGRADE_PATH, exist_ok=True)

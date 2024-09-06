@@ -14,6 +14,7 @@ from .utils.response import XimagingRes
 from .utils.schema import CustomSchema
 from .utils.accesstoken import AccessToken
 from .utils.network import Network
+from .utils.upgrade import Upgrade
 from .utils.version import *
 
 from BiosenServer.biosen_server import BiosenServer
@@ -22,16 +23,23 @@ from Utils.logger import LoggerManager
 
 logger = LoggerManager().getLogger('views')
 
+
 ########################################################################################################################
 #                                                 Startup                                                              #
 ########################################################################################################################
+# 系统更新组件
+upgrade = Upgrade()
+# 接口模块（Function access object）
 fao = FAO()
-
+# Biosen驱动
 biosen_server = BiosenServer()
 if not biosen_server.isAlive:
     biosen_server.start()
 
 
+########################################################################################################################
+#                                                 APIView                                                              #
+########################################################################################################################
 # Using APIView.
 # yaml doc demo
 # ---

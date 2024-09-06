@@ -229,12 +229,4 @@ class FAOError(BaseError):
 
     def __init__(self, message_code, message_text,
                  troubleshoot=TS_IGNORE_OR_RETRY_OR_ABORT):
-        BaseError.__init__(self, 'CommError', message_code, message_text, troubleshoot)
-
-    @property
-    def message(self):
-        str(self.message_text)
-        # return "[TR: %s]%s %s: %s" % (str(self.troubleshoot),
-        #                               str(self.message_title),
-        #                               str(self.message_code),
-        #                               str(self.message_text))
+        BaseError.__init__(self, 'FAOError', message_code, message_text, troubleshoot)

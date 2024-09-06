@@ -401,6 +401,16 @@ class RobotDriver(object):
                                  [0, 0, 0, 1]]
                 self.camera_mounting_matrix = numpy.dot(matrix_rotate, matrix_offset)
                 logger.info("camera_mounting_matrix = {0}".format(self.camera_mounting_matrix))
+                self.camera_align_times = 10
+                self.camera_r_range = 0.8
+                self.camera_p_range = 0.4
+                self.camera_sleep = 2
+                if self.config_loader.check_config("CAMERA", "align"):
+                    align = ast.literal_eval(self.config_loader.get_config("CAMERA", "align"))
+                    self.camera_align_times = align["times"]
+                    self.camera_r_range = align["r_range"]
+                    self.camera_p_range = align["p_range"]
+                    self.camera_sleep = align["sleep"]
             else:
                 self.camera_mounting_matrix = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
             # 2024.1.11 camera相关偏移配置及计算  nyz update end
@@ -3015,12 +3025,12 @@ class RobotDriver(object):
     @_initialized
     def align_location(self, area):
         try:
-            r_range = 0.6  # TODO 可能会导致调整次数过多
-            p_range = 0.4  # TODO 可能会导致调整次数过多
-            max_align_times = 10
+            r_range = self.camera_r_range
+            p_range = self.camera_p_range
+            max_align_times = self.camera_align_times
             align_times = 0
             while True:
-                time.sleep(2)
+                time.sleep(self.camera_sleep)
                 align_times += 1
                 print("The %s times align" % align_times)
                 offset = self.get_location_offset(area)

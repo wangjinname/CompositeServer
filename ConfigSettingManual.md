@@ -136,6 +136,8 @@ ranging_address = {'port': '/dev/ttyRanging',
 uhubctl = {'location': '3-4', 'port': '3'} _# USB HUB供电控制器端口_  
 offset = {'x': -0.125, 'y': -0.033, 'z': 0} _# 相机镜头中心相对于机械臂末端坐标系中心的偏移位置 单位：米_  
 rotate = {'rx': 0, 'ry': 0, 'rz': -90} _# 相机安装方向相对于机械臂末端坐标系的欧拉角,xyz顺序 单位：度_  
+align = {'times': 10, 'r_range': 0.6, 'p_range': 0.3, 'sleep':2}
+_# 视觉对准的参数：对准最大次数,旋转允许误差(度),平移允许最大误差(毫米),防抖停滞时间(秒)_  
 
 - DaHeng摄像头  
 model = Daheng _# DaHeng摄像头型号_  

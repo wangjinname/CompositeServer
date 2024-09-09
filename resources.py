@@ -50,6 +50,11 @@ try:
                     # 2023.07.10 sjhuang add
                     if key == "NETPLAN_PATH":
                         NETPLAN_PATH = value
+                    # 2024.09.09 sjhuang add
+                    if key == "BACKUP_PATH":
+                        BACKUP_PATH = value
+                    if key == "UPGRADE_PATH":
+                        UPGRADE_PATH = value
 except Exception as e:
     print(e)
 

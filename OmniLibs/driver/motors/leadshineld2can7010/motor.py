@@ -268,9 +268,18 @@ class Motor(MotorBase):
             (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
             error_code = self.node.sdo[index].raw
             if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
-                logger.warning(self.message_filter("Errorcode Register(0x603F) is %s" % error_code))
-                self.node.reset_from_fault()
-                logger.info(self.message_filter("reset from fault state"))
+                error_message = self.message_filter("Errorcode Register(0x603F) is %s" % error_code)
+                if error_code == DeviceError.DE_IO_EMERGENCY_STOP:
+                    (index, subindex) = ODLD2CAN7010.OD_DIGITAL_INPUTS
+                    signal = self.node.sdo[index].raw
+                    if signal & 0x800000 != 0:
+                        error_message = self.message_filter("STO is actived")
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                else:
+                    logger.warning(error_message)
+                    self.node.reset_from_fault()
+                    logger.info(self.message_filter("reset from fault state"))
 
             # Load eds configuration
             self.node.load_configuration()
@@ -383,12 +392,22 @@ class Motor(MotorBase):
                 time.sleep(0.1)
                 return
 
+            # Check Error Code
             (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
-            error_code = self.node.tpdo_value[index]
+            error_code = self.node.sdo[index].raw
             if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
-                logger.warning(self.message_filter("Errorcode Register(0x603F) is %s" % error_code))
-                self.node.reset_from_fault()
-                logger.info(self.message_filter("reset from fault state"))
+                error_message = self.message_filter("Errorcode Register(0x603F) is %s" % error_code)
+                if error_code == DeviceError.DE_IO_EMERGENCY_STOP:
+                    (index, subindex) = ODLD2CAN7010.OD_DIGITAL_INPUTS
+                    signal = self.node.sdo[index].raw
+                    if signal & 0x800000 != 0:
+                        error_message = self.message_filter("STO is actived")
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                else:
+                    logger.warning(error_message)
+                    self.node.reset_from_fault()
+                    logger.info(self.message_filter("reset from fault state"))
 
             if set_mode:
                 # Make sure switching in the OPERATION ENABLED state
@@ -1247,12 +1266,12 @@ class Motor(MotorBase):
                 status["fault"] = error_status
                 if error_status == DeviceError.DE_IO_EMERGENCY_STOP:
                     status["emergency"] = 1
-                # 急停信号接入Bit23
-                (index, subindex) = ODLD2CAN7010.OD_DIGITAL_INPUTS
-                signal = self.node.sdo[index].raw
-                if signal & 0x800000 != 0:
-                    status["fault"] = ODLD2CAN7010.OD_DIGITAL_INPUTS
-                    status["emergency"] = 1
+                else:
+                    # 急停信号接入Bit23
+                    (index, subindex) = ODLD2CAN7010.OD_DIGITAL_INPUTS
+                    signal = self.node.sdo[index].raw
+                    if signal & 0x800000 != 0:
+                        status["emergency"] = 1
                 return status
         except OmniError as err:
             raise err

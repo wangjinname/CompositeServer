@@ -1371,13 +1371,14 @@ class Motor(MotorBase):
             status["fault"] = error_status
             if error_status == FORCED_ALARM_INPUT_VALID:
                 status["emergency"] = 1
-            # # 读取IO
-            # message = {"cmd": "read_holding_registers", "address": INPUT_IO_STATUS, "count": 1}
-            # response = self.mq.transmit(message)
-            # # 急停信号接入DI2
-            # if response.registers[0] & 2 == 0:
-            #     status["fault"] = FORCED_ALARM_INPUT_VALID
-            #     status["emergency"] = 1
+            else:
+                pass
+                # # 读取IO
+                # message = {"cmd": "read_holding_registers", "address": INPUT_IO_STATUS, "count": 1}
+                # response = self.mq.transmit(message)
+                # # 急停信号接入DI2
+                # if response.registers[0] & 2 == 0:
+                #     status["emergency"] = 1
             return status
 
     def read_buffer_status(self):

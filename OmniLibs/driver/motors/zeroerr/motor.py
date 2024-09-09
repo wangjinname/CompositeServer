@@ -221,7 +221,7 @@ class Motor(MotorBase):
             self.canopen = self.connection['canopen']
             # CAN网络节点句柄
             self.__eds_file = os.path.join(self.config.motor_config_path,
-                                           self.config.get('motor'), "ZeroErr Driver_V1.5.eds")
+                                           self.config.get('motor'), "ZeroErr Driver_V1.5_M.eds")
             self.node = BaseNodeZeroErr(self.axis_id, self.__eds_file)
             # PVT Motion
             self.pvt_motion = PVT(self, MAX_PVT_COUNT, PVT_BUFFER_SIZE_DEFAULT)
@@ -270,9 +270,21 @@ class Motor(MotorBase):
             (index, subindex) = ODZeroErr.OD_ERROR_CODE
             error_code = self.node.sdo[index].raw
             if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
-                logger.warning(self.message_filter("Errorcode Register(0x603F) is %s" % error_code))
-                self.node.reset_from_fault()
-                logger.info(self.message_filter("reset from fault state"))
+                error_message = self.message_filter("Errorcode Register(0x603F) is %s" % error_code)
+                if error_code in DeviceError.FATAL_ERROR:
+                    logger.error(error_message)
+                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                elif error_code == DeviceError.DE_STO_IS_ACTIVATED:
+                    (index, subindex) = ODZeroErr.OD_DIGITAL_INPUTS
+                    signal = self.node.sdo[index].raw
+                    if signal & 0x10000 == 0:
+                        error_message = self.message_filter("STO is actived")
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                else:
+                    logger.warning(error_message)
+                    self.node.reset_from_fault()
+                    logger.info(self.message_filter("reset from fault state"))
 
             # Load eds configuration
             self.node.load_configuration()
@@ -411,23 +423,31 @@ class Motor(MotorBase):
                 time.sleep(0.1)
                 return
 
+            # Check Error Code
             (index, subindex) = ODZeroErr.OD_ERROR_CODE
-            error_code = self.node.tpdo_value[index]
+            error_code = self.node.sdo[index].raw
             if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
-                logger.warning(self.message_filter("Errorcode Register(0x603F) is %s" % error_code))
-                self.node.reset_from_fault()
-                logger.info(self.message_filter("reset from fault state"))
+                error_message = self.message_filter("Errorcode Register(0x603F) is %s" % error_code)
+                if error_code in DeviceError.FATAL_ERROR:
+                    logger.error(error_message)
+                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                elif error_code == DeviceError.DE_STO_IS_ACTIVATED:
+                    (index, subindex) = ODZeroErr.OD_DIGITAL_INPUTS
+                    signal = self.node.sdo[index].raw
+                    if signal & 0x10000 == 0:
+                        error_message = self.message_filter("STO is actived")
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                else:
+                    logger.warning(error_message)
+                    self.node.reset_from_fault()
+                    logger.info(self.message_filter("reset from fault state"))
 
             # Set to default mode
             if set_mode:
                 self.set_op_mode(MOTION_PP)
             # Power on
             if self.node.state != 'OPERATION ENABLED':
-                # Warning: Can not release brake
-                # if self.config.get("collision_brake_release"):
-                #     (index, subindex) = ODZeroErr.OD_RELEASE_BRAKE
-                #     self.node.sdo[index].raw = 0
-                #     time.sleep(0.2)
                 self.node.state = 'OPERATION ENABLED'
                 time.sleep(0.3)
             # logger.info(self.message_filter("power on, current statusword: %s" % self.node.statusword))
@@ -671,6 +691,21 @@ class Motor(MotorBase):
             error_message = self.message_filter("collision failed with error: %s" % repr(err))
             logger.error(error_message)
             # raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+    def recover(self):
+        """
+            Recover from error state
+
+            :return:
+        """
+        # if self.mode != OFFLINE:
+        #     # Hold brake
+        #     if self.config.get("collision_brake_release"):
+        #         (index, subindex) = ODZeroErr.OD_RELEASE_BRAKE
+        #         self.node.sdo[index].raw = 0
+        #         time.sleep(0.3)
+
+        self.power_on()
 
     def run_position_trapezoidal(self, position, velocity, acceleration):
         """
@@ -1277,6 +1312,11 @@ class Motor(MotorBase):
                 status["fault"] = error_status
                 if error_status == DeviceError.DE_STO_IS_ACTIVATED:
                     status["emergency"] = 1
+                else:
+                    (index, subindex) = ODZeroErr.OD_DIGITAL_INPUTS
+                    signal = self.node.sdo[index].raw
+                    if signal & 0x10000 == 0:
+                        status["emergency"] = 1
                 return status
         except OmniError as err:
             raise err

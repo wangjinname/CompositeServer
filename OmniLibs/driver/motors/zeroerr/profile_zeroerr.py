@@ -118,6 +118,23 @@ class DeviceError(object):
     DE_STO_IS_ACTIVATED = 0xF005  # STO 功能被激活（The STO function is activated）
     DE_MULTI_TURN_CIRCLE_COUNT_ERROR = 0xF006  # 多圈计数错误（Multi-turn circle count error）
 
+    FATAL_ERROR = [DE_OVER_CURRENT,
+                   DE_SUM_OF_THREE_PHASE_CURRENT_EXCEED_LIMIT,
+                   DE_U_PHASE_OVER_CURRENT,
+                   DE_V_PHASE_OVER_CURRENT,
+                   DE_W_PHASE_OVER_CURRENT,
+                   DE_W_PHASE_OVER_CURRENT,
+                   DE_OVER_VOLTAGE,
+                   DE_UNDER_VOLTAGE,
+                   DE_HIGH_TEMPERATURE,
+                   DE_MOTOR_BLOCKED,
+                   DE_MULTI_TURN_ENCODER_POWER_FAILTURE,
+                   DE_MOTOR_SIDE_ENCODER_NOT_SUPPORTED,
+                   DE_MULTI_TURN_POSITION_ERROR,
+                   DE_MASTER_STATION_OFFLINE,
+                   DE_ETHERCAT_INIT_ERROR,
+                   DE_MULTI_TURN_CIRCLE_COUNT_ERROR]
+
 
 # /********************************************************************************************************************/
 # /****************************************      ZeroErr Object Dictionary      ***************************************/
@@ -771,7 +788,7 @@ class BaseNodeZeroErr(RemoteNode):
                     timeout = time.monotonic() + self.TIMEOUT_SWITCH_STATE_SINGLE
                     continue
             if time.monotonic() > timeout:
-                raise RuntimeError('Timeout when trying to change state')
+                raise RuntimeError('Timeout when trying to change state(%s, %s)' % (self.state, target_state))
             self.check_statusword()
 
     def _next_state(self, target_state):

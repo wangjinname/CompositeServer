@@ -617,6 +617,8 @@ class Driver:
         self.__safety_io = None
         # Robot initialization filag
         self.__is_initialized = UNINITIALIZED
+        # PVT Move process error
+        self.__process_error = None
 
     @property
     def enabled(self):
@@ -1416,6 +1418,12 @@ class Driver:
                 velocity = float(velocity)
             if not CheckTypes.is_number(acceleration):
                 acceleration = float(acceleration)
+            # 检查参数有效性
+            for aid in joint_ids:
+                if velocity > self.__velocity_limit[aid]:
+                    raise Exception("The planned motion would exceed the velocity limit of joint %s" % aid)
+                if acceleration > self.__acceleration_limit[aid]:
+                    raise Exception("The planned motion would exceed the acceleration limit of joint %s" % aid)
         except Exception as err:
             logger.error(str(err))
             raise ParamError(XIMAGING_ERROR_PARAMS, str(err))
@@ -1436,7 +1444,9 @@ class Driver:
                         target_joints[i] = joints[j]
             points = [current, target_joints]
             # jmove.set(points, velocity, acceleration, PVT_DURATION, 1, False)
-            jmove.set(points, velocity * 10, acceleration * 10, PVT_DURATION / 10, 1, False)
+            jmove.set(points, velocity, acceleration, PVT_DURATION, 1, False)
+            # Clear move process error
+            self.__process_error = None
             # Start thread
             move_thread = threading.Thread(target=self.move_process, args=(joint_ids, target_joints, None, None,
                                                                            None,
@@ -1448,6 +1458,8 @@ class Driver:
             if block:
                 # Wait for motion stopping
                 self.__commander.wait_for_motors(ids, advance=advance)
+            if self.__process_error is not None:
+                raise self.__process_error
         except OmniError as e:
             logger.error(e.message_text)
             raise e
@@ -1517,7 +1529,9 @@ class Driver:
             cur_point, cur_euler = self.__kinematics.forward(current_joints)
             points = [[cur_point, cur_euler], [point, euler]]
             # lmove.set(points, velocity, acceleration, PVT_DURATION, 1, False)
-            lmove.set(points, velocity * 10, acceleration * 10, PVT_DURATION / 10, 1, False)
+            lmove.set(points, velocity, acceleration, PVT_DURATION, 1, False)
+            # Clear move process error
+            self.__process_error = None
             # Start thread
             move_thread = threading.Thread(target=self.move_process, args=(joint_ids, target_joints, point, euler,
                                                                            current_joints,
@@ -1530,6 +1544,8 @@ class Driver:
             if block:
                 # Wait for motion stopping
                 self.__commander.wait_for_motors(joint_ids, advance=advance)
+            if self.__process_error is not None:
+                raise self.__process_error
         except OmniError as e:
             logger.error(e.message_text)
             raise e
@@ -1579,8 +1595,19 @@ class Driver:
                         for i in range(len(ids)):
                             for j in range(len(joint_ids)):
                                 if ids[i] == joint_ids[j]:
-                                    p.append(pvt[i].position)
-                                    v.append(pvt[i].velocity)
+                                    pvt_p = pvt[i].position
+                                    pvt_v = pvt[i].velocity
+                                    lower_limit_p = self.__lower_angle_limit[joint_ids[j]]
+                                    upper_limit_p = self.__upper_angle_limit[joint_ids[j]]
+                                    limit_v = self.__velocity_limit[joint_ids[j]]
+                                    if pvt_p < lower_limit_p or pvt_p > upper_limit_p:
+                                        raise Exception("The planned motion would put joint '%s' "
+                                                        "outside of its angle limit: %s" % (joint_ids[j], pvt_p))
+                                    if pvt_v > limit_v:
+                                        raise Exception("The planned motion would exceed "
+                                                        "the velocity limit of joint %s" % joint_ids[j])
+                                    p.append(pvt_p)
+                                    v.append(pvt_v)
                                     if abs(joints[i] - pvt[i].position) < motion_complete_preview[i] and advance:
                                         is_preview.append(True)
                                     else:
@@ -1667,6 +1694,18 @@ class Driver:
                             position = dict(zip(ids, pvts[send_count][0]))
                             velocity = dict(zip(ids, pvts[send_count][1]))
                             duration = pvts[send_count][2]
+                            for aid in ids:
+                                pvt_p = position[aid]
+                                pvt_v = velocity[aid]
+                                lower_limit_p = self.__lower_angle_limit[aid]
+                                upper_limit_p = self.__upper_angle_limit[aid]
+                                limit_v = self.__velocity_limit[aid]
+                                if pvt_p < lower_limit_p or pvt_p > upper_limit_p:
+                                    raise Exception("The planned motion would put joint '%s' "
+                                                    "outside of its angle limit: %s" % (aid, pvt_p))
+                                if pvt_v > limit_v:
+                                    raise Exception("The planned motion would exceed "
+                                                    "the velocity limit of joint %s" % aid)
                             self.__commander.add_point_to_pvt_motion(position, velocity,
                                                                      duration, last_flag[send_count])
                             send_count += 1
@@ -1688,6 +1727,18 @@ class Driver:
                     position = dict(zip(ids, pvts[cnt][0]))
                     velocity = dict(zip(ids, pvts[cnt][1]))
                     duration = pvts[cnt][2]
+                    for aid in ids:
+                        pvt_p = position[aid]
+                        pvt_v = velocity[aid]
+                        lower_limit_p = self.__lower_angle_limit[aid]
+                        upper_limit_p = self.__upper_angle_limit[aid]
+                        limit_v = self.__velocity_limit[aid]
+                        if pvt_p < lower_limit_p or pvt_p > upper_limit_p:
+                            raise Exception("The planned motion would put joint '%s' "
+                                            "outside of its angle limit: %s" % (aid, pvt_p))
+                        if pvt_v > limit_v:
+                            raise Exception("The planned motion would exceed "
+                                            "the velocity limit of joint %s" % aid)
                     self.__commander.add_point_to_pvt_motion(position, velocity, duration, last_flag[cnt])
                     time.sleep(0.001)
         except OmniError as e:
@@ -1696,7 +1747,7 @@ class Driver:
         except Exception as err:
             error_message = "Move process with error: %s" % str(err)
             logger.error(error_message)
-            # raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+            self.__process_error = ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
 
     # region Disable PVT API
     # @initialized

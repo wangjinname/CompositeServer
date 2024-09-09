@@ -42,3 +42,5 @@ calibration_vel2        = 5.0
 calibration_acc2        = 30.0
 calibration_vel_rest    = 80.0
 calibration_acc_rest    = 120.0
+
+collision_brake_release = 1

@@ -645,13 +645,13 @@ class Motor(MotorBase):
         self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED
         # Set Homing high speed
         (index, subindex) = ODLD2CAN7010.OD_HOMING_HIGH_VELOCITY
-        self.node.sdo[index][subindex].raw = unit_velocity2
+        self.node.sdo[index][subindex].raw = unit_velocity1
         # Set Homing low speed
         (index, subindex) = ODLD2CAN7010.OD_HOMING_LOW_VELOCITY
-        self.node.sdo[index][subindex].raw = unit_velocity1
+        self.node.sdo[index][subindex].raw = unit_velocity2
         # Set Homing acceleration
         (index, subindex) = ODLD2CAN7010.OD_HOMING_ACCELERATION
-        self.node.sdo[index].raw = int(unit_velocity1 * 1.5)
+        self.node.sdo[index].raw = int(unit_velocity2 * 1.5)
         # Set Homing mode
         (index, subindex) = ODLD2CAN7010.OD_HOMING_METHOD
         self.node.sdo[index].raw = calibration_mode

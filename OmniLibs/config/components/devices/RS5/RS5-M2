@@ -30,15 +30,15 @@ mechanical_offset       = 0
 
 host_callback_mode      = 1
 
-calibration_mode        = 0
+calibration_mode        = 17
 calibration_direction   = -1
-calibration_bit         = 3
+calibration_bit         = 0
 calibration_factor      = 0.0
 calibration_isrest      = 0
 calibration_rest        = 0.0
-calibration_vel1        = 15.0
-calibration_acc1        = 30.0
+calibration_vel1        = 5.0
+calibration_acc1        = 10.0
 calibration_vel2        = 5.0
-calibration_acc2        = 30.0
-calibration_vel_rest    = 80.0
-calibration_acc_rest    = 120.0
+calibration_acc2        = 10.0
+calibration_vel_rest    = 30.0
+calibration_acc_rest    = 60.0

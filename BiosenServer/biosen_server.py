@@ -277,6 +277,7 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
                     logger.info("ip: %s, port: %s, Receive empty msg" % (addr[0], str(addr[1])))
                     self.__clientmanager.shutdown(addr)
                 else:
+                    # print("ip: %s, port: %s, recv: %s" % (addr[0], str(addr[1]), msg))
                     start = time.monotonic()
                     self.__converter.add_message(addr, msg)
             except BlockingIOError as err:

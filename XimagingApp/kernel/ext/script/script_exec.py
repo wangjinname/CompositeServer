@@ -4,6 +4,7 @@ import threading
 import inspect
 import ctypes
 import ast
+import time
 
 from Utils.error import ScriptError, \
     XIMAGING_ERROR_SCRIPT_UNKNOWN, \
@@ -79,6 +80,7 @@ class ScriptExec(object, metaclass=ScriptExecSingleton):
             self.__exec.start()
             if block:
                 self.__exec.join()
+                self.__component = None
                 self.__exec = None
                 if self.__error:
                     raise ScriptError(XIMAGING_ERROR_SCRIPT_FAILED,
@@ -92,7 +94,9 @@ class ScriptExec(object, metaclass=ScriptExecSingleton):
             try:
                 if self.__exec.isAlive():
                     self.__stop_thread(self.__exec)
+                self.__component = None
                 self.__exec = None
+                self.__error = None
             except Exception as err:
                 ScriptError(XIMAGING_ERROR_SCRIPT_UNKNOWN, "Unknown script error: %s." % repr(err))
         else:
@@ -119,10 +123,12 @@ class ScriptExec(object, metaclass=ScriptExecSingleton):
             raise ScriptError(XIMAGING_ERROR_SCRIPT_RUNNING, "The script stop failed")
 
     def __stop_thread(self, thread):
-        try:
-            self.__async_raise(thread.ident, SystemExit)
-        finally:
-            self.__is_running = False
+        while self.__is_running:
+            time.sleep(0.2)
+        # try:
+        #     self.__async_raise(thread.ident, SystemExit)
+        # finally:
+        #     self.__is_running = False
 
     def __exec_script(self, contents, params):
         try:

@@ -1786,18 +1786,20 @@ class FAO(metaclass=FAOSingleton):
             while self.blockly_pause_script:
                 time.sleep(1)
             if self.blockly_stop_script:
-                return
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Script stopped")
             self.blockly_queue.put(block_id + "___" + method + " " + parameters + " start")
             parameters_dict = json.loads(parameters, strict=False)
             func = getattr(self, method)
             _ret = func(**parameters_dict)
+            if self.blockly_stop_script:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Script stopped")
             self.blockly_queue.put(block_id + "___" + method + " " + parameters + " finish")
         except BaseError as err:
             self.blockly_queue.put(block_id + "___" + method + " " + parameters + " error:" + repr(err))
             raise err
         except Exception as err:
             self.blockly_queue.put(block_id + "___" + method + " " + parameters + " error:" + repr(err))
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Get Coordinate failed with error: %s" % repr(err))
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Blockly exec failed with error: %s" % repr(err))
 
     def get_execute_state(self):
         try:

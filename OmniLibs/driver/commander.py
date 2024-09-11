@@ -988,6 +988,8 @@ class Commander:
             for aid in wait_for_joint_ids:
                 function_arguments[aid] = (io_bit[aid], io_status[aid], advance)
             status = self.append_command(wait_for_joint_ids, 'wait_for_motor', function_arguments, sync=False)
+            if None in status.values():
+                raise AssertError(XIMAGING_ERROR_ASSERT, "Something wrong in wait_for_motor, Get None status")
             if False not in status.values():
                 break
             for aid in status.keys():

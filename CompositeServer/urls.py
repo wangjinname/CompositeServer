@@ -234,6 +234,12 @@ urlpatterns = [
     path('system/getNetworkInfo/', GetNetWorkInfo.as_view()),
     # 2024.07.12 show system info add by NYZ end
 
+    # 2024.09.06 nyz add
+    path('system/uploadSourceZipFile/', UploadSourceZipFileView.as_view()),
+    path('system/mergeSourceZipFile/', MergeSourceZipFileView.as_view()),
+    path('system/clrUpgrade/', ClrUpgradeView.as_view()),
+    # 2024.09.06 nyz end
+
     ######################################################################
     # 2023.02.21 sjhunag add
     path('access/enum/', AccessGetEnumView.as_view()),

@@ -360,7 +360,16 @@ class FAO(metaclass=FAOSingleton):
     def SetStates(self, states):
         status_manager.set_robot_status(states)
 
+    @_type_hints_checking
     def GetStatusTXT(self, response=None, equip_status=None):
+        """
+            获取当前工作状态的文字描述
+
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
         return status_manager.get_status_txt()
     # update by nyz 2024.2.22 state manager end
 

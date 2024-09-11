@@ -1,3 +1,4 @@
+import shutil
 import time
 import uwsgi
 import json
@@ -20,9 +21,10 @@ from .utils.version import *
 from BiosenServer.biosen_server import BiosenServer
 from XimagingApp.kernel.FAO import FAO
 from Utils.logger import LoggerManager
+from resources import UPGRADE_PATH
+import os
 
 logger = LoggerManager().getLogger('views')
-
 
 ########################################################################################################################
 #                                                 Startup                                                              #
@@ -213,6 +215,8 @@ class InitializationFinalizeView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 
@@ -502,6 +506,8 @@ class ConfigurationActionDeviceConfigurationsView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 
@@ -821,6 +827,8 @@ class AuthorityIsAccessibleView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 
@@ -1963,6 +1971,8 @@ class RobotControlP2BoardGetPoseView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2024.03.29 auto teaching by NYZ end
 
 # 2024.1.11 camera相关偏移配置及计算  nyz update end
@@ -3218,6 +3228,7 @@ class DatabaseSaveGroupProcess(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # 2023.02.22 nyz add
 class DatabaseGetWaypoints(APIView):
     schema = CustomSchema()
@@ -3357,6 +3368,8 @@ class GetCurrentEndPosView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2024.06.28 update by NYZ end
 
 
@@ -4048,6 +4061,8 @@ class DatabaseDeleteConsumableData(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 
@@ -4153,7 +4168,7 @@ class VehicleMoveView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            result = fao.VehicleSetPosition(position, velocity, velocity*1.5)
+            result = fao.VehicleSetPosition(position, velocity, velocity * 1.5)
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -4280,6 +4295,8 @@ class VehicleResetView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2023.04.26 nyz add end
 
 
@@ -4403,6 +4420,8 @@ class GetCameraOffsetView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2023.11.21 nyz add end
 
 
@@ -4669,6 +4688,8 @@ class VehicleGotoLocationView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2023.12.21 nyz add end
 
 
@@ -4834,6 +4855,8 @@ class CoverView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2023.07.06 nyz add end
 
 
@@ -4880,6 +4903,8 @@ class GoToBase(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2024.03.26 nyz update end
 
 # 2024.06.28 update by NYZ start
@@ -4949,6 +4974,8 @@ class PickBacteriaView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2024.06.28 update by NYZ end
 
 # 2024.06.19 军科院离心机 jaka专用 画8字接口（研磨糊状试剂） NYZ
@@ -5015,7 +5042,7 @@ class PickBacteriaView(APIView):
 
 
 # 2024.04.15 nyz add
-class SaveProgramXmlTxt (APIView):
+class SaveProgramXmlTxt(APIView):
     schema = CustomSchema()
 
     def post(self, request):
@@ -5228,6 +5255,7 @@ class GetExecuteState(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 # FIXME 接口异常
 class pauseScript(APIView):
     schema = CustomSchema()
@@ -5307,6 +5335,8 @@ class PauseScript(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2024.04.15 nyz update end
 
 
@@ -5388,7 +5418,103 @@ class GetNetWorkInfo(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2024.07.12 show system info add by NYZ end
+
+# 2024.09.06 nyz add
+class ClrUpgradeView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            清空版本更新文件夹。
+
+        input:
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        try:
+            # 清空指定文件夹下的内容
+            for filename in os.listdir(UPGRADE_PATH):
+                delete_path = os.path.join(UPGRADE_PATH, filename)
+                if os.path.isfile(delete_path) or os.path.islink(delete_path):
+                    os.unlink(delete_path)
+                else:
+                    os.rmdir(delete_path)
+            data = {"clrUpgrade": "ok"}
+            response.Success(data=data)
+        except Exception as err:
+            print("#### error: %s" % repr(err))
+            data = {"clrUpgrade": "error"}
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class UploadSourceZipFileView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        response = XimagingRes()
+        try:
+            print("#### UploadSourceZipFileView ####")
+            chunk_index = request.POST.get("chunkNumber")
+            upload_file = request.FILES["chunk"]  # 二进制数据
+            file_path = os.path.join(UPGRADE_PATH, "CompositeServer_" + str(chunk_index))
+            print("file_path : {0}".format(file_path))
+            if not os.path.exists(UPGRADE_PATH):
+                os.makedirs(UPGRADE_PATH)
+
+            # 保存上传的文件
+            with open(file_path, 'wb+') as destination:
+                for chunk in upload_file.chunks():
+                    destination.write(chunk)
+                destination.close()
+
+            data = {"chunkNumber": chunk_index, "upload": "ok"}
+            response.Success(data=data)
+        except Exception as err:
+            print("#### error: %s" % repr(err))
+            data = {"chunkNumber": chunk_index, "upload": "error"}
+            response.Success(data=data)
+        return Response(response.dict)
+
+
+class MergeSourceZipFileView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        response = XimagingRes()
+        try:
+            post_data = request.data
+            total_chunks = post_data.get("totalChunks")
+            total_chunk = int(total_chunks)
+            print("MergeSourceFiles total_chunk:{0}".format(total_chunk))
+            zip_file_path = os.path.join(UPGRADE_PATH, "CompositeServer.ximaging")
+            with open(zip_file_path, 'wb+') as destination:
+                for index in range(0, total_chunk):
+                    file_path = os.path.join(UPGRADE_PATH, "CompositeServer_" + str(index))
+                    print("MergeSourceFiles file_path: {0}".format(file_path))
+                    with open(file_path, 'rb') as source:
+                        shutil.copyfileobj(source, destination)
+                        source.close()
+
+            data = {"total_chunk": total_chunk, "merge": "ok"}
+            response.Success(data=data)
+        except Exception as err:
+            print("MergeSourceFiles error: %s" % repr(err))
+            data = {"total_chunk": total_chunk, "merge": "error"}
+            response.Success(data=data)
+        return Response(response.dict)
+
+# 2024.09.06 nyz end
 
 
 # 2023.03.14 nyz add
@@ -5441,6 +5567,8 @@ class GripControlView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 
@@ -5954,6 +6082,7 @@ class CommandEmergencyStop(APIView):
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 
+
 class CommandSwitchEOAT(APIView):
     schema = CustomSchema()
 
@@ -5991,6 +6120,8 @@ class CommandSwitchEOAT(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 
@@ -6366,6 +6497,8 @@ class ScriptGetScriptStatusView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 
@@ -7422,6 +7555,8 @@ class ScriptGetConsumableView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 
@@ -7727,6 +7862,8 @@ class AppEmitSignalView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2023.10.16 sjhuang end
 
 
@@ -7826,6 +7963,8 @@ class AccessResetRobotView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 
@@ -7900,6 +8039,8 @@ class NetworkPingView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2023.03.08 sjhunag add end
 
 
@@ -8016,6 +8157,8 @@ class NetworkSetNetcardView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # 2023.07.10 sjhunag add end
 
 
@@ -8089,6 +8232,8 @@ class SynchronizationAreaView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
 # endregion
 
 

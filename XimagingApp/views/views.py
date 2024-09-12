@@ -1,4 +1,5 @@
 import shutil
+import subprocess
 import time
 import uwsgi
 import json
@@ -5423,6 +5424,29 @@ class GetNetWorkInfo(APIView):
 # 2024.07.12 show system info add by NYZ end
 
 # 2024.09.06 nyz add
+class RestartView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            重启服务。
+
+        ...
+        """
+        response = XimagingRes()
+        try:
+            upgrade.restart()
+            data = {"restart": "ok"}
+            response.Success(data=data)
+        except Exception as err:
+            print("#### error: %s" % repr(err))
+            data = {"restart": "error"}
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
 class ClrUpgradeView(APIView):
     schema = CustomSchema()
 
@@ -5432,23 +5456,18 @@ class ClrUpgradeView(APIView):
         desc: |
             清空版本更新文件夹。
 
-        input:
-          - name: token
-            desc: 接口令牌
-            type: string
-            required: true
-            location: form
         ...
         """
         response = XimagingRes()
         try:
-            # 清空指定文件夹下的内容
-            for filename in os.listdir(UPGRADE_PATH):
-                delete_path = os.path.join(UPGRADE_PATH, filename)
-                if os.path.isfile(delete_path) or os.path.islink(delete_path):
-                    os.unlink(delete_path)
-                else:
-                    os.rmdir(delete_path)
+            # # 清空指定文件夹下的内容
+            # for filename in os.listdir(UPGRADE_PATH):
+            #     delete_path = os.path.join(UPGRADE_PATH, filename)
+            #     if os.path.isfile(delete_path) or os.path.islink(delete_path):
+            #         os.unlink(delete_path)
+            #     else:
+            #         os.rmdir(delete_path)
+            subprocess.run(['sudo', 'rm', '-r', UPGRADE_PATH])
             data = {"clrUpgrade": "ok"}
             response.Success(data=data)
         except Exception as err:
@@ -5467,7 +5486,7 @@ class UploadSourceZipFileView(APIView):
             print("#### UploadSourceZipFileView ####")
             chunk_index = request.POST.get("chunkNumber")
             upload_file = request.FILES["chunk"]  # 二进制数据
-            file_path = os.path.join(UPGRADE_PATH, "CompositeServer_" + str(chunk_index))
+            file_path = os.path.join(UPGRADE_PATH, "XimagingUpdate_" + str(chunk_index))
             print("file_path : {0}".format(file_path))
             if not os.path.exists(UPGRADE_PATH):
                 os.makedirs(UPGRADE_PATH)
@@ -5497,10 +5516,10 @@ class MergeSourceZipFileView(APIView):
             total_chunks = post_data.get("totalChunks")
             total_chunk = int(total_chunks)
             print("MergeSourceFiles total_chunk:{0}".format(total_chunk))
-            zip_file_path = os.path.join(UPGRADE_PATH, "CompositeServer.ximaging")
+            zip_file_path = os.path.join(UPGRADE_PATH, "XimagingUpdate.ximaging")
             with open(zip_file_path, 'wb+') as destination:
                 for index in range(0, total_chunk):
-                    file_path = os.path.join(UPGRADE_PATH, "CompositeServer_" + str(index))
+                    file_path = os.path.join(UPGRADE_PATH, "XimagingUpdate_" + str(index))
                     print("MergeSourceFiles file_path: {0}".format(file_path))
                     with open(file_path, 'rb') as source:
                         shutil.copyfileobj(source, destination)

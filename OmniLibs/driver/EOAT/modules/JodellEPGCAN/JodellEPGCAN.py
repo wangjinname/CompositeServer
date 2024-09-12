@@ -204,7 +204,8 @@ class JodellEPGCAN(object):
             data = self.__framer.buildPacket(request).hex().upper()
             response = self.__can_custom.transmit(data, request.calculateRtuFrameSize(data))
             response = HEXS2INT(response[6:10], byte_num=2, unsigned=False)
-            return response >> 8
+            position = POSITION_MAX - (response >> 8)
+            return position
         except Exception as err:
             error_message = "Failed to get gripper position with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_JODELLEPGCAN_EXEC, error_message)

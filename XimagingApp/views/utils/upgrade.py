@@ -17,7 +17,7 @@ class Upgrade(object):
 
     @staticmethod
     def restart():
-        pass
+        subprocess.run(['sudo', 'systemctl', 'restart', 'ximaging.service'])
 
     @staticmethod
     def reboot():

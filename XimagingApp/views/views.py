@@ -5557,6 +5557,11 @@ class GripControlView(APIView):
             type: string
             required: true
             location: form
+          - name: check_flag
+            desc: 是否检测夹爪执行结果状态 1检测(默认)  0不检测
+            type: integer
+            required: false
+            location: form
           - name: token
             desc: 接口令牌
             type: string
@@ -5570,13 +5575,14 @@ class GripControlView(APIView):
             post_data = request.data
             action_type = post_data.get("actionType")
             value = post_data.get("value")
+            check_flag = post_data.get("check_flag")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            result = fao.GripAction(action_type, value)
+            result = fao.GripAction(action_type, value, check_flag=check_flag)
             data['result'] = result
             response.Success(data=data)
         except BaseError as err:
@@ -6549,7 +6555,12 @@ class ScriptGripActionView(APIView):
             required: false
             location: form
           - name: access
-            desc: 是否不做检查
+            desc: 是否安全等待返回(是否安全阻塞运动) 0安全(默认)  1不安全
+            type: integer
+            required: false
+            location: form
+          - name: check_flag
+            desc: 是否检测夹爪执行结果状态 1检测(默认)  0不检测
             type: integer
             required: false
             location: form
@@ -6568,6 +6579,7 @@ class ScriptGripActionView(APIView):
             value = post_data.get("value")
             grasp = post_data.get("grasp")
             access = post_data.get("access")
+            check_flag = post_data.get("check_flag")
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
@@ -6577,7 +6589,7 @@ class ScriptGripActionView(APIView):
                 grasp = 0
             if access is None:
                 access = False
-            fao.ScriptGripAction(action_type, value, grasp, access)
+            fao.ScriptGripAction(action_type, value, grasp=grasp, access=access, check_flag=check_flag)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise base error: %s" % (self.__class__.__name__, err.message))

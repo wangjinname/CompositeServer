@@ -2419,6 +2419,44 @@ class RobotDriver(object):
         return result
 
     @_initialized
+    def barcode_scan_continue(self, source, target, scanner, barcode,
+                        vel=None, acc=None, consumable=None, covered=0):
+        """
+            抓取板，去指定位置扫码，后放置到目标位置
+
+            :param source: 抓取板的工作区域
+            :param target: 放置板的工作区域
+            :param scanner: 扫码位置点
+            :param barcode: 需要验证的板码
+            :param vel: 速度
+            :param acc: 加速度
+            :param consumable: 耗材类型
+            :param covered: 是否带盖
+
+            :return:
+        """
+        self.execute(source, ProcessType.Pick, vel, acc, consumable, covered=covered)
+        result = self.execute(scanner, ProcessType.Work, vel, acc, consumable, covered=covered)
+        logger.info("BarcodeScanContinue get barcode: %s" % result["barcode"])
+        if result is None:
+            error_message = "Illegal barcode scan return"
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+        if barcode != "":
+            if result["barcode"] != barcode or result["barcode"] == "":
+                result["matching"] = 0
+            else:
+                result["matching"] = 1
+                self.execute(target, ProcessType.Place, vel, acc, consumable, covered=covered)
+        else:
+            if result["barcode"] == "":
+                result["matching"] = 0
+            else:
+                result["matching"] = 1
+                self.execute(target, ProcessType.Place, vel, acc, consumable, covered=covered)
+        return result
+
+    @_initialized
     def reset_event(self, recover, clear):
         """
             重置机器人错误
@@ -4106,7 +4144,7 @@ class RobotDriver(object):
     # region 外围设备
     # 2023.03.13 nyz add
     @_initialized
-    def grip_action(self, action_type, value, grasp=0, access=False):
+    def grip_action(self, action_type, value, grasp=0, access=False, check_flag=1):
         """
             抓手动作控制
 
@@ -4114,9 +4152,10 @@ class RobotDriver(object):
             :param value: 抓手动作参数
             :param grasp: 是否抓取物体
             :param access: 是否不检查
+            :param check_flag: 是否检测夹爪执行结果状态 1检测(默认)  0不检测
             :return:
         """
-        return self.__gripper_action(action_type, value, grasp=grasp, access=access)
+        return self.__gripper_action(action_type, value, grasp=grasp, access=access, check_flag=check_flag)
 
     @_initialized
     def peripheral_action(self, peripheral, action, value):
@@ -4928,14 +4967,14 @@ class RobotDriver(object):
     # region 抓手动作及外围设备动作相关
     def __gripper_action(self, action_type, value,
                          grasp=0, access=False,
-                         consumable=None, cover_type=CoverType.Normal):
+                         consumable=None, cover_type=CoverType.Normal, check_flag=1):
         """
             设备动作（抓手、外围设备控制）
 
             :param action_type: 动作类型
             :param value: 动作参数
             :param grasp: 是否抓取物体
-            :param access: 是否等待返回，屏蔽力控检测
+            :param access: 是否等待返回
             :param consumable: 耗材类型
             :param cover_type: 是否开关盖动作
 
@@ -5007,18 +5046,19 @@ class RobotDriver(object):
                         self.grip.set_gripper_position(int(self.grip_position["VOpen"]), block=not access)
                         # 判断是否成功打开
                         # TODO 抓手张开受阻时的动作逻辑!!!此问题会引发碰撞
-                        finish_flag = False
-                        while (datetime.datetime.now() - time_st).total_seconds() < time_out:
-                            position = self.grip.get_gripper_position()
-                            sts = self.grip.get_gripper_status()
-                            if sts != gripper_defines.STATUS_GRIP_NO_CATCH \
-                                    or abs(position - int(self.grip_position["VOpen"])) > 1:
-                                time.sleep(0.1)
-                            else:
-                                finish_flag = True
-                                break
-                        if not finish_flag:
-                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction!")
+                        if check_flag:
+                            finish_flag = False
+                            while (datetime.datetime.now() - time_st).total_seconds() < time_out:
+                                position = self.grip.get_gripper_position()
+                                sts = self.grip.get_gripper_status()
+                                if sts != gripper_defines.STATUS_GRIP_NO_CATCH \
+                                        or abs(position - int(self.grip_position["VOpen"])) > 1:
+                                    time.sleep(0.1)
+                                else:
+                                    finish_flag = True
+                                    break
+                            if not finish_flag:
+                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction!")
                     except Exception as err:
                         error_message = "Open Gripper error: %s" % repr(err)
                         logger.error(error_message)
@@ -5035,18 +5075,19 @@ class RobotDriver(object):
                         self.grip.set_gripper_position(int(self.grip_position["HOpen"]), block=not access)
                         # 判断是否成功打开
                         # TODO 抓手张开受阻时的动作逻辑!!!此问题会引发碰撞
-                        finish_flag = False
-                        while (datetime.datetime.now() - time_st).total_seconds() < time_out:
-                            position = self.grip.get_gripper_position()
-                            sts = self.grip.get_gripper_status()
-                            if sts != gripper_defines.STATUS_GRIP_NO_CATCH \
-                                    or abs(position - int(self.grip_position["HOpen"])) > 1:
-                                time.sleep(0.1)
-                            else:
-                                finish_flag = True
-                                break
-                        if not finish_flag:
-                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction!")
+                        if check_flag:
+                            finish_flag = False
+                            while (datetime.datetime.now() - time_st).total_seconds() < time_out:
+                                position = self.grip.get_gripper_position()
+                                sts = self.grip.get_gripper_status()
+                                if sts != gripper_defines.STATUS_GRIP_NO_CATCH \
+                                        or abs(position - int(self.grip_position["HOpen"])) > 1:
+                                    time.sleep(0.1)
+                                else:
+                                    finish_flag = True
+                                    break
+                            if not finish_flag and check_flag:
+                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction!")
                     except Exception as err:
                         error_message = "Open Gripper error: %s" % repr(err)
                         logger.error(error_message)
@@ -5067,23 +5108,12 @@ class RobotDriver(object):
                     try:
                         self.grip.set_gripper_position(int(self.grip_position["VClose"]), block=not access)
                         if grip_force_induction != 0 and grasp != 0 \
-                                and self.cache.get_eoat() == self.DEFAULT_EOAT:
+                                and self.cache.get_eoat() == self.DEFAULT_EOAT and check_flag:
                             error_message = ""
                             status = self.grip.get_gripper_status()
                             # TODO 力控打开后存在一定的处理问题
                             if status == gripper_defines.STATUS_GRIP_NO_CATCH:
                                 error_message = "Close Gripper error：Grip catch nothing"
-                                # cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
-                                # # 纵板
-                                # if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:
-                                #     error_message = "Close Gripper error：Grip catch nothing"
-                                # else:
-                                #     error_message = "Close Gripper error：The direction of the plate is incorrect. " \
-                                #                     "Or Grip catch nothing"
-                            # if status == gripper_defines.STATUS_GRIP_CATCH:
-                            #     position_now = self.grip.get_gripper_position()
-                            #     if position_now - int(self.grip_position["VClose"]) > 200:
-                            #         error_message = "Close Gripper error：The direction of the plate is incorrect."
                             if status == gripper_defines.STATUS_GRIP_FALL:
                                 error_message = "Close Gripper error：Dropped from the gripper."
                             if error_message != "":
@@ -5104,23 +5134,12 @@ class RobotDriver(object):
                 if self.grip_enable:
                     try:
                         self.grip.set_gripper_position(int(self.grip_position["HClose"]), block=not access)
-                        if grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
+                        if grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT and check_flag:
                             error_message = ""
                             status = self.grip.get_gripper_status()
                             # TODO 力控打开后存在一定的处理问题
                             if status == gripper_defines.STATUS_GRIP_NO_CATCH:
                                 error_message = "Close Gripper error：Grip catch nothing"
-                                # cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
-                                # # 纵板
-                                # if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:
-                                #     error_message = "Close Gripper error：Grip catch nothing"
-                                # else:
-                                #     error_message = "Close Gripper error：The direction of the plate is incorrect. " \
-                                #                     "Or Grip catch nothing"
-                            # if status == gripper_defines.STATUS_GRIP_CATCH:
-                            #     position_now = self.grip.get_gripper_position()
-                            #     if position_now - int(self.grip_position["HClose"]) > 200:
-                            #         error_message = "Close Gripper error：The direction of the plate is incorrect."
                             if status == gripper_defines.STATUS_GRIP_FALL:
                                 error_message = "Close Gripper error：Dropped from the gripper."
                             if error_message != "":
@@ -5165,23 +5184,12 @@ class RobotDriver(object):
                     # self.grip.set_gripper_position(int(value), block=not access, timeout=self.grip_timeout)
                     time_st = datetime.datetime.now()
                     self.grip.set_gripper_position(float(value), block=not access)
-                    if grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT:
+                    if grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT and check_flag:
                         error_message = ""
                         status = self.grip.get_gripper_status()
                         # TODO 力控打开后存在一定的处理问题
                         if status == gripper_defines.STATUS_GRIP_NO_CATCH:
                             error_message = "Close Gripper error：Grip catch nothing"
-                            # cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
-                            # # 纵板
-                            # if cur_rotation == RotationType.Forward0 or cur_rotation == RotationType.Forward180:
-                            #     error_message = "Close Gripper error：Grip catch nothing"
-                            # else:
-                            #     error_message = "Close Gripper error：The direction of the plate is incorrect. " \
-                            #                     "Or Grip catch nothing"
-                        # if status == gripper_defines.STATUS_GRIP_CATCH:
-                        #     position_now = self.grip.get_gripper_position()
-                        #     if position_now - float(value) > 200:
-                        #         error_message = "Close Gripper error：The direction of the plate is incorrect."
                         if status == gripper_defines.STATUS_GRIP_FALL:
                             error_message = "Close Gripper error：Dropped from the gripper."
                         if error_message != "":
@@ -5192,17 +5200,18 @@ class RobotDriver(object):
                     else:
                         # 判断是否成功打开
                         # TODO 抓手张开受阻时的动作逻辑!!!此问题会引发碰撞
-                        finish_flag = False
-                        while (datetime.datetime.now() - time_st).total_seconds() < time_out:
-                            position = self.grip.get_gripper_position()
-                            sts = self.grip.get_gripper_status()
-                            if sts != gripper_defines.STATUS_GRIP_NO_CATCH or abs(position - float(value)) > 1:
-                                time.sleep(0.1)
-                            else:
-                                finish_flag = True
-                                break
-                        if not finish_flag:
-                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction!")
+                        if check_flag:
+                            finish_flag = False
+                            while (datetime.datetime.now() - time_st).total_seconds() < time_out:
+                                position = self.grip.get_gripper_position()
+                                sts = self.grip.get_gripper_status()
+                                if sts != gripper_defines.STATUS_GRIP_NO_CATCH or abs(position - float(value)) > 1:
+                                    time.sleep(0.1)
+                                else:
+                                    finish_flag = True
+                                    break
+                            if not finish_flag:
+                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction!")
                         self.cache.set_grip(GripStatus.Empty)
                         self.cache.set_offset_z(0.0)
                 except Exception as err:

@@ -160,7 +160,7 @@ class FAO(metaclass=FAOSingleton):
     interfaces = ["Initialize",  # "Finalize",
                   "ResetRobot", 'RobotEquipInitialize', 'Home', 'Transfer', 'Pick', 'Place',
                   'Perform', 'ReadyTo', 'GoToBase', 'Uncover', 'Cover',
-                  'BarcodeScan', 'BarcodeScanEx', 'BarcodeScanExContinue', 'Scan', 'SwitchEOAT', 'Teach', 'TeachArray',
+                  'BarcodeScan', 'BarcodeScanContinue', 'BarcodeScanEx', 'BarcodeScanExContinue', 'Scan', 'SwitchEOAT', 'Teach', 'TeachArray',
                   'GetCurrentPosition',
                   'TrySyncAreas', 'EmergencyStop',
                   'GripAction', 'PeripheralAction',
@@ -191,7 +191,7 @@ class FAO(metaclass=FAOSingleton):
 
     block_function = ["Initialize", "Finalize", "ResetRobot", 'RobotEquipInitialize',
                       "Home", "Transfer", "Perform", "Pick", "Place", "Move",
-                      "BarcodeScan", "BarcodeScanEx", "BarcodeScanExContinue", "Scan", "SwitchEOAT", "Uncover", "Cover", "GetMethods",
+                      "BarcodeScan", 'BarcodeScanContinue', "BarcodeScanEx", "BarcodeScanExContinue", "Scan", "SwitchEOAT", "Uncover", "Cover", "GetMethods",
                       "ReturnToSafe", "GripAction", "PeripheralAction",
                       "VehicleHome", "VehicleSetPosition", "VehicleReset",
                       "ExecScript", "ExecScriptByName", "StopScript", "SaveScript", "DeleteScript",
@@ -688,7 +688,7 @@ class FAO(metaclass=FAOSingleton):
                       wait: int = 0, covered: int = 0,
                       response=None, equip_status=None):
         """
-            在起始区域抓取，在扫码器区域进行扫码，后放置到目标区域，扫码时进行条码匹配，主动放置到匹配错误的目标区域
+            在起始区域抓取，在扫码器区域进行扫码，后放置到目标区域，扫码时进行条码匹配，主动放置到匹配错误的目标区域，扫码不正确不报错
 
             :param source: 起始抓取区域
             :param target: 目标放置区域
@@ -707,6 +707,33 @@ class FAO(metaclass=FAOSingleton):
         """
         result = self.__driver.barcode_scan_ex_continue(source, target, scanner, barcode, error_target,
                                                vel=vel, acc=acc, consumable=consumable, covered=covered)
+        return {"result": result}
+
+    @_checking_equip_status
+    @_type_hints_checking
+    def BarcodeScanContinue(self, source: str, target: str, scanner: str, barcode: str = None,
+                              vel: float = None, acc: float = None, consumable: int = None,
+                              wait: int = 0, covered: int = 0,
+                              response=None, equip_status=None):
+        """
+            在起始区域抓取，在扫码器区域进行扫码，后放置到目标区域，扫码时进行条码匹配，扫码不正确不报错
+
+            :param source: 起始抓取区域
+            :param target: 目标放置区域
+            :param scanner: 扫码器区域
+            :param barcode: 需要匹配的条码，若不传入需要匹配的条码，则为简单扫码指令
+            :param vel: 速度
+            :param acc: 加速度
+            :param consumable: 耗材类型
+            :param wait: 是否在捷径点等待
+            :param covered: 是否带盖
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        result = self.__driver.barcode_scan_continue(source, target, scanner, barcode,
+                                    vel=vel, acc=acc, consumable=consumable, covered=covered)
         return {"result": result}
 
     @_checking_equip_status
@@ -841,7 +868,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def GripAction(self, action_type: str, value: str = '',
-                   grasp: int = 0, access: int = 0,
+                   grasp: int = 0, access: int = 0, check_flag: int = 1,
                    response=None, equip_status=None):
         """
             抓手动作
@@ -849,13 +876,14 @@ class FAO(metaclass=FAOSingleton):
             :param action_type: 动作类型
             :param value: 动作参数
             :param grasp: 是否抓取物体
-            :param access: 是否不进行检查
+            :param access: 是否安全等待返回(是否安全阻塞运动) 0安全(默认)  1不安全
+            :param check_flag: 是否检测夹爪执行结果状态 1检测(默认)  0不检测
             :param response: Post响应回调
             :param equip_status: 设备状态回调
 
             :return:
         """
-        return self.__driver.grip_action(action_type, value, grasp, access)
+        return self.__driver.grip_action(action_type, value, grasp=grasp, access=access, check_flag=check_flag)
 
     @_checking_equip_status
     @_type_hints_checking
@@ -1890,8 +1918,8 @@ class FAO(metaclass=FAOSingleton):
     # FIXME 脚本接口是否需要删除？
     # region API
     @_checking_equip_status
-    def ScriptGripAction(self, action_type, value='', grasp=0, access=False, response=None, equip_status=None):
-        return self.__driver.grip_action(action_type, value, grasp, access)
+    def ScriptGripAction(self, action_type, value='', grasp=0, access=False, check_flag=1, response=None, equip_status=None):
+        return self.__driver.grip_action(action_type, value, grasp, access, check_flag)
 
     @_checking_equip_status
     def ScriptPeripheralAction(self, peripheral, action, value, response=None, equip_status=None):

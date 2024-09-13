@@ -281,6 +281,9 @@ class Motor(MotorBase):
                         error_message = self.message_filter("STO is actived")
                         logger.error(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                    logger.warning(error_message)
+                    self.node.reset_from_fault()
+                    logger.info(self.message_filter("reset from fault state"))
                 else:
                     logger.warning(error_message)
                     self.node.reset_from_fault()

@@ -2,6 +2,7 @@
 import datetime
 import time
 import threading
+import copy
 
 from RobotModule.vehicle.defines import VehicleErrorType
 from XimagingApp.views.utils.accesstoken import AccessToken
@@ -66,8 +67,13 @@ class Monitor(threading.Thread):
         super(Monitor, self).__init__()
         self.__interface = interface
         self.__is_active = False
+        # Emergency stop flag
         self.__robot_estop_flag = False
         self.__vehicle_estop_flag = False
+        self.__last_estop_flag = False
+        # Event stop flag
+        self.__event_flag = False
+        self.__last_event = None
         self.setDaemon(True)
         self.start()
 
@@ -77,35 +83,41 @@ class Monitor(threading.Thread):
 
     def run(self):
         # Emergency trigger
-        last_estop_flag = self.__interface.is_estop
+        self.__last_estop_flag = self.__interface.is_estop
         self.__is_active = True
         while self.__is_active:
             try:
                 if self.__interface.is_initialized == INITIALIZED and self.__interface.base_mode:
-                    # 下装移动工具急停
-                    if self.__interface.get_vehicle_emergency():
-                        self.__interface.is_vehicle_estop = True
-                        self.__vehicle_estop_flag = True
-                        self.__interface.is_estop = True
-                    else:
-                        self.__interface.is_vehicle_estop = False
-
-                    # 上装机械臂急停
-                    if self.__interface.get_robot_emergency():
-                        self.__interface.is_robot_estop = True
-                        self.__robot_estop_flag = True
-                        self.__interface.is_estop = True
-                    else:
-                        self.__interface.is_robot_estop = False
-                    # Emergency Stop
-                    if self.__interface.is_estop and not last_estop_flag:
-                        self.__interface.emergency_stop()
-                    last_estop_flag = self.__interface.is_estop
-                    self.__recover_from_estop()
+                    # Emergency Stop checking
+                    self.__emergency_stop_checking()
+                    # Event checking
+                    self.__event_checking()
                 time.sleep(0.2)
             except Exception as err:
                 print("Listener: %s" % err)
                 # self.__is_active = False
+
+    def __emergency_stop_checking(self):
+        # 下装移动工具急停
+        if self.__interface.get_vehicle_emergency():
+            self.__interface.is_vehicle_estop = True
+            self.__vehicle_estop_flag = True
+            self.__interface.is_estop = True
+        else:
+            self.__interface.is_vehicle_estop = False
+
+        # 上装机械臂急停
+        if self.__interface.get_robot_emergency():
+            self.__interface.is_robot_estop = True
+            self.__robot_estop_flag = True
+            self.__interface.is_estop = True
+        else:
+            self.__interface.is_robot_estop = False
+        # Emergency Stop
+        if self.__interface.is_estop and not self.__last_estop_flag:
+            self.__interface.emergency_stop()
+        self.__last_estop_flag = self.__interface.is_estop
+        self.__recover_from_estop()
 
     def __recover_from_estop(self):
         # 上装机械臂急停后打开
@@ -121,6 +133,22 @@ class Monitor(threading.Thread):
         # 急停状态恢复
         if not self.__robot_estop_flag and not self.__vehicle_estop_flag:
             self.__interface.is_estop = False
+
+    def __event_checking(self):
+        if self.__last_event is None:
+            self.__last_event = copy.deepcopy(self.__interface.events)
+        else:
+            events = copy.deepcopy(self.__interface.events)
+            if not self.__last_event and events:
+                if not self.__event_flag:
+                    self.__event_flag = True
+            else:
+                if self.__event_flag:
+                    self.__event_flag = False
+            if self.__event_flag:
+                print("Event stop")
+                self.__interface.emergency_stop()
+            self.__last_event = copy.deepcopy(events)
 
     def shutdown(self):
         self.__is_active = False

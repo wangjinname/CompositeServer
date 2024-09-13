@@ -234,18 +234,18 @@ class RobotDriver(object):
             rmodel = self.robot_detail.lower()
             if rmodel.strip() == "":
                 rmodel = self.robot_model.lower()
-            robot_info = self.robot.get_robot_info(rmodel)
-            logger.info("robot_info:{0}".format(robot_info))
+            self.robot_info = self.robot.get_robot_info(rmodel)
+            logger.info("robot_info:{0}".format(self.robot_info))
             # Modify by sjhuang 20240507 end
-            self.robot_axis_number = int(robot_info["axis_number"])
+            self.robot_axis_number = int(self.robot_info["axis_number"])
             self.robot_config["axis_number"] = self.robot_axis_number
-            self.robot_lower = ast.literal_eval(robot_info["lower"])
+            self.robot_lower = ast.literal_eval(self.robot_info["lower"])
             self.robot_config["lower"] = self.robot_lower
-            self.robot_upper = ast.literal_eval(robot_info["upper"])
+            self.robot_upper = ast.literal_eval(self.robot_info["upper"])
             self.robot_config["upper"] = self.robot_upper
-            self.work_radius = robot_info["work_radius"]
-            self.robot_config["work_radius"] = robot_info["work_radius"]
-            self.robot_config["axis_type"] = ast.literal_eval(robot_info["axis_type"])
+            self.work_radius = self.robot_info["work_radius"]
+            self.robot_config["work_radius"] = self.robot_info["work_radius"]
+            self.robot_config["axis_type"] = ast.literal_eval(self.robot_info["axis_type"])
 
             # 末端工具配置
             self.grip_enable = int(self.config_loader.get_config("GRIPPER", "enable"))

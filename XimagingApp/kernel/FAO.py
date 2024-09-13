@@ -238,6 +238,9 @@ class FAO(metaclass=FAOSingleton):
     def GetCacheSwitch(self):
         return self.__driver.cache.get_switch()
 
+    def get_robot_info(self):
+        return self.__driver.robot_info
+
     ####################################################################################################################
     #                                                  Biosen                                                          #
     ####################################################################################################################

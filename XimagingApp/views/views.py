@@ -5369,7 +5369,6 @@ class GetRobotInfo(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            # FIXME 接口异常
             result = fao.get_robot_info()
             data['result'] = result
             response.Success(data=data)
@@ -5408,9 +5407,7 @@ class GetNetWorkInfo(APIView):
             if not access_token.isAccessible(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
-
-            data['client'] = biosen_server.clients()
-            data['config'] = biosen_server.biosen_config()
+            data = {"client": biosen_server.clients, "config": biosen_server.biosen_config()}
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise base error: %s" % (self.__class__.__name__, err.message))

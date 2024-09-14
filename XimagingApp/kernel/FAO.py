@@ -1417,6 +1417,18 @@ class FAO(metaclass=FAOSingleton):
         """
         return self.__driver.set_robot_coordinate_by_name(name)
 
+
+    def RobotControlGetRobotCoordinateName(self):
+        """
+            获取机器人坐标系
+
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        return self.__driver.get_robot_coordinate()
+
     ####################################################################################################################
     #                                              Configuration                                                       #
     ####################################################################################################################

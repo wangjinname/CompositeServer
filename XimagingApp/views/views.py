@@ -1781,6 +1781,44 @@ class RobotControlSetRobotCoordinateByNameView(APIView):
         return Response(response.dict)
 
 
+class RobotControlGetRobotCoordinateNameView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            根据名称设置上装机械臂坐标系。
+
+        input:
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data["coordinate"] = fao.RobotControlGetRobotCoordinateName()
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise base error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
 # 2024.1.11 camera相关偏移配置及计算  nyz update
 class RobotControlMoveCameraToRobotOffsetView(APIView):
     schema = CustomSchema()

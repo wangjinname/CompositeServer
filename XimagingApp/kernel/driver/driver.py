@@ -4312,8 +4312,12 @@ class RobotDriver(object):
         result = None
         process = self.__link_process(link, link_direction_type, target_process, end)
         advance = False
-        if OtherActionType.Inaction.name in process.action and self.robot_advance == 1:
-            advance = True
+        if process.action is None:
+            if self.robot_advance == 1:
+                advance = True
+        else:
+            if OtherActionType.Inaction.name in process.action and self.robot_advance == 1:
+                advance = True
         self.__motion(process, process.process_type, vel=vel, acc=acc, consumable=consumable, cover_type=cover_type,
                       covered=covered, advance=advance)
         if action:
@@ -6202,12 +6206,9 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Set Coordinate failed with error: %s" % repr(err))
 
     @_initialized
-    def get_robot_coordinate(self, name):
+    def get_robot_coordinate(self):
         """
-            设置当前坐标系
-
-            :param name: 坐标系名称
-
+            获取当前坐标系
             :return:
         """
         try:

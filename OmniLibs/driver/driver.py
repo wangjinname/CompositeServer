@@ -625,7 +625,10 @@ class Driver:
         """
             Commander enabled state
         """
-        return self.__commander.enabled
+        if self.__commander is not None:
+            return self.__commander.enabled
+        else:
+            return False
 
     @property
     def isInitialized(self):

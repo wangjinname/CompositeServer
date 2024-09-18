@@ -683,7 +683,6 @@ class Motor(MotorBase):
             # time.sleep(0.2)
             # Release brake
             if self.config.get("collision_brake_release"):
-                print("RELEASE_BRAKE")
                 time.sleep(0.2)
                 self.node.state = 'SWITCH ON DISABLED'
                 time.sleep(0.3)

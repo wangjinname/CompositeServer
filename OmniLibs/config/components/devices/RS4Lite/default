@@ -3,6 +3,8 @@ velocity_in_deg = 20.0
 acceleration_in_deg = 150.0
 velocity_in_mm = 150.0
 acceleration_in_mm = 200.0
+
 interval_in_record = 0.05
 interval_in_calculation = 0.025
 
+disconnect_time = 3

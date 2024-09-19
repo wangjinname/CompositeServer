@@ -20,8 +20,8 @@ equipment_manufacturer = X-imaging _# Biosen通讯，设备制造商_
 equipment_model = X-imaging _# Biosen通讯，设备模型名称_  
 equipment_type = Robots _# Biosen通讯，设备类型_  
 http_uri = http://192.168.80.218:8099/backend/api/upload _# 中控后端数据推送地址地址_  
-post_timeout = 3  _# 数据推送超时时间，单位S_
-
+post_timeout = 3  _# 数据推送超时时间，单位S_  
+error_uri = http://192.168.80.218:8099/backend/api/upload  _# 中控错误地址_  
 
 
 # Kernel Config

@@ -1,78 +1,21 @@
 # -*- coding: utf-8 -*-
 import datetime
-import time
-import json
 import threading
 import requests
 import hashlib
-import socket
-from queue import Queue
+
+from .clientmanager import ClientManager, TERMINATOR, \
+    EQUIP_PORT, EQUIP_IP, EQUIP_NAME, EQUIP_MANUFACTURER, EQUIP_MODEL, EQUIP_TYPE, \
+    EQUIPMENT_ID, HTTP_URI, POST_TIMEOUT, ERROR_URI
+from ..utils.configureloader import ConfigureLoader
 
 from XimagingApp.kernel.FAO import *
-from .clientmanager import ClientManager, TERMINATOR
-from ..utils.configureloader import ConfigureLoader
-from XimagingApp.views.utils.network import Network
 
 from Utils.defines import *
 from Utils.error import *
 from Utils.logger import LoggerManager
 
 logger = LoggerManager().getLogger('BiosenServer.taskmanager')
-
-# Get equipment info from config file
-configureloader = ConfigureLoader()
-# Get IP and Port
-try:
-    EQUIP_IP = configureloader.get_config("NETWORK", "ip")
-    if EQUIP_IP == "0.0.0.0":
-        EQUIP_IP = ""
-        netcards = Network.netcards()
-        if netcards is not None:
-            for key in netcards.keys():
-                info = netcards[key]['info']
-                dhcp = info['dhcp4']
-                if not dhcp:
-                    addresses = info['addresses'][0]
-                    ip, mask = addresses.split('/')
-                    if ip not in EQUIP_IP:
-                        if EQUIP_IP == "":
-                            EQUIP_IP += "%s" % ip
-                        else:
-                            EQUIP_IP += ";%s" % ip
-                else:
-                    ip = '127.0.0.1'
-                    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                    try:
-                        s.connect(('8.8.8.8', 80))
-                        ip = s.getsockname()[0]
-                    finally:
-                        s.close()
-                    if ip not in EQUIP_IP:
-                        if EQUIP_IP == "":
-                            EQUIP_IP += "%s" % ip
-                        else:
-                            EQUIP_IP += ";%s" % ip
-    EQUIP_PORT = int(configureloader.get_config("NETWORK", "port"))
-except Exception as err:
-    logger.warning("Get Network setting failed: %s" % repr(err))
-    EQUIP_IP = ""
-    EQUIP_PORT = 0
-# Get equipment_name
-EQUIP_NAME = ""
-if configureloader.check_config("DEVICE", "equipment_name"):
-    EQUIP_NAME = configureloader.get_config("DEVICE", "equipment_name")
-# Get equipment_manufacturer
-EQUIP_MANUFACTURER = ""
-if configureloader.check_config("DEVICE", "equipment_manufacturer"):
-    EQUIP_MANUFACTURER = configureloader.get_config("DEVICE", "equipment_manufacturer")
-# Get equipment_model
-EQUIP_MODEL = ""
-if configureloader.check_config("DEVICE", "equipment_model"):
-    EQUIP_MODEL = configureloader.get_config("DEVICE", "equipment_model")
-# Get equipment_type
-EQUIP_TYPE = ""
-if configureloader.check_config("DEVICE", "equipment_type"):
-    EQUIP_TYPE = configureloader.get_config("DEVICE", "equipment_type")
 
 
 class GatewayHeatBeat(object):
@@ -218,7 +161,6 @@ class ITask(object):
         self.__addr = addr
         self.__server = server
         self.__clientmanager = ClientManager()
-        self.__configureloader = ConfigureLoader()
         self.__fao = FAO()
         # 相关状态及标志
         self.block = False
@@ -279,7 +221,6 @@ class ITask(object):
 
             # 验证设备ID
             if self.message_type != MT_GATEWAY_HEART_BEAT:
-                EQUIPMENT_ID = self.__configureloader.get_config("DEVICE", "equipment_id")
                 if self.equipment_id != EQUIPMENT_ID:
                     raise Exception("Wrong 'equipment id'")
 
@@ -531,9 +472,8 @@ class ITask(object):
                 post_error.timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                 params = {'name': hashlib.md5((post_error.dumps() + TERMINATOR).encode("utf-8")).hexdigest()}
                 headers = {'Content-Type': 'application/json'}
-                URL = self.__configureloader.get_config("DEVICE", "http_uri")
-                post_timeout = float(self.__configureloader.get_config("DEVICE", "post_timeout"))
-                self.__post(url=URL, data=post_error.dumps(), params=params, headers=headers, timeout=post_timeout)
+                self.__post(url=HTTP_URI, data=post_error.dumps(),
+                            params=params, headers=headers, timeout=POST_TIMEOUT)
                 logger.error("Post %s@%s function error: %s." % (
                     post_error.method, post_error.message_id, post_error.error["error_text"]))
             except Exception as err:
@@ -551,9 +491,8 @@ class ITask(object):
                     data.data["equipment_id"] = self.equipment_id
                     params = {'name': hashlib.md5((data.dumps() + TERMINATOR).encode("utf-8")).hexdigest()}
                     headers = {'Content-Type': 'application/json'}
-                    URL = self.__configureloader.get_config("DEVICE", "http_uri")
-                    post_timeout = float(self.__configureloader.get_config("DEVICE", "post_timeout"))
-                    self.__post(url=URL, data=data.dumps(), params=params, headers=headers, timeout=post_timeout)
+                    self.__post(url=HTTP_URI, data=data.dumps(),
+                                params=params, headers=headers, timeout=POST_TIMEOUT)
             except Exception as err:
                 if "timed out" in str(err):
                     logger.info("TrySyncAreas Post timed out.")
@@ -570,23 +509,20 @@ class ITask(object):
             :return:
         """
         try:
-            equip_id = self.__configureloader.get_config("DEVICE", "equipment_id")
-            url = self.__configureloader.get_config("DEVICE", "http_uri")
-            post_timeout = float(self.__configureloader.get_config("DEVICE", "post_timeout"))
-            data = {"equipment_id": equip_id,
-                    "equipment_ip": self.equip_ip,
-                    "equipment_port": self.equip_port,
-                    "equipment_name": self.equip_name,
-                    "equipment_manufacturer": self.equip_manufacturer,
-                    "equipment_model": self.equip_model,
-                    "equipment_type": self.equip_type,
+            data = {"equipment_id": EQUIPMENT_ID,
+                    "equipment_ip": EQUIP_IP,
+                    "equipment_port": EQUIP_PORT,
+                    "equipment_name": EQUIP_NAME,
+                    "equipment_manufacturer": EQUIP_MANUFACTURER,
+                    "equipment_model": EQUIP_MODEL,
+                    "equipment_type": EQUIP_TYPE,
                     "data_type": data_type,
                     "status": status}
             params = {'name':
                           hashlib.md5((json.dumps(data, ensure_ascii=False) + TERMINATOR).encode("utf-8")).hexdigest()}
             headers = {'Content-Type': 'application/json'}
-            self.__post(url=url, data=json.dumps(data, ensure_ascii=False),
-                        params=params, headers=headers, timeout=post_timeout)
+            self.__post(url=HTTP_URI, data=json.dumps(data, ensure_ascii=False),
+                        params=params, headers=headers, timeout=POST_TIMEOUT)
         except Exception as err:
             if "timed out" in str(err):
                 logger.info("EquipStatus Post timed out.")
@@ -633,17 +569,14 @@ class UploadError(threading.Thread):
         super().__init__()
         self.setDaemon(True)
         self.__fao = FAO()
-        self.__configureloader = ConfigureLoader()
         self.__server = server
 
     def run(self):
         """
             主线程
         """
-        if self.__configureloader.check_config("DEVICE", "error_uri"):
+        if ERROR_URI:
             self.__running = True
-            equip_id = self.__configureloader.get_config("DEVICE", "equipment_id")
-            url = self.__configureloader.get_config("DEVICE", "error_uri")
             headers = {'Content-Type': 'application/json'}
             while self.__running:
                 try:
@@ -652,40 +585,28 @@ class UploadError(threading.Thread):
                         msgList = []
                         for timestamp in cur_events.keys():
                             msgList.append(json.loads(str(cur_events[timestamp])))
-                        post_timeout = float(self.__configureloader.get_config("DEVICE", "post_timeout"))
-                        data = {"equipmentCode": equip_id,
+                        data = {"equipmentCode": EQUIPMENT_ID,
                                 "errorCode": "POSTERROR",
                                 "message": str(msgList),
                                 "timestamp": int(time.time() * 1000),
                                 }
-                        params = {'name': hashlib.md5((json.dumps(data, ensure_ascii=False) + TERMINATOR).encode("utf-8")).hexdigest()}
-
-                        self.__post(url=url, data=json.dumps(data, ensure_ascii=False),
-                                    params=params, headers=headers, timeout=post_timeout)
-                        time.sleep(1)
+                        params = {'name': hashlib.md5((json.dumps(data, ensure_ascii=False)
+                                                       + TERMINATOR).encode("utf-8")).hexdigest()}
+                        self.__post(url=ERROR_URI, data=json.dumps(data, ensure_ascii=False),
+                                    params=params, headers=headers, timeout=POST_TIMEOUT)
                     else:
-                        post_timeout = float(self.__configureloader.get_config("DEVICE", "post_timeout"))
-                        data = {"equipmentCode": equip_id,
+                        data = {"equipmentCode": EQUIPMENT_ID,
                                 "errorCode": "",
                                 "message": '{}',
                                 "timestamp": int(time.time() * 1000),
                                 }
-                        params = {'name': hashlib.md5((json.dumps(data, ensure_ascii=False) + TERMINATOR).encode("utf-8")).hexdigest()}
-                        self.__post(url=url, data=json.dumps(data, ensure_ascii=False),
-                                    params=params, headers=headers, timeout=post_timeout)
-                        time.sleep(1)
+                        params = {'name': hashlib.md5((json.dumps(data, ensure_ascii=False)
+                                                       + TERMINATOR).encode("utf-8")).hexdigest()}
+                        self.__post(url=ERROR_URI, data=json.dumps(data, ensure_ascii=False),
+                                    params=params, headers=headers, timeout=POST_TIMEOUT)
+                    time.sleep(1)
                 except Exception as err:
                     logger.error("UploadErrorPost execute error: %s." % repr(err))
-
-    def shutdown(self):
-        """
-            关闭任务队列
-
-            :return:
-        """
-        _instance = ITask(None, self.__server)
-        self.add(_instance)
-        self.join()
 
     def __post(self, url, data, params, headers, timeout):
         """

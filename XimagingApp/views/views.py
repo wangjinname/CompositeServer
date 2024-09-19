@@ -8080,7 +8080,7 @@ class NetworkPingView(APIView):
         input:
           - name: ip
             desc: 目标ip
-            type: integer
+            type: string
             required: true
             location: form
 

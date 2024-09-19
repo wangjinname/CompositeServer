@@ -4,9 +4,14 @@ import threading
 import time
 import re
 
-from .manager.clientmanager import ClientManager
+from .manager.clientmanager import ClientManager, \
+    EQUIP_PORT, EQUIP_IP, EQUIP_NAME, EQUIP_MANUFACTURER, EQUIP_MODEL, EQUIP_TYPE, \
+    EQUIPMENT_ID, HTTP_URI, POST_TIMEOUT, ERROR_URI
 from .manager.taskmanager import TaskManager
 from .utils.configureloader import ConfigureLoader
+
+from XimagingApp.views.utils.network import Network
+
 from Utils.defines import *
 from Utils.logger import LoggerManager
 logger = LoggerManager().getLogger('BiosenServer')
@@ -358,10 +363,16 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
 
             :return:
         """
-        configureloader = ConfigureLoader()
-        return {"equipment_id": configureloader.get_config("DEVICE", "equipment_id"),
-                "http_uri": configureloader.get_config("DEVICE", "http_uri"),
-                "post_timeout": configureloader.get_config("DEVICE", "post_timeout")}
+        return {"equip_ip": EQUIP_IP,
+                "equip_port": EQUIP_PORT,
+                "equipment_id": EQUIPMENT_ID,
+                "http_uri": HTTP_URI,
+                "post_timeout": POST_TIMEOUT,
+                "equip_name": EQUIP_NAME,
+                "equip_manufacturer": EQUIP_MANUFACTURER,
+                "equip_model": EQUIP_MODEL,
+                "equip_type": EQUIP_TYPE,
+                "error_uri": ERROR_URI}
 
     @staticmethod
     def update_biosen_config(equipment_id=None, url=None):

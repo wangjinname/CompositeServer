@@ -1,9 +1,79 @@
 # -*- coding: utf-8 -*-
 import time
+import socket
+
 from ..utils.configureloader import ConfigureLoader
+from XimagingApp.views.utils.network import Network
+
 from Utils.defines import *
 from Utils.logger import LoggerManager
 logger = LoggerManager().getLogger('BiosenServer.clientmanager')
+
+
+# Get equipment info from config file
+configureloader = ConfigureLoader()
+# Get IP and Port
+EQUIP_PORT = int(configureloader.get_config("NETWORK", "port"))
+try:
+    EQUIP_IP = configureloader.get_config("NETWORK", "ip")
+    if EQUIP_IP == "0.0.0.0":
+        EQUIP_IP = ""
+        netcards = Network.netcards()
+        if netcards is not None:
+            for key in netcards.keys():
+                info = netcards[key]['info']
+                dhcp = info['dhcp4']
+                if not dhcp:
+                    addresses = info['addresses'][0]
+                    ip, mask = addresses.split('/')
+                    if ip not in EQUIP_IP:
+                        if EQUIP_IP == "":
+                            EQUIP_IP += "%s" % ip
+                        else:
+                            EQUIP_IP += ";%s" % ip
+                else:
+                    ip = '127.0.0.1'
+                    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                    try:
+                        s.connect(('8.8.8.8', 80))
+                        ip = s.getsockname()[0]
+                    finally:
+                        s.close()
+                    if ip not in EQUIP_IP:
+                        if EQUIP_IP == "":
+                            EQUIP_IP += "%s" % ip
+                        else:
+                            EQUIP_IP += ";%s" % ip
+except Exception as err:
+    logger.warning("Get Network setting failed: %s" % repr(err))
+    EQUIP_IP = ""
+
+# Get base config
+EQUIPMENT_ID = configureloader.get_config("DEVICE", "equipment_id")
+HTTP_URI = configureloader.get_config("DEVICE", "http_uri")
+POST_TIMEOUT = float(configureloader.get_config("DEVICE", "post_timeout"))
+
+# Get equipment_name
+EQUIP_NAME = ""
+if configureloader.check_config("DEVICE", "equipment_name"):
+    EQUIP_NAME = configureloader.get_config("DEVICE", "equipment_name")
+# Get equipment_manufacturer
+EQUIP_MANUFACTURER = ""
+if configureloader.check_config("DEVICE", "equipment_manufacturer"):
+    EQUIP_MANUFACTURER = configureloader.get_config("DEVICE", "equipment_manufacturer")
+# Get equipment_model
+EQUIP_MODEL = ""
+if configureloader.check_config("DEVICE", "equipment_model"):
+    EQUIP_MODEL = configureloader.get_config("DEVICE", "equipment_model")
+# Get equipment_type
+EQUIP_TYPE = ""
+if configureloader.check_config("DEVICE", "equipment_type"):
+    EQUIP_TYPE = configureloader.get_config("DEVICE", "equipment_type")
+
+# Get error_uri
+ERROR_URI = ""
+if configureloader.check_config("DEVICE", "error_uri"):
+    ERROR_URI = configureloader.get_config("DEVICE", "error_uri")
 
 
 class ClientManagerSingleton(type):

@@ -82,10 +82,17 @@ class Context:
                                                     break
                                         elif "fault" in status.keys():
                                             if status["fault"]:
-                                                self.context.interface.stop()
-                                                self.context.interface.motion_status.Error(
-                                                    XIMAGING_ERROR_DRIVER_EXECUTE)
-                                                break
+                                                if self.context.event is None:
+                                                    fault_msg = "Unknown error"
+                                                    if "msg" in status.keys():
+                                                        fault_msg = status["msg"]
+                                                    self.context.event = Event(EVENT_FAULT,
+                                                                               XIMAGING_ERROR_DRIVER_FAULT,
+                                                                               fault_msg)
+                                                    self.context.interface.stop()
+                                                    self.context.interface.motion_status.Error(
+                                                        XIMAGING_ERROR_DRIVER_FAULT)
+                                                    break
                             elif parameter == "buffer_status":
                                 self.context.interface.update_buffer_status(joint_ids)
                             elif parameter == "event_status":

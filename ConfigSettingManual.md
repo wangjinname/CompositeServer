@@ -326,7 +326,16 @@ address = {"id": 1, "port": "/dev/ttyLight", "baudrate": 9600,
 
 ## pyarmor server
 
-pyarmor-webui -p 9088 -7  
+### For pyton3.x
+
+pyarmor-webui -p 9088 -7 
+
+### For pyton3.12
+
+~~pyarmor-webui -p 9088~~  
+
+$ cd C:\Users\sjhuang\Data\Software\Python\Python3.12\Scripts  
+$ .\pyarmor.exe gen --output C:/Users/sjhuang/Data/Software/Code/GitProject/0-复合机器人/Obfuscated/Server/Backend --platform linux.x86_64 --mix-str --exclude *\\Test -r C:/Users/sjhuang/Data/Software/Code/GitProject/0-复合机器人/CompositeServer  
 
 ## pyarmor nginx
 server{  

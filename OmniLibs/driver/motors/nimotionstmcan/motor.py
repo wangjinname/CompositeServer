@@ -1239,13 +1239,15 @@ class Motor(MotorBase):
             :return: fault status <integer>
         """
         try:
-            status = {"fault": 0, "emergency": 0}
+            status = {"fault": 0, "emergency": 0, "msg": ""}
             if self.mode == OFFLINE:
                 return status
             else:
                 (index, subindex) = ODNiMotion.OD_ERROR_CODE
                 error_status = self.node.tpdo_value[index]
-                status["fault"] = error_status
+                if error_status != DeviceError.DE_READY_TO_SWITCH_ON:
+                    status["msg"] = self.message_filter("raise an fault, error code: %s" % error_status)
+                    status["fault"] = error_status
                 # if error_status == DeviceError.DE_STO_IS_ACTIVATED:
                 #     status["emergency"] = 1
                 return status

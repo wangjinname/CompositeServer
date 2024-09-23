@@ -850,8 +850,10 @@ class Motor(MotorBase):
             if self.mode == OFFLINE:
                 return status
             else:
-                error_code = self.bus.transmit(OD.OD_ERROR_CODE)
-                status["fault"] = error_code
+                error_status = self.bus.transmit(OD.OD_ERROR_CODE)
+                if error_status:
+                    status["msg"] = self.message_filter("raise an fault, error code: %s" % error_status)
+                    status["fault"] = error_status
                 return status
         except Exception as err:
             error_message = self.message_filter("read fault status failed with error: %s" % repr(err))

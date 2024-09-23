@@ -926,6 +926,8 @@ class Motor(MotorBase):
                     success, mer_status = tp.TS_ReadStatus(tp.REG_MER)
                     success, der_status = tp.TS_ReadStatus(tp.REG_DER)
                     success, der2_status = tp.TS_ReadStatus(tp.REG_DER2)
+                    status["msg"] = self.message_filter("raise an fault, mer: %s, der: %s, der2: %s"
+                                                        % (mer_status, der_status, der2_status))
                     status['mer'] = mer_status
                     status['der'] = der_status
                     status['der2'] = der2_status

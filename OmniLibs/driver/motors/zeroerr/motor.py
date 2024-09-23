@@ -96,6 +96,8 @@ class PVT(threading.Thread):
                             self.status = self.count | PVT_BUFFER_LOW
                         else:
                             self.status = self.count
+                        # time.sleep(duration)
+                        # continue
                     else:
                         # self.status = self.count | PVT_BUFFER_EMPTY
                         self.pvt_start = False
@@ -1308,20 +1310,22 @@ class Motor(MotorBase):
             :return: fault status <integer>
         """
         try:
-            status = {"fault": 0, "emergency": 0}
+            status = {"fault": 0, "emergency": 0, "msg": ""}
             if self.mode == OFFLINE:
                 return status
             else:
                 (index, subindex) = ODZeroErr.OD_ERROR_CODE
                 error_status = self.node.tpdo_value[index]
                 status["fault"] = error_status
-                if error_status == DeviceError.DE_STO_IS_ACTIVATED:
-                    status["emergency"] = 1
-                else:
-                    (index, subindex) = ODZeroErr.OD_DIGITAL_INPUTS
-                    signal = self.node.sdo[index].raw
-                    if signal & 0x10000 == 0:
+                if error_status != DeviceError.DE_READY_TO_SWITCH_ON:
+                    status["msg"] = self.message_filter("raise an fault, error code: %s" % error_status)
+                    if error_status == DeviceError.DE_STO_IS_ACTIVATED:
                         status["emergency"] = 1
+                    else:
+                        (index, subindex) = ODZeroErr.OD_DIGITAL_INPUTS
+                        signal = self.node.sdo[index].raw
+                        if signal & 0x10000 == 0:
+                            status["emergency"] = 1
                 return status
         except OmniError as err:
             raise err

@@ -1421,12 +1421,12 @@ class Driver:
                 velocity = float(velocity)
             if not CheckTypes.is_number(acceleration):
                 acceleration = float(acceleration)
-            # 检查参数有效性
-            for aid in joint_ids:
-                if velocity > self.__velocity_limit[aid]:
-                    raise Exception("The planned motion would exceed the velocity limit of joint %s" % aid)
-                if acceleration > self.__acceleration_limit[aid]:
-                    raise Exception("The planned motion would exceed the acceleration limit of joint %s" % aid)
+            # # 检查参数有效性
+            # for aid in joint_ids:
+            #     if velocity > self.__velocity_limit[aid]:
+            #         raise Exception("The planned motion would exceed the velocity limit of joint %s" % aid)
+            #     if acceleration > self.__acceleration_limit[aid]:
+            #         raise Exception("The planned motion would exceed the acceleration limit of joint %s" % aid)
         except Exception as err:
             logger.error(str(err))
             raise ParamError(XIMAGING_ERROR_PARAMS, str(err))

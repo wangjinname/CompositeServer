@@ -32,7 +32,7 @@ class CustomSchema(AutoSchema):
                         new_method_doc_string = new_method_doc_string + method_doc_content[line] + "\n"
 
                 try:
-                    yaml_doc = yaml.load(new_method_doc_string)
+                    yaml_doc = yaml.safe_load(new_method_doc_string)
                 except Exception as err:
                     print(err)
                     yaml_doc = None

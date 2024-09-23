@@ -1270,12 +1270,14 @@ class Motor(MotorBase):
 
             :return: fault status <integer>
         """
-        status = {"fault": 0}
+        status = {"fault": 0, "msg": ""}
         if self.mode == OFFLINE:
             return status
         else:
             error_status = self.__read_error_status()
-            status["fault"] = error_status
+            if error_status:
+                status["msg"] = self.message_filter("raise an fault, error code: %s" % error_status)
+                status["fault"] = error_status
             return status
 
     def read_buffer_status(self):

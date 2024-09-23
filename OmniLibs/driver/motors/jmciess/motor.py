@@ -1256,15 +1256,17 @@ class Motor(MotorBase):
             :return: fault status <integer>
         """
         try:
-            status = {"fault": 0, 'collision': 0}
+            status = {"fault": 0, 'collision': 0, "msg": ""}
             if self.mode == OFFLINE:
                 return status
             else:
                 (index, subindex) = ODJMCIESS.OD_ERROR_REGISTER
                 error_status = self.node.tpdo_value[index]
                 status["fault"] = error_status
-                if error_status == DeviceError.DE_CONTROL_ERROR:
-                    status["collision"] = 1
+                if error_status != DeviceError.DE_READY_TO_SWITCH_ON:
+                    status["msg"] = self.message_filter("raise an fault, error code: %s" % error_status)
+                    if error_status == DeviceError.DE_CONTROL_ERROR:
+                        status["collision"] = 1
                 return status
         except OmniError as err:
             raise err

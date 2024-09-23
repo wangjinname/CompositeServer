@@ -885,10 +885,11 @@ class Motor(MotorBase):
             :return: fault status
         """
         try:
-            status = {"fault": 0}
+            status = {"fault": 0, "msg": ""}
             if self.mode == OFFLINE:
                 return status
             else:
+                # TODO 没有错误事件
                 return status
         except Exception as err:
             error_message = self.message_filter("read fault status failed with error: %s" % repr(err))

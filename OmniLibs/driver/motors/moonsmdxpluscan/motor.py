@@ -1306,27 +1306,34 @@ class Motor(MotorBase):
             :return: fault status <integer>
         """
         try:
-            status = {"fault": 0}
+            status = {"fault": 0, "msg": ""}
             if self.mode == OFFLINE:
                 return status
             else:
-                if self.motion_mode == MOTION_IP:
-                    (mask, bits) = StateMOONSMDXPLUS.SW_MASK['FOLLOWING ERROR']
-                    if bool(self.node.check_statusword() & mask == bits):
-                        status["fault"] = DeviceError.DE_PVT_FOLLOWING_ERR0R
-
-                    (status_index, status_subindex) = ODMOONSMDXPLUS.OD_PVT_DATA_STATUS
-                    status = self.node.tpdo_value[status_index]
-                    if status & PVTDataStatus.OVERFLOW_ERROR \
-                            or status & PVTDataStatus.UNDERFLOW_ERROR \
-                            or status & PVTDataStatus.REPEAT_DATA_ERROR:
-                        status["fault"] = DeviceError.DE_PVT_ERROR
-                        status["pvt_status"] = status
                 (index, subindex) = ODMOONSMDXPLUS.OD_ERROR_CODE
                 error_status = self.node.tpdo_value[index]
-                status["fault"] = error_status
-                if error_status == DeviceError.DE_EMERGENCY_STOP:
-                    status["emergency"] = 1
+                if error_status:
+                    status["msg"] = self.message_filter("raise an fault, error code: %s" % error_status)
+                    status["fault"] = error_status
+                    if error_status == DeviceError.DE_EMERGENCY_STOP:
+                        status["emergency"] = 1
+                else:
+                    if self.motion_mode == MOTION_IP:
+                        (mask, bits) = StateMOONSMDXPLUS.SW_MASK['FOLLOWING ERROR']
+                        if bool(self.node.check_statusword() & mask == bits):
+                            status["msg"] = self.message_filter("raise an fault, error code: %s"
+                                                                % DeviceError.DE_PVT_FOLLOWING_ERR0R)
+                            status["fault"] = DeviceError.DE_PVT_FOLLOWING_ERR0R
+
+                        (status_index, status_subindex) = ODMOONSMDXPLUS.OD_PVT_DATA_STATUS
+                        status = self.node.tpdo_value[status_index]
+                        if status & PVTDataStatus.OVERFLOW_ERROR \
+                                or status & PVTDataStatus.UNDERFLOW_ERROR \
+                                or status & PVTDataStatus.REPEAT_DATA_ERROR:
+                            status["msg"] = self.message_filter("raise an fault, error code: %s"
+                                                                % DeviceError.DE_PVT_ERROR)
+                            status["fault"] = DeviceError.DE_PVT_ERROR
+                            status["pvt_status"] = status
                 return status
         except OmniError as err:
             raise err

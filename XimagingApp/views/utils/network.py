@@ -87,7 +87,7 @@ class Network(object):
             netplan = None
             with open(netplan_path, 'r', encoding="utf-8") as file:
                 file_data = file.read()
-                netplan = yaml.load(file_data)
+                netplan = yaml.safe_load(file_data)
                 if 'network' not in netplan:
                     netplan = None
                 netplan_network = netplan['network']

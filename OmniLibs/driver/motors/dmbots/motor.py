@@ -953,12 +953,13 @@ class Motor(MotorBase):
             :return: fault status
         """
         try:
-            status = {"fault": 0}
+            status = {"fault": 0, "msg": ""}
             if self.mode == OFFLINE:
                 return status
             else:
                 state = self.sync.status
                 if state in DriverStatus.ErrorStatus:
+                    status["msg"] = self.message_filter("raise an fault, error code: %s" % state)
                     status["fault"] = state
                 return status
         except Exception as err:

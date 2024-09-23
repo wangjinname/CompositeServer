@@ -2165,10 +2165,10 @@ class FAO(metaclass=FAOSingleton):
     ####################################################################################################################
     #                                                   Test                                                           #
     ####################################################################################################################
-    # 2024.06.28 update by NYZ start
+    # 2024.09.23 update by NYZ start
     def GetCurrentEndPos(self):
-        return self.__driver.get_current_endpos()
-    # 2024.06.28 update by NYZ end
+        return self.__driver.get_current_end_pos()
+    # 2024.09.23 update by NYZ end
 
     # 2024.06.28 update by NYZ start
     @_checking_equip_status

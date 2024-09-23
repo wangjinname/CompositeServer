@@ -9,6 +9,7 @@ import time
 import numpy
 
 # 2024.03.29 auto teaching by NYZ start
+from RobotModule.peripherals.jodellerg485 import JodellERG485
 from .autoteaching import AutoTeaching
 # 2024.03.29 auto teaching by NYZ end
 from .listener import StatusListener
@@ -839,6 +840,19 @@ class RobotDriver(object):
                         if 'init_velocity_rotary' in self.peripheral_interface[name]:
                             velocity_rotary = int(self.peripheral_interface[name]["init_velocity_rotary"])  # 旋转速度
                         interface = DHRGI485(0, address, None)
+                        interface.initialize(enable=enable, velocity=velocity, velocity_rotary=velocity_rotary)
+                        # 设置状态回调
+                        interface.enable_peripheral_event()
+                        interface.peripheral_register_callback(name, self.peripherals_callback)
+                        self.peripherals[name] = interface
+                    if interface_class == PeripheralClassType.JodellERG.name:
+                        velocity = None
+                        if 'init_velocity' in self.peripheral_interface[name]:
+                            velocity = int(self.peripheral_interface[name]["init_velocity"])  # 抓手速度
+                        velocity_rotary = None
+                        if 'init_velocity_rotary' in self.peripheral_interface[name]:
+                            velocity_rotary = int(self.peripheral_interface[name]["init_velocity_rotary"])  # 旋转速度
+                        interface = JodellERG485(0, address, None)
                         interface.initialize(enable=enable, velocity=velocity, velocity_rotary=velocity_rotary)
                         # 设置状态回调
                         interface.enable_peripheral_event()
@@ -2987,6 +3001,24 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, err.message)
         return value
     # endregion
+
+    # 2024.09.23 update by NYZ start
+    def get_current_end_pos(self):
+        """
+            获取末端Pos坐标（x, y, z）
+
+            :return 当前路点信息
+        """
+        position = self.get_current_position()
+        matrix_current = OrientationMethod.quaternion_matrix(position["ori"])
+        matrix_current[0][3] = position["pos"][0]
+        matrix_current[1][3] = position["pos"][1]
+        matrix_current[2][3] = position["pos"][2]
+        matrix_end = numpy.dot(matrix_current, self.grip_mounting_matrix)
+
+        pos = [matrix_end[0][3], matrix_end[1][3], matrix_end[2][3]]
+        return pos
+    # 2024.09.23 update by NYZ end
 
     # region 定位相关
     @_initialized

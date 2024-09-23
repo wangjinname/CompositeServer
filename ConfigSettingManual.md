@@ -37,7 +37,6 @@ user=root _# 数据库用户名， 一般默认为root_
 password=ximaging _# 数据库密码，一般默认为ximaging_  
 db=test_platform _# 数据库名称，一般根据项目改名_    
 charset=utf8 _# 数据库字符格式，一般utf8_    
-
 [ROBOT] _# 上装机械臂设置_  
 - AUBO机械臂配置  
 model = Aubo_i5 _# 机械臂产品型号_  
@@ -159,6 +158,8 @@ velocity = 100 _# 抓手速度，该字段可为空_
 position = {'HOpen': 1000, 'HClose': 550, 'VOpen': 1000, 'VClose': 0} _# 横竖抓握位置_  
 upper = {'Force': 1000, 'Position': 1000} _# 上限_  
 lower = {'Force': 1, 'Position': 0} _# 下限_  
+offset = {'x': 0, 'y': 0.04326, 'z': 0.0696}    # 末端工具相对于机械臂末端坐标系中心的偏移位置_ 设置后可在前端设置查看工具末端坐标
+rotate = {'rx': 0, 'ry': 0, 'rz': 0}            # 末端工具相对于机械臂末端坐标系的欧拉角,xyz顺序_ 设置后可在前端设置查看工具末端坐标
 
 -旋转抓手
 enable = 1 _# 抓手是否使能_  

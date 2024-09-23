@@ -247,6 +247,8 @@ class PeripheralClassType(str, BaseEnum):
     Check = 'Check'           # check库
     # 2023.07.08 check class by nyz add end
     DHRGI = 'DHRGI'           # 大寰RGI抓手
+    JodellERG = 'JodellERG'   # 钧舵ERG抓手
+
 
 
 # 抓手类型枚举

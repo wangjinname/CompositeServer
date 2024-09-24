@@ -9,7 +9,6 @@ import time
 import numpy
 
 # 2024.03.29 auto teaching by NYZ start
-from RobotModule.peripherals.jodellerg485 import JodellERG485
 from .autoteaching import AutoTeaching
 # 2024.03.29 auto teaching by NYZ end
 from .listener import StatusListener
@@ -29,6 +28,7 @@ from RobotModule.peripherals.ximaging.check_class import Check
 from RobotModule.peripherals.ximaging.peripheral import Peripheral
 from RobotModule.peripherals.dhmec485.DHMEC485 import DHMEC485
 from RobotModule.peripherals.dhrgi485.DHRGI485 import DHRGI485
+from RobotModule.peripherals.jodellerg485 import JodellERG485
 
 from RobotModule.camera import defines as camera_defines
 from RobotModule.camera.Realsense.realsense_localization import RealsenseLocalization
@@ -3001,24 +3001,6 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, err.message)
         return value
     # endregion
-
-    # 2024.09.23 update by NYZ start
-    def get_current_end_pos(self):
-        """
-            获取末端Pos坐标（x, y, z）
-
-            :return 当前路点信息
-        """
-        position = self.get_current_position()
-        matrix_current = OrientationMethod.quaternion_matrix(position["ori"])
-        matrix_current[0][3] = position["pos"][0]
-        matrix_current[1][3] = position["pos"][1]
-        matrix_current[2][3] = position["pos"][2]
-        matrix_end = numpy.dot(matrix_current, self.grip_mounting_matrix)
-
-        pos = [matrix_end[0][3], matrix_end[1][3], matrix_end[2][3]]
-        return pos
-    # 2024.09.23 update by NYZ end
 
     # region 定位相关
     @_initialized

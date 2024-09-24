@@ -592,6 +592,7 @@ class Driver:
         self.__upper_angle_limit = dict()
         self.__velocity_limit = dict()
         self.__acceleration_limit = dict()
+        self.__is_trajectory_supported = dict()
         # Robot commander handle
         self.__commander = None
         # Robot kinematics
@@ -888,6 +889,8 @@ class Driver:
                                                                       'velocity_limit')
         self.__acceleration_limit = self.__commander.get_joint_parameters(self.__commander.get_joint_ids(),
                                                                           'acceleration_limit')
+        self.__is_trajectory_supported = self.__commander.get_joint_parameters(self.__commander.get_joint_ids(),
+                                                                               'is_trajectory_supported')
         self.__is_initialized = INITIALIZED
 
         # Load Collision module
@@ -1139,7 +1142,7 @@ class Driver:
             # Delta flag
             delta_flag = {}
             # Get current positon
-            current_position = self.__commander.get_joints(ids)
+            current_position = self.__commander.get_joints(ids, indeed=True)
             # Calc position error
             position_delta = {}
             for aid in ids:
@@ -1438,13 +1441,17 @@ class Driver:
             ids = self.get_joint_ids()
             jmove = Trajectory("joints")
             jmove.load({"joint_ids": ids})
-            # current = self.get_joints(self.get_joint_ids(), indeed=True)
-            current = self.get_joints(ids)
+            current = self.get_joints(ids, indeed=True)
             target_joints = copy.deepcopy(current)
             for i in range(len(ids)):
                 for j in range(len(joint_ids)):
                     if str(ids[i]) == str(joint_ids[j]):
                         target_joints[i] = joints[j]
+                        if not self.__is_trajectory_supported[joint_ids[j]]:
+                            # TODO 关节误差需要用一个更好的方式衡量
+                            if abs(current[i] - target_joints[i]) > 0.2:
+                                raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE,
+                                                   "Joint %s does not support trajectory movement" % joint_ids[j])
             points = [current, target_joints]
             # jmove.set(points, velocity, acceleration, PVT_DURATION, 1, False)
             jmove.set(points, velocity, acceleration, PVT_DURATION, 1, False)
@@ -1526,9 +1533,14 @@ class Driver:
             lmove = Trajectory("polygon")
             lmove.load()
             joint_ids = self.get_joint_ids()
-            # current_joints = self.get_joints(joint_ids, indeed=True)
-            current_joints = self.get_joints(joint_ids)
+            current_joints = self.get_joints(joint_ids, indeed=True)
             target_joints = self.__kinematics.inverse(point, euler, current_joints)
+            for i in range(len(joint_ids)):
+                if not self.__is_trajectory_supported[joint_ids[i]]:
+                    # TODO 关节误差需要用一个更好的方式衡量
+                    if abs(current_joints[i] - target_joints[i]) > 0.2:
+                        raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE,
+                                           "Joint %s does not support trajectory movement" % joint_ids[i])
             cur_point, cur_euler = self.__kinematics.forward(current_joints)
             points = [[cur_point, cur_euler], [point, euler]]
             # lmove.set(points, velocity, acceleration, PVT_DURATION, 1, False)
@@ -1590,6 +1602,13 @@ class Driver:
                         break
                     if not info.success:
                         last_flag[-1] = True
+                        if send_count == len(pvts):
+                            # Send last point
+                            position = dict(zip(joint_ids, pvts[-1][0]))
+                            velocity = dict(zip(joint_ids, pvts[-1][1]))
+                            duration = pvts[-1][2]
+                            self.__commander.add_point_to_pvt_motion(position, velocity, duration,
+                                                                     last_flag[-1])
                         break
                     if pvt is not None:
                         p = list()
@@ -1659,6 +1678,13 @@ class Driver:
                         break
                     if not info.success:
                         last_flag[-1] = True
+                        if send_count == len(pvts):
+                            # Send last point
+                            position = dict(zip(joint_ids, pvts[-1][0]))
+                            velocity = dict(zip(joint_ids, pvts[-1][1]))
+                            duration = pvts[-1][2]
+                            self.__commander.add_point_to_pvt_motion(position, velocity, duration,
+                                                                     last_flag[-1])
                         break
                     if line is not None:
                         # if info.rate_section < lastproc:
@@ -2353,7 +2379,7 @@ class Driver:
         try:
             jmove = Trajectory("joints")
             jmove.load({"joint_ids": self.get_joint_ids()})
-            current = self.get_joints(self.get_joint_ids())
+            current = self.get_joints(self.get_joint_ids(), indeed=True)
             target_joints = copy.deepcopy(current)
             ids = self.get_joint_ids()
             for i in range(len(ids)):

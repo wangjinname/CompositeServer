@@ -1,19 +1,22 @@
 [DETAIL]
-name                = eRob70H100I-FHM-18CT
-version             = ZeroErr
+name                    = eRob70H100I-FHM-18CT
+version                 = ZeroErr
 
-loop_control        = CLOSE
+loop_control            = CLOSE
 
 # (ratio = 360 / helical pitch) in SLIDE
-transmission_ratio  = 100.0
-resolution          = 5242.88
+transmission_ratio      = 100.0
+resolution              = 5242.88
 
-encoder_type        = ABSOLUTE
-encoder_resolution  = 5242.88
-encoder_direction   = 1
+encoder_type            = ABSOLUTE
+encoder_resolution      = 5242.88
+encoder_direction       = 1
 
-current_limit       = 1.2
+current_limit           = 1.2
 
 # Manual calc, i_max_ps = Value of Motor rated current(0x6075) / 1000
-i_max_ps            = 5
-ts_s                = 1
+i_max_ps                = 5
+ts_s                    = 1
+
+# PVT Trajectory supported
+is_trajectory_supported = 1

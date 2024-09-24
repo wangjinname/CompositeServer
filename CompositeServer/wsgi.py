@@ -14,6 +14,7 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'CompositeServer.settings')
 
 djangoapp = get_wsgi_application()
 
+
 def application(env, start_response):
     def fake_response(status, headers, *args, **kwargs):
         pass

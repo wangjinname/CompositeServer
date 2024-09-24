@@ -92,22 +92,23 @@ class Simulator(threading.Thread):
             if self.motor.motion_mode == MOTION_CSP:
                 if self.pvt_start:
                     self.event_status = False
-                    if self.point_queue_size == 0:
-                        if self.velocity != 0.0:
-                            self.point_status = self.point_count | PVT_BUFFER_EMPTY
-                        else:
-                            self.point_status = self.point_count | PVT_BUFFER_EMPTY
-                        self.velocity = 0.0
-                        self.acceleration = 0.0
-                        self.pvt_start = False
-                        self.event_status = True
-                    else:
+                    if self.point_queue_size != 0:
+                        #     if self.velocity != 0.0:
+                        #         self.point_status = self.point_count | PVT_BUFFER_EMPTY
+                        #     else:
+                        #         self.point_status = self.point_count | PVT_BUFFER_EMPTY
+                        #     self.velocity = 0.0
+                        #     self.acceleration = 0.0
+                        #     self.pvt_start = False
+                        #     self.event_status = True
+                        # else:
                         point = self.point_queue.get()
                         self.point_queue_size -= 1
                         if point is not None:
                             self.position = point[0]
                             self.velocity = point[1]
                             time.sleep(point[2])
+                            last = point[4]
                             # if self.point_queue_size >= self.point_buffer_size:
                             #     self.point_status = self.point_count | PVT_BUFFER_FULL
                             # elif 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
@@ -118,6 +119,13 @@ class Simulator(threading.Thread):
                                 self.point_status = self.point_count | PVT_BUFFER_LOW
                             else:
                                 self.point_status = self.point_count
+
+                            if last:
+                                self.point_status = self.point_count | PVT_BUFFER_EMPTY
+                                self.velocity = 0.0
+                                self.acceleration = 0.0
+                                self.pvt_start = False
+                                self.event_status = True
                         else:
                             self.velocity = 0.0
                             self.acceleration = 0.0
@@ -204,9 +212,10 @@ class Simulator(threading.Thread):
             self.point_queue.put([position, velocity, duration, count, last])
             self.point_queue_size += 1
             self.point_count = (self.point_count + 1) & MAX_PVT_COUNT
-            self.point_status = self.point_count
-            if 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
-                self.point_status = self.point_status | PVT_BUFFER_LOW
+            if not self.point_status & PVT_BUFFER_EMPTY:
+                self.point_status = self.point_count
+                if 0 <= self.point_queue_size < int(self.point_buffer_size / 2):
+                    self.point_status = self.point_status | PVT_BUFFER_LOW
 
     def set_position(self, position):
         """
@@ -635,6 +644,12 @@ class MotorConfig:
         self.__parameters['epc'] = self.__parameters['transmission_ratio'] * self.__parameters['resolution']
         self.__parameters['encoder_epc'] = \
             self.__parameters['transmission_ratio'] * self.__parameters['encoder_resolution']
+        # Add by sjhuang 20240924
+        is_trajectory_supported = 0
+        if 'is_trajectory_supported' in file[self.DETAIL]:
+            is_trajectory_supported = int(self.read_parameter(self.DETAIL, 'is_trajectory_supported', file))
+        self.__parameters['is_trajectory_supported'] = is_trajectory_supported
+        # Add by sjhuang 20240924 end
 
     def get(self, param_name):
         """

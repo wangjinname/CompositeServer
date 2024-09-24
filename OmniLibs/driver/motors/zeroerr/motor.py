@@ -129,6 +129,7 @@ class PVT(threading.Thread):
         self.queue.queue.clear()
         self.queue_size = 0
         self.count = count - 1
+        self.status = 0
         self.send_pvt_point(position, velocity, duration, count)
 
     def send_pvt_point(self, position, velocity, duration, count, last=False):
@@ -151,9 +152,10 @@ class PVT(threading.Thread):
             self.queue.put([position, velocity, duration, count, last])
             self.queue_size += 1
             self.count = (self.count + 1) & MAX_PVT_COUNT
-            self.status = self.count
-            if 0 <= self.queue_size < int(self.buffer_size / 2):
-                self.status = self.status | PVT_BUFFER_LOW
+            if not self.status & PVT_BUFFER_EMPTY:
+                self.status = self.count
+                if 0 <= self.queue_size < int(self.buffer_size / 2):
+                    self.status = self.status | PVT_BUFFER_LOW
 
     def set_buffer_length(self, buffer_length):
         """

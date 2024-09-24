@@ -190,6 +190,7 @@ class Simulator(threading.Thread):
         self.initial_position = initial_position
         self.point_queue.queue.clear()
         self.point_count = count - 1
+        self.point_status = 0
         self.send_pvt_point(position, velocity, duration, count)
 
     def send_pvt_point(self, position, velocity, duration, count, last=False):

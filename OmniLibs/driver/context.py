@@ -61,13 +61,14 @@ class Context:
                             elif parameter == "fault_status":
                                 fault_status = self.context.interface.update_fault_status(joint_ids)
                                 if fault_status is not None:
-                                    for status in fault_status.values():
+                                    for aid in fault_status.keys():
+                                        status = fault_status[aid]
                                         if "emergency" in status.keys():
                                             if status["emergency"]:
                                                 if self.context.event is None:
                                                     self.context.event = Event(EVENT_ESTOP,
                                                                                XIMAGING_ERROR_DRIVER_ESTOP,
-                                                                               "Emergency stop")
+                                                                               "The Joint %s emergency stop" % aid)
                                                     self.context.interface.stop()
                                                     self.context.interface.motion_status.Error(
                                                         XIMAGING_ERROR_DRIVER_ESTOP)
@@ -77,7 +78,7 @@ class Context:
                                                 if self.context.event is None:
                                                     self.context.event = Event(EVENT_COLLISION,
                                                                                XIMAGING_ERROR_DRIVER_COLLISION,
-                                                                               "Collision")
+                                                                               "The Joint %s collision" % aid)
                                                     self.context.interface.collision()
                                                     break
                                         elif "fault" in status.keys():

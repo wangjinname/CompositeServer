@@ -1,28 +1,28 @@
-try:
-    from collections.abc import MutableMapping
-except ImportError:
-    from collections import MutableMapping
+from __future__ import annotations
+
+from collections.abc import MutableMapping
 import logging
 import threading
-from typing import Callable, Dict, Iterable, List, Optional, Union
+from typing import Callable, Dict, Iterator, List, Optional, Union
 
 try:
-    from SitePackages import can
-    from SitePackages.can import Listener
-    from SitePackages.can import CanError
+    from SitePackages import can312 as can
+    from SitePackages.can312 import Listener
+    from SitePackages.can312 import CanError
 except ImportError:
     # Do not fail if python-can is not installed
     can = None
-    Listener = object
     CanError = Exception
+    class Listener:
+        """ Dummy listener """
 
-from .node import RemoteNode, LocalNode
-from .sync import SyncProducer
-from .timestamp import TimeProducer
-from .nmt import NmtMaster
-from .lss import LssMaster
-from .objectdictionary.eds import import_from_node
-from .objectdictionary import ObjectDictionary
+from SitePackages.canopen312.node import RemoteNode, LocalNode
+from SitePackages.canopen312.sync import SyncProducer
+from SitePackages.canopen312.timestamp import TimeProducer
+from SitePackages.canopen312.nmt import NmtMaster
+from SitePackages.canopen312.lss import LssMaster
+from SitePackages.canopen312.objectdictionary.eds import import_from_node
+from SitePackages.canopen312.objectdictionary import ObjectDictionary
 
 logger = logging.getLogger(__name__)
 
@@ -32,10 +32,9 @@ Callback = Callable[[int, bytearray, float], None]
 class Network(MutableMapping):
     """Representation of one CAN bus containing one or more nodes."""
 
-    def __init__(self, bus=None, notifier=None):
+    def __init__(self, bus: Optional[can.BusABC] = None):
         """
         :param can.BusABC bus:
-        :param can.Notifier notifier:
             A python-can bus instance to re-use.
         """
         #: A python-can :class:`can.BusABC` instance which is set after
@@ -46,7 +45,7 @@ class Network(MutableMapping):
         #: List of :class:`can.Listener` objects.
         #: Includes at least MessageListener.
         self.listeners = [MessageListener(self)]
-        self.notifier = notifier
+        self.notifier = None
         self.nodes: Dict[int, Union[RemoteNode, LocalNode]] = {}
         self.subscribers: Dict[int, List[Callback]] = {}
         self.send_lock = threading.Lock()
@@ -85,7 +84,7 @@ class Network(MutableMapping):
         else:
             self.subscribers[can_id].remove(callback)
 
-    def connect(self, *args, **kwargs) -> "Network":
+    def connect(self, *args, **kwargs) -> Network:
         """Connect to CAN bus using python-can.
 
         Arguments are passed directly to :class:`can.BusABC`. Typically these
@@ -111,13 +110,9 @@ class Network(MutableMapping):
                     kwargs["bitrate"] = node.object_dictionary.bitrate
                     break
         if self.bus is None:
-            self.bus = can.interface.Bus(*args, **kwargs)
+            self.bus = can.Bus(*args, **kwargs)
         logger.info("Connected to '%s'", self.bus.channel_info)
-        if self.notifier is None:
-            self.notifier = can.Notifier(self.bus, self.listeners, 1)
-        else:
-            for listener in self.listeners:
-                self.notifier.add_listener(listener)
+        self.notifier = can.Notifier(self.bus, self.listeners, 1)
         return self
 
     def disconnect(self) -> None:
@@ -215,14 +210,13 @@ class Network(MutableMapping):
                           arbitration_id=can_id,
                           data=data,
                           is_remote_frame=remote)
-        # with self.send_lock:
-        #     self.bus.send(msg)
-        self.bus.send(msg)
+        with self.send_lock:
+            self.bus.send(msg)
         self.check()
 
     def send_periodic(
-        self, can_id: int, data: bytes, period: float, remote: bool = False, rebase=None
-    ) -> "PeriodicMessageTask":
+        self, can_id: int, data: bytes, period: float, remote: bool = False
+    ) -> PeriodicMessageTask:
         """Start sending a message periodically.
 
         :param can_id:
@@ -233,17 +227,11 @@ class Network(MutableMapping):
             Seconds between each message
         :param remote:
             indicates if the message frame is a remote request to the slave node
-        :param rebase:
-            Adjust cyclic time base cyclic time of other task
 
         :return:
             An task object with a ``.stop()`` method to stop the transmission
         """
-        if period is None:
-            period = self.sync.period
-            return PeriodicMessageTask(can_id, data, period, self.bus, remote, self.sync.startd)
-        else:
-            return PeriodicMessageTask(can_id, data, period, self.bus, remote)
+        return PeriodicMessageTask(can_id, data, period, self.bus, remote)
 
     def notify(self, can_id: int, data: bytearray, timestamp: float) -> None:
         """Feed incoming message to this library.
@@ -281,6 +269,9 @@ class Network(MutableMapping):
 
     def __setitem__(self, node_id: int, node: Union[RemoteNode, LocalNode]):
         assert node_id == node.id
+        if node_id in self.nodes:
+            # Remove old callbacks
+            self.nodes[node_id].remove_network()
         self.nodes[node_id] = node
         node.associate_network(self)
 
@@ -288,14 +279,14 @@ class Network(MutableMapping):
         self.nodes[node_id].remove_network()
         del self.nodes[node_id]
 
-    def __iter__(self) -> Iterable[int]:
+    def __iter__(self) -> Iterator[int]:
         return iter(self.nodes)
 
     def __len__(self) -> int:
         return len(self.nodes)
 
 
-class PeriodicMessageTask(object):
+class PeriodicMessageTask:
     """
     Task object to transmit a message periodically using python-can's
     CyclicSendTask
@@ -308,9 +299,8 @@ class PeriodicMessageTask(object):
         period: float,
         bus,
         remote: bool = False,
-        rebase=None,
     ):
-        """ 
+        """
         :param can_id:
             CAN-ID of the message
         :param data:
@@ -319,38 +309,17 @@ class PeriodicMessageTask(object):
             Seconds between each message
         :param can.BusABC bus:
             python-can bus to use for transmission
-        :param callable rebase:
-            Adjust cyclic time base cyclic time of other task
         """
         self.bus = bus
         self.period = period
         self.msg = can.Message(is_extended_id=can_id > 0x7FF,
                                arbitration_id=can_id,
                                data=data, is_remote_frame=remote)
-        self.rebase = rebase
         self._task = None
         self._start()
 
     def _start(self):
-        self._task = self.bus.send_periodic(self.msg, self.period, rebase=self.rebase)
-
-    def startd(self):
-        """
-            Cyclic start time.
-
-            :return:
-        """
-        return self._task.startd()
-
-    def wait_for_reception(self, timeout=None):
-        """
-            Wait for the next transmit.
-
-            :param float timeout: Max time to wait in seconds.
-
-            :return:
-        """
-        return self._task.wait_for_reception(timeout)
+        self._task = self.bus.send_periodic(self.msg, self.period)
 
     def stop(self):
         """Stop transmission"""
@@ -393,8 +362,11 @@ class MessageListener(Listener):
             # Exceptions in any callbaks should not affect CAN processing
             logger.error(str(e))
 
+    def stop(self) -> None:
+        """Override abstract base method to release any resources."""
 
-class NodeScanner(object):
+
+class NodeScanner:
     """Observes which nodes are present on the bus.
 
     Listens for the following messages:

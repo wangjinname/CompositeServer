@@ -1,12 +1,13 @@
 import logging
 from typing import Dict, Union
 
-from .base import BaseNode
-from ..sdo import SdoServer, SdoAbortedError
-from ..pdo import PDO, TPDO, RPDO
-from ..nmt import NmtSlave
-from ..emcy import EmcyProducer
-from .. import objectdictionary
+from SitePackages.canopen312.node.base import BaseNode
+from SitePackages.canopen312.sdo import SdoServer, SdoAbortedError
+from SitePackages.canopen312.pdo import PDO, TPDO, RPDO
+from SitePackages.canopen312.nmt import NmtSlave
+from SitePackages.canopen312.emcy import EmcyProducer
+from SitePackages.canopen312.objectdictionary import ObjectDictionary
+from SitePackages.canopen312 import objectdictionary
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +17,7 @@ class LocalNode(BaseNode):
     def __init__(
         self,
         node_id: int,
-        object_dictionary: Union[objectdictionary.ObjectDictionary, str],
+        object_dictionary: Union[ObjectDictionary, str],
     ):
         super(LocalNode, self).__init__(node_id, object_dictionary)
 
@@ -85,7 +86,7 @@ class LocalNode(BaseNode):
                 return obj.encode_raw(obj.default)
 
         # Resource not available
-        logger.info("Resource unavailable for 0x%X:%d", index, subindex)
+        logger.info("Resource unavailable for 0x%04X:%02X", index, subindex)
         raise SdoAbortedError(0x060A0023)
 
     def set_data(
@@ -119,7 +120,7 @@ class LocalNode(BaseNode):
             # Index does not exist
             raise SdoAbortedError(0x06020000)
         obj = self.object_dictionary[index]
-        if not isinstance(obj, objectdictionary.Variable):
+        if not isinstance(obj, objectdictionary.ODVariable):
             # Group or array
             if subindex not in obj:
                 # Subindex does not exist

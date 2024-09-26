@@ -1,6 +1,9 @@
-# coding: utf-8
-
 """
 """
 
-from .serial_can import SerialBus as Bus
+__all__ = [
+    "SerialBus",
+    "serial_can",
+]
+
+from SitePackages.can312.interfaces.serial.serial_can import SerialBus

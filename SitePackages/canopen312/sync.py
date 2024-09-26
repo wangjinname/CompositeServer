@@ -1,9 +1,7 @@
-
-
 from typing import Optional
 
 
-class SyncProducer(object):
+class SyncProducer:
     """Transmits a SYNC message periodically."""
 
     #: COB-ID of the SYNC message
@@ -36,26 +34,6 @@ class SyncProducer(object):
             raise ValueError("A valid transmission period has not been given")
 
         self._task = self.network.send_periodic(self.cob_id, [], self.period)
-
-    def startd(self):
-        """
-            Cyclic start time.
-
-            :return:
-        """
-        if self._task is not None:
-            return self._task.startd()
-
-    def wait_for_reception(self, timeout=None):
-        """
-            Wait for the next transmit.
-
-            :param float timeout: Max time to wait in seconds.
-
-            :return:
-        """
-        if self._task is not None:
-            return self._task.wait_for_reception(timeout)
 
     def stop(self):
         """Stop periodic transmission of SYNC message."""

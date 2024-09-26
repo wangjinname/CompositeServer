@@ -1,28 +1,30 @@
-# coding: utf-8
-
 """
 Interface for slcan compatible interfaces (win32/linux).
-
-.. note::
-
-    Linux users can use slcand or socketcan as well.
-
 """
 
-from __future__ import absolute_import
-
-import time
+import io
 import logging
+import time
+from typing import Any, Optional, Tuple
 
-from .. import BusABC, Message
+from can import BusABC, CanProtocol, Message, typechecking
+
+from ..exceptions import (
+    CanInitializationError,
+    CanInterfaceNotImplementedError,
+    CanOperationError,
+    error_check,
+)
 
 logger = logging.getLogger(__name__)
 
 try:
     import serial
 except ImportError:
-    logger.warning("You won't be able to use the slcan can backend without "
-                   "the serial module installed!")
+    logger.warning(
+        "You won't be able to use the slcan can backend without "
+        "the serial module installed!"
+    )
     serial = None
 
 
@@ -33,172 +35,302 @@ class slcanBus(BusABC):
 
     # the supported bitrates and their commands
     _BITRATES = {
-        10000:      'S0',
-        20000:      'S1',
-        50000:      'S2',
-        100000:     'S3',
-        125000:     'S4',
-        250000:     'S5',
-        500000:     'S6',
-        750000:     'S7',
-        1000000:    'S8',
-        83300:      'S9'
+        10000: "S0",
+        20000: "S1",
+        50000: "S2",
+        100000: "S3",
+        125000: "S4",
+        250000: "S5",
+        500000: "S6",
+        750000: "S7",
+        1000000: "S8",
+        83300: "S9",
     }
 
     _SLEEP_AFTER_SERIAL_OPEN = 2  # in seconds
 
-    LINE_TERMINATOR = b'\r'
+    _OK = b"\r"
+    _ERROR = b"\a"
 
-    def __init__(self, channel, ttyBaudrate=115200, bitrate=None,
-                 btr=None, sleep_after_open=_SLEEP_AFTER_SERIAL_OPEN,
-                 rtscts=False, **kwargs):
+    LINE_TERMINATOR = b"\r"
+
+    def __init__(
+        self,
+        channel: typechecking.ChannelStr,
+        ttyBaudrate: int = 115200,
+        bitrate: Optional[int] = None,
+        btr: Optional[str] = None,
+        sleep_after_open: float = _SLEEP_AFTER_SERIAL_OPEN,
+        rtscts: bool = False,
+        listen_only: bool = False,
+        timeout: float = 0.001,
+        **kwargs: Any,
+    ) -> None:
         """
-        :raise ValueError: if both *bitrate* and *btr* are set
-
         :param str channel:
-            port of underlying serial or usb device (e.g. /dev/ttyUSB0, COM8, ...)
-            Must not be empty.
+            port of underlying serial or usb device (e.g. ``/dev/ttyUSB0``, ``COM8``, ...)
+            Must not be empty. Can also end with ``@115200`` (or similarly) to specify the baudrate.
         :param int ttyBaudrate:
-            baudrate of underlying serial or usb device
-        :param int bitrate:
+            baudrate of underlying serial or usb device (Ignored if set via the ``channel`` parameter)
+        :param bitrate:
             Bitrate in bit/s
-        :param str btr:
+        :param btr:
             BTR register value to set custom can speed
-        :param float poll_interval:
+        :param poll_interval:
             Poll interval in seconds when reading messages
-        :param float sleep_after_open:
+        :param sleep_after_open:
             Time to wait in seconds after opening serial connection
-        :param bool rtscts:
+        :param rtscts:
             turn hardware handshake (RTS/CTS) on and off
+        :param listen_only:
+            If True, open interface/channel in listen mode with ``L`` command.
+            Otherwise, the (default) ``O`` command is still used. See ``open`` method.
+        :param timeout:
+            Timeout for the serial or usb device in seconds (default 0.001)
+
+        :raise ValueError: if both ``bitrate`` and ``btr`` are set or the channel is invalid
+        :raise CanInterfaceNotImplementedError: if the serial module is missing
+        :raise CanInitializationError: if the underlying serial connection could not be established
         """
+        self._listen_only = listen_only
+
+        if serial is None:
+            raise CanInterfaceNotImplementedError("The serial module is not installed")
 
         if not channel:  # if None or empty
-            raise TypeError("Must specify a serial port.")
+            raise ValueError("Must specify a serial port.")
+        if "@" in channel:
+            (channel, baudrate) = channel.split("@")
+            ttyBaudrate = int(baudrate)
 
-        if '@' in channel:
-            (channel, ttyBaudrate) = channel.split('@')
-
-        self.serialPortOrig = serial.serial_for_url(
-            channel, baudrate=ttyBaudrate, rtscts=rtscts)
+        with error_check(exception_type=CanInitializationError):
+            self.serialPortOrig = serial.serial_for_url(
+                channel,
+                baudrate=ttyBaudrate,
+                rtscts=rtscts,
+                timeout=timeout,
+            )
 
         self._buffer = bytearray()
+        self._can_protocol = CanProtocol.CAN_20
 
         time.sleep(sleep_after_open)
 
-        if bitrate is not None and btr is not None:
-            raise ValueError("Bitrate and btr mutually exclusive.")
+        with error_check(exception_type=CanInitializationError):
+            if bitrate is not None and btr is not None:
+                raise ValueError("Bitrate and btr mutually exclusive.")
+            if bitrate is not None:
+                self.set_bitrate(bitrate)
+            if btr is not None:
+                self.set_bitrate_reg(btr)
+            self.open()
 
-        if bitrate is not None:
-            self.close()
-            if bitrate in self._BITRATES:
-                self.write(self._BITRATES[bitrate])
-            else:
-                raise ValueError("Invalid bitrate, choose one of " + (', '.join(self._BITRATES)) + '.')
+        super().__init__(
+            channel,
+            ttyBaudrate=115200,
+            bitrate=None,
+            rtscts=False,
+            **kwargs,
+        )
 
-        if btr is not None:
-            self.close()
-            self.write("s" + btr)
+    def set_bitrate(self, bitrate: int) -> None:
+        """
+        :param bitrate:
+            Bitrate in bit/s
 
+        :raise ValueError: if ``bitrate`` is not among the possible values
+        """
+        if bitrate in self._BITRATES:
+            bitrate_code = self._BITRATES[bitrate]
+        else:
+            bitrates = ", ".join(str(k) for k in self._BITRATES.keys())
+            raise ValueError(f"Invalid bitrate, choose one of {bitrates}.")
+
+        self.close()
+        self._write(bitrate_code)
         self.open()
 
-        super(slcanBus, self).__init__(channel, ttyBaudrate=115200,
-                                       bitrate=None, rtscts=False, **kwargs)
+    def set_bitrate_reg(self, btr: str) -> None:
+        """
+        :param btr:
+            BTR register value to set custom can speed
+        """
+        self.close()
+        self._write("s" + btr)
+        self.open()
 
-    def write(self, string):
-        self.serialPortOrig.write(string.encode() + self.LINE_TERMINATOR)
-        self.serialPortOrig.flush()
+    def _write(self, string: str) -> None:
+        with error_check("Could not write to serial device"):
+            self.serialPortOrig.write(string.encode() + self.LINE_TERMINATOR)
+            self.serialPortOrig.flush()
 
-    def open(self):
-        self.write('O')
+    def _read(self, timeout: Optional[float]) -> Optional[str]:
+        _timeout = serial.Timeout(timeout)
 
-    def close(self):
-        self.write('C')
+        with error_check("Could not read from serial device"):
+            while True:
+                # Due to accessing `serialPortOrig.in_waiting` too often will reduce the performance.
+                # We read the `serialPortOrig.in_waiting` only once here.
+                in_waiting = self.serialPortOrig.in_waiting
+                for _ in range(max(1, in_waiting)):
+                    new_byte = self.serialPortOrig.read(size=1)
+                    if new_byte:
+                        self._buffer.extend(new_byte)
+                    else:
+                        break
 
-    def _recv_internal(self, timeout):
-        if timeout != self.serialPortOrig.timeout:
-            self.serialPortOrig.timeout = timeout
+                    if new_byte in (self._ERROR, self._OK):
+                        string = self._buffer.decode()
+                        self._buffer.clear()
+                        return string
 
+                if _timeout.expired():
+                    break
+
+            return None
+
+    def flush(self) -> None:
+        self._buffer.clear()
+        with error_check("Could not flush"):
+            self.serialPortOrig.reset_input_buffer()
+
+    def open(self) -> None:
+        if self._listen_only:
+            self._write("L")
+        else:
+            self._write("O")
+
+    def close(self) -> None:
+        self._write("C")
+
+    def _recv_internal(
+        self, timeout: Optional[float]
+    ) -> Tuple[Optional[Message], bool]:
         canId = None
         remote = False
         extended = False
-        frame = []
+        data = None
 
-        # First read what is already in the receive buffer
-        while (self.serialPortOrig.in_waiting and
-               self.LINE_TERMINATOR not in self._buffer):
-            self._buffer += self.serialPortOrig.read(1)
+        string = self._read(timeout)
 
-        # If we still don't have a complete message, do a blocking read
-        if self.LINE_TERMINATOR not in self._buffer:
-            self._buffer += self.serialPortOrig.read_until(self.LINE_TERMINATOR)
-
-        if self.LINE_TERMINATOR not in self._buffer:
-            # Timed out
-            return None, False
-
-        readStr = self._buffer.decode()
-        del self._buffer[:]
-        if not readStr:
+        if not string:
             pass
-        elif readStr[0] == 'T':
+        elif string[0] in (
+            "T",
+            "x",  # x is an alternative extended message identifier for CANDapter
+        ):
             # extended frame
-            canId = int(readStr[1:9], 16)
-            dlc = int(readStr[9])
+            canId = int(string[1:9], 16)
+            dlc = int(string[9])
             extended = True
-            for i in range(0, dlc):
-                frame.append(int(readStr[10 + i * 2:12 + i * 2], 16))
-        elif readStr[0] == 't':
+            data = bytearray.fromhex(string[10 : 10 + dlc * 2])
+        elif string[0] == "t":
             # normal frame
-            canId = int(readStr[1:4], 16)
-            dlc = int(readStr[4])
-            for i in range(0, dlc):
-                frame.append(int(readStr[5 + i * 2:7 + i * 2], 16))
-        elif readStr[0] == 'r':
+            canId = int(string[1:4], 16)
+            dlc = int(string[4])
+            data = bytearray.fromhex(string[5 : 5 + dlc * 2])
+        elif string[0] == "r":
             # remote frame
-            canId = int(readStr[1:4], 16)
-            dlc = int(readStr[4])
+            canId = int(string[1:4], 16)
+            dlc = int(string[4])
             remote = True
-        elif readStr[0] == 'R':
+        elif string[0] == "R":
             # remote extended frame
-            canId = int(readStr[1:9], 16)
-            dlc = int(readStr[9])
+            canId = int(string[1:9], 16)
+            dlc = int(string[9])
             extended = True
             remote = True
 
         if canId is not None:
-            msg = Message(arbitration_id=canId,
-                            is_extended_id=extended,
-                            timestamp=time.time(),   # Better than nothing...
-                            is_remote_frame=remote,
-                            dlc=dlc,
-                            data=frame)
+            msg = Message(
+                arbitration_id=canId,
+                is_extended_id=extended,
+                timestamp=time.time(),  # Better than nothing...
+                is_remote_frame=remote,
+                dlc=dlc,
+                data=data,
+            )
             return msg, False
         return None, False
 
-    def send(self, msg, timeout=None):
+    def send(self, msg: Message, timeout: Optional[float] = None) -> None:
         if timeout != self.serialPortOrig.write_timeout:
             self.serialPortOrig.write_timeout = timeout
-
         if msg.is_remote_frame:
             if msg.is_extended_id:
-                sendStr = "R%08X%d" % (msg.arbitration_id, msg.dlc)
+                sendStr = f"R{msg.arbitration_id:08X}{msg.dlc:d}"
             else:
-                sendStr = "r%03X%d" % (msg.arbitration_id, msg.dlc)
+                sendStr = f"r{msg.arbitration_id:03X}{msg.dlc:d}"
         else:
             if msg.is_extended_id:
-                sendStr = "T%08X%d" % (msg.arbitration_id, msg.dlc)
+                sendStr = f"T{msg.arbitration_id:08X}{msg.dlc:d}"
             else:
-                sendStr = "t%03X%d" % (msg.arbitration_id, msg.dlc)
+                sendStr = f"t{msg.arbitration_id:03X}{msg.dlc:d}"
+            sendStr += msg.data.hex().upper()
+        self._write(sendStr)
 
-            sendStr += "".join(["%02X" % b for b in msg.data])
-        self.write(sendStr)
-
-    def shutdown(self):
+    def shutdown(self) -> None:
+        super().shutdown()
         self.close()
-        self.serialPortOrig.close()
+        with error_check("Could not close serial socket"):
+            self.serialPortOrig.close()
 
-    def fileno(self):
-        if hasattr(self.serialPortOrig, 'fileno'):
+    def fileno(self) -> int:
+        try:
             return self.serialPortOrig.fileno()
-        # Return an invalid file descriptor on Windows
-        return -1
+        except io.UnsupportedOperation:
+            raise NotImplementedError(
+                "fileno is not implemented using current CAN bus on this platform"
+            ) from None
+        except Exception as exception:
+            raise CanOperationError("Cannot fetch fileno") from exception
+
+    def get_version(
+        self, timeout: Optional[float]
+    ) -> Tuple[Optional[int], Optional[int]]:
+        """Get HW and SW version of the slcan interface.
+
+        :param timeout:
+            seconds to wait for version or None to wait indefinitely
+
+        :returns: tuple (hw_version, sw_version)
+            WHERE
+            int hw_version is the hardware version or None on timeout
+            int sw_version is the software version or None on timeout
+        """
+        cmd = "V"
+        self._write(cmd)
+
+        string = self._read(timeout)
+
+        if not string:
+            pass
+        elif string[0] == cmd and len(string) == 6:
+            # convert ASCII coded version
+            hw_version = int(string[1:3])
+            sw_version = int(string[3:5])
+            return hw_version, sw_version
+
+        return None, None
+
+    def get_serial_number(self, timeout: Optional[float]) -> Optional[str]:
+        """Get serial number of the slcan interface.
+
+        :param timeout:
+            seconds to wait for serial number or :obj:`None` to wait indefinitely
+
+        :return:
+            :obj:`None` on timeout or a :class:`str` object.
+        """
+        cmd = "N"
+        self._write(cmd)
+
+        string = self._read(timeout)
+
+        if not string:
+            pass
+        elif string[0] == cmd and len(string) == 6:
+            serial_number = string[1:-1]
+            return serial_number
+
+        return None

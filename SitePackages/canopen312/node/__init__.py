@@ -1,2 +1,2 @@
-from .remote import RemoteNode
-from .local import LocalNode
+from SitePackages.canopen312.node.remote import RemoteNode
+from SitePackages.canopen312.node.local import LocalNode

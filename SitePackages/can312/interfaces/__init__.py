@@ -1,40 +1,72 @@
-# coding: utf-8
-
 """
 Interfaces contain low level implementations that interact with CAN hardware.
 """
 
-import warnings
-from pkg_resources import iter_entry_points
+from typing import Dict, Tuple
 
+from can._entry_points import read_entry_points
+
+__all__ = [
+    "BACKENDS",
+    "VALID_INTERFACES",
+    "canalystii",
+    "cantact",
+    "etas",
+    "gs_usb",
+    "ics_neovi",
+    "iscan",
+    "ixxat",
+    "kvaser",
+    "neousys",
+    "nican",
+    "nixnet",
+    "pcan",
+    "robotell",
+    "seeedstudio",
+    "serial",
+    "slcan",
+    "socketcan",
+    "socketcand",
+    "systec",
+    "udp_multicast",
+    "usb2can",
+    "vector",
+    "virtual",
+]
 
 # interface_name => (module, classname)
-BACKENDS = {
-    'kvaser':           ('SitePackages.can.interfaces.kvaser',           'KvaserBus'),
-    'socketcan':        ('SitePackages.can.interfaces.socketcan',        'SocketcanBus'),
-    'serial':           ('SitePackages.can.interfaces.serial.serial_can','SerialBus'),
-    'pcan':             ('SitePackages.can.interfaces.pcan',             'PcanBus'),
-    'usb2can':          ('SitePackages.can.interfaces.usb2can',          'Usb2canBus'),
-    'ixxat':            ('SitePackages.can.interfaces.ixxat',            'IXXATBus'),
-    'nican':            ('SitePackages.can.interfaces.nican',            'NicanBus'),
-    'iscan':            ('SitePackages.can.interfaces.iscan',            'IscanBus'),
-    'virtual':          ('SitePackages.can.interfaces.virtual',          'VirtualBus'),
-    'neovi':            ('SitePackages.can.interfaces.ics_neovi',        'NeoViBus'),
-    'vector':           ('SitePackages.can.interfaces.vector',           'VectorBus'),
-    'slcan':            ('SitePackages.can.interfaces.slcan',            'slcanBus'),
-    'canalystii':       ('SitePackages.can.interfaces.canalystii',       'CANalystIIBus'),
-    'systec':           ('SitePackages.can.interfaces.systec',           'UcanBus')
+BACKENDS: Dict[str, Tuple[str, str]] = {
+    "kvaser": ("can.interfaces.kvaser", "KvaserBus"),
+    "socketcan": ("can.interfaces.socketcan", "SocketcanBus"),
+    "serial": ("can.interfaces.serial.serial_can", "SerialBus"),
+    "pcan": ("can.interfaces.pcan", "PcanBus"),
+    "usb2can": ("can.interfaces.usb2can", "Usb2canBus"),
+    "ixxat": ("can.interfaces.ixxat", "IXXATBus"),
+    "nican": ("can.interfaces.nican", "NicanBus"),
+    "iscan": ("can.interfaces.iscan", "IscanBus"),
+    "virtual": ("can.interfaces.virtual", "VirtualBus"),
+    "udp_multicast": ("can.interfaces.udp_multicast", "UdpMulticastBus"),
+    "neovi": ("can.interfaces.ics_neovi", "NeoViBus"),
+    "vector": ("can.interfaces.vector", "VectorBus"),
+    "slcan": ("can.interfaces.slcan", "slcanBus"),
+    "robotell": ("can.interfaces.robotell", "robotellBus"),
+    "canalystii": ("can.interfaces.canalystii", "CANalystIIBus"),
+    "systec": ("can.interfaces.systec", "UcanBus"),
+    "seeedstudio": ("can.interfaces.seeedstudio", "SeeedBus"),
+    "cantact": ("can.interfaces.cantact", "CantactBus"),
+    "gs_usb": ("can.interfaces.gs_usb", "GsUsbBus"),
+    "nixnet": ("can.interfaces.nixnet", "NiXNETcanBus"),
+    "neousys": ("can.interfaces.neousys", "NeousysBus"),
+    "etas": ("can.interfaces.etas", "EtasBus"),
+    "socketcand": ("can.interfaces.socketcand", "SocketCanDaemonBus"),
 }
 
-BACKENDS.update({
-    interface.name: (interface.module_name, interface.attrs[0])
-    for interface in iter_entry_points('can.interface')
-})
 
-# Old entry point name. May be removed >3.0.
-for interface in iter_entry_points('python_can.interface'):
-    BACKENDS[interface.name] = (interface.module_name, interface.attrs[0])
-    warnings.warn('{} is using the deprecated python_can.interface entry point. '.format(interface.name) +
-                  'Please change to can.interface instead.', DeprecationWarning)
+BACKENDS.update(
+    {
+        interface.key: (interface.module_name, interface.class_name)
+        for interface in read_entry_points(group="can.interface")
+    }
+)
 
-VALID_INTERFACES = frozenset(list(BACKENDS.keys()) + ['socketcan_native', 'socketcan_ctypes'])
+VALID_INTERFACES = frozenset(sorted(BACKENDS.keys()))

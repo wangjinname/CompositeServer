@@ -560,18 +560,18 @@ class RobotDriver(object):
                             if not self.robot.connected:
                                 logger.info("Connecting Robot")
                                 self.robot.connect()
-                                # 加载机器人
-                                self.load_robot()
-                                # 设置坐标系
-                                if callable(getattr(self.robot, 'set_coordinate', None)):
-                                    coordinate = self.coordinate.get_coordinate("Base")
-                                    name = coordinate["Name"]
-                                    coord_type = CoordType.check(coordinate["CoordType"])
-                                    pos = ast.literal_eval(coordinate["Pos"])
-                                    ori = ast.literal_eval(coordinate["Ori"])
-                                    self.robot.set_coordinate({"name": name, "coord_type": coord_type,
-                                                               "pos": pos, "ori": ori})
-                                    logger.info("Set coordinate")
+                            # 加载机器人
+                            self.load_robot()
+                            # 设置坐标系
+                            if callable(getattr(self.robot, 'set_coordinate', None)):
+                                coordinate = self.coordinate.get_coordinate("Base")
+                                name = coordinate["Name"]
+                                coord_type = CoordType.check(coordinate["CoordType"])
+                                pos = ast.literal_eval(coordinate["Pos"])
+                                ori = ast.literal_eval(coordinate["Ori"])
+                                self.robot.set_coordinate({"name": name, "coord_type": coord_type,
+                                                           "pos": pos, "ori": ori})
+                                logger.info("Set coordinate")
                             # 初始化成功
                             self.is_robot_connected = True
                         except robot_defines.RobotError as err:
@@ -4964,6 +4964,7 @@ class RobotDriver(object):
                                                        % (now_area, process_type.name, int(next_process_id["NextProcessId"])))
                         pw_bottle_bottom = self.sql.fetch_one("SELECT * FROM t_waypoints WHERE Area='%s' AND Pose='%s'" % (now_area, next_pose["Pose"]))
 
+                        time.sleep(2)
                         for i in range(len(value)):
                             position_target1 = value[i][0]
                             matrix_target1 = self.get_new_matrix_pick_bacteria_rz(pw_bottle_mouth, pw_bottle_bottom, position_target1)
@@ -4972,6 +4973,7 @@ class RobotDriver(object):
                             if new_waypoint1 is None:
                                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, "target inverse error.")
                             self.robot.move_line(new_waypoint1["joint"], new_waypoint1["pos"], new_waypoint1["ori"], block=True)
+                            time.sleep(2)
 
                             position_target2 = value[i][1]
                             matrix_target2 = self.get_new_matrix_pick_bacteria_rz(pw_bottle_mouth, pw_bottle_bottom, position_target2)
@@ -4980,6 +4982,7 @@ class RobotDriver(object):
                             if new_waypoint2 is None:
                                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, "target inverse error.")
                             self.robot.move_line(new_waypoint2["joint"], new_waypoint2["pos"], new_waypoint2["ori"], block=True)
+                            time.sleep(2)
 
                             position_target3 = value[i][2]
                             matrix_target3 = self.get_new_matrix_pick_bacteria_rz(pw_bottle_mouth, pw_bottle_bottom, position_target3)
@@ -4988,6 +4991,16 @@ class RobotDriver(object):
                             if new_waypoint3 is None:
                                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, "target inverse error.")
                             self.robot.move_line(new_waypoint3["joint"], new_waypoint3["pos"], new_waypoint3["ori"], block=True)
+                            time.sleep(2)
+
+                            position_target4 = value[i][3]
+                            matrix_target4 = self.get_new_matrix_pick_bacteria_rz(pw_bottle_mouth, pw_bottle_bottom, position_target4)
+                            ori_new4 = OrientationMethod.quaternion_from_matrix(matrix_target4)
+                            new_waypoint3 = self.robot.inverse_kin(new_waypoint2["joint"], [matrix_target4[0][3], matrix_target4[1][3], matrix_target4[2][3]], ori_new4)
+                            if new_waypoint3 is None:
+                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "target inverse error.")
+                            self.robot.move_line(new_waypoint3["joint"], new_waypoint3["pos"], new_waypoint3["ori"], block=True)
+                            time.sleep(2)
 
                         next2_process_id = self.sql.fetch_one("SELECT NextProcessId FROM t_process WHERE Area='%s' AND ProcessType='%s' AND ProcessId=%d"
                                                               % (now_area, process_type.name, next_process_id["NextProcessId"]))
@@ -6651,6 +6664,7 @@ class RobotDriver(object):
 
     # 2024.06.28 update by NYZ start
     def set_bacteria_point_list(self, value):
+        value.replace("'", '"')
         self.cache.set_location_offset(value)
     # 2024.06.28 update by NYZ end
 

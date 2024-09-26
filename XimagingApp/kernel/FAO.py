@@ -2173,7 +2173,7 @@ class FAO(metaclass=FAOSingleton):
     # 2024.06.28 update by NYZ start
     @_checking_equip_status
     def PickBacteria(self, target, point_list, vel=None, acc=None, response=None, equip_status=None):
-        # {"point_list":[[[1,2,3], [4,5,6], [7,8,9]], [[1, 1, 1], [2, 2, 2], [3, 3, 3]], ...... ]}
+        # str {"point_list":[[[1,2,3], [4,5,6], [7,8,9], [0,1,2]], [[1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3], [4, 4, 4]], ...... ]}
         self.__driver.set_bacteria_point_list(point_list)
         result = self.__driver.execute(target, ProcessType.Work, vel, acc)
         return {"result": result}

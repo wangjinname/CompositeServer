@@ -37,6 +37,7 @@ class JodellERG485(object):
         # 回调方法
         self.callback_model = None
         self.callback = None
+        self.last_error = None
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
@@ -604,4 +605,12 @@ class JodellERG485(object):
         self.callback_model = model
         self.callback = callback
 
+    def check_event(self):
+        """
+            检查外围设备是否发生异常事件
+
+            :return:
+        """
+        if self.last_error is not None:
+            raise self.last_error
 

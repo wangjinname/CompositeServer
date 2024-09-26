@@ -1451,9 +1451,7 @@ class RobotDriver(object):
             peripheral_type = PeripheralType.check(self.peripheral_group[peripheral]["type"])
             if peripheral_type == PeripheralType.Rotary:
                 return peripheral
-        error_message = "Unable to find peripheral rotary"
-        logger.error(error_message)
-        raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+        return None
 
     # 2023.11.21 nyz add
     def __get_area_kind(self, area):
@@ -1702,16 +1700,34 @@ class RobotDriver(object):
         rotation = self.__get_area_rotation(target)
         # 判断当前板位方向，动作执行前判断需不需要转板，若需要先转到起始动作方向
         # TODO 灵活板位方向实现
-        if (self.cache.get_rotation() != origin and origin != RotationType.Adapting) \
-                or (origin != rotation and origin != RotationType.Adapting):
+        # Modify by sjhuang 20240926 新增旋转板位判断
+        if origin != rotation and origin != RotationType.Adapting:
+            rotary_peripheral = self.__get_peripheral_rotary()
+            if rotary_peripheral is None:
+                error_message = "Unable to find peripheral rotary"
+                logger.error(error_message)
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+        if self.cache.get_rotation() != origin and origin != RotationType.Adapting:
             # Modify by sjhuang 20240717 旋转板位改为异步旋转，加快流程的并行动作
-            # FIXME 没有旋转板位时，遇到板位方向不同的区域，会强制控制板位旋转
-            self.__peripheral_rotation(self.__get_peripheral_rotary(), PeripheralRotaryActionType.RotationAsync, origin)
+            rotary_peripheral = self.__get_peripheral_rotary()
+            if rotary_peripheral is not None:
+                self.__peripheral_rotation(self.__get_peripheral_rotary(),
+                                           PeripheralRotaryActionType.RotationAsync, origin)
+            else:
+                # Add by sjhuang 20240926 无转板位时，若转运不同方向板材，当前板位方向直接改变
+                value = PeripheralRotaryValueType.check(rotation)
+                self.cache.set_rotation(value.name)
         # 从旋转板位抓取，将旋转板位转向与目标工作区域一致
         if self.__get_area_type(source) == AreaType.Rotary \
                 and self.cache.get_rotation() != rotation and rotation != RotationType.Adapting:
-            # FIXME 没有旋转板位时，遇到板位方向不同的区域，会强制控制板位旋转
-            self.__peripheral_rotation(self.__get_peripheral_rotary(), PeripheralRotaryActionType.Rotation, rotation)
+            rotary_peripheral = self.__get_peripheral_rotary()
+            if rotary_peripheral is None:
+                error_message = "Unable to find peripheral rotary"
+                logger.error(error_message)
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+            else:
+                self.__peripheral_rotation(self.__get_peripheral_rotary(),
+                                           PeripheralRotaryActionType.Rotation, rotation)
 
         to_source = False  # 是否到达source标志位
         is_picked = False  # 是否已进行Pick流程
@@ -2073,8 +2089,14 @@ class RobotDriver(object):
             # 旋转到目标板位方向
             if rotation != self.cache.get_rotation():
                 # Modify by sjhuang 20240717 旋转板位改为异步旋转，加快流程的并行动作
-                self.__peripheral_rotation(self.__get_peripheral_rotary(),
-                                           PeripheralRotaryActionType.RotationAsync, rotation)
+                rotary_peripheral = self.__get_peripheral_rotary()
+                if rotary_peripheral is None:
+                    # Add by sjhuang 20240926 无转板位时，若抓取不同方向板材，当前板位方向直接改变
+                    value = PeripheralRotaryValueType.check(rotation)
+                    self.cache.set_rotation(value.name)
+                else:
+                    self.__peripheral_rotation(rotary_peripheral,
+                                               PeripheralRotaryActionType.RotationAsync, rotation)
         elif target_process_type == ProcessType.Work:
             # 关于BARCODE_SCANNER的特殊处理, 该流程需要扫码，且扫码枪固连于机械臂末端
             if target == SpecialArea.BARCODE_SCANNER.name:
@@ -2087,6 +2109,15 @@ class RobotDriver(object):
                             scan_timeout = self.peripheral_group[peripheral]["scan_timeout"]
                             barcode = interface.scan(block=True, timeout=scan_timeout)
                             return {"barcode": barcode}
+
+        # Add by sjhuang 20240926 当需要转板时，无旋转板位，则提示无旋转板位错误
+        if target_process_type == ProcessType.Work or target_process_type == ProcessType.Place:
+            if rotation != self.cache.get_rotation() and rotation != RotationType.Adapting:
+                rotary_peripheral = self.__get_peripheral_rotary()
+                if rotary_peripheral is None:
+                    error_message = "Unable to find peripheral rotary"
+                    logger.error(error_message)
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
 
         exec_result = None
         rotating = False

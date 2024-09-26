@@ -5617,6 +5617,9 @@ class GripControlView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
+            if check_flag is None:
+                check_flag = 1
+
             result = fao.GripAction(action_type, value, check_flag=check_flag)
             data['result'] = result
             response.Success(data=data)

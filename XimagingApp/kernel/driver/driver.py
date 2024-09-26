@@ -5097,6 +5097,8 @@ class RobotDriver(object):
                         # TODO 抓手张开受阻时的动作逻辑!!!此问题会引发碰撞
                         if check_flag:
                             finish_flag = False
+                            position = None
+                            sts = None
                             while (datetime.datetime.now() - time_st).total_seconds() < time_out:
                                 position = self.grip.get_gripper_position()
                                 sts = self.grip.get_gripper_status()
@@ -5107,7 +5109,9 @@ class RobotDriver(object):
                                     finish_flag = True
                                     break
                             if not finish_flag:
-                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction!")
+                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction "
+                                                                           "with position: %s, status: %s!"
+                                                   % (position, sts))
                     except Exception as err:
                         error_message = "Open Gripper error: %s" % repr(err)
                         logger.error(error_message)
@@ -5126,6 +5130,8 @@ class RobotDriver(object):
                         # TODO 抓手张开受阻时的动作逻辑!!!此问题会引发碰撞
                         if check_flag:
                             finish_flag = False
+                            position = None
+                            sts = None
                             while (datetime.datetime.now() - time_st).total_seconds() < time_out:
                                 position = self.grip.get_gripper_position()
                                 sts = self.grip.get_gripper_status()
@@ -5136,7 +5142,9 @@ class RobotDriver(object):
                                     finish_flag = True
                                     break
                             if not finish_flag and check_flag:
-                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction!")
+                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction "
+                                                                           "with position: %s, status: %s!"
+                                                   % (position, sts))
                     except Exception as err:
                         error_message = "Open Gripper error: %s" % repr(err)
                         logger.error(error_message)
@@ -5183,7 +5191,8 @@ class RobotDriver(object):
                 if self.grip_enable:
                     try:
                         self.grip.set_gripper_position(int(self.grip_position["HClose"]), block=not access)
-                        if grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT and check_flag:
+                        if grip_force_induction != 0 and grasp != 0 \
+                                and self.cache.get_eoat() == self.DEFAULT_EOAT and check_flag:
                             error_message = ""
                             status = self.grip.get_gripper_status()
                             # TODO 力控打开后存在一定的处理问题
@@ -5233,7 +5242,8 @@ class RobotDriver(object):
                     # self.grip.set_gripper_position(int(value), block=not access, timeout=self.grip_timeout)
                     time_st = datetime.datetime.now()
                     self.grip.set_gripper_position(float(value), block=not access)
-                    if grip_force_induction != 0 and grasp != 0 and self.cache.get_eoat() == self.DEFAULT_EOAT and check_flag:
+                    if grip_force_induction != 0 and grasp != 0 \
+                            and self.cache.get_eoat() == self.DEFAULT_EOAT and check_flag:
                         error_message = ""
                         status = self.grip.get_gripper_status()
                         # TODO 力控打开后存在一定的处理问题
@@ -5251,6 +5261,8 @@ class RobotDriver(object):
                         # TODO 抓手张开受阻时的动作逻辑!!!此问题会引发碰撞
                         if check_flag:
                             finish_flag = False
+                            position = None
+                            sts = None
                             while (datetime.datetime.now() - time_st).total_seconds() < time_out:
                                 position = self.grip.get_gripper_position()
                                 sts = self.grip.get_gripper_status()
@@ -5260,7 +5272,9 @@ class RobotDriver(object):
                                     finish_flag = True
                                     break
                             if not finish_flag:
-                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction!")
+                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction "
+                                                                           "with position: %s, status: %s!"
+                                                   % (position, sts))
                         self.cache.set_grip(GripStatus.Empty)
                         self.cache.set_offset_z(0.0)
                 except Exception as err:

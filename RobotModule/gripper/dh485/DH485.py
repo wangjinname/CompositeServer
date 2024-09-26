@@ -108,6 +108,16 @@ class DH485:
                     error_message = "Failed to initialize with error: %s" % str(err)
                     raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+        start = time.monotonic()
+        while True:
+            if self.get_gripper_initialize_status() == GRIPPER_INITIALIZING:
+                logger.warning("DH485 Initializing")
+                break
+            if time.monotonic() - start > 3.0:
+                logger.warning("DH485 Initialization status is not changed")
+                break
+            time.sleep(0.1)
+
         while True:
             if self.get_gripper_initialize_status() == GRIPPER_INITIALIZED:
                 break
@@ -256,6 +266,7 @@ class DH485:
                 message = {"cmd": "read_holding_registers", "address": ADDRESS_GET_GRIPPER_INITIALIZE_STATUS,
                            "count": 1}
                 response = self.__mq.transmit(message)
+                print(read_int(response.registers[0], 8))
                 return read_int(response.registers[0], 8)
             except Exception as err:
                 if attempt < MAX_ATTEMPT:

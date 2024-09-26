@@ -71,6 +71,21 @@ class Gripper(object):
 
         try:
             self.robot.emit_EOAT_signal("initialize", args={})
+            if self.EOAT == "DHCAN":
+                # 确认抓手初始化状态
+                start = time.monotonic()
+                while True:
+                    gripper_status = self.robot.emit_EOAT_signal("get_gripper_initialize_status", args={})
+                    if gripper_status == 0x02:
+                        logger.warning("%s Initializing" % self.EOAT)
+                        break
+                    if time.monotonic() - start > 3.0:
+                        logger.warning("%s Initialization status is not changed" % self.EOAT)
+                        break
+                    time.sleep(0.1)
+            else:
+                time.sleep(0.5)
+            # 等待初始化完成
             while True:
                 gripper_status = self.robot.emit_EOAT_signal("get_gripper_initialize_status", args={})
                 if self.EOAT == "JodellEPGCAN":

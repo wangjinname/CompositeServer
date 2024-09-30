@@ -280,7 +280,7 @@ class Database(object):
                 process['NextProcessId'] = 0
             sqlText = "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose, MotionType, VelRate, " \
                       "AccRate, Switch, Action, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
-                      "%d, %d, %d, '%s', %d, %d, %d)" % (processType, areaName, process['ProcessId'], process['Pose'],
+                      "%f, %f, %d, '%s', %d, %d, %d)" % (processType, areaName, process['ProcessId'], process['Pose'],
                         process['MotionType'], process['VelRate'], process['AccRate'], process['Switch'],
                         (process['ActionType'] + ',' + process['ActionPara'] + ',' + str(process['ActionVal'])),
                          process['Grasp'], process['NextProcessId'], process['IsOffset'])
@@ -310,14 +310,14 @@ class Database(object):
             if process['ActionType'] == "无":
                 sqlText = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
                       "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
-                      "%d, %d, %d, %d, %d, %d)" % (link, process['Area'], process['ProcessId'], process['Pose'],
+                      "%f, %f, %d, %d, %d, %d)" % (link, process['Area'], process['ProcessId'], process['Pose'],
                                                          process['MotionType'], process['VelRate'], process['AccRate'],
                                                          process['Switch'], process['Grasp'], process['NextProcessId'],
                                                          process['IsOffset'])
             else:
                 sqlText = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
                       "Switch, Action, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
-                      "%d, %d, %d, '%s', %d, %d, %d)" % (link, process['Area'], process['ProcessId'], process['Pose'],
+                      "%f, %f, %d, '%s', %d, %d, %d)" % (link, process['Area'], process['ProcessId'], process['Pose'],
                                                          process['MotionType'], process['VelRate'], process['AccRate'],
                                                          process['Switch'], (process['ActionType'] + ',' + process[
                                                              'ActionPara'] + ',' + str(process['ActionVal'])),
@@ -383,14 +383,14 @@ class Database(object):
                         if process['ActionType'] == "无":
                             sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
                                   "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
-                                  "%d, %d, %d, %d, %d, %d)" % (link_name["Link"], area, process['ProcessId'], process['Pose'],
+                                  "%f, %f, %d, %d, %d, %d)" % (link_name["Link"], area, process['ProcessId'], process['Pose'],
                                                                      process['MotionType'], process['VelRate'], process['AccRate'],
                                                                      process['Switch'], process['Grasp'], process['NextProcessId'],
                                                                      process['IsOffset'])
                         else:
                             sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
                                   "Switch, Action, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
-                                  "%d, %d, %d, '%s', %d, %d, %d)" % (link_name["Link"], area, process['ProcessId'], process['Pose'],
+                                  "%f, %f, %d, '%s', %d, %d, %d)" % (link_name["Link"], area, process['ProcessId'], process['Pose'],
                                                                      process['MotionType'], process['VelRate'], process['AccRate'],
                                                                      process['Switch'], (process['ActionType'] + ',' + process[
                                                                          'ActionPara'] + ',' + str(process['ActionVal'])),
@@ -726,11 +726,11 @@ class Database(object):
                   "'%s')" % (linkName, areaFrom, poseFrom, areaTo, poseTo)
         sqlTxtList.append(sqlText)
         sqlText = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, Switch, " \
-                  "Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d, %d, " \
+                  "Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, %d, " \
                   "%d, %d)" % (linkName, areaFrom, 0, poseFrom, 'LMove', 50, 50, 0, 0, 1, offset_from[0]["IsOffset"])
         sqlTxtList.append(sqlText)
         sqlText = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
-                  "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d, %d, " \
+                  "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, %d, " \
                   "%d, %d)" % (linkName, areaTo, 1, poseTo, 'LMove', 50, 50, 0, 0, 2, offset_to[0]["IsOffset"])
         sqlTxtList.append(sqlText)
         self.__driver.sql.commit_many(sqlTxtList)
@@ -752,11 +752,11 @@ class Database(object):
                            "'%s')" % (link_name, area_list[from_idx]["AreaName"], pose, area_list[to_idx]["AreaName"], pose)
                 sql_txt_list.append(sql_text)
                 sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, Switch, " \
-                           "Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d, %d, " \
+                           "Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, %d, " \
                            "%d, %d)" % (link_name, area_list[from_idx]["AreaName"], 0, pose, 'LMove', 50, 50, 0, 0, 1, 0)
                 sql_txt_list.append(sql_text)
                 sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
-                           "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d, %d, " \
+                           "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, %d, " \
                            "%d, %d)" % (link_name, area_list[to_idx]["AreaName"], 1, pose, 'LMove', 50, 50, 0, 0, 2, 0)
                 sql_txt_list.append(sql_text)
         self.__driver.sql.commit_many(sql_txt_list)
@@ -781,11 +781,11 @@ class Database(object):
                            "'%s')" % (link_name, from_area_list[from_idx]["AreaName"], from_pose, to_area_list[to_idx]["AreaName"], to_pose)
                 sql_txt_list.append(sql_text)
                 sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, Switch, " \
-                           "Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d, %d, " \
+                           "Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, %d, " \
                            "%d, %d)" % (link_name, from_area_list[from_idx]["AreaName"], 0, from_pose, 'LMove', 50, 50, 0, 0, 1, 0)
                 sql_txt_list.append(sql_text)
                 sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
-                           "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d, %d, " \
+                           "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, %d, " \
                            "%d, %d)" % (link_name, to_area_list[to_idx]["AreaName"], 1, to_pose, 'LMove', 50, 50, 0, 0, 2, 0)
                 sql_txt_list.append(sql_text)
         self.__driver.sql.commit_many(sql_txt_list)
@@ -1445,7 +1445,7 @@ class Database(object):
         if pose == "Base" and prdId != 0:
             next_id = 0
         txt = "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate," \
-              "Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d," \
+              "Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d," \
               "'%s', %d, %d, %d)" % (processType, areaName, prdId, pose, motionType, Vel, Acc, switch, action, next_id, grasp, isOffset)
         return txt
 
@@ -1466,7 +1466,7 @@ class Database(object):
         """
         next_id = 0
         txt = "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate," \
-              "Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %d, %d, %d," \
+              "Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d," \
               "'%s', %d, %d, %d)" % (processType, areaName, prdId, pose, motionType, Vel, Acc, switch, action, next_id, grasp, isOffset)
         return txt
 

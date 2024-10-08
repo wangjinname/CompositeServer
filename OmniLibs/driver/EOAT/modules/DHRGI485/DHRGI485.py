@@ -7,7 +7,7 @@ from pymodbus.client.sync import ModbusSerialClient as ModbusClient
 from OmniLibs.driver.EOAT.modules.DHRGI485.defines import *
 
 # Utils
-from SitePackages.modbus_queuer import ModbusQueuer
+from SitePackages import ModbusQueuer
 
 from OmniLibs.utils.error import *
 from OmniLibs.utils.tools import write_int, read_int

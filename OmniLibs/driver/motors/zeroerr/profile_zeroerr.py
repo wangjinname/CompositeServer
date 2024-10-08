@@ -17,8 +17,8 @@
 #
 import time
 
-from SitePackages.canopen.node import RemoteNode
-from SitePackages.canopen.sdo import SdoCommunicationError
+from SitePackages import RemoteNode
+from SitePackages import SdoCommunicationError
 
 from OmniLibs import logger
 

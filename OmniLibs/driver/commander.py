@@ -24,7 +24,7 @@ from OmniLibs import logger
 
 # Local Thirdparty
 from SitePackages import can
-from SitePackages.canopen import Network
+from SitePackages import canopen
 
 
 # /********************************************************************************************************************/
@@ -475,16 +475,18 @@ class Commander:
                             bus = can.interface.Bus(channel=channel, interface=interface, bitrate=bitrate)
                             notifier = can.Notifier(bus, [])
                             time.sleep(0.5)
-                            canopen = None
+                            canopen_profile = None
                             if 'canopen' in self.__parameters[CAN]:
                                 if self.__parameters[CAN]['canopen']:
                                     # Initialize CANOpen
-                                    canopen = Network(bus, notifier)
-                                    canopen.connect()
-                                    canopen.check()
+                                    canopen_profile = canopen.Network(bus, notifier)
+                                    canopen_profile.connect()
+                                    canopen_profile.check()
                                     # Transmit SYNC every 10 ms
-                                    canopen.sync.start(PVT_DURATION)
-                            self.__connections[CAN] = {'bus': bus, "notifier": notifier, "canopen": canopen}
+                                    print("Transmit SYNC every 10 ms")
+                                    canopen_profile.sync.start(PVT_DURATION)
+                                    print("SYNC start")
+                            self.__connections[CAN] = {'bus': bus, "notifier": notifier, "canopen": canopen_profile}
                     else:
                         self.__connections[CAN] = {'bus': None, "notifier": None, "canopen": None}
                 else:
@@ -977,6 +979,8 @@ class Commander:
         else:
             io_bit = {str(aid): None for aid in joint_ids}
             io_status = {str(aid): None for aid in joint_ids}
+
+        logger.info("Wait for Joint %s with advance: %s" % (joint_ids, advance))
 
         # Wait for motor stopping
         wait_for_joint_ids = copy.deepcopy(joint_ids)

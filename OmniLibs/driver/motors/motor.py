@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # ThirdParty
 import configparser
+import math
 import os
 import time
 import threading
@@ -700,6 +701,7 @@ class MotorBase(threading.Thread):
         self.motion_time = time.monotonic()
         self.motion_start_time = time.monotonic()
         self.motion_position = 0.0
+        self.motion_complete_advance = 0.0
         # 运动控制事件
         self.motion_event = MOTION_NONE
         # 仿真模拟器
@@ -720,9 +722,10 @@ class MotorBase(threading.Thread):
             :return: Message after format
         """
         if last_err and hasattr(self, "get_last_error_text"):
-            return "%s %s, Last error text: %s" % (self.thread_name, msg, getattr(self, "get_last_error_text")())
+            return "%s(%s) %s, Last error text: %s" \
+                   % (self.thread_name, self.model, msg, getattr(self, "get_last_error_text")())
         else:
-            return "%s %s" % (self.thread_name, msg)
+            return "%s(%s) %s" % (self.thread_name, self.model, msg)
 
     # ///////////////////////////////////////////////////////////
     # Thread working function declarations
@@ -1257,3 +1260,15 @@ class MotorBase(threading.Thread):
             :return : The value after convert
         """
         return value
+
+    # ///////////////////////////////////////////////////////////
+    # Other function declarations
+    # ///////////////////////////////////////////////////////////
+    def shift_calc(self, velocity, acceleration, interval):
+        v = abs(acceleration) * interval
+        if v > abs(velocity):
+            acc_interval = abs(velocity / acceleration)  # v = a * t
+            shift = abs(velocity) * (interval - acc_interval) + 0.5 * abs(acceleration) * math.pow(acc_interval, 2)
+        else:
+            shift = 0.5 * abs(acceleration) * math.pow(interval, 2)  # shift = 1/2 * a * t2
+        return shift

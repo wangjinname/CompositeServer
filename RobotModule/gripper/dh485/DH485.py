@@ -7,7 +7,7 @@ from pymodbus.client.sync import ModbusSerialClient as ModbusClient
 from .defines import *
 
 # Utils
-from SitePackages.modbus_queuer import ModbusQueuer
+from SitePackages import ModbusQueuer
 
 from Utils.error import *
 from Utils.tools import write_int, read_int
@@ -119,6 +119,10 @@ class DH485:
             time.sleep(0.1)
 
         while True:
+            error_status = self.get_error_status()
+            if error_status:
+                error_message = "DH485 initialization falied with error: %s" % error_status
+                raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
             if self.get_gripper_initialize_status() == GRIPPER_INITIALIZED:
                 break
             time.sleep(0.1)
@@ -212,6 +216,10 @@ class DH485:
 
             if block:
                 while True:
+                    error_status = self.get_error_status()
+                    if error_status:
+                        error_message = "DH485 initialization falied with error: %s" % error_status
+                        raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
                     status = self.get_gripper_status()
                     if status != GRIPING:
                         break

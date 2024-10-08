@@ -12,7 +12,7 @@ from ..utils.defines import PoseModelType, GripStatus
 from Utils.error import BaseError, ExecuteError
 from Utils.defines import *
 from Utils.logger import LoggerManager
-logger = LoggerManager().getLogger('listener')
+logger = LoggerManager().getLogger('driver')
 
 
 # *********************************************************************************************************************#
@@ -139,15 +139,19 @@ class Monitor(threading.Thread):
             self.__last_event = copy.deepcopy(self.__interface.events)
         else:
             events = copy.deepcopy(self.__interface.events)
-            if not self.__last_event and events:
+            if events != {} and self.__last_event == {}:
                 if not self.__event_flag:
                     self.__event_flag = True
-            else:
+            elif self.__last_event != {} and events == {}:
                 if self.__event_flag:
                     self.__event_flag = False
+                if self.__interface.is_software_estop:
+                    logger.info("Event software stop clear")
+                    self.__interface.is_software_estop = False
             if self.__event_flag:
-                print("Event stop")
+                logger.info("Event software stop")
                 self.__interface.emergency_stop()
+                self.__event_flag = False
             self.__last_event = copy.deepcopy(events)
 
     def shutdown(self):

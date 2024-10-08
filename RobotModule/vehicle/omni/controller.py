@@ -164,8 +164,12 @@ class OMNI(object):
         """
         self.check_event()
         try:
-            self.__driver.move_joints(self.__driver.get_joint_ids(),
-                                      float(position), float(velocity), float(acceleration), True)
+            motion_complete_limit = self.__driver.get_joint_parameters(self.__driver.get_joint_ids(),
+                                                                       "motion_complete_limit")
+            current = self.__driver.get_joints(self.__driver.get_joint_ids())
+            if abs(float(position) - current[0]) > motion_complete_limit[0]:
+                self.__driver.move_joints(self.__driver.get_joint_ids(),
+                                          float(position), float(velocity), float(acceleration), True, advance=True)
         except omni.OmniError as err:
             raise VehicleError(VehicleErrorType.VehicleError_ExecuteError, err.message)
 

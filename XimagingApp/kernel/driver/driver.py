@@ -437,10 +437,6 @@ class RobotDriver(object):
             self.statelight = None
             # Add by sjhuang 20240105 end
 
-            # 设备监控
-            self.status_listener = StatusListener(self)
-            self.status_listener.start_monitor()
-
             # 连接数据库
             self.sql.initialize(host=self.base_host,
                                 port=self.base_port,
@@ -485,6 +481,10 @@ class RobotDriver(object):
             # 2024.03.29 auto teaching by NYZ start
             self.auto_teach = AutoTeaching()
             # 2024.03.29 auto teaching by NYZ end
+
+            # 设备监控
+            self.status_listener = StatusListener(self)
+            self.status_listener.start_monitor()
 
             logger.info("Succeed to load")
         except BaseError as err:
@@ -4275,6 +4275,8 @@ class RobotDriver(object):
             self.robot_stop()
         except BaseError:
             pass
+
+        logger.warning("Software emergency stop")
     # 2024.05.22 sjhuang add end
     # endregion
     # endregion
@@ -4311,7 +4313,7 @@ class RobotDriver(object):
                 result = self.__action(process.action, set_value=rotation, grasp=process.grasp,
                                        consumable=consumable, cover_type=cover_type)
             except ExecuteError as err:
-                if "Close Gripper error" in err.message_text \
+                if "Gripper error" in err.message_text \
                         or "Object Falling" in err.message_text \
                         or "vision error" in err.message_text:
                     if force_check:
@@ -4370,7 +4372,7 @@ class RobotDriver(object):
                 result = self.__action(process.action, set_value=rotation, grasp=process.grasp,
                                        consumable=consumable, cover_type=cover_type)
             except ExecuteError as err:
-                if "Close Gripper error" in err.message_text or "Object Falling" in err.message_text:
+                if "Gripper error" in err.message_text or "Object Falling" in err.message_text:
                     if force_check:
                         # update by nyz 2023.07.13
                         process = self.__process(process.area, ProcessType.Safe)
@@ -5089,13 +5091,12 @@ class RobotDriver(object):
         if cover_type != CoverType.Normal:
             grip_force_induction = 0
 
-        # TODO 动作过程中掉板也需要检测
         if self.grip_enable and grasp and not access and grip_force_induction != 0:
-            pass
-            # if self.grip.get_gripper_status() == gripper_defines.STATUS_GRIP_FALL:
-            #     error_message = "Object Falling"
-            #     logger.error(error_message)
-            #     raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Object Falling")
+            # FIXME 过程中打开掉板检测，需要验证稳定性
+            if self.grip.get_gripper_status() == gripper_defines.STATUS_GRIP_FALL:
+                error_message = "Gripper error: Object Falling"
+                logger.error(error_message)
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
         # 打开抓手
         if action_type == GripperActionType.Open:
             # 竖板
@@ -5122,11 +5123,13 @@ class RobotDriver(object):
                                     finish_flag = True
                                     break
                             if not finish_flag:
-                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction "
-                                                                           "with position: %s, status: %s!"
+                                raise ExecuteError(XIMAGING_ERROR_EXECUTE,
+                                                   "gripper open obstruction with position: %s, status: %s!"
                                                    % (position, sts))
+                    except BaseError as err:
+                        raise err
                     except Exception as err:
-                        error_message = "Open Gripper error: %s" % repr(err)
+                        error_message = "Gripper error: %s" % str(err)
                         logger.error(error_message)
                         raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                 self.cache.set_grip(GripStatus.Empty)
@@ -5155,11 +5158,13 @@ class RobotDriver(object):
                                     finish_flag = True
                                     break
                             if not finish_flag and check_flag:
-                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction "
-                                                                           "with position: %s, status: %s!"
+                                raise ExecuteError(XIMAGING_ERROR_EXECUTE,
+                                                   "gripper open obstruction with position: %s, status: %s!"
                                                    % (position, sts))
+                    except BaseError as err:
+                        raise err
                     except Exception as err:
-                        error_message = "Open Gripper error: %s" % repr(err)
+                        error_message = "Gripper error: %s" % str(err)
                         logger.error(error_message)
                         raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                 self.cache.set_grip(GripStatus.Empty)
@@ -5175,54 +5180,56 @@ class RobotDriver(object):
                     or cur_rotation == RotationType.Forward180 \
                     or cur_rotation == RotationType.VAdapting:
                 if self.grip_enable:
+                    position = self.grip.get_gripper_position()
                     try:
                         self.grip.set_gripper_position(int(self.grip_position["VClose"]), block=not access)
                         if grip_force_induction != 0 and grasp != 0 \
                                 and self.cache.get_eoat() == self.DEFAULT_EOAT and check_flag:
-                            error_message = ""
                             status = self.grip.get_gripper_status()
-                            # TODO 力控打开后存在一定的处理问题
-                            if status == gripper_defines.STATUS_GRIP_NO_CATCH:
-                                error_message = "Close Gripper error：Grip catch nothing"
-                            if status == gripper_defines.STATUS_GRIP_FALL:
-                                error_message = "Close Gripper error：Dropped from the gripper."
-                            if error_message != "":
-                                logger.error(error_message)
-                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+                            # 增加抓手状态的二次校验
+                            if status == gripper_defines.STATUS_GRIP_NO_CATCH \
+                                    or status == gripper_defines.STATUS_GRIP_FALL:
+                                time.sleep(0.1)
+                                status = self.grip.get_gripper_status()
+                                if status == gripper_defines.STATUS_GRIP_NO_CATCH:
+                                    raise Exception("Grip catch nothing")
+                                if status == gripper_defines.STATUS_GRIP_FALL:
+                                    raise Exception("Dropped from the gripper")
+                    except BaseError as err:
+                        raise err
                     except Exception as err:
-                        # TODO 打开抓手
-                        # self.grip.set_gripper_position(int(self.grip_position["VOpen"]))
-                        # error_message = "Close Gripper error: %s" % repr(err)
-                        # logger.error(error_message)
-                        # raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-                        pass
+                        # TODO 抓手报错后需打开抓手，若报错则恢复到抓取前的位置
+                        self.grip.set_gripper_position(int(position))
+                        error_message = "Gripper error: %s" % str(err)
+                        logger.error(error_message)
+                        raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                 self.cache.set_grip(GripStatus.InHand)
             # 横板
             elif cur_rotation == RotationType.Forward90 \
                     or cur_rotation == RotationType.Forward270 \
                     or cur_rotation == RotationType.HAdapting:
                 if self.grip_enable:
+                    position = self.grip.get_gripper_position()
                     try:
                         self.grip.set_gripper_position(int(self.grip_position["HClose"]), block=not access)
                         if grip_force_induction != 0 and grasp != 0 \
                                 and self.cache.get_eoat() == self.DEFAULT_EOAT and check_flag:
-                            error_message = ""
                             status = self.grip.get_gripper_status()
-                            # TODO 力控打开后存在一定的处理问题
-                            if status == gripper_defines.STATUS_GRIP_NO_CATCH:
-                                error_message = "Close Gripper error：Grip catch nothing"
-                            if status == gripper_defines.STATUS_GRIP_FALL:
-                                error_message = "Close Gripper error：Dropped from the gripper."
-                            if error_message != "":
-                                logger.error(error_message)
-                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+                            # 增加抓手状态的二次校验
+                            if status == gripper_defines.STATUS_GRIP_NO_CATCH \
+                                    or status == gripper_defines.STATUS_GRIP_FALL:
+                                time.sleep(0.1)
+                                status = self.grip.get_gripper_status()
+                                if status == gripper_defines.STATUS_GRIP_NO_CATCH:
+                                    raise Exception("Grip catch nothing")
+                                if status == gripper_defines.STATUS_GRIP_FALL:
+                                    raise Exception("Dropped from the gripper")
                     except Exception as err:
-                        # TODO 打开抓手
-                        # self.grip.set_gripper_position(int(self.grip_position["VOpen"]))
-                        # error_message = "Close Gripper error: %s" % repr(err)
-                        # logger.error(error_message)
-                        # raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-                        pass
+                        # TODO 抓手报错后需打开抓手，若报错则恢复到抓取前的位置
+                        self.grip.set_gripper_position(float(position))
+                        error_message = "Gripper error: %s" % str(err)
+                        logger.error(error_message)
+                        raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                 self.cache.set_grip(GripStatus.InHand)
             else:
                 error_message = "Can not execute gripper action in rotation type: %s" % cur_rotation.name
@@ -5249,51 +5256,56 @@ class RobotDriver(object):
                     self.__gripper_action(GripperActionType.Open, value=None)
                     self.cache.set_grip(GripStatus.Empty)
                     self.cache.set_offset_z(0.0)
-                    return
-                try:
-                    # update by nyz 2023.07.12
-                    # self.grip.set_gripper_position(int(value), block=not access, timeout=self.grip_timeout)
-                    time_st = datetime.datetime.now()
-                    self.grip.set_gripper_position(float(value), block=not access)
-                    if grip_force_induction != 0 and grasp != 0 \
-                            and self.cache.get_eoat() == self.DEFAULT_EOAT and check_flag:
-                        error_message = ""
-                        status = self.grip.get_gripper_status()
-                        # TODO 力控打开后存在一定的处理问题
-                        if status == gripper_defines.STATUS_GRIP_NO_CATCH:
-                            error_message = "Close Gripper error：Grip catch nothing"
-                        if status == gripper_defines.STATUS_GRIP_FALL:
-                            error_message = "Close Gripper error：Dropped from the gripper."
-                        if error_message != "":
-                            logger.error(error_message)
-                            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-                    if grasp:
-                        self.cache.set_grip(GripStatus.InHand)
-                    else:
-                        # 判断是否成功打开
-                        # TODO 抓手张开受阻时的动作逻辑!!!此问题会引发碰撞
-                        if check_flag:
-                            finish_flag = False
-                            position = None
-                            sts = None
-                            while (datetime.datetime.now() - time_st).total_seconds() < time_out:
-                                position = self.grip.get_gripper_position()
-                                sts = self.grip.get_gripper_status()
-                                if sts != gripper_defines.STATUS_GRIP_NO_CATCH or abs(position - float(value)) > 1:
-                                    time.sleep(0.1)
-                                else:
-                                    finish_flag = True
-                                    break
-                            if not finish_flag:
-                                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "gripper open obstruction "
-                                                                           "with position: %s, status: %s!"
-                                                   % (position, sts))
-                        self.cache.set_grip(GripStatus.Empty)
-                        self.cache.set_offset_z(0.0)
-                except Exception as err:
-                    error_message = "Execute Position action failed with error: %s" % repr(err)
-                    logger.error(error_message)
-                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+                else:
+                    position = self.grip.get_gripper_position()
+                    try:
+                        # update by nyz 2023.07.12
+                        # self.grip.set_gripper_position(int(value), block=not access, timeout=self.grip_timeout)
+                        time_st = datetime.datetime.now()
+                        self.grip.set_gripper_position(float(value), block=not access)
+                        if grip_force_induction != 0 and grasp != 0 \
+                                and self.cache.get_eoat() == self.DEFAULT_EOAT and check_flag:
+                            status = self.grip.get_gripper_status()
+                            # 增加抓手状态的二次校验
+                            if status == gripper_defines.STATUS_GRIP_NO_CATCH \
+                                    or status == gripper_defines.STATUS_GRIP_FALL:
+                                time.sleep(0.1)
+                                status = self.grip.get_gripper_status()
+                                if status == gripper_defines.STATUS_GRIP_NO_CATCH:
+                                    raise Exception("Grip catch nothing")
+                                if status == gripper_defines.STATUS_GRIP_FALL:
+                                    raise Exception("Dropped from the gripper")
+                        if grasp:
+                            self.cache.set_grip(GripStatus.InHand)
+                        else:
+                            # 判断是否成功打开
+                            # TODO 抓手张开受阻时的动作逻辑!!!此问题会引发碰撞
+                            if check_flag:
+                                finish_flag = False
+                                position = None
+                                sts = None
+                                while (datetime.datetime.now() - time_st).total_seconds() < time_out:
+                                    position = self.grip.get_gripper_position()
+                                    sts = self.grip.get_gripper_status()
+                                    if sts != gripper_defines.STATUS_GRIP_NO_CATCH or abs(position - float(value)) > 1:
+                                        time.sleep(0.1)
+                                    else:
+                                        finish_flag = True
+                                        break
+                                if not finish_flag:
+                                    raise ExecuteError(XIMAGING_ERROR_EXECUTE,
+                                                       "gripper open obstruction with position: %s, status: %s!"
+                                                       % (position, sts))
+                            self.cache.set_grip(GripStatus.Empty)
+                            self.cache.set_offset_z(0.0)
+                    except BaseError as err:
+                        raise err
+                    except Exception as err:
+                        # TODO 抓手报错后需打开抓手，若报错则恢复到抓取前的位置
+                        self.grip.set_gripper_position(float(position))
+                        error_message = "Gripper error: %s" % str(err)
+                        logger.error(error_message)
+                        raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
         # 力控制
         elif action_type == GripperActionType.Force:
             if self.grip_enable:

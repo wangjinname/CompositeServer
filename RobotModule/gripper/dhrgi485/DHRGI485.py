@@ -7,7 +7,7 @@ from pymodbus.client.sync import ModbusSerialClient as ModbusClient
 from .defines import *
 
 # Utils
-from SitePackages.modbus_queuer import ModbusQueuer
+from SitePackages import ModbusQueuer
 
 from Utils.error import *
 from Utils.tools import write_int, read_int
@@ -125,6 +125,10 @@ class DHRGI485:
                     raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
         while True:
+            error_status = self.get_error_status()
+            if error_status:
+                error_message = "DHRGI485 initialization falied with error: %s" % error_status
+                raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
             if self.get_gripper_initialize_status() == GRIPPER_INITIALIZED \
                     and self.get_rotary_initialize_status() == ROTARY_INITIALIZED:
                 break
@@ -320,6 +324,10 @@ class DHRGI485:
 
         if block:
             while True:
+                error_status = self.get_error_status()
+                if error_status:
+                    error_message = "DH485 initialization falied with error: %s" % error_status
+                    raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
                 status = self.get_rotary_status()
                 if status != ROTARY_RUNNING:
                     break

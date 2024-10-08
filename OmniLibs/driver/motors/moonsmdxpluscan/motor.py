@@ -764,13 +764,15 @@ class Motor(MotorBase):
                 if acceleration > acceleration_limit_in_deg:
                     error_message = self.message_filter("acceleration out of range")
                     raise ParamError(XIMAGING_ERROR_DRIVER_ILLPARAM, error_message)
-
+            # Calc motion event variables
             control_error_time = self.config.get('control_error_time')
             motion_complete_ratio = self.config.get('motion_complete_ratio')
             current_position = self.read("read_position")
-            position_range = abs(current_position - position)
-            motion_time = ((position_range * 2 / abs(velocity))
+            self.motion_range = abs(current_position - position)
+            motion_time = ((self.motion_range * 2 / abs(velocity))
                            + control_error_time) * motion_complete_ratio
+            motion_complete_preview = self.config.get('motion_complete_preview')
+            self.motion_complete_advance = self.shift_calc(velocity, acceleration, motion_complete_preview)
             if self.mode == OFFLINE:
                 unit_position = int(round(self.deg_to_enc(position)))
                 unit_velocity = abs(self.deg_to_enc(velocity))
@@ -824,15 +826,30 @@ class Motor(MotorBase):
                 self.node.controlword = StateMOONSMDXPLUS.CW_OPERATION_ENABLED \
                                         | StateMOONSMDXPLUS.CW_PP_NEW_SET_POINT
                 # Wait for MOTION COMPLETE reset
-                start = time.monotonic()
-                while True:
-                    statusword = self.node.check_statusword()
-                    (mask, bits) = StateMOONSMDXPLUS.SW_MASK['MOTION COMPLETED']
-                    if statusword & mask == 0x00:
-                        break
-                    if time.monotonic() - start > 0.1:
-                        break
-                    time.sleep(0.001)
+                logger.info(self.message_filter("Wait for MOTION COMPLETE reset, range: %s" % self.motion_range))
+                if self.motion_range > self.config.get('motion_complete_limit'):
+                    timeout = time.monotonic() + 0.5
+                    while True:
+                        event_status = self.read("read_event_status")
+                        # MOTION COMPLETE reset
+                        if not event_status:
+                            logger.info(self.message_filter("MOTION COMPLETE status reset"))
+                            break
+                        # Timed out
+                        if time.monotonic() > timeout:
+                            current_position = self.read("read_position")
+                            offset = abs(current_position - self.motion_position)
+                            error_message = self.message_filter("motion reset timed out, "
+                                                                "running status: %s, "
+                                                                "target: %s, current: %s"
+                                                                % (self.__read_running_status(),
+                                                                   self.motion_position, current_position))
+                            logger.warning(error_message)
+                            if offset > self.config.get('motion_complete_limit'):
+                                raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+                            else:
+                                break
+                        time.sleep(0.01)
             # Records motion variables
             self.motion_start_time = time.monotonic()
         except OmniError as err:
@@ -918,7 +935,7 @@ class Motor(MotorBase):
             :return: Flag on whether motion is stopped.
         """
         try:
-            if self.motion_mode != MOTION_PP and self.motion_mode != MOTION_IP:
+            if self.motion_mode != MOTION_PP and self.motion_mode != MOTION_CSP:
                 logger.warning(self.message_filter("is unable to wait for motion stop in %s mode" % self.motion_mode))
                 return False
 
@@ -928,19 +945,25 @@ class Motor(MotorBase):
 
             event_status = self.read("read_event_status")
             if event_status:
-                if not bit_checking:
-                    # check control error in open loop
-                    if self.config.get('loop_control') == OPEN:
-                        position = self.read("read_position")
-                        motion_complete_limit = self.config.get('motion_complete_limit')
-                        error = abs(position - self.motion_position)
-                        if error > motion_complete_limit:
-                            error_message = "Failed in wait for motors when Joint %s motion losing timing, " \
-                                            "current: %s, target: %s" \
-                                            % (str(self.id), position, self.motion_position)
-                            self.motion_event = MOTION_LOST_TIMING
-                            raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_LOST_TIMING, error_message)
-                return True
+                time.sleep(0.05)
+                event_status = self.read("read_event_status")
+                if event_status:
+                    if not bit_checking:
+                        if self.motion_mode == MOTION_PP:
+                            # 检查到位情况，强制作为运动结束的条件保障
+                            # time.sleep(0.1)
+                            position = self.read("read_position")
+                            motion_complete_limit = self.config.get('motion_complete_limit')
+                            error = abs(position - self.motion_position)
+                            if error > motion_complete_limit:
+                                self.motion_event = MOTION_LOST_TIMING
+                                error_message = "Failed in wait for motors when Joint %s motion losing timing, " \
+                                                "current: %s, target: %s" \
+                                                % (str(self.id), position, self.motion_position)
+                                logger.error(error_message)
+                                raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_LOST_TIMING, error_message)
+                    logger.info(self.message_filter("motion completed"))
+                    return True
 
             preview_checking = False
             if self.mode != ONLINE:

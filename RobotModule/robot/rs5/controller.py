@@ -77,7 +77,7 @@ class Gripper(object):
                 while True:
                     gripper_status = self.robot.emit_EOAT_signal("get_gripper_initialize_status", args={})
                     if gripper_status == 0x02:
-                        logger.warning("%s Initializing" % self.EOAT)
+                        logger.info("%s Initializing" % self.EOAT)
                         break
                     if time.monotonic() - start > 3.0:
                         logger.warning("%s Initialization status is not changed" % self.EOAT)
@@ -87,6 +87,10 @@ class Gripper(object):
                 time.sleep(0.5)
             # 等待初始化完成
             while True:
+                error_status = self.robot.emit_EOAT_signal("get_error_status", args={})
+                if error_status:
+                    raise RobotError(RobotErrorType.RobotError_ExecuteError,
+                                     "%s initialization falied with error: %s" % (self.EOAT, error_status))
                 gripper_status = self.robot.emit_EOAT_signal("get_gripper_initialize_status", args={})
                 if self.EOAT == "JodellEPGCAN":
                     if gripper_status & 0x01 == 0x01 and gripper_status & 0x30 == 0x30:
@@ -142,8 +146,27 @@ class Gripper(object):
         """
         try:
             self.robot.emit_EOAT_signal("set_gripper_position", args={"position": position})
+            if self.EOAT == "DHCAN":
+                # 确认抓手运动开始
+                start = time.monotonic()
+                while True:
+                    gripper_status = self.robot.emit_EOAT_signal("get_gripper_status", args={})
+                    if gripper_status == 0x00:
+                        logger.info("%s Moving" % self.EOAT)
+                        break
+                    if time.monotonic() - start > 0.2:
+                        logger.warning("%s Movement status is not changed" % self.EOAT)
+                        break
+                    time.sleep(0.1)
+            else:
+                time.sleep(0.2)
+
             if block:
                 while True:
+                    error_status = self.robot.emit_EOAT_signal("get_error_status", args={})
+                    if error_status:
+                        raise RobotError(RobotErrorType.RobotError_ExecuteError,
+                                         "%s initialization falied with error: %s" % (self.EOAT, error_status))
                     status = self.robot.emit_EOAT_signal("get_gripper_status", args={})
                     if status != 0x00:
                         break
@@ -178,6 +201,10 @@ class Gripper(object):
             self.robot.emit_EOAT_signal("set_rotary_position", args={"position": position})
             if block:
                 while True:
+                    error_status = self.robot.emit_EOAT_signal("get_error_status", args={})
+                    if error_status:
+                        raise RobotError(RobotErrorType.RobotError_ExecuteError,
+                                         "%s initialization falied with error: %s" % (self.EOAT, error_status))
                     status = self.robot.emit_EOAT_signal("get_rotary_status", args={})
                     if status != 0x00:
                         break

@@ -2,10 +2,9 @@
 # Thirdparty
 import os
 import threading
-
-# Location
 import time
 
+# Location
 from OmniLibs.driver.EOAT.modules.SIGCAN.defines import *
 from OmniLibs.driver.EOAT.modules.SIGCAN.profile_smodule import *
 
@@ -15,7 +14,7 @@ from OmniLibs import logger
 
 # Local Thirdparty
 from SitePackages import can
-from SitePackages.canopen import Network
+from SitePackages import canopen
 
 from resources import HOME_PATH
 
@@ -202,7 +201,7 @@ class SIGCAN(object):
             self.__notifier = can.Notifier(self.__connection, [])
             time.sleep(0.5)
             # Initialize CANOpen
-            self.__canopen = Network(self.__connection, self.__notifier)
+            self.__canopen = canopen.Network(self.__connection, self.__notifier)
             self.__canopen.connect()
             self.__canopen.check()
             # Transmit SYNC every 50 ms
@@ -615,6 +614,14 @@ class SIGCAN(object):
         except Exception as err:
             error_message = "Failed to get gripper status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_SIGCAN_EXEC, error_message)
+
+    def get_error_status(self):
+        """
+            Get error status. Get error code message from gripper.
+
+            :return: Error status
+        """
+        return False
 
     # ///////////////////////////////////////////////////////////
     # Other function declarations

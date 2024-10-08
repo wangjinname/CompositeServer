@@ -20,7 +20,7 @@ from OmniLibs import logger
 
 # Local Thirdparty
 from SitePackages import can
-from SitePackages.cancustom import CANBusCustom
+from SitePackages import CANBusCustom
 
 
 # /********************************************************************************************************************/
@@ -226,3 +226,11 @@ class JodellEPGCAN(object):
         except Exception as err:
             error_message = "Failed to get gripper status with error: %s" % str(err)
             raise ExecuteError(XIMAGING_ERROR_JODELLEPGCAN_EXEC, error_message)
+
+    def get_error_status(self):
+        """
+            Get error status. Get error code message from gripper.
+
+            :return: Error status
+        """
+        return False

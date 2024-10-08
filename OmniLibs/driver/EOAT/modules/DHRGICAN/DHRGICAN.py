@@ -16,7 +16,7 @@ from OmniLibs import logger
 
 # Local Thirdparty
 from SitePackages import can
-from SitePackages.cancustom import CANBusCustom
+from SitePackages import CANBusCustom
 
 
 # /********************************************************************************************************************/

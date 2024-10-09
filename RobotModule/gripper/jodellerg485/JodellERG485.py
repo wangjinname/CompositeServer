@@ -14,7 +14,9 @@ from SitePackages import ModbusQueuer
 from Utils.error import *
 from Utils.tools import write_int, read_int
 from Utils.logger import LoggerManager
+
 logger = LoggerManager().getLogger('JodellERG485')
+
 
 # /********************************************************************************************************************/
 # /***************************************      Jodell ERG 485 module EOAT      ***************************************/
@@ -152,7 +154,6 @@ class JodellERG485(object):
             if gripper_status & STATUS_REGISTER_STA_ACTIVATED == STATUS_REGISTER_STA_ACTIVATED:
                 break
             time.sleep(0.1)
-
 
     def reset(self):
         """
@@ -519,10 +520,8 @@ class JodellERG485(object):
                     error_message = "Failed to get gripper initialize rotate status with error: %s" % str(err)
                     raise ExecuteError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)
 
-
     def reset_rotary_position(self):
         self.set_rotary_position(0)
-
 
     def set_rotary_position(self, rotary, block=True):
         """
@@ -584,7 +583,6 @@ class JodellERG485(object):
                             raise ExecuteError(XIMAGING_ERROR_JODELLEPG_EXEC, error_message)
                     time.sleep(0.01)
 
-
     def enable_peripheral_event(self):
         """
             使能事件回调
@@ -592,6 +590,3 @@ class JodellERG485(object):
             :return:
         """
         pass
-
-
-

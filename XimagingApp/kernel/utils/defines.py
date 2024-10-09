@@ -368,7 +368,7 @@ class PeripheralDHMCEPipetteType(int, BaseEnum):
     Position = 5
 
 
-# 外围设备-大寰RGI旋转抓手动作类型枚举
+# 外围设备-RGI旋转抓手动作类型枚举
 class PeripheralDHRGIType(int, BaseEnum):
     Home = 0
     Open = 1
@@ -378,11 +378,11 @@ class PeripheralDHRGIType(int, BaseEnum):
     Velocity = 5
 
     Rotary = 11
-    Encap = 12
-    Decap = 13
-    RotaryVelocity = 14
-    RotaryReset = 15
-
+    RotaryVelocity = 12
+    RotaryReset = 13
+    # 2024.10.08 update by NYZ start
+    Screw = 14  # 旋拧动作
+    # 2024.10.08 update by NYZ end
 
 # 其他--动作参数枚举
 class OtherActionType(int, BaseEnum):
@@ -391,7 +391,7 @@ class OtherActionType(int, BaseEnum):
     # 2024.05.09 fast by NYZ end
     Wait = 1
 # 2024.06.28 update by NYZ start
-    PickBacteria = 2
+    PickBacteria = 2    # 挑菌
 # 2024.06.28 update by NYZ end
 
 

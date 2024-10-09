@@ -1025,6 +1025,8 @@ class JakaRobot(object):
             logger.info(error_message)
             raise RobotError(RobotErrorType.RobotError_ConnectFailed, error_message)
         self.connected = True
+        # #### debug
+        # self.robot.set_debug_mode(True)
 
     def disconnect(self):
         """
@@ -1057,12 +1059,15 @@ class JakaRobot(object):
         # 上电
         logger.info("jaka_power_on")
         ret = self.robot.power_on()
+        print("jaka power_on ret: {0}".format(ret))
         if ret[0] != 0:
             raise RobotError(RobotErrorType.RobotError_ConnectFailed,
                              "jaka_power_on error, code = {0}".format(ret[0]))
         # 上使能
         logger.info("jaka_enable_robot")
+        print("do jaka enable_robot")
         ret = self.robot.enable_robot()
+        print("jaka enable_robot ret: {0}".format(ret))
         if ret[0] != 0:
             logger.info("jaka_enable_robot error, code = {0}".format(ret[0]))
             raise RobotError(RobotErrorType.RobotError_ConnectFailed,
@@ -1072,6 +1077,7 @@ class JakaRobot(object):
             collision = 5
         logger.info("设置机器人碰撞等级 collision: {0}".format(collision))
         ret = self.robot.set_collision_level(collision)
+        print("jaka set_collision_level ret: {0}".format(ret))
         if ret[0] != 0:
             raise RobotError(RobotErrorType.RobotError_ConnectFailed,
                              "设置机器人碰撞等级 error, code = {0}".format(ret[0]))
@@ -1109,9 +1115,9 @@ class JakaRobot(object):
 
     def reset_event(self):
         """
-            重置机械臂异常
+            重置机械臂
         """
-        print('重置机械臂异常')
+        print('重置机械臂')
         if self.last_error is not None:
             self.last_error = None
 

@@ -5776,7 +5776,7 @@ class RobotDriver(object):
 
     def __peripheral_dhrgi_action(self, peripheral, action_type, value):
         """
-            大寰RGI旋转抓手
+            RGI旋转抓手
 
             :param peripheral: 外围设备名称
             :param action_type: 动作类型
@@ -5809,14 +5809,54 @@ class RobotDriver(object):
             interface.set_gripper_velocity(int(value))
         elif action_type == PeripheralDHRGIType.Rotary:
             interface.set_rotary_position(int(value), block=False)
-        elif action_type == PeripheralDHRGIType.Encap:
-            pass
-        elif action_type == PeripheralDHRGIType.Decap:
-            pass
+        # elif action_type == PeripheralDHRGIType.Encap:
+        #     pass
+        # elif action_type == PeripheralDHRGIType.Decap:
+        #     pass
         elif action_type == PeripheralDHRGIType.RotaryVelocity:
             interface.set_rotary_velocity(int(value))
         elif action_type == PeripheralDHRGIType.RotaryReset:
             interface.reset_rotary_position()
+        # 2024.10.08 update by NYZ start
+        elif action_type == PeripheralDHRGIType.Screw:
+            # 旋拧开关盖动作
+            screw_para = value.split("|")
+            if len(screw_para) != 6:
+                raise ExecuteError(XIMAGING_ERROR_PARAMS, "screw params error!")
+            else:
+                rotary_v = int(screw_para[0].replace("|", ""))
+                rotary_time = float(screw_para[1].replace("|", ""))
+                rotary = int(screw_para[2].replace("|", "")) * 360
+                epacing = float(screw_para[3].replace("|", ""))
+                gripper_opt = int(screw_para[4].replace("|", ""))
+                dhrgi_opt = int(screw_para[5].replace("|", ""))
+                print("转速:{0}  旋转耗时:{1}  旋转角度:{2}  单圈高度:{3}".format(rotary_v, rotary_time, rotary, epacing))
+                print("旋拧后 本体电爪:{0}  旋拧后 旋拧爪具:{1} 0关1开".format(gripper_opt, dhrgi_opt))
+                self.grip.set_gripper_position(0)
+                wp = self.get_waypoint_robot_end_offset_z(abs(int(screw_para[2].replace("|", ""))) * epacing / 1000.0)
+                if wp is None:
+                    raise ExecuteError(XIMAGING_ERROR_PARAMS, "robot inverse_kin error!")
+                interface.set_gripper_position(0)
+                interface.set_rotary_velocity(rotary_v)
+                move_v = abs(int(screw_para[2].replace("|", ""))) * epacing / 1000.0 / rotary_time
+                print("#### Screw move_v: {0} ####".format(move_v))
+                self.robot.set_line_vel(abs(move_v))
+
+                interface.set_rotary_position(rotary, block=False)
+                self.robot.move_line(wp['joint'],
+                                     wp['pos'],
+                                     wp['ori'])
+                time.sleep(1.0)
+                if gripper_opt == 0:
+                    self.__gripper_action(GripperActionType.Close, value=None)
+                else:
+                    self.__gripper_action(GripperActionType.Open, value=None)
+
+                if dhrgi_opt == 0:
+                    interface.set_gripper_position(int(self.peripheral_group[peripheral]["steps"]["Close"]))
+                else:
+                    interface.set_gripper_position(int(self.peripheral_group[peripheral]["steps"]["Open"]))
+        # 2024.10.08 update by NYZ end
     # endregion
 
     ####################################################################################################################
@@ -6223,6 +6263,36 @@ class RobotDriver(object):
             self.robot.move_line(waypoints["joint"], waypoints["pos"], waypoints["ori"])
             return True
     # 2024.1.11 camera相关偏移配置及计算  nyz update end
+
+    # 2024.10.08 update by NYZ start
+    def get_waypoint_robot_end_offset_z(self, end_offset_z):
+        """
+            计算工具末端坐标系下 z方向的偏移后 对应机械臂的新位姿
+
+            :param end_offset_z: z方向的偏移量
+            :return:
+        """
+        end_offset_z = end_offset_z * -1.0
+        current_pos = self.robot.get_current_waypoint()
+        current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
+        current_pos_matrix[0][3] = current_pos["pos"][0]
+        current_pos_matrix[1][3] = current_pos["pos"][1]
+        current_pos_matrix[2][3] = current_pos["pos"][2]
+        end_matrix = copy.deepcopy(self.grip_mounting_matrix)
+        end_matrix[2][3] = end_matrix[2][3] + end_offset_z
+
+        current_end_matrix = numpy.dot(current_pos_matrix, end_matrix)
+        new_robot_matrix = numpy.dot(current_end_matrix, numpy.linalg.inv(self.grip_mounting_matrix))
+        robot_new_wp = dict()
+        robot_new_wp["ori"] = current_pos['ori']
+        robot_new_wp['joint'] = current_pos['joint']
+        robot_new_wp["pos"] = [new_robot_matrix[0][3], new_robot_matrix[1][3], new_robot_matrix[2][3]]
+
+        waypoint_kin = self.robot.inverse_kin(robot_new_wp['joint'],
+                                              robot_new_wp['pos'], robot_new_wp['ori'])
+        return waypoint_kin
+    # 2024.10.08 update by NYZ end
+
     # endregion
 
     ####################################################################################################################
@@ -6608,8 +6678,17 @@ class RobotDriver(object):
         # 计算rz变化角
         angle_rz = numpy.degrees(self.angle_between_vectors(vector_unit_tool_mouth2bottom, vector_unit_tool_mouth2target))
 
+        #############################
+        # vector_unit_tool_mouth2bottom_2 = self.vector_unit(numpy.array([0, 0, p_tool_bottom[2] - p_tool_mouth[2]]))
+        # vector_unit_tool_mouth2target_2 = self.vector_unit(numpy.array([0, 0, position_target[2] - p_tool_mouth[2]]))
+        # angle_rxy = numpy.degrees(self.angle_between_vectors(vector_unit_tool_mouth2bottom_2, vector_unit_tool_mouth2target_2))
+        #############################
+
         new_tool_euler = OrientationMethod.euler_from_matrix(matrix_tool_mouth)
         new_tool_euler[2] = new_tool_euler[2] + angle_rz
+        #############################
+        # new_tool_euler[1] = new_tool_euler[1]+ angle_rxy
+        #############################
         new_matrix_tool_target = numpy.array(OrientationMethod.euler_matrix(new_tool_euler[0], new_tool_euler[1], new_tool_euler[2]))
         new_matrix_tool_target[0, 3] = position_target[0]
         new_matrix_tool_target[1, 3] = position_target[1]

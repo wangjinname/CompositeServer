@@ -1740,7 +1740,7 @@ class Commander:
             :return:
         """
         if self.__pvt_motion is None:
-            error_message = "PVT motion is not ceate"
+            error_message = "PVT motion is not created"
             raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
             # return False
 
@@ -1763,7 +1763,7 @@ class Commander:
             :return: Buffer status
         """
         if self.__pvt_motion is None:
-            error_message = "PVT motion is not ceate"
+            error_message = "PVT motion is not created"
             raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
 
         if not self.__pvt_motion.actived:
@@ -1783,7 +1783,7 @@ class Commander:
             :return:
         """
         # if self.__pvt_motion is None:
-        #     error_message = "PVT motion is not ceate"
+        #     error_message = "PVT motion is not created"
         #     raise AssertError(XIMAGING_ERROR_DRIVER_ASSERT, error_message)
         #
         # if not self.__pvt_motion.actived:

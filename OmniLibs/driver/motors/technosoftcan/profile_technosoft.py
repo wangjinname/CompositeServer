@@ -573,7 +573,7 @@ class BaseNodeZeroErr(RemoteNode):
         A CANopen ZeroErr profile slave node.
 
         :param node_id: Node ID (set to None or 0 if specified by object dictionary)
-        :param object_dictionary: Object dictionary as an ODZeroErr.
+        :param object_dictionary: Object dictionary as an ODTechnosoft.
     """
     TIMEOUT_RESET_FAULT = 1.4  # seconds
     TIMEOUT_SWITCH_OP_MODE = 1.5  # seconds
@@ -616,7 +616,7 @@ class BaseNodeZeroErr(RemoteNode):
             :raises TypeError: When setting a mode not advertised as supported by the node.
             :raises RuntimeError: If the switch is not confirmed within the configured timeout.
         """
-        (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION_DISPLAY
+        (index, subindex) = ODTechnosoft.OD_MODES_OF_OPERATION_DISPLAY
         try:
             # pdo = self.__tpdo_pointers[index].pdo_parent
             # if pdo.is_periodic:
@@ -652,29 +652,33 @@ class BaseNodeZeroErr(RemoteNode):
             - 'OPEN LOOP VECTOR MODE' (Not supported)
         """
         try:
-            (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+            (index, subindex) = ODTechnosoft.OD_MODES_OF_OPERATION
             if mode not in OperationMode.SUPPORTED:
                 raise TypeError(
                     'Operation mode {m} not suppported on node {n}.'.format(n=self.id, m=mode))
-            # Update operation mode in RPDO if possible, fall back to SDO
-            if index in self.__rpdo_pointers:
-                self.__rpdo_pointers[index].raw = OperationMode.NAME2CODE[mode]
-                pdo = self.__rpdo_pointers[index].pdo_parent
-                if not pdo.is_periodic:
-                    pdo.transmit()
-            else:
-                self.sdo[index].raw = OperationMode.NAME2CODE[mode]
             timeout = time.monotonic() + self.TIMEOUT_SWITCH_OP_MODE
             while self.op_mode != mode:
+                # Update operation mode in RPDO if possible, fall back to SDO
+                if index in self.__rpdo_pointers:
+                    self.__rpdo_pointers[index].raw = OperationMode.NAME2CODE[mode]
+                    pdo = self.__rpdo_pointers[index].pdo_parent
+                    if not pdo.is_periodic:
+                        pdo.transmit()
+                else:
+                    self.sdo[index].raw = OperationMode.NAME2CODE[mode]
+                # Check timed out
                 if time.monotonic() > timeout:
                     raise RuntimeError(
                         "Timeout setting node {0}'s new mode of operation to {1}.".format(
                             self.id, mode))
+                time.sleep(0.01)
             logger.info('Set node {n} operation mode to {m}.'.format(n=self.id, m=mode))
         except SdoCommunicationError as e:
             logger.warning('[SDO communication error] Cause: {0}'.format(str(e)))
+            raise e
         except (RuntimeError, ValueError) as e:
             logger.warning('{0}'.format(str(e)))
+            raise e
 
     # ///////////////////////////////////////////////////////////
     # Main property declarations
@@ -687,7 +691,7 @@ class BaseNodeZeroErr(RemoteNode):
             If the object 0x6041 is not configured in any TPDO it will fall back to the SDO
             mechanism and try to get the value.
         """
-        (index, subindex) = ODZeroErr.OD_STATUS_WORD
+        (index, subindex) = ODTechnosoft.OD_STATUS_WORD
         try:
             # print("Status Word: %s" % self.__tpdo_values[index])
             return self.__tpdo_values[index]
@@ -708,7 +712,7 @@ class BaseNodeZeroErr(RemoteNode):
 
             :return: Updated value of the ``statusword`` property.
         """
-        (index, subindex) = ODZeroErr.OD_STATUS_WORD
+        (index, subindex) = ODTechnosoft.OD_STATUS_WORD
         if index in self.__tpdo_pointers:
             pdo = self.__tpdo_pointers[index].pdo_parent
             if pdo.is_periodic:
@@ -733,7 +737,7 @@ class BaseNodeZeroErr(RemoteNode):
         """
             Send a state change command using PDO or SDO.
         """
-        (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+        (index, subindex) = ODTechnosoft.OD_CONTROL_WORD
         if index in self.__rpdo_pointers:
             self.__rpdo_pointers[index].raw = value
             pdo = self.__rpdo_pointers[index].pdo_parent
@@ -863,24 +867,24 @@ class BaseNodeZeroErr(RemoteNode):
         """
         self.__setup_pdos(read_pdos)
         # check controlword_configured
-        (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+        (index, subindex) = ODTechnosoft.OD_CONTROL_WORD
         if index not in self.__rpdo_pointers:  # Controlword
             logger.warning(
                 "Controlword not configured in node {0}'s PDOs. Using SDOs can cause slow performance.".format(
                     self.id))
         # check statusword configured
-        (index, subindex) = ODZeroErr.OD_STATUS_WORD
+        (index, subindex) = ODTechnosoft.OD_STATUS_WORD
         if index not in self.__tpdo_values:  # Statusword
             logger.warning(
                 "Statusword not configured in node {0}'s PDOs. Using SDOs can cause slow performance.".format(
                     self.id))
         # check op mode configured
-        (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION
+        (index, subindex) = ODTechnosoft.OD_MODES_OF_OPERATION
         if index not in self.__rpdo_pointers:  # Operation Mode
             logger.warning(
                 "Operation Mode not configured in node {0}'s PDOs. "
                 "Using SDOs can cause slow performance.".format(self.id))
-        (index, subindex) = ODZeroErr.OD_MODES_OF_OPERATION_DISPLAY
+        (index, subindex) = ODTechnosoft.OD_MODES_OF_OPERATION_DISPLAY
         if index not in self.__tpdo_values:  # Operation Mode Display
             logger.warning(
                 "Operation Mode Display not configured in node {0}'s PDOs. "

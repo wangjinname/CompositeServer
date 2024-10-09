@@ -560,10 +560,8 @@ class Motor(MotorBase):
                         current_position = self.read("read_position")
                         offset = abs(current_position - self.motion_position)
                         error_message = self.message_filter("motion reset timed out, "
-                                                            "running status: %s, "
                                                             "target: %s, current: %s"
-                                                            % (self.__read_running_status(),
-                                                               self.motion_position, current_position))
+                                                            % (self.motion_position, current_position))
                         logger.warning(error_message)
                         if offset > self.config.get('motion_complete_limit'):
                             raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)

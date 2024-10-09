@@ -751,17 +751,27 @@ class Motor(MotorBase):
                 time.sleep(0.01)
                 self.node.controlword = StateNiMotion.CW_OPERATION_ENABLED
                 # Wait for MOTION COMPLETE reset
-                if self.motion_range > 0.2:
-                    timeout = time.monotonic() + 1.0
+                logger.info(self.message_filter("Wait for MOTION COMPLETE reset, range: %s" % self.motion_range))
+                if self.motion_range > self.config.get('motion_complete_limit'):
+                    timeout = time.monotonic() + 0.5
                     while True:
-                        statusword = self.node.check_statusword()
-                        print("Current statusword: %s" % statusword)
-                        (mask, bits) = StateNiMotion.SW_MASK['MOTION COMPLETED']
-                        if statusword & mask == 0x00:
+                        event_status = self.read("read_event_status")
+                        # MOTION COMPLETE reset
+                        if not event_status:
+                            logger.info(self.message_filter("MOTION COMPLETE status reset"))
                             break
+                        # Timed out
                         if time.monotonic() > timeout:
-                            self.power_off()
-                            raise ConnError(XIMAGING_ERROR_DRIVER_CONN, self.message_filter("motion reset timed out"))
+                            current_position = self.read("read_position")
+                            offset = abs(current_position - self.motion_position)
+                            error_message = self.message_filter("motion reset timed out, "
+                                                                "target: %s, current: %s"
+                                                                % (self.motion_position, current_position))
+                            logger.warning(error_message)
+                            if offset > self.config.get('motion_complete_limit'):
+                                raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+                            else:
+                                break
                         time.sleep(0.01)
             # Records motion variables
             self.motion_start_time = time.monotonic()

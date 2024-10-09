@@ -1554,8 +1554,10 @@ class Driver:
             move_thread.setDaemon(True)
             move_thread.start()
             time.sleep(0.1)
-            # Wait for pvt motion start
+            # Wait for pvt motion starting
+            logger.info("Wait for pvt motion starting")
             self.__commander.wait_for_pvt_motion_start()
+            logger.info("PVT motion start")
             if block:
                 # Wait for motion stopping
                 self.__commander.wait_for_motors(joint_ids, advance=advance)

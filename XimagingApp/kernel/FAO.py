@@ -1834,7 +1834,7 @@ class FAO(metaclass=FAOSingleton):
     # TODO 前台调用方法不需要格式处理
     # 2024.04.15 nyz add
     def blockly_exec(self, block_id, method, parameters):
-        self.blockly_queue.empty()
+        self.blockly_queue.queue.clear()
         time.sleep(0.1)
         try:
             while self.blockly_pause_script:
@@ -1849,9 +1849,12 @@ class FAO(metaclass=FAOSingleton):
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Script stopped")
             self.blockly_queue.put(block_id + "___" + method + " " + parameters + " finish")
         except BaseError as err:
-            self.blockly_queue.put(block_id + "___" + method + " " + parameters + " error:" + repr(err))
+            self.blockly_queue.queue.clear()
+            if not self.blockly_stop_script:
+                self.blockly_queue.put(block_id + "___" + method + " " + parameters + " error:" + repr(err))
             raise err
         except Exception as err:
+            self.blockly_queue.queue.clear()
             self.blockly_queue.put(block_id + "___" + method + " " + parameters + " error:" + repr(err))
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Blockly exec failed with error: %s" % repr(err))
 

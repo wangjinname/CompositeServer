@@ -1709,7 +1709,7 @@ class FAO(metaclass=FAOSingleton):
 
             :return:
         """
-        self.blockly_queue.empty()
+        self.blockly_queue.queue.clear()
         self.blockly_stop_script = False
         self.blockly_pause_script = False
         script_exec = ScriptExec()
@@ -1729,7 +1729,7 @@ class FAO(metaclass=FAOSingleton):
 
             :return:
         """
-        self.blockly_queue.empty()
+        self.blockly_queue.queue.clear()
         self.blockly_stop_script = False
         self.blockly_pause_script = False
         script_exec = ScriptExec()
@@ -1746,7 +1746,7 @@ class FAO(metaclass=FAOSingleton):
 
             :return:
         """
-        self.blockly_queue.empty()
+        self.blockly_queue.queue.clear()
         self.blockly_stop_script = True
         self.blockly_pause_script = False
         script_exec = ScriptExec()

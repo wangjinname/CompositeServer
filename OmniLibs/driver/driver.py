@@ -1698,7 +1698,7 @@ class Driver:
                         # lastproc = info.rate_section
                         # pt, eu = self.__kinematics.forward(predict)
                         is_motion_complete = list()
-                        inv = self.__kinematics.inverse(line[0], euler, last_previews, closer=True)
+                        inv = self.__kinematics.inverse(line[0], line[1], last_previews, closer=True)
                         for i in range(len(inv)):
                             if abs(joints[i] - inv[i]) < motion_complete_preview[i] and advance:
                                 is_motion_complete.append(True)

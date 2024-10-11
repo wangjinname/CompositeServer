@@ -82,11 +82,12 @@ class SWWW(IKinematics):
 
         # Check handtype
         handtype = KINEMATIC_HANDTYPE_FREE
-        handtype_define = self.adjust(math.radians(previews[2]) - th3)
-        if handtype_define < 0:
-            handtype = KINEMATIC_HANDTYPE_LEFT
-        if handtype_define > 0:
-            handtype = KINEMATIC_HANDTYPE_RIGHT
+        if previews[2] != 0.0:
+            handtype_define = self.adjust(math.radians(previews[2]) - th3)
+            if handtype_define < 0:
+                handtype = KINEMATIC_HANDTYPE_LEFT
+            if handtype_define > 0:
+                handtype = KINEMATIC_HANDTYPE_RIGHT
 
         c2 = (math.pow(px, 2) + math.pow(py, 2) - math.pow(a3, 2) - math.pow(a4, 2)) / (2 * a3 * a4)
         c2_r = 1.0 - math.pow(c2, 2)

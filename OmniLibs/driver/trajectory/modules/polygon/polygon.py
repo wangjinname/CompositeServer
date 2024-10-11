@@ -10,6 +10,8 @@ from ..itrajectory import ITrajectory, TrajectoryInfo
 from OmniLibs.utils.error import *
 from OmniLibs.utils.unit import *
 
+from SitePackages import transformations
+
 
 # /********************************************************************************************************************/
 # /***************************************      Polygon Trajectory module       ***************************************/
@@ -200,11 +202,23 @@ class Polygon(ITrajectory):
             info.rate_total = 1
             info.success = False
             return None, info
-        p1 = self.vertices[self.cindex].point
-        # p2 = self.vertices[(self.cindex + 1) % len(self.vertices)].point
+
+        p1 = self.vertices[info.depart_point].point
+        # p2 = self.vertices[info.aimed_point].point
+        e1 = self.vertices[info.depart_point].euler
+        e2 = self.vertices[info.aimed_point].euler
+        q1 = transformations.quaternion_from_euler(math.radians(e1.roll),
+                                                   math.radians(e1.pitch),
+                                                   math.radians(e1.yaw))
+        q2 = transformations.quaternion_from_euler(math.radians(e2.roll),
+                                                   math.radians(e2.pitch),
+                                                   math.radians(e2.yaw))
+        q = transformations.quaternion_slerp(q1, q2, info.rate_section)
+        e = transformations.euler_from_quaternion(q)
+        euler = Euler(e[0], e[1], e[2], mode='radian')
 
         point = self.gradient[self.cindex] * self.cd + p1
-        euler = self.vertices[0].euler
+        # euler = self.vertices[0].euler
         info.success = True
         return [point, euler], info
 

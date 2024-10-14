@@ -270,29 +270,6 @@ class Motor(MotorBase):
             for error in error_log.values():
                 logger.warning(self.message_filter("error {0} was found in the log".format(error.raw)))
 
-            # Check Error Code
-            (index, subindex) = ODZeroErr.OD_ERROR_CODE
-            error_code = self.node.sdo[index].raw
-            if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
-                error_message = self.message_filter("Errorcode Register(0x603F) is %s" % error_code)
-                if error_code in DeviceError.FATAL_ERROR:
-                    logger.error(error_message)
-                    raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                elif error_code == DeviceError.DE_STO_IS_ACTIVATED:
-                    (index, subindex) = ODZeroErr.OD_DIGITAL_INPUTS
-                    signal = self.node.sdo[index].raw
-                    if signal & 0x10000 == 0:
-                        error_message = self.message_filter("STO is actived")
-                        logger.error(error_message)
-                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                    logger.warning(error_message)
-                    self.node.reset_from_fault()
-                    logger.info(self.message_filter("reset from fault state"))
-                else:
-                    logger.warning(error_message)
-                    self.node.reset_from_fault()
-                    logger.info(self.message_filter("reset from fault state"))
-
             # Load eds configuration
             self.node.load_configuration()
 
@@ -359,7 +336,7 @@ class Motor(MotorBase):
 
             # Sync rpdo
             (index, subindex) = ODZeroErr.OD_CONTROL_WORD
-            self.node.rpdo[1][index].raw = StateZeroErr.CW_OPERATION_ENABLED
+            self.node.rpdo[1][index].raw = StateZeroErr.CW_SWITCH_ON_DISABLED
             (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
             (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
             actual_value = self.node.sdo[actual_index].raw
@@ -375,6 +352,24 @@ class Motor(MotorBase):
             self.node.state = 'SWITCH ON DISABLED'
             # Make sure switch to SWITCH ON DISABLED state
             time.sleep(0.5)
+            # # Check Error Code
+            # (index, subindex) = ODZeroErr.OD_ERROR_CODE
+            # error_code = self.node.sdo[index].raw
+            # if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
+            #     error_message = self.message_filter("Errorcode Register(0x603F) is %s" % error_code)
+            #     if error_code in DeviceError.FATAL_ERROR:
+            #         logger.error(error_message)
+            #         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            #     elif error_code == DeviceError.DE_STO_IS_ACTIVATED:
+            #         (index, subindex) = ODZeroErr.OD_DIGITAL_INPUTS
+            #         signal = self.node.sdo[index].raw
+            #         if signal & 0x10000 == 0:
+            #             error_message = self.message_filter("STO is actived")
+            #             logger.error(error_message)
+            #             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            #     logger.warning(error_message)
+            #     self.node.reset_from_fault()
+            #     logger.info(self.message_filter("reset from fault state"))
             # Power on motor
             self.power_on()
             # Set motion to PP mode
@@ -445,13 +440,10 @@ class Motor(MotorBase):
                         error_message = self.message_filter("STO is actived")
                         logger.error(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                    logger.warning(error_message)
-                    self.node.reset_from_fault()
-                    logger.info(self.message_filter("reset from fault state"))
-                else:
-                    logger.warning(error_message)
-                    self.node.reset_from_fault()
-                    logger.info(self.message_filter("reset from fault state"))
+                logger.warning(error_message)
+                self.node.reset_from_fault()
+                logger.info(self.message_filter("reset from fault state"))
+                set_mode = True
 
             # Set to default mode
             if set_mode:

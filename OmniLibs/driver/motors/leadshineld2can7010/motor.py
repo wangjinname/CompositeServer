@@ -275,23 +275,6 @@ class Motor(MotorBase):
                          "All data exchanges including SDOs and PDOs are allowed."
                          % (self.axis_id, self.node.nmt.state))
 
-            # Check Error Code
-            (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
-            error_code = self.node.sdo[index].raw
-            if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
-                error_message = self.message_filter("Errorcode Register(0x603F) is %s" % error_code)
-                if error_code == DeviceError.DE_IO_EMERGENCY_STOP:
-                    (index, subindex) = ODLD2CAN7010.OD_DIGITAL_INPUTS
-                    signal = self.node.sdo[index].raw
-                    if signal & 0x800000 != 0:
-                        error_message = self.message_filter("STO is actived")
-                        logger.error(error_message)
-                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                else:
-                    logger.warning(error_message)
-                    self.node.reset_from_fault()
-                    logger.info(self.message_filter("reset from fault state"))
-
             # Load eds configuration
             self.node.load_configuration()
 
@@ -353,6 +336,21 @@ class Motor(MotorBase):
             self.node.setup_state_machine()
             # Make sure to load SYNC data
             self.node.tpdo[1].wait_for_reception()
+            # # Check Error Code
+            # (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
+            # error_code = self.node.sdo[index].raw
+            # if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
+            #     error_message = self.message_filter("Errorcode Register(0x603F) is %s" % error_code)
+            #     if error_code == DeviceError.DE_IO_EMERGENCY_STOP:
+            #         (index, subindex) = ODLD2CAN7010.OD_DIGITAL_INPUTS
+            #         signal = self.node.sdo[index].raw
+            #         if signal & 0x800000 != 0:
+            #             error_message = self.message_filter("STO is actived")
+            #             logger.error(error_message)
+            #             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+            #     logger.warning(error_message)
+            #     self.node.reset_from_fault()
+            #     logger.info(self.message_filter("reset from fault state"))
             # Power on motor
             self.power_on()
             # Set motion to PP mode
@@ -415,10 +413,10 @@ class Motor(MotorBase):
                         error_message = self.message_filter("STO is actived")
                         logger.error(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-                else:
-                    logger.warning(error_message)
-                    self.node.reset_from_fault()
-                    logger.info(self.message_filter("reset from fault state"))
+                logger.warning(error_message)
+                self.node.reset_from_fault()
+                logger.info(self.message_filter("reset from fault state"))
+                set_mode = True
 
             if set_mode:
                 # Make sure switching in the OPERATION ENABLED state

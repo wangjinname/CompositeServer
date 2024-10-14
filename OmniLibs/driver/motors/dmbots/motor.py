@@ -51,6 +51,7 @@ class Sync(threading.Thread):
         # Setting variable
         self.__target_position = 0
         self.__target_velocity = 0
+        self.__target_acceleration = 0
         self.__pvts = list()
         # Config variable
         self.__motion_complete_limit = self.__config.get('motion_complete_limit')

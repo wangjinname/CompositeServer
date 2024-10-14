@@ -332,6 +332,12 @@ class Motor(MotorBase):
             # Save new Write PDO configuration to node
             self.node.rpdo.save()
 
+            # Sync rpdo
+            (index, subindex) = ODLD2CAN7010.OD_CONTROL_WORD
+            self.node.rpdo[1][index].raw = StateLD2CAN7010.CW_SWITCH_ON_DISABLED
+            (index, subindex) = ODLD2CAN7010.OD_MODES_OF_OPERATION
+            self.node.rpdo[1][index].raw = OperationMode.PROFILED_POSITION
+
             # Setup LeadShine LD2-CAN 7010 Driver state machine
             self.node.setup_state_machine()
             # Make sure to load SYNC data
@@ -353,7 +359,6 @@ class Motor(MotorBase):
             #     logger.info(self.message_filter("reset from fault state"))
             # Power on motor
             self.power_on()
-            # Set motion to PP mode
             # endregion
             self.enabled = True
         except OmniError as err:
@@ -416,7 +421,6 @@ class Motor(MotorBase):
                 logger.warning(error_message)
                 self.node.reset_from_fault()
                 logger.info(self.message_filter("reset from fault state"))
-                set_mode = True
 
             if set_mode:
                 # Make sure switching in the OPERATION ENABLED state

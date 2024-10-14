@@ -372,7 +372,6 @@ class Motor(MotorBase):
             #     logger.info(self.message_filter("reset from fault state"))
             # Power on motor
             self.power_on()
-            # Set motion to PP mode
             # endregion
             self.enabled = True
         except OmniError as err:
@@ -443,7 +442,6 @@ class Motor(MotorBase):
                 logger.warning(error_message)
                 self.node.reset_from_fault()
                 logger.info(self.message_filter("reset from fault state"))
-                set_mode = True
 
             # Set to default mode
             if set_mode:

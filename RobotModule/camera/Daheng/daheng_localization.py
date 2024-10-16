@@ -73,7 +73,7 @@ class DahengLocalization(object):
                         self.__ranging_sensor.initialize(self.__mode, self.__ranging_address)
                     # 获取设备
                     dev_num, dev_info_list = self.__device_manager.update_device_list()
-                    if dev_num is 0:
+                    if dev_num == 0:
                         raise ExecuteError(XIMAGING_ERROR_LOC_INITIALIZE,
                                            "Initialize Daheng Apriltags Localization failed with error: "
                                            "Can not find any device")

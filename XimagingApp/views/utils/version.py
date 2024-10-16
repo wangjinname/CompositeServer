@@ -1,3 +1,3 @@
 # -*- coding: utf-8 -*-
 # CompositeServer Service version define
-XIMAGING_SERVICE_VERSION = "V1.19.6"
+XIMAGING_SERVICE_VERSION = "V1.19.7"

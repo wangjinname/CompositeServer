@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 import time
@@ -11,20 +12,21 @@ from django.http.response import HttpResponse
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from Utils.error import *
 from .utils.response import XimagingRes
-from .utils.schema import CustomSchema
+from .utils.schema import CustomSchema, schema_decorator
 from .utils.accesstoken import AccessToken
 from .utils.network import Network
 from .utils.upgrade import Upgrade
 from .utils.version import *
 
 from BiosenServer.biosen_server import BiosenServer
-from XimagingApp.kernel.FAO import FAO
-from Utils.logger import LoggerManager
-from resources import UPGRADE_PATH
-import os
 
+from XimagingApp.kernel.FAO import FAO
+
+from resources import UPGRADE_PATH
+
+from Utils.error import *
+from Utils.logger import LoggerManager
 logger = LoggerManager().getLogger('views')
 
 ########################################################################################################################
@@ -63,11 +65,15 @@ if not biosen_server.isAlive:
 class VersionBackendView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def get(self, request):
         """
         ---
+        summary: |
+            获取后台版本信息
+
         desc: |
-            后台版本信息。
+            获取后台版本信息
 
         ret:
           - name: version
@@ -95,9 +101,13 @@ class VersionBackendView(APIView):
 class InitializationIsInitializedView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取机器人初始化状态
+
         desc: |
             获取机器人初始化状态。
             NO_INITIALIZED = 0
@@ -127,9 +137,13 @@ class InitializationIsInitializedView(APIView):
 class InitializationInitializeView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            机器人初始化
+
         desc: |
             机器人初始化，接口阻塞，直到初始化指令结束。
 
@@ -182,9 +196,13 @@ class InitializationInitializeView(APIView):
 class InitializationFinalizeView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            机器人反初始化
+
         desc: |
             机器人反初始化，接口阻塞，直到反初始化指令结束。
 
@@ -228,9 +246,13 @@ class InitializationFinalizeView(APIView):
 class ConfigurationConfigurationsView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取机器人配置
+
         desc: |
             获取机器人配置。
 
@@ -270,16 +292,20 @@ class ConfigurationConfigurationsView(APIView):
 class ConfigurationUpdateConfigurationsView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            更新机器人配置
+
         desc: |
             更新机器人配置（暂不支持）。
 
         input:
           - name: configurations
             desc: 机器人配置
-            type: string
+            type: object
             required: true
             location: form
           - name: token
@@ -315,9 +341,13 @@ class ConfigurationUpdateConfigurationsView(APIView):
 class ConfigurationRobotConfigurationsView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取上装机械臂配置
+
         desc: |
             获取上装机械臂配置。
 
@@ -358,16 +388,20 @@ class ConfigurationRobotConfigurationsView(APIView):
 class ConfigurationUpdateRobotConfigurationsView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            更新上装机械臂配置
+
         desc: |
             更新上装机械臂配置（暂不支持）。
 
         input:
           - name: configurations
             desc: 机械臂配置
-            type: string
+            type: object
             required: true
             location: form
           - name: token
@@ -402,9 +436,13 @@ class ConfigurationUpdateRobotConfigurationsView(APIView):
 class ConfigurationBiosenConfigurationsView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取Biosen（驱动） v2.x配置
+
         desc: |
             获取Biosen（驱动） v2.x配置。
 
@@ -431,9 +469,13 @@ class ConfigurationBiosenConfigurationsView(APIView):
 class ConfigurationUpdateBiosenConfigurationsView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            更新Biosen（驱动） v2.x配置
+
         desc: |
             更新Biosen（驱动） v2.x配置。
 
@@ -483,9 +525,13 @@ class ConfigurationUpdateBiosenConfigurationsView(APIView):
 class ConfigurationActionDeviceConfigurationsView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取动作执行设备的基本配置
+
         desc: |
             获取动作执行设备的基本配置。
 
@@ -519,9 +565,13 @@ class ConfigurationActionDeviceConfigurationsView(APIView):
 class AuthorityGenerateView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            生成接口令牌（控制权）
+
         desc: |
             生成接口令牌，分配令牌对应的控制权。
 
@@ -584,9 +634,13 @@ class AuthorityGenerateView(APIView):
 class AuthorityConsumeView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            销毁令牌（控制权）
+
         desc: |
             销毁令牌，释放令牌对应的控制权。
 
@@ -619,9 +673,13 @@ class AuthorityConsumeView(APIView):
 class AuthoritySeizeView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            抢夺控制权
+
         desc: |
             抢夺控制权。
 
@@ -668,9 +726,13 @@ class AuthoritySeizeView(APIView):
 class AuthorityLooseView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            释放控制权
+
         desc: |
             释放控制权。
 
@@ -710,9 +772,13 @@ class AuthorityLooseView(APIView):
 class AuthorityIsControllerView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            查询令牌是否是控制者
+
         desc: |
             查询令牌是否是控制者。
 
@@ -751,9 +817,13 @@ class AuthorityIsControllerView(APIView):
 class AuthorityIsViewerView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            查询令牌是否是观测者
+
         desc: |
             查询令牌是否是观测者。
 
@@ -792,9 +862,13 @@ class AuthorityIsViewerView(APIView):
 class AuthorityIsAccessibleView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            当前令牌是否有效
+
         desc: |
             当前令牌是否有效。
 
@@ -841,15 +915,19 @@ class AuthorityIsAccessibleView(APIView):
 class RobotControlSetJointsSteppingView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            设置上装机械臂关节步进目标
+
         desc: |
             步进模式下，设置上装机械臂关节运动目标，并开始运动。
 
         input:
           - name: steps
-            desc: 关节运动步进值，长度匹配关节数量
+            desc: 关节运动步进值，长度匹配关节数量 e.g. [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
             type: array
             required: true
             location: form
@@ -899,9 +977,13 @@ class RobotControlSetJointsSteppingView(APIView):
 class RobotControlSetPoseSteppingView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            设置上装机械臂末端步进目标
+
         desc: |
             步进模式下，设置上装机械臂末端目标，并开始运动。
 
@@ -957,15 +1039,19 @@ class RobotControlSetPoseSteppingView(APIView):
 class RobotControlSetJointsTuningView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            设置上装机械臂关节调整目标
+
         desc: |
             调整模式下，设置上装机械臂关节运动目标，并开始运动。
 
         input:
           - name: directions
-            desc: 关节调整方向，长度匹配关节数量（数值为1，符号表示方向）
+            desc: 关节调整方向，长度匹配关节数量（数值为1，符号表示方向） e.g. [1, 0, 0, 0, 0, 0]
             type: array
             required: true
             location: form
@@ -1015,8 +1101,12 @@ class RobotControlSetJointsTuningView(APIView):
 class RobotControlKeepJointsTuningAliveView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
+        summary: |
+            保持上装机械臂关节调整运动
+
         ---
         desc: |
             调整模式下，保持上装机械臂关节运动（持续发送，停止保持后，运动会在一定时间内自动停止）。
@@ -1055,9 +1145,13 @@ class RobotControlKeepJointsTuningAliveView(APIView):
 class RobotControlStopJointsTuningView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            停止上装机械臂关节调整运动
+
         desc: |
             调整模式下，停止上装机械臂关节运动。
 
@@ -1095,9 +1189,13 @@ class RobotControlStopJointsTuningView(APIView):
 class RobotControlSetPoseTuningView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            设置上装机械臂末端位姿调整目标
+
         desc: |
             调整模式下，设置上装机械臂末端位姿目标，并开始运动。
 
@@ -1153,9 +1251,13 @@ class RobotControlSetPoseTuningView(APIView):
 class RobotControlKeepPoseTuningAliveView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            保持上装机械臂末端位姿调整运动
+
         desc: |
             调整模式下，保持上装机械臂末端位姿运动（持续发送，停止保持后，运动会在一定时间内自动停止）。
 
@@ -1193,9 +1295,13 @@ class RobotControlKeepPoseTuningAliveView(APIView):
 class RobotControlStopPoseTuningView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            停止上装机械臂末端位姿调整运动
+
         desc: |
             调整模式下，停止上装机械臂末端位姿运动。
 
@@ -1233,9 +1339,13 @@ class RobotControlStopPoseTuningView(APIView):
 class RobotControlSetMotionView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            设置末端位姿目标运动
+
         desc: |
             普通运动模式下，设置末端位姿目标，并开始运动。
 
@@ -1244,7 +1354,7 @@ class RobotControlSetMotionView(APIView):
             desc: |
                 目标关节，长度与关节数量相等（单位°）与目标位姿，[x, y, z, [rx, ry, rz]]（位置单位m，姿态单位°）
                 e.g. {"joint": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "pose": [x, y, z, [rx, ry, rz]]}
-            type: array
+            type: object
             required: true
             location: form
           - name: motion
@@ -1304,9 +1414,13 @@ class RobotControlSetMotionView(APIView):
 class RobotControlKeepMotionAliveView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            保持上装机械臂运动
+
         desc: |
             普通运动模式下，保持上装机械臂运动（持续发送，停止保持后，运动会在一定时间内自动停止）.
 
@@ -1344,9 +1458,13 @@ class RobotControlKeepMotionAliveView(APIView):
 class RobotControlStopMotionView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            停止上装机械臂运动
+
         desc: |
             普通运动模式下，停止上装机械臂运动。
 
@@ -1384,9 +1502,13 @@ class RobotControlStopMotionView(APIView):
 class RobotControlForwardView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            上装机械臂姿态正解
+
         desc: |
             上装机械臂姿态正解。
 
@@ -1396,7 +1518,7 @@ class RobotControlForwardView(APIView):
                 需要正解的路点信息
                 目标关节，长度与关节数量相等（单位°）与目标位姿，[x, y, z, [rx, ry, rz]]（位置单位m，姿态单位°）
                 e.g. {"joint": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "pose": [x, y, z, [rx, ry, rz]]}
-            type: array
+            type: object
             required: true
             location: form
           - name: token
@@ -1411,7 +1533,7 @@ class RobotControlForwardView(APIView):
                 正解后的路点信息
                 目标关节，长度与关节数量相等（单位°）与目标位姿，[x, y, z, [rx, ry, rz]]（位置单位m，姿态单位°）
                 e.g. {"joint": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "pose": [x, y, z, [rx, ry, rz]]}
-            type: array
+            type: object
         ...
         """
         response = XimagingRes()
@@ -1442,9 +1564,13 @@ class RobotControlForwardView(APIView):
 class RobotControlInverseView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            上装机械臂姿态逆解
+
         desc: |
             上装机械臂姿态逆解。
 
@@ -1454,7 +1580,7 @@ class RobotControlInverseView(APIView):
                 需要逆解的路点信息
                 目标关节，长度与关节数量相等（单位°）与目标位姿，[x, y, z, [rx, ry, rz]]（位置单位m，姿态单位°）
                 e.g. {"joint": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "pose": [x, y, z, [rx, ry, rz]]}
-            type: array
+            type: object
             required: true
             location: form
           - name: token
@@ -1469,7 +1595,7 @@ class RobotControlInverseView(APIView):
                 逆解后的路点信息
                 目标关节，长度与关节数量相等（单位°）与目标位姿，[x, y, z, [rx, ry, rz]]（位置单位m，姿态单位°）
                 e.g. {"joint": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "pose": [x, y, z, [rx, ry, rz]]}
-            type: array
+            type: object
         ...
         """
         response = XimagingRes()
@@ -1500,9 +1626,13 @@ class RobotControlInverseView(APIView):
 class RobotControlShutdown(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            上装机械臂急停
+
         desc: |
             上装机械臂停止（急停）。
 
@@ -1540,9 +1670,13 @@ class RobotControlShutdown(APIView):
 class RobotControlCalibrate(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            上装机械臂校准
+
         desc: |
             上装机械臂校准
 
@@ -1580,9 +1714,13 @@ class RobotControlCalibrate(APIView):
 class RobotControlRelease(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            上装机械臂关节解锁
+
         desc: |
             上装机械臂关节解锁-开启示教模式
 
@@ -1620,9 +1758,13 @@ class RobotControlRelease(APIView):
 class RobotControlHold(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            上装机械臂关节上锁
+
         desc: |
             上装机械臂关节上锁-关闭示教模式
 
@@ -1660,9 +1802,13 @@ class RobotControlHold(APIView):
 class RobotControlTeachingIdentify(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            拖拽示教模型参数自整定
+
         desc: |
             拖拽示教模型参数自整定
 
@@ -1700,9 +1846,13 @@ class RobotControlTeachingIdentify(APIView):
 class RobotControlCollisionIdentify(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            碰撞模型参数自整定
+
         desc: |
             碰撞模型参数自整定
 
@@ -1740,9 +1890,13 @@ class RobotControlCollisionIdentify(APIView):
 class RobotControlSetRobotCoordinateByNameView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            根据名称设置上装机械臂坐标系
+
         desc: |
             根据名称设置上装机械臂坐标系。
 
@@ -1784,11 +1938,15 @@ class RobotControlSetRobotCoordinateByNameView(APIView):
 class RobotControlGetRobotCoordinateNameView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            根据名称获取上装机械臂坐标系信息
+
         desc: |
-            根据名称设置上装机械臂坐标系。
+            根据名称获取上装机械臂坐标系信息。
 
         input:
           - name: token
@@ -1796,6 +1954,11 @@ class RobotControlGetRobotCoordinateNameView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: name
+            desc: 坐标系名称
+            type: string
         ...
         """
         response = XimagingRes()
@@ -1808,7 +1971,7 @@ class RobotControlGetRobotCoordinateNameView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            data["coordinate"] = fao.RobotControlGetRobotCoordinateName()
+            data["name"] = fao.RobotControlGetRobotCoordinateName()
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise base error: %s" % (self.__class__.__name__, err.message))
@@ -1823,9 +1986,13 @@ class RobotControlGetRobotCoordinateNameView(APIView):
 class RobotControlMoveCameraToRobotOffsetView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            视觉伺服，调节上装机械臂位姿
+
         desc: |
             自动调节上装机械臂，使得相机读标签在正中间。
 
@@ -1845,6 +2012,11 @@ class RobotControlMoveCameraToRobotOffsetView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: success
+            desc: 是否调整成功
+            type: string
         ...
         """
         response = XimagingRes()
@@ -1858,7 +2030,7 @@ class RobotControlMoveCameraToRobotOffsetView(APIView):
             if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
-
+            # TODO 这里的返回值比较奇怪
             data["success"] = fao.MoveCameraToRobotOffset(vel, acc)
             response.Success(data=data)
         except BaseError as err:
@@ -1874,11 +2046,15 @@ class RobotControlMoveCameraToRobotOffsetView(APIView):
 class RobotControlAutoTeachView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            自动示教
+
         desc: |
-            自动调节上装机械臂，使得相机读标签在正中间。
+            自动示教（暂不支持）。
 
         input:
           - name: forward_type
@@ -1923,7 +2099,8 @@ class RobotControlAutoTeachView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            data = fao.auto_teach(forward_type, camera_height, teach_height, move_type, speed)
+            # TODO 自动示教功能
+            # data = fao.auto_teach(forward_type, camera_height, teach_height, move_type, speed)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise base error: %s" % (self.__class__.__name__, err.message))
@@ -1937,11 +2114,15 @@ class RobotControlAutoTeachView(APIView):
 class RobotControlFindBoardGetPoseView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取标定板位姿
+
         desc: |
-            自动调节上装机械臂，使得相机读标签在正中间。
+            获取标定板位姿（暂不支持）。
 
         input:
           - name: token
@@ -1962,8 +2143,8 @@ class RobotControlFindBoardGetPoseView(APIView):
             if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
-
-            data = fao.FindBoardGetPose(forward_type, camera_height)
+            # TODO 自动示教功能
+            # data = fao.FindBoardGetPose(forward_type, camera_height)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise base error: %s" % (self.__class__.__name__, err.message))
@@ -1977,11 +2158,15 @@ class RobotControlFindBoardGetPoseView(APIView):
 class RobotControlP2BoardGetPoseView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取标定板位姿
+
         desc: |
-            自动调节上装机械臂，使得相机读标签在正中间。
+            获取标定板位姿（暂不支持）。
 
         input:
           - name: token
@@ -2000,8 +2185,8 @@ class RobotControlP2BoardGetPoseView(APIView):
             if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
-
-            data = fao.P2BoardGetPose()
+            # TODO 自动示教功能
+            # data = fao.P2BoardGetPose()
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise base error: %s" % (self.__class__.__name__, err.message))
@@ -2019,9 +2204,13 @@ class RobotControlP2BoardGetPoseView(APIView):
 # class RobotControlSeparateAdjustPoseLevel(APIView):
 #     schema = CustomSchema()
 #
+#     @schema_decorator
 #     def post(self, request):
 #         """
 #         ---
+#         summary: |
+#             分离式调水平
+#
 #         desc: |
 #             分离式调水平，可能需要多次调整（暂不支持）。
 #
@@ -2082,9 +2271,13 @@ class RobotControlP2BoardGetPoseView(APIView):
 # class RobotControlIntegratedAdjustPoseLevel(APIView):
 #     schema = CustomSchema()
 #
+#     @schema_decorator
 #     def post(self, request):
 #         """
 #         ---
+#         summary: |
+#             一体式调水平
+#
 #         desc: |
 #             一体式调水平. 自动迭代多次调整（暂不支持）
 #
@@ -2133,9 +2326,13 @@ class RobotControlP2BoardGetPoseView(APIView):
 # class RobotControlGetNowRxRy(APIView):
 #     schema = CustomSchema()
 #
+#     @schema_decorator
 #     def post(self, request):
 #         """
 #         ---
+#         summary: |
+#             读取水平仪数据
+#
 #         desc: |
 #             一体式水平仪. 读取当前 rx ry 数据（暂不支持）。
 #
@@ -2174,9 +2371,13 @@ class RobotControlP2BoardGetPoseView(APIView):
 # class RobotControlSetRelativeZero(APIView):
 #     schema = CustomSchema()
 #
+#     @schema_decorator
 #     def post(self, request):
 #         """
 #         ---
+#         summary: |
+#             读取水平仪相对0位置
+#
 #         desc: |
 #             一体式水平仪. 设置相对0位置（暂不支持）
 #
@@ -2216,9 +2417,13 @@ class RobotControlP2BoardGetPoseView(APIView):
 # class RobotControlSetAbsoluteZero(APIView):
 #     schema = CustomSchema()
 #
+#     @schema_decorator
 #     def post(self, request):
 #         """
 #         ---
+#         summary: |
+#             读取水平仪当前数据
+#
 #         desc: |
 #             一体式水平仪. 读取当前 rx ry 数据（暂不支持）
 #
@@ -2257,9 +2462,13 @@ class RobotControlP2BoardGetPoseView(APIView):
 # class RobotControlToRxRyZero(APIView):
 #     schema = CustomSchema()
 #
+#     @schema_decorator
 #     def post(self, request):
 #         """
 #         ---
+#         summary: |
+#             一体式水平仪. 读取当前 rx ry 数据
+#
 #         desc: |
 #             一体式水平仪. 读取当前 rx ry 数据（暂不支持）
 #
@@ -2304,9 +2513,13 @@ class RobotControlP2BoardGetPoseView(APIView):
 class DatabaseFindAreasView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            检索区域表中的工作区域信息
+
         desc: |
             检索区域表中的工作区域信息。
 
@@ -2366,9 +2579,13 @@ class DatabaseFindAreasView(APIView):
 class DatabaseGetEOATsView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            检索可用的末端工具
+
         desc: |
             检索可用的末端工具。
 
@@ -2410,10 +2627,13 @@ class DatabaseGetEOATsView(APIView):
 class DatabaseUpdateAreaView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
-
         """
         ---
+        summary: |
+            更新区域信息
+
         desc: |
             更新区域信息。
 
@@ -2443,6 +2663,11 @@ class DatabaseUpdateAreaView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: success
+            desc: 是否更新成功
+            type: string
         ...
         """
         response = XimagingRes()
@@ -2474,9 +2699,13 @@ class DatabaseUpdateAreaView(APIView):
 class DatabaseDeleteAreaView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            删除区域信息
+
         desc: |
             删除区域信息。
 
@@ -2491,6 +2720,11 @@ class DatabaseDeleteAreaView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: success
+            desc: 是否更新成功
+            type: string
         ...
         """
         response = XimagingRes()
@@ -2519,9 +2753,13 @@ class DatabaseDeleteAreaView(APIView):
 class DatabaseNewAreaView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            添加区域信息
+
         desc: |
             添加区域信息。
 
@@ -2581,6 +2819,11 @@ class DatabaseNewAreaView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: success
+            desc: 是否更新成功
+            type: string
         ...
         """
         response = XimagingRes()
@@ -2625,9 +2868,13 @@ class DatabaseNewAreaView(APIView):
 class DatabaseGetAllTagAreaView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取所有标签区域信息
+
         desc: |
             获取所有标签区域信息。
 
@@ -2637,6 +2884,11 @@ class DatabaseGetAllTagAreaView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: tagAreas
+            desc: 标签区域信息
+            type: string
         ...
         """
         response = XimagingRes()
@@ -2664,9 +2916,13 @@ class DatabaseGetAllTagAreaView(APIView):
 class DatabaseGetAreasProcess(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取流程信息
+
         desc: |
             获取流程信息。
 
@@ -2686,6 +2942,11 @@ class DatabaseGetAreasProcess(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: Process
+            desc: 流程信息
+            type: string
         ...
         """
         response = XimagingRes()
@@ -2715,9 +2976,13 @@ class DatabaseGetAreasProcess(APIView):
 class DatabaseGetLinksProcess(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取捷径流程信息
+
         desc: |
             获取捷径流程信息。
 
@@ -2732,6 +2997,11 @@ class DatabaseGetLinksProcess(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: Process
+            desc: 捷径流程信息
+            type: string
         ...
         """
         response = XimagingRes()
@@ -2760,11 +3030,15 @@ class DatabaseGetLinksProcess(APIView):
 class DatabaseGetAllLinkPose(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取所有捷径动作
+
         desc: |
-            获取捷径流程信息。
+            获取所有捷径动作。
 
         input:
           - name: token
@@ -2772,6 +3046,11 @@ class DatabaseGetAllLinkPose(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: LinkPose
+            desc: 捷径动作
+            type: string
         ...
         """
         response = XimagingRes()
@@ -2799,11 +3078,15 @@ class DatabaseGetAllLinkPose(APIView):
 class DatabaseGetAreaPose(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取获取区域动作
+
         desc: |
-            获取区域pose
+            获取区域动作
 
         input:
           - name: areaName
@@ -2816,6 +3099,11 @@ class DatabaseGetAreaPose(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: pose
+            desc: 区域动作
+            type: string
         ...
         """
         response = XimagingRes()
@@ -2844,11 +3132,15 @@ class DatabaseGetAreaPose(APIView):
 class DatabaseGetPoseByRealName(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取获取区域组动作
+
         desc: |
-            获取区域组pose
+            获取区域组动作
 
         input:
           - name: realName
@@ -2861,6 +3153,11 @@ class DatabaseGetPoseByRealName(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: pose
+            desc: 区域组动作
+            type: string
         ...
         """
         response = XimagingRes()
@@ -2888,9 +3185,13 @@ class DatabaseGetPoseByRealName(APIView):
 class DatabaseSaveInsideLink(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            批量建立组内捷径
+
         desc: |
             批量建立组内捷径
 
@@ -2910,6 +3211,11 @@ class DatabaseSaveInsideLink(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: success
+            desc: 是否建立成功
+            type: string
         ...
         """
         response = XimagingRes()
@@ -2938,9 +3244,13 @@ class DatabaseSaveInsideLink(APIView):
 class DatabaseSaveGroupLink(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            批量保存群组捷径
+
         desc: |
             批量保存群组捷径
 
@@ -2970,6 +3280,11 @@ class DatabaseSaveGroupLink(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: success
+            desc: 是否保存成功
+            type: string
         ...
         """
         response = XimagingRes()
@@ -3000,9 +3315,13 @@ class DatabaseSaveGroupLink(APIView):
 class DatabaseGroupLinksDelete(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            批量删除捷径
+
         desc: |
             批量删除捷径
             fromRealName,toRealName都为空：全捷径删除
@@ -3025,6 +3344,11 @@ class DatabaseGroupLinksDelete(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: success
+            desc: 是否删除成功
+            type: string
         ...
         """
         response = XimagingRes()
@@ -3054,9 +3378,13 @@ class DatabaseGroupLinksDelete(APIView):
 class DatabaseSaveNewLink(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            保存新的捷径
+
         desc: |
             保存新的捷径
 
@@ -3091,6 +3419,11 @@ class DatabaseSaveNewLink(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: success
+            desc: 是否保存成功
+            type: string
         ...
         """
         response = XimagingRes()
@@ -3123,9 +3456,13 @@ class DatabaseSaveNewLink(APIView):
 class DatabaseDeleteLink(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            删除捷径
+
         desc: |
             删除捷径
 
@@ -3140,6 +3477,11 @@ class DatabaseDeleteLink(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: success
+            desc: 是否删除成功
+            type: string
         ...
         """
         response = XimagingRes()
@@ -3168,9 +3510,13 @@ class DatabaseDeleteLink(APIView):
 class DatabaseUpdateLinkProcess(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            捷径流程更新
+
         desc: |
             捷径流程更新
 
@@ -3190,6 +3536,11 @@ class DatabaseUpdateLinkProcess(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: success
+            desc: 是否更新成功
+            type: string
         ...
         """
         response = XimagingRes()
@@ -3218,9 +3569,13 @@ class DatabaseUpdateLinkProcess(APIView):
 class DatabaseSaveGroupProcess(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            捷径流程批量更新
+
         desc: |
             捷径流程批量更新
             根据输入的捷径说对应的 from 和 to 的区域，查找各自的区域组，
@@ -3243,6 +3598,11 @@ class DatabaseSaveGroupProcess(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: success
+            desc: 是否更新成功
+            type: string
         ...
         """
         response = XimagingRes()
@@ -3272,9 +3632,13 @@ class DatabaseSaveGroupProcess(APIView):
 class DatabaseGetWaypoints(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取路点信息
+
         desc: |
             获取路点信息。
 
@@ -3294,6 +3658,13 @@ class DatabaseGetWaypoints(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: waypoint
+            desc: |
+                路点信息
+                e.g. {"joint": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "pose": [x, y, z, [rx, ry, rz]], "location": 0.0}
+            type: object
         ...
         """
         response = XimagingRes()
@@ -3323,9 +3694,13 @@ class DatabaseGetWaypoints(APIView):
 class DatabaseGetCacheAreaPose(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取当前所在区域和动作
+
         desc: |
             获取当前所在区域和动作。
 
@@ -3340,13 +3715,9 @@ class DatabaseGetCacheAreaPose(APIView):
           - name: areaName
             desc: 所在区域名称
             type: string
-            required: true
-            location: form
           - name: Pose
             desc: 所在区域Pose
             type: string
-            required: true
-            location: form
         ...
         """
         response = XimagingRes()
@@ -3374,9 +3745,13 @@ class DatabaseGetCacheAreaPose(APIView):
 class GetCurrentEndPosView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取当前末端坐标
+
         desc: |
             获取当前末端坐标。
 
@@ -3386,6 +3761,11 @@ class GetCurrentEndPosView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: pos
+            desc: 末端坐标 [x, y, z]
+            type: array
         ...
         """
         response = XimagingRes()
@@ -3407,8 +3787,6 @@ class GetCurrentEndPosView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # 2024.06.28 update by NYZ end
 
 
@@ -3416,9 +3794,13 @@ class GetCurrentEndPosView(APIView):
 class DatabaseGetCurrentWaypoint(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取当前路点信息
+
         desc: |
             获取当前路点信息。
 
@@ -3428,6 +3810,13 @@ class DatabaseGetCurrentWaypoint(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: waypoint
+            desc: |
+                路点信息
+                e.g. {"joint": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "pose": [x, y, z, [rx, ry, rz]], "location": 0.0}
+            type: object
         ...
         """
         response = XimagingRes()
@@ -3455,9 +3844,13 @@ class DatabaseGetCurrentWaypoint(APIView):
 class DatabaseStackContinuation(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            设置暂存架连番
+
         desc: |
             设置暂存架连番。
 
@@ -3467,6 +3860,11 @@ class DatabaseStackContinuation(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: success
+            desc: 是否设置成功
+            type: string
         ...
         """
         response = XimagingRes()
@@ -3494,9 +3892,13 @@ class DatabaseStackContinuation(APIView):
 class DatabaseGetRealNameList(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取RealName列表
+
         desc: |
             获取RealName列表。
 
@@ -3506,6 +3908,11 @@ class DatabaseGetRealNameList(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: zooms
+            desc: RealName列表
+            type: array
         ...
         """
         response = XimagingRes()
@@ -3533,11 +3940,15 @@ class DatabaseGetRealNameList(APIView):
 class DatabaseGetLogData(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取日志数据
+
         desc: |
-            获取Log数据。
+            获取日志数据。
 
         input:
           - name: startDate
@@ -3560,6 +3971,11 @@ class DatabaseGetLogData(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: logs
+            desc: 日志数据
+            type: array
         ...
         """
         response = XimagingRes()
@@ -3590,9 +4006,13 @@ class DatabaseGetLogData(APIView):
 class DatabaseUpdateProcess(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            保存修改流程
+
         desc: |
             保存修改流程。
 
@@ -3617,6 +4037,11 @@ class DatabaseUpdateProcess(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: success
+            desc: 是否保存成功
+            type: string
         ...
         """
         response = XimagingRes()
@@ -3647,9 +4072,13 @@ class DatabaseUpdateProcess(APIView):
 class DatabaseSaveWaypoint(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            保存点位
+
         desc: |
             保存点位。
 
@@ -3674,6 +4103,11 @@ class DatabaseSaveWaypoint(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: success
+            desc: 是否保存成功
+            type: string
         ...
         """
         response = XimagingRes()
@@ -3704,9 +4138,13 @@ class DatabaseSaveWaypoint(APIView):
 class DatabaseFindLinksData(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            检索捷径数据
+
         desc: |
             检索捷径数据。
 
@@ -3726,6 +4164,11 @@ class DatabaseFindLinksData(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: logs
+            desc: 捷径数据
+            type: array
         ...
         """
         response = XimagingRes()
@@ -3755,9 +4198,13 @@ class DatabaseFindLinksData(APIView):
 class DatabaseCheckProcess(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            流程相关数据检查
+
         desc: |
             流程相关数据检查
 
@@ -3772,6 +4219,11 @@ class DatabaseCheckProcess(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: check
+            desc: 检查结果
+            type: array
         ...
         """
         response = XimagingRes()
@@ -3799,9 +4251,13 @@ class DatabaseCheckProcess(APIView):
 class DatabaseGetConsumableData(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取耗材信息
+
         desc: |
             获取耗材信息
 
@@ -3811,6 +4267,11 @@ class DatabaseGetConsumableData(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: data
+            desc: 耗材信息
+            type: array
         ...
         """
         response = XimagingRes()
@@ -3836,9 +4297,13 @@ class DatabaseGetConsumableData(APIView):
 class DatabaseSaveConsumableData(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            保存耗材信息
+
         desc: |
             保存耗材信息。
 
@@ -3908,6 +4373,11 @@ class DatabaseSaveConsumableData(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 保存结果
+            type: string
         ...
         """
         response = XimagingRes()
@@ -3948,9 +4418,13 @@ class DatabaseSaveConsumableData(APIView):
 class DatabaseUpdateConsumableData(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            更新耗材信息
+
         desc: |
             更新耗材信息。
 
@@ -4020,6 +4494,11 @@ class DatabaseUpdateConsumableData(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 更新结果
+            type: string
         ...
         """
         response = XimagingRes()
@@ -4061,11 +4540,15 @@ class DatabaseUpdateConsumableData(APIView):
 class DatabaseDeleteConsumableData(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            删除耗材信息
+
         desc: |
-            更新耗材信息。
+            删除耗材信息。
 
         input:
           - name: id
@@ -4078,6 +4561,11 @@ class DatabaseDeleteConsumableData(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 删除结果
+            type: string
         ...
         """
         response = XimagingRes()
@@ -4113,9 +4601,13 @@ class DatabaseDeleteConsumableData(APIView):
 class PeripheralControl(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            外围设备控制
+
         desc: |
             外围设备控制。
 
@@ -4140,6 +4632,11 @@ class PeripheralControl(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 外围设备动作返回值
+            type: string
         ...
         """
         response = XimagingRes()
@@ -4171,9 +4668,13 @@ class PeripheralControl(APIView):
 class VehicleMoveView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            下装移动工具控制
+
         desc: |
             下装移动工具控制。
 
@@ -4193,6 +4694,11 @@ class VehicleMoveView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 下装移动工具动作返回值
+            type: string
         ...
         """
         response = XimagingRes()
@@ -4222,9 +4728,13 @@ class VehicleMoveView(APIView):
 class VehicleHomeView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            下装移动工具回零
+
         desc: |
             下装移动工具回零。
 
@@ -4234,6 +4744,11 @@ class VehicleHomeView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 下装移动工具归零返回值
+            type: string
         ...
         """
         response = XimagingRes()
@@ -4261,9 +4776,13 @@ class VehicleHomeView(APIView):
 class VehicleStopView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            下装移动工具运动停止
+
         desc: |
             下装移动工具运动停止。
 
@@ -4273,6 +4792,11 @@ class VehicleStopView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 下装移动工具运动停止结果
+            type: string
         ...
         """
         response = XimagingRes()
@@ -4300,9 +4824,13 @@ class VehicleStopView(APIView):
 class VehicleResetView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            下装移动工具重置错误
+
         desc: |
             下装移动工具重置错误
 
@@ -4312,6 +4840,11 @@ class VehicleResetView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 下装移动工具运动重置错误结果
+            type: string
         ...
         """
         response = XimagingRes()
@@ -4334,8 +4867,6 @@ class VehicleResetView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # 2023.04.26 nyz add end
 
 
@@ -4343,9 +4874,13 @@ class VehicleResetView(APIView):
 class CalibrateLocationView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            视觉校准当前位置点
+
         desc: |
             视觉校准当前位置点。
 
@@ -4387,9 +4922,13 @@ class CalibrateLocationView(APIView):
 class GetCameraJpgView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取当前定位相机的图片
+
         desc: |
             获取当前定位相机的图片。
 
@@ -4399,6 +4938,11 @@ class GetCameraJpgView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: jpg
+            desc: 照片名称
+            type: string
         ...
         """
         response = XimagingRes()
@@ -4426,9 +4970,13 @@ class GetCameraJpgView(APIView):
 class GetCameraOffsetView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取相机定位偏差
+
         desc: |
             获取相机定位偏差。
 
@@ -4438,6 +4986,11 @@ class GetCameraOffsetView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: offset
+            desc: 定位偏差数据
+            type: array
         ...
         """
         response = XimagingRes()
@@ -4468,9 +5021,13 @@ class GetCameraOffsetView(APIView):
 class VehicleControlMotionView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            下装移动工具手动控制移动
+
         desc: |
             下装移动工具手动控制移动。
 
@@ -4495,6 +5052,11 @@ class VehicleControlMotionView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 下装移动工具手动控制移动结果
+            type: string
         ...
         """
         response = XimagingRes()
@@ -4524,9 +5086,13 @@ class VehicleControlMotionView(APIView):
 class VehicleControlKeepView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            保持下装移动工具运动
+
         desc: |
             保持下装移动工具运动
 
@@ -4536,6 +5102,11 @@ class VehicleControlKeepView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 保持下装移动工具运动结果
+            type: string
         ...
         """
         response = XimagingRes()
@@ -4562,9 +5133,13 @@ class VehicleControlKeepView(APIView):
 class VehicleControlStopView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            下装移动工具运动停止
+
         desc: |
             下装移动工具运动停止。
 
@@ -4574,6 +5149,11 @@ class VehicleControlStopView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 下装移动工具运动停止结果
+            type: string
         ...
         """
         response = XimagingRes()
@@ -4600,9 +5180,13 @@ class VehicleControlStopView(APIView):
 class VehicleGetMapListView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取下装移动工具地图列表信息
+
         desc: |
             获取下装移动工具地图列表信息。
 
@@ -4612,6 +5196,11 @@ class VehicleGetMapListView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: maps
+            desc: 地图列表信息
+            type: array
         ...
         """
         response = XimagingRes()
@@ -4638,9 +5227,13 @@ class VehicleGetMapListView(APIView):
 class VehicleGetLoadMapView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取下装移动工具地图信息
+
         desc: |
             获取下装移动工具地图信息。
 
@@ -4655,6 +5248,11 @@ class VehicleGetLoadMapView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: maps
+            desc: 地图信息
+            type: array
         ...
         """
         response = XimagingRes()
@@ -4687,9 +5285,13 @@ class VehicleGetLoadMapView(APIView):
 class VehicleGotoLocationView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            下装移动工具运动到对应站点
+
         desc: |
             下装移动工具运动到对应站点。
 
@@ -4704,6 +5306,11 @@ class VehicleGotoLocationView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 下装移动工具运动结果
+            type: string
         ...
         """
         response = XimagingRes()
@@ -4727,8 +5334,6 @@ class VehicleGotoLocationView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # 2023.12.21 nyz add end
 
 
@@ -4736,9 +5341,13 @@ class VehicleGotoLocationView(APIView):
 class UncoverView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            开盖
+
         desc: |
             开盖。
 
@@ -4778,6 +5387,11 @@ class UncoverView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 开盖结果
+            type: string
         ...
         """
         response = XimagingRes()
@@ -4817,9 +5431,13 @@ class UncoverView(APIView):
 class CoverView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            关盖
+
         desc: |
             关盖
 
@@ -4859,6 +5477,11 @@ class CoverView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 关盖结果
+            type: string
         ...
         """
         response = XimagingRes()
@@ -4894,18 +5517,21 @@ class CoverView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # 2023.07.06 nyz add end
 
 
 # 2024.03.26 nyz update
+# FIXME 该接口功能不规范，由ReadyTo替代
 class GoToBase(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            预先去下一个目标区等待
+
         desc: |
             预先去下一个目标区等待
 
@@ -4920,6 +5546,11 @@ class GoToBase(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 运动结果
+            type: string
         """
         response = XimagingRes()
         data = {}
@@ -4942,17 +5573,20 @@ class GoToBase(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # 2024.03.26 nyz update end
+
 
 # 2024.06.28 update by NYZ start
 class PickBacteriaView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            挑菌
+
         desc: |
             挑菌
 
@@ -4982,6 +5616,11 @@ class PickBacteriaView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 挑菌运行结果
+            type: string
         """
         response = XimagingRes()
         data = {}
@@ -5013,17 +5652,20 @@ class PickBacteriaView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # 2024.06.28 update by NYZ end
+
 
 # 2024.06.19 军科院离心机 jaka专用 画8字接口（研磨糊状试剂） NYZ
 # class CommandCircular8(APIView):
 #     schema = CustomSchema()
 #
+#     @schema_decorator
 #     def post(self, request):
 #         """
 #         ---
+#         summary: |
+#             特殊区域 画8字
+#
 #         desc: |
 #             特殊区域 画8字
 #
@@ -5053,6 +5695,11 @@ class PickBacteriaView(APIView):
 #             type: string
 #             required: true
 #             location: form
+#
+#         ret:
+#           - name: result
+#             desc: 挑菌运行结果
+#             type: string
 #         """
 #         response = XimagingRes()
 #         data = {}
@@ -5084,9 +5731,13 @@ class PickBacteriaView(APIView):
 class SaveProgramXmlTxt(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            保存blockly程序
+
         desc: |
             保存blockly程序
 
@@ -5106,6 +5757,11 @@ class SaveProgramXmlTxt(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 保存结果
+            type: string
         """
         response = XimagingRes()
         data = {}
@@ -5134,9 +5790,13 @@ class SaveProgramXmlTxt(APIView):
 class GetAllProgramName(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取所有blockly程序的名称
+
         desc: |
             获取所有blockly程序的名称
 
@@ -5146,6 +5806,11 @@ class GetAllProgramName(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 所有blockly程序名称
+            type: array
         """
         response = XimagingRes()
         data = {}
@@ -5172,11 +5837,15 @@ class GetAllProgramName(APIView):
 class ShowProgramByName(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            根据名称显示blockly程序的内容
+
         desc: |
-            显示blockly程序的内容 by 程序名称
+            根据名称显示blockly程序的内容
 
         input:
           - name: programName
@@ -5189,6 +5858,11 @@ class ShowProgramByName(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 程序内容
+            type: string
         """
         response = XimagingRes()
         data = {}
@@ -5216,11 +5890,15 @@ class ShowProgramByName(APIView):
 class DeleteProgramByName(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            根据名称删除blockly程序
+
         desc: |
-            删除blockly程序 by 程序名称
+            根据名称删除blockly程序
 
         input:
           - name: programName
@@ -5233,6 +5911,11 @@ class DeleteProgramByName(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 删除结果
+            type: string
         """
         response = XimagingRes()
         data = {}
@@ -5260,9 +5943,13 @@ class DeleteProgramByName(APIView):
 class GetExecuteState(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取当前运行的blockly脚本的状态
+
         desc: |
             获取当前运行的blockly脚本的状态
 
@@ -5272,45 +5959,11 @@ class GetExecuteState(APIView):
             type: string
             required: true
             location: form
-        """
-        response = XimagingRes()
-        data = {}
-        try:
-            post_data = request.data
-            token = post_data.get("token")
-            access_token = AccessToken()
-            if not access_token.isController(token):
-                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
-                return Response(response.dict)
 
-            result = fao.get_execute_state()
-            data['result'] = result
-            response.Success(data=data)
-        except BaseError as err:
-            logger.error("%s raise base error: %s" % (self.__class__.__name__, err.message))
-            response.Failure(err.message_code, err.message_text, data)
-        except Exception as err:
-            logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
-            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
-        return Response(response.dict)
-
-
-# FIXME 接口异常
-class pauseScript(APIView):
-    schema = CustomSchema()
-
-    def post(self, request):
-        """
-        ---
-        desc: |
-            获取当前运行的blockly脚本的状态
-
-        input:
-          - name: token
-            desc: 接口令牌
+        ret:
+          - name: result
+            desc: 运行状态
             type: string
-            required: true
-            location: form
         """
         response = XimagingRes()
         data = {}
@@ -5337,11 +5990,15 @@ class pauseScript(APIView):
 class PauseScript(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            暂停当前运行的blockly脚本
+
         desc: |
-            获取当前运行的blockly脚本的状态
+            暂停当前运行的blockly脚本
 
         input:
           - name: token
@@ -5349,6 +6006,11 @@ class PauseScript(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 运行状态
+            type: string
         """
         response = XimagingRes()
         data = {}
@@ -5374,8 +6036,6 @@ class PauseScript(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # 2024.04.15 nyz update end
 
 
@@ -5383,9 +6043,13 @@ class PauseScript(APIView):
 class GetRobotInfo(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取机器人信息
+
         desc: |
             获取机器人信息。
 
@@ -5395,6 +6059,11 @@ class GetRobotInfo(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 机器人信息
+            type: object
         ...
         """
         response = XimagingRes()
@@ -5422,9 +6091,13 @@ class GetRobotInfo(APIView):
 class GetNetWorkInfo(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取network信息
+
         desc: |
             获取network信息。
 
@@ -5434,6 +6107,14 @@ class GetNetWorkInfo(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: client
+            desc: 客户端信息
+            type: object
+          - name: config
+            desc: Biosen（驱动） v2.0配置信息
+            type: object
         ...
         """
         response = XimagingRes()
@@ -5454,20 +6135,27 @@ class GetNetWorkInfo(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # 2024.07.12 show system info add by NYZ end
+
 
 # 2024.09.06 nyz add
 class RestartView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            重启服务
+
         desc: |
             重启服务。
 
+        ret:
+          - name: restart
+            desc: 重启结果
+            type: object
         ...
         """
         response = XimagingRes()
@@ -5485,12 +6173,20 @@ class RestartView(APIView):
 class ClrUpgradeView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            清空版本更新文件夹
+
         desc: |
             清空版本更新文件夹。
 
+        ret:
+          - name: clrUpgrade
+            desc: 清空结果
+            type: object
         ...
         """
         response = XimagingRes()
@@ -5515,7 +6211,25 @@ class ClrUpgradeView(APIView):
 class UploadSourceZipFileView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
+        """
+        ---
+        summary: |
+            上传更新文件
+
+        desc: |
+            上传更新文件。
+
+        ret:
+          - name: chunkNumber
+            desc: 分包索引
+            type: object
+          - name: upload
+            desc: 上传状态
+            type: object
+        ...
+        """
         response = XimagingRes()
         try:
             print("#### UploadSourceZipFileView ####")
@@ -5544,7 +6258,25 @@ class UploadSourceZipFileView(APIView):
 class MergeSourceZipFileView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
+        """
+        ---
+        summary: |
+            合并上传的更新文件
+
+        desc: |
+            合并上传的更新文件。
+
+        ret:
+          - name: total_chunk
+            desc: 分包数量
+            type: object
+          - name: merge
+            desc: 合并状态
+            type: object
+        ...
+        """
         response = XimagingRes()
         try:
             post_data = request.data
@@ -5567,7 +6299,6 @@ class MergeSourceZipFileView(APIView):
             data = {"total_chunk": total_chunk, "merge": "error"}
             response.Success(data=data)
         return Response(response.dict)
-
 # 2024.09.06 nyz end
 
 
@@ -5575,9 +6306,13 @@ class MergeSourceZipFileView(APIView):
 class GripControlView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            夹爪控制
+
         desc: |
             夹爪控制。
 
@@ -5602,6 +6337,11 @@ class GripControlView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 抓手控制结果
+            type: object
         ...
         """
         response = XimagingRes()
@@ -5630,8 +6370,6 @@ class GripControlView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # endregion
 
 
@@ -5643,9 +6381,13 @@ class GripControlView(APIView):
 class CommandTransfer(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            执行转运指令
+
         desc: |
             执行转运指令-Transfer。
 
@@ -5735,9 +6477,13 @@ class CommandTransfer(APIView):
 class CommandPick(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            执行抓取指令
+
         desc: |
             执行抓取指令-Pick。
 
@@ -5821,9 +6567,13 @@ class CommandPick(APIView):
 class CommandPlace(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            执行放置指令
+
         desc: |
             执行放置指令-Place。
 
@@ -5907,9 +6657,13 @@ class CommandPlace(APIView):
 class CommandPerform(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            执行操作指令
+
         desc: |
             执行操作指令-Perform。
 
@@ -5985,9 +6739,13 @@ class CommandPerform(APIView):
 class CommandReadyTo(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            执行回安全位指令
+
         desc: |
             执行回安全位指令-ReturnToSafe。
 
@@ -6055,9 +6813,13 @@ class CommandReadyTo(APIView):
 class CommandTeachArray(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            暂存架阵列计算
+
         desc: |
             暂存架阵列计算-TeachArray。
 
@@ -6111,9 +6873,13 @@ class CommandTeachArray(APIView):
 class CommandEmergencyStop(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            紧急停止
+
         desc: |
             紧急停止。
 
@@ -6149,9 +6915,13 @@ class CommandEmergencyStop(APIView):
 class CommandSwitchEOAT(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            换末端工具
+
         desc: |
             换末端工具。
 
@@ -6183,8 +6953,6 @@ class CommandSwitchEOAT(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # endregion
 
 
@@ -6195,9 +6963,13 @@ class CommandSwitchEOAT(APIView):
 class ScriptExecScriptView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            执行脚本
+
         desc: |
             执行脚本。
 
@@ -6245,9 +7017,13 @@ class ScriptExecScriptView(APIView):
 class ScriptExecScriptByNameView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            根据名称执行脚本
+
         desc: |
             根据名称执行脚本。
 
@@ -6295,9 +7071,13 @@ class ScriptExecScriptByNameView(APIView):
 class ScriptStopScriptView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            停止脚本执行
+
         desc: |
             停止脚本执行。
 
@@ -6333,9 +7113,13 @@ class ScriptStopScriptView(APIView):
 class ScriptSaveScriptView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            保存脚本
+
         desc: |
             保存脚本。
 
@@ -6383,9 +7167,13 @@ class ScriptSaveScriptView(APIView):
 class ScriptDeleteScriptView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            删除脚本
+
         desc: |
             删除脚本。
 
@@ -6427,9 +7215,13 @@ class ScriptDeleteScriptView(APIView):
 class ScriptGetScriptView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取脚本内容
+
         desc: |
             获取脚本内容。
 
@@ -6477,9 +7269,13 @@ class ScriptGetScriptView(APIView):
 class ScriptGetScriptListView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取脚本名称列表
+
         desc: |
             获取脚本名称列表。
 
@@ -6521,9 +7317,13 @@ class ScriptGetScriptListView(APIView):
 class ScriptGetScriptStatusView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取脚本运行状态
+
         desc: |
             获取脚本运行状态。
 
@@ -6560,8 +7360,6 @@ class ScriptGetScriptStatusView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # endregion
 
 
@@ -6570,9 +7368,13 @@ class ScriptGetScriptStatusView(APIView):
 class ScriptGripActionView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            抓手控制
+
         desc: |
             Script API - GripAction - 抓手控制。
 
@@ -6642,9 +7444,13 @@ class ScriptGripActionView(APIView):
 class ScriptPeripheralActionView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            外围设备控制
+
         desc: |
             Script API - PeripheralAction - 外围设备控制。
 
@@ -6704,9 +7510,13 @@ class ScriptPeripheralActionView(APIView):
 class ScriptGetCurLocationView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取当前下装移动工具位置点
+
         desc: |
             Script API - GetCurLocation - 获取当前下装移动工具位置点。
 
@@ -6720,7 +7530,7 @@ class ScriptGetCurLocationView(APIView):
         ret:
           - name: location
             desc: 当前位置点
-            type: string/number
+            type: string
         ...
         """
         response = XimagingRes()
@@ -6748,9 +7558,13 @@ class ScriptGetCurLocationView(APIView):
 class ScriptGetCurLockView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取当前下装移动工具控制权
+
         desc: |
             Script API - GetCurLock - 获取当前下装移动工具控制权。
 
@@ -6792,9 +7606,13 @@ class ScriptGetCurLockView(APIView):
 class ScriptGetBatteryView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取当前下装移动工具电池信息
+
         desc: |
             Script API - GetBattery - 获取当前下装移动工具电池信息。
 
@@ -6822,9 +7640,13 @@ class ScriptGetBatteryView(APIView):
 class ScriptMoveToView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            控制下装移动工具运动
+
         desc: |
             Script API - move_to - 控制下装移动工具运动。
 
@@ -6878,9 +7700,13 @@ class ScriptMoveToView(APIView):
 class ScriptCalibrateLocationView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            视觉校准当前位置点
+
         desc: |
             Script API - CalibrateLocation - 视觉校准当前位置点。
 
@@ -6922,9 +7748,13 @@ class ScriptCalibrateLocationView(APIView):
 class ScriptGetLocationOffsetView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取视觉定位偏差
+
         desc: |
             Script API - GetLocationOffset - 获取视觉定位偏差。
 
@@ -6972,9 +7802,13 @@ class ScriptGetLocationOffsetView(APIView):
 class ScriptSetCurLocationOffsetView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            设置当前定位偏差
+
         desc: |
             Script API - SetCurLocationOffset - 设置当前定位偏差。
 
@@ -7028,9 +7862,13 @@ class ScriptSetCurLocationOffsetView(APIView):
 class ScriptGetCurLocationOffsetView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取当前下装移动工具定位点定位偏差
+
         desc: |
             Script API - GetCurLocationOffset - 获取当前下装移动工具定位点定位偏差。
 
@@ -7072,9 +7910,13 @@ class ScriptGetCurLocationOffsetView(APIView):
 class ScriptClearCurLocationOffsetView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            清除定位点定位偏差
+
         desc: |
             Script API - ClearCurLocationOffset - 清除定位点定位偏差。
 
@@ -7110,9 +7952,13 @@ class ScriptClearCurLocationOffsetView(APIView):
 class ScriptAlignLocationView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            标签对齐
+
         desc: |
             Script API - AlignLocation - 标签对齐。
 
@@ -7154,9 +8000,13 @@ class ScriptAlignLocationView(APIView):
 class ScriptCalcPoseBaseLocationView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            计算位置偏移
+
         desc: |
             Script API - CalcPoseBaseLocation - 计算位置偏移。
 
@@ -7216,9 +8066,13 @@ class ScriptCalcPoseBaseLocationView(APIView):
 class ScriptTeachView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            示教机械臂位姿
+
         desc: |
             Script API - Teach - 示教机械臂位姿。
 
@@ -7260,9 +8114,13 @@ class ScriptTeachView(APIView):
 class ScriptGetPoseView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取机械臂位姿
+
         desc: |
             Script API - GetPose - 获取机械臂位姿。
 
@@ -7286,7 +8144,7 @@ class ScriptGetPoseView(APIView):
         ret:
           - name: waypoint
             desc: 机械臂位姿
-            type: array
+            type: object
         ...
         """
         response = XimagingRes()
@@ -7317,9 +8175,13 @@ class ScriptGetPoseView(APIView):
 class ScriptGetCurrentPoseView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取当前机械臂位姿
+
         desc: |
             Script API - GetCurrentPose - 获取当前机械臂位姿。
 
@@ -7338,7 +8200,7 @@ class ScriptGetCurrentPoseView(APIView):
         ret:
           - name: waypoint
             desc: 当前机械臂位姿
-            type: array
+            type: object
         ...
         """
         response = XimagingRes()
@@ -7367,9 +8229,13 @@ class ScriptGetCurrentPoseView(APIView):
 class ScriptMoveView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            控制机械臂运动
+
         desc: |
             Script API - Move - 控制机械臂运动。
 
@@ -7429,16 +8295,20 @@ class ScriptMoveView(APIView):
 class ScriptForwardView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            正解
+
         desc: |
             Script API - Forward - 正解。
 
         input:
           - name: waypoint
             desc: 需要正解的机械臂位姿
-            type: array
+            type: object
             required: true
             location: form
           - name: token
@@ -7450,7 +8320,7 @@ class ScriptForwardView(APIView):
         ret:
           - name: waypoint
             desc: 机械臂正解后的位姿
-            type: array
+            type: object
         ...
         """
         response = XimagingRes()
@@ -7479,16 +8349,20 @@ class ScriptForwardView(APIView):
 class ScriptInverseView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            逆解
+
         desc: |
             Script API - Inverse - 逆解。
 
         input:
           - name: waypoint
             desc: 需要逆解的机械臂位姿
-            type: array
+            type: object
             required: true
             location: form
           - name: token
@@ -7500,7 +8374,7 @@ class ScriptInverseView(APIView):
         ret:
           - name: waypoint
             desc: 机械臂逆解后的位姿
-            type: array
+            type: object
         ...
         """
         response = XimagingRes()
@@ -7529,9 +8403,13 @@ class ScriptInverseView(APIView):
 class ScriptResetRobotView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            重置机械臂错误
+
         desc: |
             Script API - Reset Robot - 重置机械臂错误。
 
@@ -7579,9 +8457,13 @@ class ScriptResetRobotView(APIView):
 class ScriptGetConsumableView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取耗材数据
+
         desc: |
             Script API - GetConsumable - 获取耗材数据。
 
@@ -7624,8 +8506,6 @@ class ScriptGetConsumableView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # endregion
 
 
@@ -7636,9 +8516,13 @@ class ScriptGetConsumableView(APIView):
 class AppStartView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            启动对应名称的App
+
         desc: |
             启动对应名称的App。
 
@@ -7680,9 +8564,13 @@ class AppStartView(APIView):
 class AppRestartView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            重新启动对应名称的App
+
         desc: |
             重新启动对应名称的App。
 
@@ -7724,9 +8612,13 @@ class AppRestartView(APIView):
 class AppStopView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            停止对应名称的App
+
         desc: |
             停止对应名称的App。
 
@@ -7768,9 +8660,13 @@ class AppStopView(APIView):
 class AppStateView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取App运行状态
+
         desc: |
             获取App运行状态。
 
@@ -7785,6 +8681,11 @@ class AppStateView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: state
+            desc: App运行状态
+            type: string
         ...
         """
         response = XimagingRes()
@@ -7812,9 +8713,13 @@ class AppStateView(APIView):
 class AppErrorView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取App的错误
+
         desc: |
             获取App的错误。
 
@@ -7829,6 +8734,11 @@ class AppErrorView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: error
+            desc: App错误信息
+            type: string
         ...
         """
         response = XimagingRes()
@@ -7856,11 +8766,20 @@ class AppErrorView(APIView):
 class AppAppsView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取当前的App名称列表
+
         desc: |
             获取当前的App名称列表
+
+        ret:
+          - name: list
+            desc: App名称列表
+            type: array
         ...
         """
         response = XimagingRes()
@@ -7880,9 +8799,13 @@ class AppAppsView(APIView):
 class AppEmitSignalView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            执行App对应的方法
+
         desc: |
             执行App对应的方法。
 
@@ -7907,6 +8830,11 @@ class AppEmitSignalView(APIView):
             type: string
             required: true
             location: form
+
+        ret:
+          - name: result
+            desc: 执行结果
+            type: string
         ...
         """
         response = XimagingRes()
@@ -7931,8 +8859,6 @@ class AppEmitSignalView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # 2023.10.16 sjhuang end
 
 
@@ -7944,9 +8870,13 @@ class AppEmitSignalView(APIView):
 class AccessGetEnumView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取相关枚举值
+
         desc: |
             获取相关枚举值。
 
@@ -7960,7 +8890,7 @@ class AccessGetEnumView(APIView):
         ret:
           - name: enum
             desc: 枚举值
-            type: array
+            type: object
         ...
         """
         response = XimagingRes()
@@ -7984,9 +8914,13 @@ class AccessGetEnumView(APIView):
 class AccessResetRobotView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            重置机器人事件
+
         desc: |
             重置机器人事件。
 
@@ -8032,8 +8966,6 @@ class AccessResetRobotView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # endregion
 
 
@@ -8044,9 +8976,13 @@ class AccessResetRobotView(APIView):
 class NetworkIfconfigView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            Ifconfig指令
+
         desc: |
             Ifconfig指令。
 
@@ -8074,9 +9010,13 @@ class NetworkIfconfigView(APIView):
 class NetworkPingView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            Ping指令
+
         desc: |
             Ping指令。
 
@@ -8108,8 +9048,6 @@ class NetworkPingView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # 2023.03.08 sjhunag add end
 
 
@@ -8117,16 +9055,20 @@ class NetworkPingView(APIView):
 class NetworkNetcardsView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取网卡信息
+
         desc: |
             获取网卡信息。
 
         ret:
           - name: netcards
             desc: 包含网卡信息的json内容
-            type: array
+            type: object
         ...
         """
         response = XimagingRes()
@@ -8147,9 +9089,13 @@ class NetworkNetcardsView(APIView):
 class NetworkSetNetcardToDHCPView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            设置网卡为默认DHCP模式
+
         desc: |
             设置网卡为默认DHCP模式。
 
@@ -8180,9 +9126,13 @@ class NetworkSetNetcardToDHCPView(APIView):
 class NetworkSetNetcardView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            设置网卡信息（地址，网关）
+
         desc: |
             设置网卡信息（地址，网关）。
 
@@ -8226,8 +9176,6 @@ class NetworkSetNetcardView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # 2023.07.10 sjhunag add end
 
 
@@ -8235,16 +9183,20 @@ class NetworkSetNetcardView(APIView):
 class NetworkClientsView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            获取当前客户端信息
+
         desc: |
             获取当前客户端信息
 
         ret:
           - name: clients
             desc: 返回当前连接的客户端信息
-            type: string
+            type: object
         ...
         """
         response = XimagingRes()
@@ -8269,9 +9221,13 @@ class NetworkClientsView(APIView):
 class SynchronizationAreaView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def get(self, request):
         """
         ---
+        summary: |
+            区域点位同步
+
         desc: |
             区域点位同步。
 
@@ -8301,8 +9257,6 @@ class SynchronizationAreaView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
-
-
 # endregion
 
 
@@ -8313,9 +9267,13 @@ class SynchronizationAreaView(APIView):
 class OtherSetLightView(APIView):
     schema = CustomSchema()
 
+    @schema_decorator
     def post(self, request):
         """
         ---
+        summary: |
+            设置状态灯颜色
+            
         desc: |
             设置状态灯颜色
 

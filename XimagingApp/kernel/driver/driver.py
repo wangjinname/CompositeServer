@@ -5059,8 +5059,8 @@ class RobotDriver(object):
                     if consumable_data is not None and consumable_data["cover_squeexe"]:
                         sp = consumable_data["cover_squeexe"].split(COMMA)
                         if len(sp) == 2:
-                            if re.search('^0$|^[1-9]\d*$|^0\.\d+$|^[1-9]\d*\.\d+$', sp[0]) \
-                                    and re.search('^0$|^[1-9]\d*$|^0\.\d+$|^[1-9]\d*\.\d+$', sp[1]):
+                            if re.search(r'^0$|^[1-9]\d*$|^0\.\d+$|^[1-9]\d*\.\d+$', sp[0]) \
+                                    and re.search(r'^0$|^[1-9]\d*$|^0\.\d+$|^[1-9]\d*\.\d+$', sp[1]):
                                 index = 0
                                 # 数据库格式为（X,Y）默认X表示纵板抓取值（0/180），Y表示横板抓取值（90/270）。
                                 if cur_rotation == RotationType.Forward90 or cur_rotation == RotationType.Forward270:
@@ -5075,8 +5075,8 @@ class RobotDriver(object):
                     if consumable_data is not None and consumable_data["squeeze"]:
                         sp = consumable_data["squeeze"].split(COMMA)
                         if len(sp) == 2:
-                            if re.search('^0$|^[1-9]\d*$|^0\.\d+$|^[1-9]\d*\.\d+$', sp[0]) \
-                                    and re.search('^0$|^[1-9]\d*$|^0\.\d+$|^[1-9]\d*\.\d+$', sp[1]):
+                            if re.search(r'^0$|^[1-9]\d*$|^0\.\d+$|^[1-9]\d*\.\d+$', sp[0]) \
+                                    and re.search(r'^0$|^[1-9]\d*$|^0\.\d+$|^[1-9]\d*\.\d+$', sp[1]):
                                 index = 0
                                 # 数据库格式为（X，Y）默认X表示纵板抓取值（0/180），Y表示横板抓取值（90/270）。
                                 if cur_rotation == RotationType.Forward90 or cur_rotation == RotationType.Forward270:

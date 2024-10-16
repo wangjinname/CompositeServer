@@ -6,6 +6,7 @@ import datetime
 import uuid
 from binascii import unhexlify
 from crcmod import mkCrcFun
+from distutils.version import StrictVersion
 
 from Utils.defines import TIME_FORMAT
 
@@ -230,8 +231,8 @@ def GetUUID(timestamp=True):
 
 # IP检查
 def CheckIP(ipAddr):
-    compile_ip = re.compile('^(1\d{2}|2[0-4]\d|25[0-5]|[1-9]\d|[1-9])\.(1\d{2}|2[0-4]\d|25[0-5]|[1-9]\d|\d)\.'
-                            '(1\d{2}|2[0-4]\d|25[0-5]|[1-9]\d|\d)\.(1\d{2}|2[0-4]\d|25[0-5]|[1-9]\d|\d)$')
+    compile_ip = re.compile(r'^(1\d{2}|2[0-4]\d|25[0-5]|[1-9]\d|[1-9])\.(1\d{2}|2[0-4]\d|25[0-5]|[1-9]\d|\d)\.'
+                            r'(1\d{2}|2[0-4]\d|25[0-5]|[1-9]\d|\d)\.(1\d{2}|2[0-4]\d|25[0-5]|[1-9]\d|\d)$')
     if compile_ip.match(ipAddr):
         return True
     else:
@@ -257,6 +258,18 @@ def ExchangeMask(mask):
     # 转换各段子网掩码为二进制, 计算十进制
     mask_count = [count_bit(bin(int(i))) for i in mask_splited]
     return sum(mask_count)
+
+
+# 版本比较
+def compare_versions(version1, version2):
+    v1 = StrictVersion(version1)
+    v2 = StrictVersion(version2)
+    if v1 > v2:
+        return 1
+    elif v1 < v2:
+        return -1
+    else:
+        return 0
 
 
 if __name__ == "__main__":

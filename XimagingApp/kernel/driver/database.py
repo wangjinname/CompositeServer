@@ -7,7 +7,7 @@ from ..utils.defines import *
 from ..utils.tools import robot2normal, normal2robot
 
 from Utils.unit import *
-from Utils.logger import LoggerManager, Sink
+from Utils.logger import LoggerManager
 logger = LoggerManager().getLogger('database')
 
 
@@ -44,11 +44,11 @@ class Database(object):
         else:
             rotation = ""
         case = ""
-        case = case + name
-        case = (case + " AND " + description) if name is not "" and description is not "" else (case + description)
-        case = (case + " AND " + rotation) if (name is not "" or description is not "") \
-                                              and rotation is not "" else (case + rotation)
-        if case is not "":
+        case += name
+        case = (case + " AND " + description) if name != "" and description != "" else (case + description)
+        case = (case + " AND " + rotation) if (name != "" or description != "") \
+                                              and rotation != "" else (case + rotation)
+        if case != "":
             case = " WHERE " + case
         return self.__driver.sql.fetch_all("SELECT * FROM t_areas{case};".format(case=case))
 
@@ -61,15 +61,16 @@ class Database(object):
         """
         return self.__driver.sql.fetch_all("SELECT EOAT FROM t_areas GROUP BY EOAT")
 
-
     def get_all_tag_area(self):
         """
             获取当前所有的 AreaType = 'apriltag' 区域信息
 
             :return 当前所有的 AreaType = 'apriltag' 区域信息
         """
-        return self.__driver.sql.fetch_all("SELECT AreaId, AreaName, AreaType, Description FROM t_areas WHERE AreaType != 'fixed' and AreaType != 'dynamically' and AreaType != 'dyrotation'")
-
+        return self.__driver.sql.fetch_all("SELECT AreaId, AreaName, AreaType, Description FROM t_areas "
+                                           "WHERE AreaType != 'fixed' "
+                                           "and AreaType != 'dynamically' "
+                                           "and AreaType != 'dyrotation'")
 
     # 2023.02.25 nyz add
     def GetRealNameList(self):
@@ -94,14 +95,17 @@ class Database(object):
             areaNameList = ast.literal_eval(areaNameList)
         # check
         areaForward = RotationType.check(areaForward.strip())
-        if (areaForward == RotationType.Forward0 or areaForward == RotationType.Forward90 or \
-            areaForward == RotationType.Forward180 or areaForward == RotationType.Forward270 or \
-            areaForward == RotationType.Adapting):
+        if (areaForward == RotationType.Forward0
+                or areaForward == RotationType.Forward90
+                or areaForward == RotationType.Forward180
+                or areaForward == RotationType.Forward270
+                or areaForward == RotationType.Adapting):
 
             for areaName in areaNameList:
                 sqltxt = "UPDATE t_areas SET Alias = '%s', Description = '%s', Rotation = '%s', EOAT = '%s', \
                     OffsetZ = %f WHERE Name = '%s' AND RealName = '%s' AND AreaName = '%s' " % \
-                         (areaName['Alias'].strip(), areaName['Description'].strip(), areaForward.name, editAreaEOAT, areaOffsetZ,
+                         (areaName['Alias'].strip(), areaName['Description'].strip(),
+                          areaForward.name, editAreaEOAT, areaOffsetZ,
                           areaName['Name'].strip(), areaName['RealName'].strip(), areaName['AreaName'].strip())
                 self.__driver.sql.commit(sqltxt)
 
@@ -117,7 +121,7 @@ class Database(object):
             :param deleName:区域名称
         """
         deleName = deleName.strip()
-        sqlTxtList = []
+        sqlTxtList = list()
         sqlTxtList.append("DELETE FROM t_areas WHERE AreaName='" + deleName + "'")
         sqlTxtList.append("DELETE FROM t_process WHERE Area='" + deleName + "'")
         sqlTxtList.append("DELETE FROM t_waypoints WHERE Area='" + deleName + "'")
@@ -136,8 +140,8 @@ class Database(object):
             :param processType:流程类型
             :return 流程信息
         """
-        return self.__driver.sql.fetch_all("SELECT * FROM t_process WHERE Area='%s' AND ProcessType='%s';" %
-                                    (areaName.strip(), processType.strip()))
+        return self.__driver.sql.fetch_all("SELECT * FROM t_process WHERE Area='%s' AND ProcessType='%s';"
+                                           % (areaName.strip(), processType.strip()))
 
     # 2023.03.07 nyz add
     def GetLinksProcess(self, link):
@@ -158,10 +162,10 @@ class Database(object):
         fromName = process[0]["Area"]
         toName = process[lenth - 1]["Area"]
         data["Process"] = process
-        data["FromPose"] = self.__driver.sql.fetch_all("SELECT Pose FROM t_process WHERE Area = '%s' GROUP BY Pose" \
-                                                            % (fromName))
-        data["ToPose"] = self.__driver.sql.fetch_all("SELECT Pose FROM t_process WHERE Area = '%s' GROUP BY Pose" \
-                                                            % (toName))
+        data["FromPose"] = self.__driver.sql.fetch_all("SELECT Pose FROM t_process WHERE Area = '%s' GROUP BY Pose"
+                                                       % (fromName))
+        data["ToPose"] = self.__driver.sql.fetch_all("SELECT Pose FROM t_process WHERE Area = '%s' GROUP BY Pose"
+                                                     % (toName))
         return data
 
     # 2023.03.07 nyz add
@@ -250,12 +254,12 @@ class Database(object):
             :return log信息
         """
         sqlTxt = "SELECT * FROM t_logs WHERE 1=1"
-        if (startDate != "" and startDate != None):
-            sqlTxt += " AND Timestamp >= '%s'" % (startDate)
-        if (endDate != "" and endDate != None):
-            sqlTxt += " AND Timestamp <= '%s'" % (endDate)
-        if (level != "" and level != None):
-            sqlTxt += " AND level = '%s'" % (level)
+        if startDate != "" and startDate is not None:
+            sqlTxt += " AND Timestamp >= '%s'" % startDate
+        if endDate != "" and endDate is not None:
+            sqlTxt += " AND Timestamp <= '%s'" % endDate
+        if level != "" and level is not None:
+            sqlTxt += " AND level = '%s'" % level
         sqlTxt += " ORDER BY Timestamp desc"
         return self.__driver.sql.fetch_all(sqlTxt)
 
@@ -281,9 +285,13 @@ class Database(object):
             sqlText = "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose, MotionType, VelRate, " \
                       "AccRate, Switch, Action, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
                       "%f, %f, %d, '%s', %d, %d, %d)" % (processType, areaName, process['ProcessId'], process['Pose'],
-                        process['MotionType'], process['VelRate'], process['AccRate'], process['Switch'],
-                        (process['ActionType'] + ',' + process['ActionPara'] + ',' + str(process['ActionVal'])),
-                         process['Grasp'], process['NextProcessId'], process['IsOffset'])
+                                                         process['MotionType'], process['VelRate'], process['AccRate'],
+                                                         process['Switch'],
+                                                         (process['ActionType'] + ','
+                                                          + process['ActionPara'] + ','
+                                                          + str(process['ActionVal'])),
+                                                         process['Grasp'], process['NextProcessId'],
+                                                         process['IsOffset'])
             sqlTextList.append(sqlText)
 
         self.__driver.sql.commit_many(sqlTextList)
@@ -311,9 +319,9 @@ class Database(object):
                 sqlText = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
                       "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
                       "%f, %f, %d, %d, %d, %d)" % (link, process['Area'], process['ProcessId'], process['Pose'],
-                                                         process['MotionType'], process['VelRate'], process['AccRate'],
-                                                         process['Switch'], process['Grasp'], process['NextProcessId'],
-                                                         process['IsOffset'])
+                                                   process['MotionType'], process['VelRate'], process['AccRate'],
+                                                   process['Switch'], process['Grasp'], process['NextProcessId'],
+                                                   process['IsOffset'])
             else:
                 sqlText = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
                       "Switch, Action, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
@@ -351,8 +359,10 @@ class Database(object):
 
         real1 = self.__driver.sql.fetch_one("SELECT RealName From t_areas WHERE AreaName = '" + areas["AreaFrom"] + "'")
         real2 = self.__driver.sql.fetch_one("SELECT RealName From t_areas WHERE AreaName = '" + areas["AreaTo"] + "'")
-        from_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas WHERE RealName = '" + real1["RealName"] + "'")
-        to_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas WHERE RealName = '" + real2["RealName"] + "'")
+        from_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas "
+                                                     "WHERE RealName = '" + real1["RealName"] + "'")
+        to_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas "
+                                                   "WHERE RealName = '" + real2["RealName"] + "'")
         if from_area_list is None:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "相关区域组名称有误")
         if to_area_list is None:
@@ -362,8 +372,12 @@ class Database(object):
         for from_idx in range(len(from_area_list)):
             for to_idx in range(len(to_area_list)):
                 # 检索是否有捷径
-                link_name = self.__driver.sql.fetch_one("SELECT Link FROM t_links WHERE (AreaFrom = '" + from_area_list[from_idx]["AreaName"] + "' AND AreaTo = '" + to_area_list[to_idx]["AreaName"] + "') " \
-                                                                    "OR (AreaFrom = '" + to_area_list[to_idx]["AreaName"] + "' AND AreaTo = '" + from_area_list[from_idx]["AreaName"] + "')")
+                link_name = self.__driver.sql.fetch_one("SELECT Link FROM t_links "
+                                                        "WHERE (AreaFrom = '" + from_area_list[from_idx]["AreaName"]
+                                                        + "' AND AreaTo = '" + to_area_list[to_idx]["AreaName"]
+                                                        + "') OR (AreaFrom = '" + to_area_list[to_idx]["AreaName"]
+                                                        + "' AND AreaTo = '" + from_area_list[from_idx]["AreaName"]
+                                                        + "')")
                 if link_name is None:
                     continue
                 else:
@@ -381,27 +395,35 @@ class Database(object):
                         else:
                             area = 'LINK'
                         if process['ActionType'] == "无":
-                            sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
-                                  "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
-                                  "%f, %f, %d, %d, %d, %d)" % (link_name["Link"], area, process['ProcessId'], process['Pose'],
-                                                                     process['MotionType'], process['VelRate'], process['AccRate'],
-                                                                     process['Switch'], process['Grasp'], process['NextProcessId'],
-                                                                     process['IsOffset'])
+                            sql_text = "INSERT INTO t_link_process " \
+                                       "(Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
+                                       "Switch, Grasp, NextProcessId, IsOffset) " \
+                                       "VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, %d, %d, %d)" \
+                                       % (link_name["Link"], area, process['ProcessId'],
+                                          process['Pose'], process['MotionType'],
+                                          process['VelRate'], process['AccRate'],
+                                          process['Switch'], process['Grasp'],
+                                          process['NextProcessId'], process['IsOffset'])
                         else:
-                            sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
-                                  "Switch, Action, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', " \
-                                  "%f, %f, %d, '%s', %d, %d, %d)" % (link_name["Link"], area, process['ProcessId'], process['Pose'],
-                                                                     process['MotionType'], process['VelRate'], process['AccRate'],
-                                                                     process['Switch'], (process['ActionType'] + ',' + process[
-                                                                         'ActionPara'] + ',' + str(process['ActionVal'])),
-                                                                     process['Grasp'], process['NextProcessId'],
-                                                                     process['IsOffset'])
+                            sql_text = "INSERT INTO t_link_process " \
+                                       "(Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
+                                       "Switch, Action, Grasp, NextProcessId, IsOffset) " \
+                                       "VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, '%s', %d, %d, %d)" \
+                                       % (link_name["Link"], area, process['ProcessId'], process['Pose'],
+                                          process['MotionType'], process['VelRate'], process['AccRate'],
+                                          process['Switch'], (process['ActionType'] + ','
+                                                              + process['ActionPara'] + ','
+                                                              + str(process['ActionVal'])),
+                                          process['Grasp'], process['NextProcessId'],
+                                          process['IsOffset'])
                         sql_txt_list.append(sql_text)
                         if process['ProcessId'] == 0:
-                            sql_text = "UPDATE t_links SET PoseFrom = '%s' WHERE Link = '%s' " % (process['Pose'], link_name["Link"])
+                            sql_text = "UPDATE t_links SET PoseFrom = '%s' " \
+                                       "WHERE Link = '%s' " % (process['Pose'], link_name["Link"])
                             sql_txt_list.append(sql_text)
                         if len(processList) - 1 == process['ProcessId']:
-                            sql_text = "UPDATE t_links SET PoseTo = '%s' WHERE Link = '%s' " % (process['Pose'], link_name["Link"])
+                            sql_text = "UPDATE t_links SET PoseTo = '%s' " \
+                                       "WHERE Link = '%s' " % (process['Pose'], link_name["Link"])
                             sql_txt_list.append(sql_text)
 
         self.__driver.sql.commit_many(sql_txt_list)
@@ -414,28 +436,31 @@ class Database(object):
 
             :return 耗材检索结果
         """
-        sqlTxt = "SELECT C.id, C.consumable_type, C.name, C.wells, C.offset_inside_z, C.offset_uncover_z, C.offset_lid_bottom, " + \
-                 "C.offset_bottom,  C.offset_covered, C.cover_squeexe, C.squeeze, C.unsqueeze FROM t_consumable AS C "
+        sqlTxt = "SELECT C.id, C.consumable_type, C.name, C.wells, " \
+                 "C.offset_inside_z, C.offset_uncover_z, C.offset_lid_bottom, C.offset_bottom,  " \
+                 "C.offset_covered, C.cover_squeexe, C.squeeze, C.unsqueeze FROM t_consumable AS C "
         return self.__driver.sql.fetch_all(sqlTxt)
 
     def SaveConsumable(self, id, consumable_type, name, wells, offset_inside_z,
-                        offset_uncover_z, offset_lid_bottom, offset_bottom,
-                        offset_covered, cover_squeexe, squeeze, unsqueeze):
+                       offset_uncover_z, offset_lid_bottom, offset_bottom,
+                       offset_covered, cover_squeexe, squeeze, unsqueeze):
         """
             保存耗材
         """
         # check耗材ID
         checkSqlTxt = "SELECT name FROM t_consumable WHERE id = " + str(id)
         check = self.__driver.sql.fetch_all(checkSqlTxt)
-        if check != None:
+        if check is not None:
             raise ExecuteError(XIMAGING_ERROR_DB_NAME_EXIST, "consumable id already exists")
         else:
             # save
-            saveSqlTxt = "INSERT INTO t_consumable (id, consumable_type, name, wells, offset_inside_z, " \
-                         "offset_uncover_z, offset_lid_bottom, offset_bottom, offset_covered, cover_squeexe, squeeze, unsqueeze) " \
-                         "VALUES (%d, '%s', '%s', '%s', %f, %f, %f, %f, %f, '%s', '%s', '%s')" % (int(id), str(consumable_type), name, str(wells),
-                            float(offset_inside_z), float(offset_uncover_z), float(offset_lid_bottom), float(offset_bottom),
-                            float(offset_covered), cover_squeexe, squeeze, unsqueeze)
+            saveSqlTxt = "INSERT INTO t_consumable " \
+                         "(id, consumable_type, name, wells, offset_inside_z, offset_uncover_z, offset_lid_bottom, " \
+                         "offset_bottom, offset_covered, cover_squeexe, squeeze, unsqueeze) " \
+                         "VALUES (%d, '%s', '%s', '%s', %f, %f, %f, %f, %f, '%s', '%s', '%s')" \
+                         % (int(id), str(consumable_type), name, str(wells),
+                            float(offset_inside_z), float(offset_uncover_z), float(offset_lid_bottom),
+                            float(offset_bottom), float(offset_covered), cover_squeexe, squeeze, unsqueeze)
             logger.info("SaveConsumable : {0}".format(saveSqlTxt))
             self.__driver.sql.commit(saveSqlTxt)
             return True
@@ -446,9 +471,15 @@ class Database(object):
         """
             更新耗材
         """
-        updateSqlTxt = "UPDATE t_consumable SET consumable_type = '{1}', name = '{2}', wells = '{3}', offset_inside_z = {4}, offset_uncover_z = {5}, " \
-                     "offset_lid_bottom = {6}, offset_bottom = {7}, offset_covered = {8}, cover_squeexe = '{9}', squeeze = '{10}', unsqueeze = '{11}' WHERE id = {0}".format(
-            id, consumable_type, name, wells, offset_inside_z, offset_uncover_z, offset_lid_bottom, offset_bottom, offset_covered, cover_squeexe, squeeze, unsqueeze)
+        updateSqlTxt = "UPDATE t_consumable SET " \
+                       "consumable_type = '{1}', name = '{2}', wells = '{3}', " \
+                       "offset_inside_z = {4}, offset_uncover_z = {5}, " \
+                       "offset_lid_bottom = {6}, offset_bottom = {7}, " \
+                       "offset_covered = {8}, cover_squeexe = '{9}', squeeze = '{10}', " \
+                       "unsqueeze = '{11}' WHERE id = {0}".format(id, consumable_type, name, wells,
+                                                                  offset_inside_z, offset_uncover_z,
+                                                                  offset_lid_bottom, offset_bottom,
+                                                                  offset_covered, cover_squeexe, squeeze, unsqueeze)
         logger.info("UpdateConsumable : {0}".format(updateSqlTxt))
         self.__driver.sql.commit(updateSqlTxt)
         return True
@@ -500,16 +531,16 @@ class Database(object):
                             {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
                              'Warn': WARN_SWITCH_ERROR})
                 # Grasp check
-                if returnFlg == False and p['Grasp'] != 0:
+                if not returnFlg and p['Grasp'] != 0:
                     checkReport.append(
                         {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
                          'Warn': WARN_GRASP_ERROR})
-                elif returnFlg == True and p['Grasp'] != 1:
+                elif returnFlg and p['Grasp'] != 1:
                     checkReport.append(
                         {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
                          'Warn': WARN_GRASP_ERROR})
 
-                if returnFlg == True:
+                if returnFlg:
                     checkProcessSafe.append(p)
 
             # Place check
@@ -537,11 +568,11 @@ class Database(object):
                             {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
                              'Warn': WARN_SWITCH_ERROR})
                 # Grasp check
-                if returnFlg == False and p['Grasp'] != 1:
+                if not returnFlg and p['Grasp'] != 1:
                     checkReport.append(
                         {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
                          'Warn': WARN_GRASP_ERROR})
-                elif returnFlg == True and p['Grasp'] != 0:
+                elif returnFlg and p['Grasp'] != 0:
                     checkReport.append(
                         {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
                          'Warn': WARN_GRASP_ERROR})
@@ -617,7 +648,7 @@ class Database(object):
                     checkReport.append(
                         {'Area': area['Description'], 'type': p['ProcessType'], 'id': str(p['ProcessId']),
                          'Warn': WARN_NEXTPROCESSID_ERROR})
-                index = index + 1
+                index += 1
 
             if index < len(checkProcessSafe):
                 checkReport.append({'Area': area['Description'], 'type': 'Safe', 'id': 0, 'Warn': WARN_SAFE_ERROR})
@@ -627,7 +658,7 @@ class Database(object):
                 "SELECT * FROM t_waypoints WHERE Area = '" + area['AreaName'] + "' AND Pose = 'Prepare'")
             wOut = self.__driver.sql.fetch_one(
                 "SELECT * FROM t_waypoints WHERE Area = '" + area['AreaName'] + "' AND Pose = 'Out'")
-            if wPrepare != None and wOut != None:
+            if wPrepare is not None and wOut is not None:
                 if abs(ast.literal_eval(wPrepare['Pos'])[2] - ast.literal_eval(wOut['Pos'])[2]) > 0.001:
                     checkReport.append(
                         {'Area': area['Description'], 'type': 'Waypoint', 'id': 0, 'Warn': WARN_OUTPREPARE_DIFF})
@@ -643,10 +674,11 @@ class Database(object):
             :param areaName2:区域名称2
             :return link检索结果
         """
-        sqlTxt = "SELECT L.Link, L.AreaFrom, A.Description DesFrom, L.PoseFrom, L.AreaTo, AA.Description DesTo, L.PoseTo " + \
-                 " FROM t_links AS L " + \
-                 " JOIN t_areas AS A ON L.AreaFrom = A.AreaName " + \
-                 " JOIN t_areas AS AA ON L.AreaTo = AA.AreaName "
+        sqlTxt = "SELECT L.Link, L.AreaFrom, A.Description DesFrom, " \
+                 "L.PoseFrom, L.AreaTo, AA.Description DesTo, L.PoseTo " \
+                 "FROM t_links AS L " \
+                 "JOIN t_areas AS A ON L.AreaFrom = A.AreaName " \
+                 "JOIN t_areas AS AA ON L.AreaTo = AA.AreaName "
 
         if areaName1.strip() == "" and areaName2.strip() == "":
             # 区域全空
@@ -654,12 +686,12 @@ class Database(object):
         elif areaName1.strip() == "" or areaName2.strip() == "":
             # 区域有一个非空
             area = areaName1.strip() + areaName2.strip()
-            sqlTxt = sqlTxt + " WHERE AreaFrom = '%s' OR AreaTo = '%s'" % (area, area)
+            sqlTxt += " WHERE AreaFrom = '%s' OR AreaTo = '%s'" % (area, area)
         else:
             # 区域全非空
-            sqlTxt = sqlTxt + " WHERE (AreaFrom = '%s' AND AreaTo = '%s') OR " \
-                     "(AreaFrom = '%s' AND AreaTo = '%s')" % (areaName1.strip(), areaName2.strip(),
-                                                              areaName2.strip(), areaName1.strip())
+            sqlTxt += " WHERE (AreaFrom = '%s' AND AreaTo = '%s') OR " \
+                      "(AreaFrom = '%s' AND AreaTo = '%s')" % (areaName1.strip(), areaName2.strip(),
+                                                               areaName2.strip(), areaName1.strip())
         return self.__driver.sql.fetch_all(sqlTxt)
 
     # 2023.03.08 nyz add
@@ -669,7 +701,8 @@ class Database(object):
 
     # 2024.06.04 nyz add
     def get_pose_by_realname(self, real_name):
-        return self.__driver.sql.fetch_all("SELECT Pose FROM t_process WHERE Area = (SELECT AreaName From t_areas WHERE RealName = '"
+        return self.__driver.sql.fetch_all("SELECT Pose FROM t_process "
+                                           "WHERE Area = (SELECT AreaName From t_areas WHERE RealName = '"
                                            + real_name.strip() + "' LIMIT 1) GROUP BY Pose")
 
     # 2023.03.10 nyz add
@@ -702,11 +735,11 @@ class Database(object):
         """
         # check
         links = self.__driver.sql.fetch_all("SELECT * FROM t_links WHERE Link = '" + linkName + "'; ")
-        if links != None:
+        if links is not None:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "捷径名称已存在，请更换后再尝试。")
         area_from = self.__driver.sql.fetch_all("SELECT * FROM t_areas WHERE AreaName = '{0}'".format(areaFrom))
         area_to = self.__driver.sql.fetch_all("SELECT * FROM t_areas WHERE AreaName = '{0}'".format(areaTo))
-        if area_from == None or area_to == None:
+        if area_from is None or area_to is None:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "选择的起始或目标区域不存在")
         # if not (area_from[0]["AreaType"] == "fixed" and area_to[0]["AreaType"] == "fixed"):
         #     raise ExecuteError(XIMAGING_ERROR_EXECUTE, "捷径的起始和目标区域类型只能是 fixed ")
@@ -715,9 +748,9 @@ class Database(object):
                                                    "Pose = '%s' ORDER BY ProcessId desc") % (areaFrom, poseFrom))
         offset_to = self.__driver.sql.fetch_all(("SELECT IsOffset FROM t_process WHERE Area = '%s' AND "
                                                  "Pose = '%s' ORDER BY ProcessId") % (areaTo, poseTo))
-        if offset_from == None:
+        if offset_from is None:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "选择的起始位姿不存在")
-        if offset_to == None:
+        if offset_to is None:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "选择的结束位姿不存在")
 
         # save
@@ -737,7 +770,8 @@ class Database(object):
         return True
 
     def save_inside_link(self, real_name, pose):
-        area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas WHERE RealName = '" + real_name.strip() + "'")
+        area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas WHERE RealName = '"
+                                                + real_name.strip() + "'")
         if area_list is None:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "区域组名称不存在")
         sql_txt_list = []
@@ -748,23 +782,31 @@ class Database(object):
                 sql_txt_list.append(sql_text)
                 sql_text = "DELETE FROM t_link_process WHERE Link = '" + link_name + "'"
                 sql_txt_list.append(sql_text)
-                sql_text = "INSERT INTO t_links (Link, AreaFrom, PoseFrom, AreaTo, PoseTo) VALUES ('%s', '%s', '%s', '%s', " \
-                           "'%s')" % (link_name, area_list[from_idx]["AreaName"], pose, area_list[to_idx]["AreaName"], pose)
+                sql_text = "INSERT INTO t_links (Link, AreaFrom, PoseFrom, AreaTo, PoseTo) " \
+                           "VALUES ('%s', '%s', '%s', '%s', " \
+                           "'%s')" % (link_name, area_list[from_idx]["AreaName"],
+                                      pose, area_list[to_idx]["AreaName"], pose)
                 sql_txt_list.append(sql_text)
-                sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, Switch, " \
-                           "Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, %d, " \
-                           "%d, %d)" % (link_name, area_list[from_idx]["AreaName"], 0, pose, 'LMove', 50, 50, 0, 0, 1, 0)
+                sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, " \
+                           "VelRate, AccRate, Switch, Grasp, NextProcessId, IsOffset) " \
+                           "VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, %d, " \
+                           "%d, %d)" % (link_name, area_list[from_idx]["AreaName"], 0,
+                                        pose, 'LMove', 50, 50, 0, 0, 1, 0)
                 sql_txt_list.append(sql_text)
-                sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
-                           "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, %d, " \
-                           "%d, %d)" % (link_name, area_list[to_idx]["AreaName"], 1, pose, 'LMove', 50, 50, 0, 0, 2, 0)
+                sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, " \
+                           "VelRate, AccRate, Switch, Grasp, NextProcessId, IsOffset) " \
+                           "VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, %d, " \
+                           "%d, %d)" % (link_name, area_list[to_idx]["AreaName"], 1,
+                                        pose, 'LMove', 50, 50, 0, 0, 2, 0)
                 sql_txt_list.append(sql_text)
         self.__driver.sql.commit_many(sql_txt_list)
         return True
 
     def save_group_link(self, from_real_name, from_pose, to_real_name, to_pose):
-        from_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas WHERE RealName = '" + from_real_name.strip() + "'")
-        to_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas WHERE RealName = '" + to_real_name.strip() + "'")
+        from_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas "
+                                                     "WHERE RealName = '" + from_real_name.strip() + "'")
+        to_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas "
+                                                   "WHERE RealName = '" + to_real_name.strip() + "'")
         if from_area_list is None:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "from 区域组名称不存在")
         if to_area_list is None:
@@ -777,16 +819,22 @@ class Database(object):
                 sql_txt_list.append(sql_text)
                 sql_text = "DELETE FROM t_link_process WHERE Link = '" + link_name + "'"
                 sql_txt_list.append(sql_text)
-                sql_text = "INSERT INTO t_links (Link, AreaFrom, PoseFrom, AreaTo, PoseTo) VALUES ('%s', '%s', '%s', '%s', " \
-                           "'%s')" % (link_name, from_area_list[from_idx]["AreaName"], from_pose, to_area_list[to_idx]["AreaName"], to_pose)
+                sql_text = "INSERT INTO t_links (Link, AreaFrom, PoseFrom, AreaTo, PoseTo) " \
+                           "VALUES ('%s', '%s', '%s', '%s', '%s')" \
+                           % (link_name, from_area_list[from_idx]["AreaName"],
+                              from_pose, to_area_list[to_idx]["AreaName"], to_pose)
                 sql_txt_list.append(sql_text)
-                sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, Switch, " \
-                           "Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, %d, " \
-                           "%d, %d)" % (link_name, from_area_list[from_idx]["AreaName"], 0, from_pose, 'LMove', 50, 50, 0, 0, 1, 0)
+                sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, " \
+                           "MotionType, VelRate, AccRate, Switch, Grasp, NextProcessId, IsOffset) " \
+                           "VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, %d, %d, %d)" \
+                           % (link_name, from_area_list[from_idx]["AreaName"], 0,
+                              from_pose, 'LMove', 50, 50, 0, 0, 1, 0)
                 sql_txt_list.append(sql_text)
-                sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
-                           "Switch, Grasp, NextProcessId, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, %d, " \
-                           "%d, %d)" % (link_name, to_area_list[to_idx]["AreaName"], 1, to_pose, 'LMove', 50, 50, 0, 0, 2, 0)
+                sql_text = "INSERT INTO t_link_process (Link, Area, ProcessId, Pose, " \
+                           "MotionType, VelRate, AccRate, Switch, Grasp, NextProcessId, IsOffset) " \
+                           "VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, %d, %d, %d)" \
+                           % (link_name, to_area_list[to_idx]["AreaName"], 1,
+                              to_pose, 'LMove', 50, 50, 0, 0, 2, 0)
                 sql_txt_list.append(sql_text)
         self.__driver.sql.commit_many(sql_txt_list)
         return True
@@ -799,7 +847,8 @@ class Database(object):
             sql_txt_list.append(sql_text)
             sql_text = "DELETE FROM t_link_process WHERE Area != 'LINK'"
             sql_txt_list.append(sql_text)
-        elif (len(from_real_name.strip()) > 0 and to_real_name == "") or (len(to_real_name.strip()) > 0 and from_real_name == ""):
+        elif (len(from_real_name.strip()) > 0 and to_real_name == "") \
+                or (len(to_real_name.strip()) > 0 and from_real_name == ""):
             # 删单边
             real_name = ""
             if len(from_real_name.strip()) > 0:
@@ -813,17 +862,23 @@ class Database(object):
                 sql_text = "DELETE FROM t_link_process WHERE Link IN (SELECT Link FROM t_links WHERE AreaFrom = '" \
                            + area_list[idx]["AreaName"] + "' OR AreaTo = '" + area_list[idx]["AreaName"] + "')"
                 sql_txt_list.append(sql_text)
-                sql_text = "DELETE FROM t_links WHERE AreaFrom = '" + area_list[idx]["AreaName"] + "' OR AreaTo = '" + area_list[idx]["AreaName"] + "'"
+                sql_text = "DELETE FROM t_links " \
+                           "WHERE AreaFrom = '" + area_list[idx]["AreaName"] \
+                           + "' OR AreaTo = '" + area_list[idx]["AreaName"] + "'"
                 sql_txt_list.append(sql_text)
         elif len(from_real_name.strip()) > 0 and len(to_real_name.strip()) > 0:
             # 双边组合删
-            from_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas WHERE RealName = '" + from_real_name.strip() + "'")
-            to_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas WHERE RealName = '" + to_real_name.strip() + "'")
+            from_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas "
+                                                         "WHERE RealName = '" + from_real_name.strip() + "'")
+            to_area_list = self.__driver.sql.fetch_all("SELECT AreaName FROM t_areas "
+                                                       "WHERE RealName = '" + to_real_name.strip() + "'")
             for frm_idx in range(len(from_area_list)):
                 for to_idx in range(len(to_area_list)):
                     area_1 = from_area_list[frm_idx]["AreaName"]
                     area_2 = to_area_list[to_idx]["AreaName"]
-                    sql_text = "DELETE FROM t_link_process WHERE Link IN (SELECT Link FROM t_links WHERE (AreaFrom = '" + area_1 + "' AND AreaTo = '"\
+                    sql_text = "DELETE FROM t_link_process " \
+                               "WHERE Link IN (SELECT Link FROM t_links " \
+                               "WHERE (AreaFrom = '" + area_1 + "' AND AreaTo = '"\
                                + area_2 + "') OR (AreaFrom = '" + area_2 + "' AND AreaTo = '" + area_1 + "'))"
                     sql_txt_list.append(sql_text)
                     sql_text = "DELETE FROM t_links WHERE (AreaFrom = '" + area_1 + "' AND AreaTo = '"\
@@ -858,9 +913,9 @@ class Database(object):
 
         maxid = self.__driver.sql.fetch_one("SELECT MAX(PoseId) AS maxid FROM t_waypoints")
         sqlTextList = []
-        if maxid["maxid"] == None:
+        if maxid["maxid"] is None:
             maxid["maxid"] = 0
-        maxid["maxid"] = maxid["maxid"] + 1
+        maxid["maxid"] += 1
         sqlText = "DELETE FROM t_waypoints WHERE Area = '%s' AND Pose = '%s'" % (areaName, Pose)
         sqlTextList.append(sqlText)
         sqlText = "INSERT INTO t_waypoints (PoseId, Area, Pose, Description, Joints, Pos, Ori, Location) VALUES \
@@ -871,7 +926,8 @@ class Database(object):
         return True
 
     # 2023.02.27 nyz add
-    def CreateNewArea(self, nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ, area_kind, tag_area, areaType):
+    def CreateNewArea(self, nameList, eoat, pose, rotation, offsetZ, uplandZ,
+                      teachPlateInsideZ, area_kind, tag_area, areaType):
         """
             新建区域信息
 
@@ -885,7 +941,6 @@ class Database(object):
             :param area_kind:区域属性
             :param tag_area:所属标签区域
             :param areaType:区域类型
-            :param serial:区域序号
         """
         # check
         rotation = RotationType.check(rotation.strip())
@@ -897,12 +952,14 @@ class Database(object):
         logger.info("CreateNewArea area_kind={0}, name={1}".format(area_kind, AreaKind.APRILTAG))
         if (area_kind != AreaKind.APRILTAG and area_kind != AreaKind.ROTATIONTAG and area_kind != AreaKind.FIXED and
                 area_kind != AreaKind.DYNAMICALLY and area_kind != AreaKind.DYROTATION):
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported area type, type must in (fixed; dynamically; apriltag; rotationtag; dyrotation)")
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unsupported area type, "
+                                                       "type must in "
+                                                       "(fixed; dynamically; apriltag; rotationtag; dyrotation)")
 
-        if (areaType == 'tagArea' and (area_kind != AreaKind.APRILTAG and area_kind != AreaKind.ROTATIONTAG)):
+        if areaType == 'tagArea' and (area_kind != AreaKind.APRILTAG and area_kind != AreaKind.ROTATIONTAG):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "tagArea's area_type must be 'apriltag' or rotationtag")
 
-        if (area_kind == AreaKind.DYNAMICALLY and len(tag_area.strip()) < 1):
+        if area_kind == AreaKind.DYNAMICALLY and len(tag_area.strip()) < 1:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "area_type:dynamically, tag_area cannot be empty")
 
         if area_kind == 'tagArea' or area_kind == 'fixed' or area_kind == 'rotationtag':
@@ -960,12 +1017,17 @@ class Database(object):
                 # region t_areas 表处理
                 sqltxt = "DELETE FROM t_areas WHERE AreaName='%s'" % (areaData["areaName"])
                 sqlTxtList.append(sqltxt)
-                sqltxt = "INSERT INTO t_areas (AreaId, Type, Name, RealName, AreaName, Alias, Description, Rotation, " \
-                         "Poses, EOAT, OffsetZ, uplandZ, teachPlateInsideZ, AreaType, TagArea, Modify) VALUES ({}, '{}', '{}', '{}', '{}', '{}', '{}', '{}', '{}', " \
-                         "'{}', {}, {}, {}, '{}', '{}', {})".format(areaID, aType, areaData["name"], areaData["realName"],
-                                               areaData["areaName"], areaData["alias"], areaData["description"],
-                                               rotation.name, str(pose).replace("'", "\\'"), eoat, offsetZ, uplandZ, teachPlateInsideZ,
-                                               area_kind, tag_area, 0)
+                sqltxt = "INSERT INTO t_areas " \
+                         "(AreaId, Type, Name, RealName, AreaName, Alias, " \
+                         "Description, Rotation, Poses, EOAT, OffsetZ, uplandZ, " \
+                         "teachPlateInsideZ, AreaType, TagArea, Modify) " \
+                         "VALUES ({}, '{}', '{}', '{}', '{}', '{}', '{}', '{}', '{}', " \
+                         "'{}', {}, {}, {}, '{}', '{}', {})".format(areaID, aType, areaData["name"],
+                                                                    areaData["realName"], areaData["areaName"],
+                                                                    areaData["alias"], areaData["description"],
+                                                                    rotation.name, str(pose).replace("'", "\\'"),
+                                                                    eoat, offsetZ, uplandZ, teachPlateInsideZ,
+                                                                    area_kind, tag_area, 0)
                 sqlTxtList.append(sqltxt)
                 # endregion
 
@@ -976,62 +1038,72 @@ class Database(object):
                 # region t_process Pick 流程处理
                 prdid_pk = 0
                 # Pick--Base
-                sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Base', 'JMove', actionOpen, 0,
-                    self.checkGraspValue(areaType, 0), self.getIsOffsetValue("Base", areaType, area_kind))
+                sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Base', 'JMove',
+                                                 actionOpen, 0, self.checkGraspValue(areaType, 0),
+                                                 self.getIsOffsetValue("Base", areaType, area_kind))
                 sqlTxtList.append(sqltxt)
-                prdid_pk = prdid_pk + 1
+                prdid_pk += 1
                 # Pick--Turn
                 if "Turn" in pose:
-                    sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Turn', 'JMove', no_action,
-                        0, self.checkGraspValue(areaType, 0), self.getIsOffsetValue("Turn", areaType, area_kind))
+                    sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Turn', 'JMove',
+                                                     no_action, 0, self.checkGraspValue(areaType, 0),
+                                                     self.getIsOffsetValue("Turn", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Pick--Out
                 if "Out" in pose:
-                    sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Out', 'LMove', no_action,
-                        0, self.checkGraspValue(areaType, 0), self.getIsOffsetValue("Out", areaType, area_kind))
+                    sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Out', 'LMove',
+                                                     no_action, 0, self.checkGraspValue(areaType, 0),
+                                                     self.getIsOffsetValue("Out", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Pick--Prepare
                 if "Prepare" in pose:
-                    sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Prepare', 'LMove', no_action,
-                        0, self.checkGraspValue(areaType, 0), self.getIsOffsetValue("Prepare", areaType, area_kind))
+                    sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
+                                                     no_action, 0, self.checkGraspValue(areaType, 0),
+                                                     self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Pick--On
                 if "On" in pose:
                     sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'On', 'LMove',
-                        actionClose, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("On", areaType, area_kind))
+                                                     actionClose, 0, self.checkGraspValue(areaType, 1),
+                                                     self.getIsOffsetValue("On", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Pick--OnPick
                 elif "OnPick" in pose:
                     sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'OnPick', 'LMove',
-                        actionClose, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("OnPick", areaType, area_kind))
+                                                     actionClose, 0, self.checkGraspValue(areaType, 1),
+                                                     self.getIsOffsetValue("OnPick", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Pick--Prepare2
                 if "Prepare" in pose:
                     sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                        no_action, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("Prepare", areaType, area_kind))
+                                                     no_action, 0, self.checkGraspValue(areaType, 1),
+                                                     self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Pick--Out2
                 if "Out" in pose:
                     sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Out', 'LMove',
-                        no_action, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("Out", areaType, area_kind))
+                                                     no_action, 0, self.checkGraspValue(areaType, 1),
+                                                     self.getIsOffsetValue("Out", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Pick--Turn2
                 if "Turn" in pose:
                     sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
-                        no_action, 0, self.checkGraspValue(areaType, 1), self.getIsOffsetValue("Turn", areaType, area_kind))
+                                                     no_action, 0, self.checkGraspValue(areaType, 1),
+                                                     self.getIsOffsetValue("Turn", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Pick--Base2
                 sqltxt = self.editSqlTextProcess('Pick', areaData["areaName"], prdid_pk, 'Base',
-                         ('JMove' if "Turn" in pose else 'LMove'), actionClose, 1, self.checkGraspValue(areaType, 1),
-                         self.getIsOffsetValue("Base", areaType, area_kind))
+                                                 ('JMove' if "Turn" in pose else 'LMove'), actionClose, 1,
+                                                 self.checkGraspValue(areaType, 1),
+                                                 self.getIsOffsetValue("Base", areaType, area_kind))
                 sqlTxtList.append(sqltxt)
                 # endregion
 
@@ -1042,65 +1114,66 @@ class Database(object):
                                                  actionClose, 0, self.checkGraspValue(areaType, 1),
                                                  self.getIsOffsetValue("Base", areaType, area_kind))
                 sqlTxtList.append(sqltxt)
-                prdid_pk = prdid_pk + 1
+                prdid_pk += 1
                 # Place--Turn
                 if "Turn" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Turn', 'JMove',
                                                      no_action, 0, self.checkGraspValue(areaType, 1),
                                                      self.getIsOffsetValue("Turn", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Place--Out
                 if "Out" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Out', 'LMove',
                                                      no_action, 0, self.checkGraspValue(areaType, 1),
                                                      self.getIsOffsetValue("Out", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Place--Prepare
                 if "Prepare" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
                                                      no_action, 0, self.checkGraspValue(areaType, 1),
                                                      self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Place--On
                 if "On" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'On', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
                                                      self.getIsOffsetValue("On", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Place--OnPlace
                 elif "OnPlace" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'OnPlace', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
                                                      self.getIsOffsetValue("OnPlace", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Place--Prepare2
                 if "Prepare" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
                                                      no_action, 0, self.checkGraspValue(areaType, 0),
                                                      self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Place--Out2
                 if "Out" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Out', 'LMove',
                                                      no_action, 0, self.checkGraspValue(areaType, 0),
                                                      self.getIsOffsetValue("Out", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Place--Turn2
                 if "Turn" in pose:
                     sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
                                                      no_action, 0, self.checkGraspValue(areaType, 0),
                                                      self.getIsOffsetValue("Turn", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Place--Base2
-                sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk, 'Base', ('JMove' if "Turn" in pose else 'LMove'),
+                sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk,
+                                                 'Base', ('JMove' if "Turn" in pose else 'LMove'),
                                                  actionOpen, 1, self.checkGraspValue(areaType, 0),
                                                  self.getIsOffsetValue("Base", areaType, area_kind))
                 sqlTxtList.append(sqltxt)
@@ -1112,75 +1185,89 @@ class Database(object):
                     prdid_pk = 0
                     # Work--ROTATION--Base
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', 'JMove',
-                                                     actionClose, 0, 1, self.getIsOffsetValue("Base", areaType, area_kind))
+                                                     actionClose, 0, 1,
+                                                     self.getIsOffsetValue("Base", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                     # Work--ROTATION--Turn
                     if "Turn" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'JMove',
-                                                         no_action, 0, 1, self.getIsOffsetValue("Turn", areaType, area_kind))
+                                                         no_action, 0, 1,
+                                                         self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--ROTATION--Out
                     if "Out" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
-                                                         no_action, 0, 1, self.getIsOffsetValue("Turn", areaType, area_kind))
+                                                         no_action, 0, 1,
+                                                         self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--ROTATION--Prepare
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                                                     no_action, 0, 1, self.getIsOffsetValue("Prepare", areaType, area_kind))
+                                                     no_action, 0, 1,
+                                                     self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                     # Work--ROTATION--On
                     if "On" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'On', 'LMove',
-                                                         actionOpen, 0, 1, self.getIsOffsetValue("On", areaType, area_kind))
+                                                         actionOpen, 0, 1,
+                                                         self.getIsOffsetValue("On", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--ROTATION--OnPlace
                     elif "OnPlace" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'OnPlace', 'LMove',
-                                                         actionOpen, 0, 1, self.getIsOffsetValue("OnPlace", areaType, area_kind))
+                                                         actionOpen, 0, 1,
+                                                         self.getIsOffsetValue("OnPlace", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--ROTATION--Prepare2
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                                                     "Rotary,Rotation,", 0, 1, self.getIsOffsetValue("Prepare", areaType, area_kind))
+                                                     "Rotary,Rotation,", 0, 1,
+                                                     self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                     # Work--ROTATION--On2
                     if "On" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'On', 'LMove',
-                                                         actionClose, 0, 1, self.getIsOffsetValue("On", areaType, area_kind))
+                                                         actionClose, 0, 1,
+                                                         self.getIsOffsetValue("On", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--ROTATION--OnPick
                     elif "OnPick" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'OnPick', 'LMove',
-                                                         actionClose, 0, 1, self.getIsOffsetValue("OnPick", areaType, area_kind))
+                                                         actionClose, 0, 1,
+                                                         self.getIsOffsetValue("OnPick", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--ROTATION--Prepare3
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
-                                                     no_action, 0, 1, self.getIsOffsetValue("Prepare", areaType, area_kind))
+                                                     no_action, 0, 1,
+                                                     self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                     # Work--ROTATION--Out2
                     if "Out" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Out', 'LMove',
-                                                         no_action, 0, 1, self.getIsOffsetValue("Out", areaType, area_kind))
+                                                         no_action, 0, 1,
+                                                         self.getIsOffsetValue("Out", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--ROTATION--Turn2
                     if "Turn" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
-                                                         no_action, 0, 1, self.getIsOffsetValue("Turn", areaType, area_kind))
+                                                         no_action, 0, 1,
+                                                         self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--ROTATION--Base2
-                    sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', ('JMove' if "Turn" in pose else 'LMove'),
-                                                     actionClose, 1, 1, self.getIsOffsetValue("Base", areaType, area_kind))
+                    sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base',
+                                                     ('JMove' if "Turn" in pose else 'LMove'),
+                                                     actionClose, 1, 1,
+                                                     self.getIsOffsetValue("Base", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     # endregion
                 elif areaType == "Scan":
@@ -1191,70 +1278,71 @@ class Database(object):
                                                      actionClose, 0, self.checkGraspValue(areaType, 1),
                                                      self.getIsOffsetValue("Base", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                     # Work--Scan--Turn
                     if "Turn" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'JMove',
                                                          no_action, 0, self.checkGraspValue(areaType, 1),
                                                          self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--Scan--Out
                     if "Out" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
                                                          no_action, 0, self.checkGraspValue(areaType, 1),
                                                          self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--Scan--Prepare
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
                                                      "Scanner,Scan,", 0, self.checkGraspValue(areaType, 1),
                                                      self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                     # Work--Scan--On
                     if "On" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'On', 'LMove',
                                                          "Scanner,GetScan,", 0, self.checkGraspValue(areaType, 1),
                                                          self.getIsOffsetValue("On", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--Scan--OnPick
                     elif "OnPick" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'OnPick', 'LMove',
                                                          "Scanner,GetScan,", 0, self.checkGraspValue(areaType, 1),
                                                          self.getIsOffsetValue("OnPick", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--Scan--OnPlace
                     elif "OnPlace" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'OnPlace', 'LMove',
                                                          "Scanner,GetScan,", 0, self.checkGraspValue(areaType, 1),
                                                          self.getIsOffsetValue("OnPlace", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--Scan--Prepare2
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
                                                      no_action, 0, self.checkGraspValue(areaType, 1),
                                                      self.getIsOffsetValue("Prepare", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                     # Work--Scan--Out2
                     if "Out" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Out', 'LMove',
                                                          no_action, 0, self.checkGraspValue(areaType, 1),
                                                          self.getIsOffsetValue("Out", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--Scan--Turn2
                     if "Turn" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
                                                          no_action, 0, self.checkGraspValue(areaType, 1),
                                                          self.getIsOffsetValue("Turn", areaType, area_kind))
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--Scan--Base2
-                    sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', ('JMove' if "Turn" in pose else 'LMove'),
+                    sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base',
+                                                     ('JMove' if "Turn" in pose else 'LMove'),
                                                      actionClose, 1, self.checkGraspValue(areaType, 1),
                                                      self.getIsOffsetValue("Base", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
@@ -1266,59 +1354,60 @@ class Database(object):
                     sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', 'JMove',
                                                      actionClose, 0, 0, 0)
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                     # Work--TagArea--Turn
                     if "Turn" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'JMove',
                                                          no_action, 0, 0, 0)
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--TagArea--Out
                     if "Out" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
                                                          no_action, 0, 0, 0)
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--TagArea--Prepare
                     if "Prepare" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
                                                          no_action, 0, 0, 0)
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--TagArea--On
                     if "On" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'On', 'LMove',
                                                          "Camera,PoseCorrect,{0}".format(areaData["areaName"]), 0, 0, 0)
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--TagArea--Prepare2
                     if "Prepare" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
                                                          no_action, 0, 0, 0)
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--TagArea--Out2
                     if "Out" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Out', 'LMove',
                                                          no_action, 0, 0, 0)
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--TagArea--Turn2
                     if "Turn" in pose:
                         sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
                                                          no_action, 0, 0, 0)
                         sqlTxtList.append(sqltxt)
-                        prdid_pk = prdid_pk + 1
+                        prdid_pk += 1
                     # Work--TagArea--Base2
-                    sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base', ('JMove' if "Turn" in pose else 'LMove'),
+                    sqltxt = self.editSqlTextProcess('Work', areaData["areaName"], prdid_pk, 'Base',
+                                                     ('JMove' if "Turn" in pose else 'LMove'),
                                                      no_action, 1, 0, 0)
                     sqlTxtList.append(sqltxt)
                     # endregion
                 else:
                     prdid_pk = 0
                     sqltxt = self.editSqlTextProcess0('Work', areaData["areaName"], prdid_pk, 'Base', 'JMove',
-                                                     no_action, 1, self.checkGraspValue(areaType, 0),
-                                                     self.getIsOffsetValue("Base", areaType, area_kind))
+                                                      no_action, 1, self.checkGraspValue(areaType, 0),
+                                                      self.getIsOffsetValue("Base", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                 # endregion
 
@@ -1330,37 +1419,38 @@ class Database(object):
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
                                                      self.getIsOffsetValue("On", areaType, area_kind), 3, 10)
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Safe--OnPlace
                 elif "OnPlace" in pose:
                     sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'OnPlace', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
                                                      self.getIsOffsetValue("OnPlace", areaType, area_kind), 3, 10)
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Safe--Prepare
                 if "Prepare" in pose:
                     sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Prepare', 'LMove',
                                                  actionOpen, 0, self.checkGraspValue(areaType, 0),
                                                  self.getIsOffsetValue("Prepare", areaType, area_kind), 3, 10)
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Safe--Out
                 if "Out" in pose:
                     sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Out', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
                                                      self.getIsOffsetValue("Out", areaType, area_kind), 3, 10)
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Safe--Turn
                 if "Turn" in pose:
                     sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Turn', 'LMove',
                                                      actionOpen, 0, self.checkGraspValue(areaType, 0),
                                                      self.getIsOffsetValue("Turn", areaType, area_kind), 3, 10)
                     sqlTxtList.append(sqltxt)
-                    prdid_pk = prdid_pk + 1
+                    prdid_pk += 1
                 # Safe--Base
-                sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Base', ('JMove' if "Turn" in pose else 'LMove'),
+                sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Base',
+                                                 ('JMove' if "Turn" in pose else 'LMove'),
                                                  actionOpen, 1, self.checkGraspValue(areaType, 0),
                                                  self.getIsOffsetValue("Base", areaType, area_kind), 3, 10)
                 sqlTxtList.append(sqltxt)
@@ -1372,10 +1462,12 @@ class Database(object):
                 sqlTxtList.append(sqltxt)
                 if areaType == "Stack":
                     for p in pose:
-                        maxWaypointsPoseid = maxWaypointsPoseid + 1
-                        sqltxt = "INSERT INTO t_waypoints (PoseId, Area, Pose, Description, Joints, Pos, Ori, Location) " \
-                                 "VALUES (%d, '%s', '%s', '', '%s', '%s', '%s', '%s')" % (maxWaypointsPoseid,
-                                 areaData["areaName"], p, safePose[0], safePose[1], safePose[2], safePose[3])
+                        maxWaypointsPoseid += 1
+                        sqltxt = "INSERT INTO t_waypoints (PoseId, Area, Pose, Description, " \
+                                 "Joints, Pos, Ori, Location) " \
+                                 "VALUES (%d, '%s', '%s', '', '%s', '%s', '%s', '%s')" \
+                                 % (maxWaypointsPoseid, areaData["areaName"], p,
+                                    safePose[0], safePose[1], safePose[2], safePose[3])
                         sqlTxtList.append(sqltxt)
                 # endregion
             # endregion
@@ -1393,7 +1485,7 @@ class Database(object):
         """
         maxid = self.__driver.sql.fetch_one("SELECT MAX(PoseId) AS maxid FROM t_waypoints")
         retV = 0
-        if maxid["maxid"] != None:
+        if maxid["maxid"] is not None:
             retV = int(maxid["maxid"])
         return retV
 
@@ -1404,7 +1496,7 @@ class Database(object):
         """
         maxid = self.__driver.sql.fetch_one("SELECT MAX(AreaId) AS maxid FROM t_areas")
         retV = 0
-        if maxid["maxid"] != None:
+        if maxid["maxid"] is not None:
             retV = int(maxid["maxid"])
         return retV
 
@@ -1415,19 +1507,20 @@ class Database(object):
         """
         pose = []
         data = self.__driver.sql.fetch_one("SELECT * FROM t_waypoints WHERE Area = 'SAFE' AND Pose = 'Base'")
-        if data["Joints"] != None:
+        if data["Joints"] is not None:
             pose.append(data["Joints"])
-        if data["Pos"] != None:
+        if data["Pos"] is not None:
             pose.append(data["Pos"])
-        if data["Ori"] != None:
+        if data["Ori"] is not None:
             pose.append(data["Ori"])
-        if data["Location"] != None:
+        if data["Location"] is not None:
             pose.append(data["Location"])
         return pose
 
     # 2023.02.27 nyz add
     @staticmethod
-    def editSqlTextProcess(processType, areaName, prdId, pose, motionType, action, switch, grasp, isOffset, Vel = 50, Acc = 50):
+    def editSqlTextProcess(processType, areaName, prdId, pose, motionType, action,
+                           switch, grasp, isOffset, Vel = 50, Acc = 50):
         """
             DatabaseNewArea方法专用：编辑t_process表的插入sql文
 
@@ -1444,13 +1537,15 @@ class Database(object):
         next_id = prdId + 1
         if pose == "Base" and prdId != 0:
             next_id = 0
-        txt = "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate," \
-              "Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d," \
-              "'%s', %d, %d, %d)" % (processType, areaName, prdId, pose, motionType, Vel, Acc, switch, action, next_id, grasp, isOffset)
+        txt = "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose, MotionType, " \
+              "VelRate, AccRate, Switch, Action, NextProcessId, Grasp, IsOffset) " \
+              "VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, '%s', %d, %d, %d)" \
+              % (processType, areaName, prdId, pose, motionType, Vel, Acc, switch, action, next_id, grasp, isOffset)
         return txt
 
     @staticmethod
-    def editSqlTextProcess0(processType, areaName, prdId, pose, motionType, action, switch, grasp, isOffset, Vel=50, Acc=50):
+    def editSqlTextProcess0(processType, areaName, prdId, pose, motionType,
+                            action, switch, grasp, isOffset, Vel=50, Acc=50):
         """
             DatabaseNewArea方法专用：编辑t_process表的插入sql文
 
@@ -1465,9 +1560,10 @@ class Database(object):
             :param isOffset:isOffset
         """
         next_id = 0
-        txt = "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, VelRate, AccRate," \
-              "Switch, Action, NextProcessId, Grasp, IsOffset) VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d," \
-              "'%s', %d, %d, %d)" % (processType, areaName, prdId, pose, motionType, Vel, Acc, switch, action, next_id, grasp, isOffset)
+        txt = "INSERT INTO t_process (ProcessType, Area, ProcessId, Pose,  MotionType, " \
+              "VelRate, AccRate, Switch, Action, NextProcessId, Grasp, IsOffset) " \
+              "VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, '%s', %d, %d, %d)" \
+              % (processType, areaName, prdId, pose, motionType, Vel, Acc, switch, action, next_id, grasp, isOffset)
         return txt
 
     # 2023.02.27 nyz add
@@ -1505,5 +1601,3 @@ class Database(object):
         else:
             return value
     # endregion
-
-

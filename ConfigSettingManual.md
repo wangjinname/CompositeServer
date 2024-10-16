@@ -336,7 +336,7 @@ pyarmor-webui -p 9088 -7
 ~~pyarmor-webui -p 9088~~  
 
 $ cd C:\Users\sjhuang\Data\Software\Python\Python3.12\Scripts  
-$ .\pyarmor.exe gen --output C:/Users/sjhuang/Data/Software/Code/GitProject/0-复合机器人/Obfuscated/Server/Backend --platform linux.x86_64 --mix-str --exclude *\\Test -r C:/Users/sjhuang/Data/Software/Code/GitProject/0-复合机器人/CompositeServer  
+$ .\pyarmor.exe gen --output C:/Users/sjhuang/Data/Software/Code/GitProject/0-复合机器人/Obfuscated/Server/Backend --platform linux.x86_64 --exclude *\\Test -r C:/Users/sjhuang/Data/Software/Code/GitProject/0-复合机器人/CompositeServer  
 
 ## pyarmor nginx
 server{  

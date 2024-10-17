@@ -3,12 +3,18 @@ import os
 import yaml
 import subprocess
 import platform
+import sys
 
 from Utils.tools import *
 from Utils.error import *
 
 
 class Network(object):
+    if sys.version_info > (3, 12):
+        NETPLANFILE = '/etc/netplan/50-cloud-init.yaml'
+    else:
+        NETPLANFILE = '/etc/netplan/01-network-manager-all.yaml'
+
     def __init__(self):
         pass
 
@@ -74,17 +80,17 @@ class Network(object):
                     status = lines[0].strip()
                     element = dict()
                     for line in lines[1:]:
-                        line = line.strip()
-                        comma = line.rfind(":")
-                        key = line[:comma].strip()
-                        message = line[comma + 1:].strip()
-                        element[key] = message
+                        if line:
+                            line = line.strip()
+                            comma = line.rfind(":")
+                            key = line[:comma].strip()
+                            message = line[comma + 1:].strip()
+                            element[key] = message
                     element['status'] = False if "DISABLED" in status else True
                     if element['status']:
                         netcards[element['logical name']] = element
             # 读取Netplan
-            netplan_path = os.path.abspath('/etc/netplan/01-network-manager-all.yaml')
-            netplan = None
+            netplan_path = os.path.abspath(Network.NETPLANFILE)
             with open(netplan_path, 'r', encoding="utf-8") as file:
                 file_data = file.read()
                 netplan = yaml.safe_load(file_data)
@@ -110,10 +116,10 @@ class Network(object):
     def set_netcard_to_dhcp(netcard):
         sysstr = platform.system()
         if sysstr != 'Windows':
-            netplan_path = os.path.abspath('/etc/netplan/01-network-manager-all.yaml')
+            netplan_path = os.path.abspath(Network.NETPLANFILE)
             with open(netplan_path, 'r', encoding="utf-8") as file:
                 file_data = file.read()
-                netplan = yaml.load(file_data)
+                netplan = yaml.safe_load(file_data)
                 if 'network' not in netplan:
                     netplan = None
                 netplan_network = netplan['network']
@@ -145,10 +151,10 @@ class Network(object):
 
         sysstr = platform.system()
         if sysstr != 'Windows':
-            netplan_path = os.path.abspath('/etc/netplan/01-network-manager-all.yaml')
+            netplan_path = os.path.abspath(Network.NETPLANFILE)
             with open(netplan_path, 'r', encoding="utf-8") as file:
                 file_data = file.read()
-                netplan = yaml.load(file_data)
+                netplan = yaml.safe_load(file_data)
                 if 'network' not in netplan:
                     netplan = None
                 netplan_network = netplan['network']
@@ -160,11 +166,14 @@ class Network(object):
             if netcard in netplan_ethernets.keys():
                 addresses = "%s/%s" % (ip, ExchangeMask(mask))
                 netplan['network']['ethernets'][netcard]['dhcp4'] = False
-                netplan['network']['ethernets'][netcard]['gateway4'] = gateway
                 netplan['network']['ethernets'][netcard]['addresses'] = [addresses]
                 netplan['network']['ethernets'][netcard]['nameservers']['addresses'] = [gateway,
                                                                                         '8.8.8.8',
                                                                                         '114.114.114.114']
+                if sys.version_info > (3, 12):
+                    netplan['network']['ethernets'][netcard]['routes'] = [{"to": "default", "via": gateway}]
+                else:
+                    netplan['network']['ethernets'][netcard]['gateway4'] = gateway
             else:
                 raise ExecuteError(XIMAGING_ERROR_NETWORK_ILLEGAL_NETPLAN, "Unrecognized Netcard: %s" % netcard)
             with open(netplan_path, 'w', encoding="utf-8") as file:
@@ -177,4 +186,4 @@ class Network(object):
 if __name__ == '__main__':
     network = Network()
     # print(network.netcards())
-    network.set_netcard('enp1s0', '192.168.10.31/24', '192.168.10.1')
+    network.set_netcard('enp1s0', '192.168.10.31', '255.255.255.0', '192.168.10.1')

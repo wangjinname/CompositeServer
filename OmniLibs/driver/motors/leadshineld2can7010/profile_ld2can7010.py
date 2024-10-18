@@ -881,22 +881,20 @@ class BaseNodeLD2CAN7010(RemoteNode):
             if mode not in OperationMode.SUPPORTED:
                 raise TypeError(
                     'Operation mode {m} not suppported on node {n}.'.format(n=self.id, m=mode))
+            # Update operation mode in RPDO if possible, fall back to SDO
+            if index in self.__rpdo_pointers:
+                self.__rpdo_pointers[index].raw = OperationMode.NAME2CODE[mode]
+                pdo = self.__rpdo_pointers[index].pdo_parent
+                if not pdo.is_periodic:
+                    pdo.transmit()
+            else:
+                self.sdo[index].raw = OperationMode.NAME2CODE[mode]
             timeout = time.monotonic() + self.TIMEOUT_SWITCH_OP_MODE
             while self.op_mode != mode:
-                # Update operation mode in RPDO if possible, fall back to SDO
-                if index in self.__rpdo_pointers:
-                    self.__rpdo_pointers[index].raw = OperationMode.NAME2CODE[mode]
-                    pdo = self.__rpdo_pointers[index].pdo_parent
-                    if not pdo.is_periodic:
-                        pdo.transmit()
-                else:
-                    self.sdo[index].raw = OperationMode.NAME2CODE[mode]
-                # Check timed out
                 if time.monotonic() > timeout:
                     raise RuntimeError(
                         "Timeout setting node {0}'s new mode of operation to {1}.".format(
                             self.id, mode))
-                time.sleep(0.01)
             logger.info('Set node {n} operation mode to {m}.'.format(n=self.id, m=mode))
         except SdoCommunicationError as e:
             logger.warning('[SDO communication error] Cause: {0}'.format(str(e)))
@@ -1036,7 +1034,7 @@ class BaseNodeLD2CAN7010(RemoteNode):
                     timeout = time.monotonic() + self.TIMEOUT_SWITCH_STATE_SINGLE
                     continue
             if time.monotonic() > timeout:
-                raise RuntimeError('Timeout when trying to change state')
+                raise RuntimeError('Timeout when trying to change state (%s, %s)' % (self.state, next_state))
             self.check_statusword()
 
     def _next_state(self, target_state):
@@ -1131,7 +1129,9 @@ class BaseNodeLD2CAN7010(RemoteNode):
                 if time.monotonic() > timeout:
                     break
                 self.check_statusword()
+            time.sleep(0.1)
             self.state = 'SWITCH ON DISABLED'
+            time.sleep(0.2)
 
     def is_faulted(self):
         """

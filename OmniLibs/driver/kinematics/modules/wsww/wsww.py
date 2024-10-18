@@ -96,13 +96,13 @@ class WSWW(IKinematics):
         c2_r = 1.0 - math.pow(c2, 2)
         if c2_r < 0.0:
             if c2_r > -EPS:
-                temp = 0.0
+                c2_r = 0.0
             else:
                 raise ExecuteError(XIMAGING_ERROR_KINEMATIC_NO_SOLUTION,
                                    "Point(%s, %s, %s), Euler(%s, %s, %s) "
                                    "don't have any solutions in %s kinematics module"
                                    % (point.x, point.y, point.z, euler.roll, euler.pitch, euler.yaw, "wsw"))
-        s2_values = [math.sqrt(1 - math.pow(c2, 2)), -math.sqrt(1 - math.pow(c2, 2))]
+        s2_values = [math.sqrt(c2_r), -math.sqrt(c2_r)]
         for s2 in s2_values:
             m = math.atan2(py, px)
             n = math.atan2(a4 * s2, a3 + a4 * c2)

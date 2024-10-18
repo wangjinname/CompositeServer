@@ -348,10 +348,10 @@ class Motor(MotorBase):
             self.node.setup_ZeroErr_state_machine()
             # Make sure to load SYNC data
             self.node.tpdo[1].wait_for_reception()
-            # Avoid fake Operation Enable state
-            self.node.state = 'SWITCH ON DISABLED'
-            # Make sure switch to SWITCH ON DISABLED state
-            time.sleep(0.5)
+            # # Avoid fake Operation Enable state
+            # self.node.state = 'SWITCH ON DISABLED'
+            # # Make sure switch to SWITCH ON DISABLED state
+            # time.sleep(0.5)
             # # Check Error Code
             # (index, subindex) = ODZeroErr.OD_ERROR_CODE
             # error_code = self.node.sdo[index].raw
@@ -582,43 +582,43 @@ class Motor(MotorBase):
                     self.motion_mode = MOTION_PP
                 return
 
-            if not self.read_event_status() and self.node.state == 'OPERATION ENABLED':
-                # Stop pvt motion
-                if self.motion_mode == MOTION_CSP:
-                    self.pvt_motion.stop()
-                    return
-
-                # Quick stop
-                # (quick_stop_index, quick_stop_subindex) = ODZeroErr.OD_QUICK_STOP_OPTION_CODE
-                # self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_ENERGIZED
-                try:
-                    self.node.state = 'QUICK STOP ACTIVE'
-                except Exception as err:
-                    logger.warning(self.message_filter(str(err)))
-                # # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
-                # timeout = time.monotonic() + 0.2
-                # while True:
-                #     if self.node.state == 'SWITCH ON DISABLE':
-                #         break
-                #     if time.monotonic() > timeout:
-                #         logger.warning(self.message_filter("stop, wait for QUICK STOP ACTIVE timed out"))
-                #         break
-                #     time.sleep(0.05)
-                # Clear target position
-                (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
-                (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
-                actual_value = self.node.sdo[actual_index].raw
-                self.node.sdo[target_index].raw = actual_value
-                self.node.rpdo[1][target_index].raw = actual_value
-                # Clear target velocity
-                (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
-                self.node.sdo[index].raw = 0
-                # Clear target torque
-                (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
-                self.node.sdo[index].raw = 0
-                # Power on
-                # self.node.state = 'OPERATION ENABLED'
-                # time.sleep(0.2)
+            # Stop pvt motion
+            if self.motion_mode == MOTION_CSP:
+                self.pvt_motion.stop()
+            else:
+                if not self.read_event_status() and self.node.state == 'OPERATION ENABLED':
+                    # Quick stop
+                    # (quick_stop_index, quick_stop_subindex) = ODZeroErr.OD_QUICK_STOP_OPTION_CODE
+                    # self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_ENERGIZED
+                    try:
+                        self.node.state = 'QUICK STOP ACTIVE'
+                    except Exception as err:
+                        logger.warning(self.message_filter(str(err)))
+                    # # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
+                    # timeout = time.monotonic() + 0.2
+                    # while True:
+                    #     if self.node.state == 'SWITCH ON DISABLE':
+                    #         break
+                    #     if time.monotonic() > timeout:
+                    #         logger.warning(self.message_filter("stop, wait for QUICK STOP ACTIVE timed out"))
+                    #         break
+                    #     time.sleep(0.05)
+                    # Clear target position
+                    (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
+                    (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
+                    actual_value = self.node.sdo[actual_index].raw
+                    self.node.sdo[target_index].raw = actual_value
+                    self.node.rpdo[1][target_index].raw = actual_value
+                    # Clear target velocity
+                    (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
+                    self.node.sdo[index].raw = 0
+                    # Clear target torque
+                    (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
+                    self.node.sdo[index].raw = 0
+                    # Power on
+                    # self.node.state = 'OPERATION ENABLED'
+                    # time.sleep(0.2)
+                self.power_off()
 
             if set_mode:
                 self.set_op_mode(MOTION_PP)
@@ -803,6 +803,7 @@ class Motor(MotorBase):
                     if time.monotonic() > timeout:
                         logger.warning(self.message_filter("wait for TARGET VALUE ACKNOWLEDGE timed out, "
                                                            "Current statusword: %s" % statusword))
+                        self.power_off()
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN,
                                         self.message_filter("wait for TARGET VALUE ACKNOWLEDGE timed out"))
                     time.sleep(0.01)
@@ -828,6 +829,7 @@ class Motor(MotorBase):
                                                                 % (self.motion_position, current_position))
                             logger.warning(error_message)
                             if offset > self.config.get('motion_complete_limit'):
+                                self.power_off()
                                 raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
                             else:
                                 break

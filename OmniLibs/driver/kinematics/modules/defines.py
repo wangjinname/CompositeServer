@@ -16,7 +16,7 @@ FIXED = "FIXED"  # 这不是真正的关节，因为它不能移动。即固定�
 MAX_DISTANCE = 0xFFFF
 
 # Minimum accuracy
-EPS = 0.0000001
+EPS = 0.0001
 
 # Coordinate Type
 COOR_BASE = 0

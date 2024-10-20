@@ -1010,6 +1010,8 @@ class Database(object):
                 aType = "Safe"
             if areaType == "ROTATION":
                 aType = "Rotary"
+            if areaType == "SWITCH":
+                aType = "SwitchEOAT"
 
             # region 遍历area 逐个区域创建
             for areaData in nameList:

@@ -1000,7 +1000,7 @@ class Database(object):
                 # set Pos
                 safePose.append([0, 0, 0])
                 # set Ori
-                safePose.append([0, 0, 0, 0])
+                safePose.append([1, 0, 0, 0])
                 # set Location
                 safePose.append(0)
 

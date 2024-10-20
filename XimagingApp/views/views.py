@@ -24,6 +24,7 @@ from BiosenServer.biosen_server import BiosenServer
 from XimagingApp.kernel.FAO import FAO
 
 from resources import UPGRADE_PATH
+from resources import BACKUP_PATH
 
 from Utils.error import *
 from Utils.logger import LoggerManager
@@ -6208,6 +6209,71 @@ class ClrUpgradeView(APIView):
         return Response(response.dict)
 
 
+class GetBackupFilesView(APIView):
+    schema = CustomSchema()
+
+    @schema_decorator
+    def post(self, request):
+        """
+        ---
+        summary: |
+            查看当前备份的版本文件
+
+        desc: |
+            查看当前备份的版本文件
+
+        ret:
+          - name: clrUpgrade
+            desc: 当前备份的全部版本文件
+            type: object
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            data['result'] = os.listdir(BACKUP_PATH)
+            response.Success(data=data)
+        except Exception as err:
+            print("GetBackupFilesView error: %s" % repr(err))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class RollbackSystemView(APIView):
+    schema = CustomSchema()
+
+    @schema_decorator
+    def post(self, request):
+        """
+        ---
+        summary: |
+            版本还原
+
+        desc: |
+            版本还原。
+
+        ret:
+          - name: name
+            desc: 已备份的版本文件名称
+            type: object
+        ...
+        """
+
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            name = post_data.get("name")
+            subprocess.run(['sudo', 'rm', '-r', UPGRADE_PATH])
+            if not os.path.exists(UPGRADE_PATH):
+                os.makedirs(UPGRADE_PATH)
+            subprocess.run(['sudo', 'mv', BACKUP_PATH + "/" + name, UPGRADE_PATH + "/" + name])
+        except Exception as err:
+            print("RollbackSystemView error: %s" % repr(err))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
 class UploadSourceZipFileView(APIView):
     schema = CustomSchema()
 
@@ -6232,7 +6298,7 @@ class UploadSourceZipFileView(APIView):
         """
         response = XimagingRes()
         try:
-            print("#### UploadSourceZipFileView ####")
+            print("UploadSourceZipFileView")
             chunk_index = request.POST.get("chunkNumber")
             upload_file = request.FILES["chunk"]  # 二进制数据
             file_path = os.path.join(UPGRADE_PATH, "XimagingUpdate_" + str(chunk_index))
@@ -6249,7 +6315,7 @@ class UploadSourceZipFileView(APIView):
             data = {"chunkNumber": chunk_index, "upload": "ok"}
             response.Success(data=data)
         except Exception as err:
-            print("#### error: %s" % repr(err))
+            print("UploadSourceZipFileView error: %s" % repr(err))
             data = {"chunkNumber": chunk_index, "upload": "error"}
             response.Success(data=data)
         return Response(response.dict)

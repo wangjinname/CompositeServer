@@ -545,6 +545,16 @@ class PdoMap:
             self.receive_condition.wait(timeout)
         return self.timestamp if self.is_received else None
 
+    def wait_for_transmit(self, timeout=None):
+        """
+            Wait for the next transmit.
+
+            :param float timeout: Max time to wait in seconds.
+
+            :return:
+        """
+        return self._task.wait_for_reception(timeout)
+
 
 class PdoVariable(variable.Variable):
     """One object dictionary variable mapped to a PDO."""

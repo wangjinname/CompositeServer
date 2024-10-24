@@ -566,6 +566,7 @@ class Motor(MotorBase):
                         break
                     if time.monotonic() > timeout:
                         logger.warning(self.message_filter("Uncertain whether the motion has stopped"))
+                        break
                     time.sleep(0.05)
                 # Power on
                 # self.power_on(set_mode)
@@ -604,6 +605,7 @@ class Motor(MotorBase):
                     break
                 if time.monotonic() > timeout:
                     logger.warning(self.message_filter("uncertain whether the motion has stopped"))
+                    break
                 time.sleep(0.05)
             # Power on
             # self.power_on(set_mode)
@@ -883,6 +885,7 @@ class Motor(MotorBase):
                         break
                     if time.monotonic() > timeout:
                         logger.warning(self.message_filter("torque is not reached"))
+                        break
                     time.sleep(0.01)
         except OmniError as err:
             raise err

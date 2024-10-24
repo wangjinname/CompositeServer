@@ -259,7 +259,6 @@ class BusABC(metaclass=ABCMeta):
             appropriate as the stopped tasks are still taking up memory as they
             are associated with the Bus instance.
         """
-        print(msgs)
         if isinstance(msgs, Message):
             msgs = [msgs]
         elif isinstance(msgs, Sequence):

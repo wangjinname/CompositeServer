@@ -325,7 +325,6 @@ class PeriodicMessageTask:
         self._start()
 
     def _start(self):
-        print("self.bus.send_periodic(self.msg, self.period)", self.msg)
         self._task = self.bus.send_periodic(self.msg, self.period)
 
     def wait_for_reception(self, timeout=None):

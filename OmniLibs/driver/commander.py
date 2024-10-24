@@ -1805,7 +1805,8 @@ class Commander:
     # ///////////////////////////////////////////////////////////
     # Test function declarations
     # ///////////////////////////////////////////////////////////
-    def move_robot_j(self, joint_id, pvts):
+    def move_robot_j(self, joint_ids, pvts):
         function_arguments = dict()
-        function_arguments[str(joint_id)] = (pvts,)
-        self.append_command(set(str(joint_id)), 'move_robot_j', function_arguments, sync=False)
+        for aid in joint_ids:
+            function_arguments[str(aid)] = (pvts[aid],)
+        self.append_command(set(list(function_arguments.keys())), 'move_robot_j', function_arguments, sync=False)

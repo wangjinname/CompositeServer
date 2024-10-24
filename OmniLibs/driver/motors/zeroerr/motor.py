@@ -76,7 +76,7 @@ class PVT(threading.Thread):
                         duration = point[2]
                         # last = point[3]
                         # Wait for sync
-                        self.motor.canopen.sync.wait_for_reception(duration * 1.1)
+                        self.motor.canopen.sync.wait_for_reception(duration)
                         # Set value to CSP rpdo
                         self.motor.node.rpdo[1][target_index].raw = position
                         self.motor.node.rpdo[1][cw_index].raw = StateZeroErr.CW_OPERATION_ENABLED \
@@ -84,8 +84,8 @@ class PVT(threading.Thread):
                         # if not self.motor.node.rpdo[1].is_periodic:
                         self.motor.node.rpdo[1].transmit()
                         # time.sleep(duration)
-                        if self.motor.node.state != "OPERATION ENABLED":
-                            self.stop()
+                        # if self.motor.node.state != "OPERATION ENABLED":
+                        #     self.stop()
                         # if self.queue_size >= self.buffer_size:
                         #     self.status = self.count | PVT_BUFFER_FULL
                         # elif 0 <= self.queue_size < int(self.buffer_size / 2):
@@ -156,6 +156,9 @@ class PVT(threading.Thread):
                 self.status = self.count
                 if 0 <= self.queue_size < int(self.buffer_size / 2):
                     self.status = self.status | PVT_BUFFER_LOW
+
+        if self.motor.node.state != "OPERATION ENABLED":
+            self.stop()
 
     def set_buffer_length(self, buffer_length):
         """
@@ -618,7 +621,7 @@ class Motor(MotorBase):
                     # Power on
                     # self.node.state = 'OPERATION ENABLED'
                     # time.sleep(0.2)
-                self.power_off()
+                    self.power_off()
 
             if set_mode:
                 self.set_op_mode(MOTION_PP)
@@ -1721,4 +1724,4 @@ class Motor(MotorBase):
                 # if self.node.state != "OPERATION ENABLED":
                 #     print("节点状态错误：%s" % self.node.state)
                 #     break
-                print(datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f'))
+                print(self.message_filter(datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')))

@@ -1602,16 +1602,6 @@ class Driver:
                     if len(last_flag) > 0 and last_flag[-1]:
                         logger.info("MoveJ motion completed ahead of schedule")
                         break
-                    if not info.success:
-                        last_flag[-1] = True
-                        if send_count == len(pvts):
-                            # Send last point
-                            position = dict(zip(joint_ids, pvts[-1][0]))
-                            velocity = dict(zip(joint_ids, pvts[-1][1]))
-                            duration = pvts[-1][2]
-                            self.__commander.add_point_to_pvt_motion(position, velocity, duration,
-                                                                     last_flag[-1])
-                        break
                     if pvt is not None:
                         p = list()
                         v = list()
@@ -1652,6 +1642,16 @@ class Driver:
                         duration = pvts[send_count][2]
                         self.__commander.add_point_to_pvt_motion(position, velocity, duration, last_flag[send_count])
                         send_count += 1
+                    if not info.success:
+                        last_flag[-1] = True
+                        if send_count == len(pvts):
+                            # Send last point
+                            position = dict(zip(joint_ids, pvts[-1][0]))
+                            velocity = dict(zip(joint_ids, pvts[-1][1]))
+                            duration = pvts[-1][2]
+                            self.__commander.add_point_to_pvt_motion(position, velocity, duration,
+                                                                     last_flag[-1])
+                        break
                     time.sleep(0.001)
                 max_count = len(pvts)
                 for cnt in range(send_count, max_count):
@@ -1677,16 +1677,6 @@ class Driver:
                     line, info = trajectory.get()
                     if len(last_flag) > 0 and last_flag[-1]:
                         logger.info("MoveL motion completed ahead of schedule")
-                        break
-                    if not info.success:
-                        last_flag[-1] = True
-                        if send_count == len(pvts):
-                            # Send last point
-                            position = dict(zip(joint_ids, pvts[-1][0]))
-                            velocity = dict(zip(joint_ids, pvts[-1][1]))
-                            duration = pvts[-1][2]
-                            self.__commander.add_point_to_pvt_motion(position, velocity, duration,
-                                                                     last_flag[-1])
                         break
                     if line is not None:
                         # if info.rate_section < lastproc:
@@ -1751,6 +1741,16 @@ class Driver:
                         if len(pvts) > 1:
                             second_last_point = pvts[-2].copy()
                         last_point = pvts[-1].copy()
+                    if not info.success:
+                        last_flag[-1] = True
+                        if send_count == len(pvts):
+                            # Send last point
+                            position = dict(zip(joint_ids, pvts[-1][0]))
+                            velocity = dict(zip(joint_ids, pvts[-1][1]))
+                            duration = pvts[-1][2]
+                            self.__commander.add_point_to_pvt_motion(position, velocity, duration,
+                                                                     last_flag[-1])
+                        break
                     time.sleep(0.001)
                 max_count = len(pvts)
                 for cnt in range(send_count, max_count):
@@ -2377,7 +2377,7 @@ class Driver:
     # ///////////////////////////////////////////////////////////
     # Test function declarations
     # ///////////////////////////////////////////////////////////
-    def move_robot_j(self, joint_id, target, velocity, acceleration):
+    def move_robot_j(self, joint_ids, target, velocity, acceleration):
         try:
             jmove = Trajectory("joints")
             jmove.load({"joint_ids": self.get_joint_ids()})
@@ -2385,22 +2385,27 @@ class Driver:
             target_joints = copy.deepcopy(current)
             ids = self.get_joint_ids()
             for i in range(len(ids)):
-                if str(ids[i]) == str(joint_id):
-                    target_joints[i] = target
+                for j in range(len(joint_ids)):
+                    if str(ids[i]) == str(joint_ids[j]):
+                        target_joints[i] = target[j]
             points = [current, target_joints]
-            jmove.set(points, velocity, acceleration, PVT_DURATION / 5, 1, False)
-            pvts = []
+            jmove.set(points, velocity, acceleration, PVT_DURATION, 1, False)
+
+            pvts = dict()
+            for i in range(len(joint_ids)):
+                pvts[joint_ids[i]] = list()
             while True:
                 pvt, info = jmove.get()
                 if pvt is not None:
                     for i in range(len(ids)):
-                        if str(ids[i]) == str(joint_id):
-                            pvts.append([pvt[i].position, pvt[i].velocity, PVT_DURATION])
+                        for j in range(len(joint_ids)):
+                            if str(ids[i]) == str(joint_ids[j]):
+                                pvts[joint_ids[j]].append([pvt[i].position, pvt[i].velocity, PVT_DURATION])
                 if not info.success:
                     break
             # print(pvts)
             # Wait for motion stopping
-            self.__commander.move_robot_j(joint_id, pvts)
+            self.__commander.move_robot_j(joint_ids, pvts)
         except OmniError as e:
             logger.error(e.message_text)
             raise e

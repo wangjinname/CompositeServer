@@ -890,7 +890,7 @@ class RobotDriver(object):
                 if peripheral_type == PeripheralType.DHMCEPipette:
                     interface.set_gripper_velocity(int(self.peripheral_group[peripheral]["init_velocity"]))
                 # 旋转夹爪
-                if peripheral_type == PeripheralType.DHRGI:
+                if peripheral_type == PeripheralType.RGI:
                     interface.set_gripper_velocity(int(self.peripheral_group[peripheral]["velocity"]))
                     interface.set_rotary_velocity(int(self.peripheral_group[peripheral]["velocity_rotary"]))
                     interface.set_gripper_force(int(self.peripheral_group[peripheral]["force"]))
@@ -5431,8 +5431,8 @@ class RobotDriver(object):
             return self.__peripheral_set_switch(action_type, value)
         elif peripheral_type == PeripheralType.Check:
             return self.__peripheral_check(action_type, value)
-        elif peripheral_type == PeripheralType.DHRGI:
-            return self.__peripheral_dhrgi_action(peripheral, action_type, value)
+        elif peripheral_type == PeripheralType.RGI:
+            return self.__peripheral_rgi_action(peripheral, action_type, value)
 
     # 2024.07.08 check class by nyz add
     def __peripheral_check(self, check_name, check_value):
@@ -5774,7 +5774,7 @@ class RobotDriver(object):
         elif action_type == PeripheralDHMCEPipetteType.Position:
             interface.set_gripper_position(int(value))
 
-    def __peripheral_dhrgi_action(self, peripheral, action_type, value):
+    def __peripheral_rgi_action(self, peripheral, action_type, value):
         """
             RGI旋转抓手
 
@@ -5784,10 +5784,10 @@ class RobotDriver(object):
 
             :return:
         """
-        action_type = PeripheralDHRGIType.check(action_type)
+        action_type = PeripheralRGIType.check(action_type)
         interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
         timeout = self.peripheral_group[peripheral]["timeout"]
-        if action_type == PeripheralDHRGIType.Home:
+        if action_type == PeripheralRGIType.Home:
             enable = int(self.peripheral_interface[self.peripheral_group[peripheral]["interface"]]["enable"])
             velocity = None
             if 'init_velocity' in self.peripheral_interface[self.peripheral_group[peripheral]["interface"]]:
@@ -5798,27 +5798,27 @@ class RobotDriver(object):
                 velocity_rotary = int(self.peripheral_interface[self.peripheral_group[peripheral]["interface"]]
                                       ["init_velocity_rotary"])  # 旋转速度
             interface.initialize(enable=enable, velocity=velocity, velocity_rotary=velocity_rotary)
-        elif action_type == PeripheralDHRGIType.Open \
-                or action_type == PeripheralDHRGIType.Close:
+        elif action_type == PeripheralRGIType.Open \
+                or action_type == PeripheralRGIType.Close:
             interface.set_gripper_position(int(self.peripheral_group[peripheral]["steps"][action_type.name]))
-        elif action_type == PeripheralDHRGIType.Position:
+        elif action_type == PeripheralRGIType.Position:
             interface.set_gripper_position(int(value))
-        elif action_type == PeripheralDHRGIType.Force:
+        elif action_type == PeripheralRGIType.Force:
             interface.set_gripper_force(int(value))
-        elif action_type == PeripheralDHRGIType.Velocity:
+        elif action_type == PeripheralRGIType.Velocity:
             interface.set_gripper_velocity(int(value))
-        elif action_type == PeripheralDHRGIType.Rotary:
+        elif action_type == PeripheralRGIType.Rotary:
             interface.set_rotary_position(int(value), block=False)
-        # elif action_type == PeripheralDHRGIType.Encap:
+        # elif action_type == PeripheralRGIType.Encap:
         #     pass
-        # elif action_type == PeripheralDHRGIType.Decap:
+        # elif action_type == PeripheralRGIType.Decap:
         #     pass
-        elif action_type == PeripheralDHRGIType.RotaryVelocity:
+        elif action_type == PeripheralRGIType.RotaryVelocity:
             interface.set_rotary_velocity(int(value))
-        elif action_type == PeripheralDHRGIType.RotaryReset:
+        elif action_type == PeripheralRGIType.RotaryReset:
             interface.reset_rotary_position()
         # 2024.10.08 update by NYZ start
-        elif action_type == PeripheralDHRGIType.Screw:
+        elif action_type == PeripheralRGIType.Screw:
             # 旋拧开关盖动作
             screw_para = value.split("|")
             if len(screw_para) != 6:
@@ -6042,16 +6042,16 @@ class RobotDriver(object):
                 for action in PeripheralDHMCEPipetteType.names():
                     dhmcepipette_action_configuration[action] = dict()
                 action_configuration[peripheral] = dhmcepipette_action_configuration
-            elif peripheral_type == PeripheralType.DHRGI:
+            elif peripheral_type == PeripheralType.RGI:
                 dhrgi_action_configuration = dict()
                 dhrgi_action_configuration['type'] = peripheral_type
-                for action in PeripheralDHRGIType.names():
+                for action in PeripheralRGIType.names():
                     dhrgi_action_configuration[action] = dict()
-                    if action == PeripheralDHRGIType.Position.name \
-                            or action == PeripheralDHRGIType.Force.name \
-                            or action == PeripheralDHRGIType.Velocity.name \
-                            or action == PeripheralDHRGIType.Rotary.name \
-                            or action == PeripheralDHRGIType.RotaryVelocity.name:
+                    if action == PeripheralRGIType.Position.name \
+                            or action == PeripheralRGIType.Force.name \
+                            or action == PeripheralRGIType.Velocity.name \
+                            or action == PeripheralRGIType.Rotary.name \
+                            or action == PeripheralRGIType.RotaryVelocity.name:
                         dhrgi_action_configuration[action]["upper"] = \
                             self.peripheral_group[peripheral]["upper"][action]
                         dhrgi_action_configuration[action]["lower"] = \

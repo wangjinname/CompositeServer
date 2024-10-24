@@ -228,7 +228,7 @@ class PeripheralType(int, BaseEnum):
     # 2024.07.08 check class by nyz add
     Check = 7           # check库
     # 2023.07.08 check class by nyz add end
-    DHRGI = 8           # 大寰RGI旋转抓手
+    RGI = 8           # RGI旋转抓手
 
 
 # 2023.11.21 nyz add
@@ -369,7 +369,7 @@ class PeripheralDHMCEPipetteType(int, BaseEnum):
 
 
 # 外围设备-RGI旋转抓手动作类型枚举
-class PeripheralDHRGIType(int, BaseEnum):
+class PeripheralRGIType(int, BaseEnum):
     Home = 0
     Open = 1
     Close = 2

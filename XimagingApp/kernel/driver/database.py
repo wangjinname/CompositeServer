@@ -1000,7 +1000,7 @@ class Database(object):
                 # set Pos
                 safePose.append([0, 0, 0])
                 # set Ori
-                safePose.append([0, 0, 0, 0])
+                safePose.append([1, 0, 0, 0])
                 # set Location
                 safePose.append(0)
 
@@ -1010,6 +1010,8 @@ class Database(object):
                 aType = "Safe"
             if areaType == "ROTATION":
                 aType = "Rotary"
+            if areaType == "SWITCH":
+                aType = "SwitchEOAT"
 
             # region 遍历area 逐个区域创建
             for areaData in nameList:

@@ -251,6 +251,8 @@ urlpatterns = [
     path('system/mergeSourceZipFile/', MergeSourceZipFileView.as_view()),
     path('system/clrUpgrade/', ClrUpgradeView.as_view()),
     path('system/restart/', RestartView.as_view()),
+    path('system/getBackupFiles/', GetBackupFilesView.as_view()),
+    path('system/rollbackSystem/', RollbackSystemView.as_view()),
     # 2024.09.06 nyz end
 
     ######################################################################

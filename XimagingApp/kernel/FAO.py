@@ -43,6 +43,8 @@ class FAOSingleton(type):
 
 # update by nyz 2024.2.6 state manager
 status_manager = StatusManager()
+
+
 # update by nyz 2024.2.6 state manager end
 
 
@@ -50,6 +52,7 @@ def _checking_equip_status(func):
     """
         设备状态变更修饰器
     """
+
     @functools.wraps(func)
     def _wrapped_func(*args, **kwargs):
         _self = args[0]
@@ -89,6 +92,7 @@ def _checking_equip_status(func):
             else:
                 print("状态变更修饰器 finally set_robot_status TEACHING_READY")
                 status_manager.set_robot_status(EQUIP_STATUS_TEACHING_READY)
+
     return _wrapped_func
 
 
@@ -96,6 +100,7 @@ def _type_hints_checking(func):
     """
         类型检查修饰器
     """
+
     @functools.wraps(func)
     def _wrapped_func(*args, **kwargs):
         try:
@@ -150,6 +155,7 @@ def _type_hints_checking(func):
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE,
                                "Access '%s' in FAO failed with error: %s" % (func.__name__, repr(err)))
+
     return _wrapped_func
 
 
@@ -160,6 +166,7 @@ class FAO(metaclass=FAOSingleton):
     interfaces = ["Initialize",  # "Finalize",
                   "ResetRobot", 'RobotEquipInitialize', 'Home', 'Transfer', 'Pick', 'Place',
                   'Perform', 'ReadyTo', 'GoToBase', 'Uncover', 'Cover',
+                  "SuckForTransfer", "BlowForTransfer", "SuckForTransfer_Mid", "BlowForTransfer_Mid",
                   'BarcodeScan', 'BarcodeScanContinue', 'BarcodeScanEx', 'BarcodeScanExContinue', 'Scan',
                   'SwitchEOAT', 'Teach', 'TeachArray',
                   'GetCurrentPosition',
@@ -192,6 +199,7 @@ class FAO(metaclass=FAOSingleton):
 
     block_function = ["Initialize", "Finalize", "ResetRobot", 'RobotEquipInitialize',
                       "Home", "Transfer", "Perform", "Pick", "Place", "Move",
+                      "SuckForTransfer", "BlowForTransfer", "SuckForTransfer_Mid", "BlowForTransfer_Mid",
                       "BarcodeScan", 'BarcodeScanContinue', "BarcodeScanEx", "BarcodeScanExContinue", "Scan",
                       "SwitchEOAT", "Uncover", "Cover", "GetMethods",
                       "ReturnToSafe", "GripAction", "PeripheralAction",
@@ -234,6 +242,7 @@ class FAO(metaclass=FAOSingleton):
     @property
     def events(self):
         return self.__driver.events
+
     # 2023.07.10 sjhuang adjust
 
     # 2024.08.26 nyz add
@@ -376,6 +385,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         return status_manager.get_status_txt()
+
     # update by nyz 2024.2.22 state manager end
 
     def Loose(self):
@@ -495,6 +505,7 @@ class FAO(metaclass=FAOSingleton):
 
             :return:
         """
+        self.__driver.grip_status_check()
         self.__driver.execute(target, ProcessType.Pick, vel, acc, consumable, wait, covered=covered)
 
     @_checking_equip_status
@@ -583,6 +594,7 @@ class FAO(metaclass=FAOSingleton):
         return self.ReadyTo(area,
                             vel=vel, acc=acc, consumable=consumable,
                             response=response, equip_status=equip_status)
+
     # 2024.03.26 nyz update end
 
     # 2023.07.06 nyz add
@@ -629,6 +641,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         self.__driver.cover(store_lid_area, cover_area, consumable, vel, acc, wait)
+
     # 2023.07.06 nyz end
 
     @_checking_equip_status
@@ -657,6 +670,101 @@ class FAO(metaclass=FAOSingleton):
                                             vel=vel, acc=acc, consumable=consumable,
                                             wait=wait, covered=covered)
         return {"result": result}
+
+    @_checking_equip_status
+    @_type_hints_checking
+    def SuckForTransfer(self, source: str, sucker: str, target: str, vel: float = None, acc: float = None,
+                        consumable: int = None, wait: int = 0, response=None, equip_status=None):
+        """
+            在起始区域抓取，在吸盘区域进行吸操作(去盖)，后放置到目标区域，再放置到目标区域
+
+            :param source: 起始抓取区域
+            :param sucker: 吸盘区域
+            :param target: 目标放置区域
+            :param vel: 速度
+            :param acc: 加速度
+            :param consumable: 耗材类型
+            :param wait: 是否在捷径点等待
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        self.__driver.execute(source, ProcessType.Pick, vel=vel, acc=acc, consumable=consumable, wait=wait, covered=1)
+        self.__driver.execute(sucker, ProcessType.Place, vel=vel, acc=acc, consumable=consumable, wait=wait, covered=1)
+        self.__driver.execute(target, ProcessType.Place, vel=vel, acc=acc, consumable=consumable, wait=wait, covered=1)
+
+    @_checking_equip_status
+    @_type_hints_checking
+    def BlowForTransfer(self, source: str, sucker: str, target: str, vel: float = None, acc: float = None,
+                        consumable: int = None, wait: int = 0, response=None, equip_status=None):
+        """
+            在起始区域抓取，在吸盘区域进行吸操作(去盖)，后放置到目标区域，再放置到目标区域
+
+            :param source: 起始抓取区域
+            :param sucker: 吸盘区域
+            :param target: 目标放置区域
+            :param vel: 速度
+            :param acc: 加速度
+            :param consumable: 耗材类型
+            :param wait: 是否在捷径点等待
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        self.__driver.execute(source, ProcessType.Pick, vel=vel, acc=acc, consumable=consumable, wait=wait, covered=1)
+        self.__driver.execute(sucker, ProcessType.Pick, vel=vel, acc=acc, consumable=consumable, wait=wait, covered=1)
+        self.__driver.execute(target, ProcessType.Place, vel=vel, acc=acc, consumable=consumable, wait=wait, covered=1)
+
+    @_checking_equip_status
+    @_type_hints_checking
+    def SuckForTransfer_Mid(self, source: str, sucker: str, mid_station: str, target: str, vel: float = None, acc: float = None,
+                            consumable: int = None, wait: int = 0, response=None, equip_status=None):
+        """
+            在起始区域抓取，在吸盘区域进行吸操作(去盖)，后放置到目标区域，再放置到目标区域
+
+            :param source: 起始抓取区域
+            :param sucker: 吸盘区域
+            :param mid_station: 中转区域
+            :param target: 目标放置区域
+            :param vel: 速度
+            :param acc: 加速度
+            :param consumable: 耗材类型
+            :param wait: 是否在捷径点等待
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        self.__driver.transfer(source, sucker, vel=vel, acc=acc, consumable=consumable, wait=1, covered=1)
+        self.__driver.execute(mid_station, ProcessType.Place, vel=vel, acc=acc, consumable=consumable, wait=1, covered=1)
+        self.__driver.transfer(mid_station, target, vel=vel, acc=acc, consumable=consumable, wait=wait, covered=0)
+
+    @_checking_equip_status
+    @_type_hints_checking
+    def BlowForTransfer_Mid(self, source: str, sucker: str, mid_station: str, target: str, vel: float = None, acc: float = None,
+                            consumable: int = None, wait: int = 0, response=None, equip_status=None):
+        """
+            在起始区域抓取，在吸盘区域进行吸操作(去盖)，后放置到目标区域，再放置到目标区域
+
+            :param source: 起始抓取区域
+            :param sucker: 吸盘区域
+            :param mid_station: 中转区域
+            :param target: 目标放置区域
+            :param vel: 速度
+            :param acc: 加速度
+            :param consumable: 耗材类型
+            :param wait: 是否在捷径点等待
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        self.__driver.transfer(source, mid_station, vel=vel, acc=acc, consumable=consumable, wait=1, covered=0)
+        self.__driver.execute(mid_station, ProcessType.Pick, vel=vel, acc=acc, consumable=consumable, wait=1, covered=1)
+        self.__driver.execute(sucker, ProcessType.Pick, vel=vel, acc=acc, consumable=consumable, wait=1, covered=1)
+        self.__driver.execute(target, ProcessType.Place, vel=vel, acc=acc, consumable=consumable, wait=wait, covered=1)
 
     @_checking_equip_status
     @_type_hints_checking
@@ -689,9 +797,9 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def BarcodeScanExContinue(self, source: str, target: str, scanner: str, error_target: str, barcode: str = None,
-                      vel: float = None, acc: float = None, consumable: int = None,
-                      wait: int = 0, covered: int = 0,
-                      response=None, equip_status=None):
+                              vel: float = None, acc: float = None, consumable: int = None,
+                              wait: int = 0, covered: int = 0,
+                              response=None, equip_status=None):
         """
             在起始区域抓取，在扫码器区域进行扫码，后放置到目标区域，扫码时进行条码匹配，主动放置到匹配错误的目标区域，扫码不正确不报错
 
@@ -711,15 +819,15 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         result = self.__driver.barcode_scan_ex_continue(source, target, scanner, barcode, error_target,
-                                               vel=vel, acc=acc, consumable=consumable, covered=covered)
+                                                        vel=vel, acc=acc, consumable=consumable, covered=covered)
         return {"result": result}
 
     @_checking_equip_status
     @_type_hints_checking
     def BarcodeScanContinue(self, source: str, target: str, scanner: str, barcode: str = None,
-                              vel: float = None, acc: float = None, consumable: int = None,
-                              wait: int = 0, covered: int = 0,
-                              response=None, equip_status=None):
+                            vel: float = None, acc: float = None, consumable: int = None,
+                            wait: int = 0, covered: int = 0,
+                            response=None, equip_status=None):
         """
             在起始区域抓取，在扫码器区域进行扫码，后放置到目标区域，扫码时进行条码匹配，扫码不正确不报错
 
@@ -738,7 +846,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         result = self.__driver.barcode_scan_continue(source, target, scanner, barcode,
-                                    vel=vel, acc=acc, consumable=consumable, covered=covered)
+                                                     vel=vel, acc=acc, consumable=consumable, covered=covered)
         return {"result": result}
 
     @_checking_equip_status
@@ -864,6 +972,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         return self.__driver.emergency_stop()
+
     # endregion
 
     ####################################################################################################################
@@ -906,6 +1015,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         return self.__driver.peripheral_action(peripheral, action, value)
+
     # endregion
 
     ####################################################################################################################
@@ -950,6 +1060,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         return self.__driver.get_camera_offset()
+
     # 2023.11.21 nyz add end
 
     # 2024.1.11 camera相关偏移配置及计算  nyz update
@@ -968,6 +1079,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         return self.__driver.move_camera_to_robot_offset(vel, acc)
+
     # 2024.1.11 camera相关偏移配置及计算  nyz update end
     # endregion
 
@@ -1031,6 +1143,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         self.__driver.vehicle_stop()
+
     # 2023.04.26 nyz add end
 
     # 2023.12.21 nyz add
@@ -1099,6 +1212,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         return self.__driver.vehicle_control_stop()
+
     # 2023.12.21 nyz add end
     # endregion
 
@@ -1320,6 +1434,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         return self.__driver.stop_joints_tuning_alive()
+
     # 2023.04.11 nyz add end
 
     @_checking_equip_status
@@ -1348,6 +1463,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         return self.__driver.robot_calibrate()
+
     # 2024.06.28 update by sjhuang end
 
     # 2024.07.22 update by sjhuang start
@@ -1402,6 +1518,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         return self.__driver.robot_collision_identify()
+
     # 2024.07.22 update by sjhuang end
 
     @_checking_equip_status
@@ -1418,7 +1535,6 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         return self.__driver.set_robot_coordinate_by_name(name)
-
 
     def RobotControlGetRobotCoordinateName(self):
         """
@@ -1507,6 +1623,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         return self.__driver.get_action_device_configuration()
+
     # endregion
 
     ####################################################################################################################
@@ -1688,6 +1805,7 @@ class FAO(metaclass=FAOSingleton):
     @_type_hints_checking
     def DatabaseDeleteConsumableData(self, cid, unsqueezeresponse=None, equip_status=None):
         return self.__driver.database.DeleteConsumable(cid)
+
     # endregion
 
     ####################################################################################################################
@@ -1825,6 +1943,7 @@ class FAO(metaclass=FAOSingleton):
         """
         script_exec = ScriptExec()
         return script_exec.get_status()
+
     # endregion
 
     ####################################################################################################################
@@ -1868,6 +1987,7 @@ class FAO(metaclass=FAOSingleton):
     def pause_script(self, pause):
         self.blockly_pause_script = pause
         return True
+
     # 2024.04.15 nyz update end
 
     # 2024.04.15 nyz add
@@ -1929,6 +2049,7 @@ class FAO(metaclass=FAOSingleton):
         """
         script_exec = ScriptExec()
         return script_exec.delete_program(program_name)
+
     # 2024.04.15 nyz update end
     # endregion
 
@@ -1987,6 +2108,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def ScriptCalcPoseBaseLocation(self, current_pos, base_pos, target_pos):
         return self.__driver.calc_pose_base_location(current_pos, base_pos, target_pos)
+
     # Add by sjhuang 20230920 end
 
     @_checking_equip_status
@@ -2020,6 +2142,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def ScriptGetConsumable(self, consumable, response=None, equip_status=None):
         return self.__driver.get_consumable(consumable)
+
     # endregion
 
     ####################################################################################################################
@@ -2128,6 +2251,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         return self.__app_manager.emit_signal(name, func, args)
+
     # 2023.10.16 sjhuang end
     # endregion
 
@@ -2165,6 +2289,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         return self.__driver.set_light(r, g, b, w)
+
     # endregion
 
     ####################################################################################################################
@@ -2173,6 +2298,7 @@ class FAO(metaclass=FAOSingleton):
     # 2024.09.23 update by NYZ start
     def GetCurrentEndPos(self):
         return self.__driver.get_current_end_pos()
+
     # 2024.09.23 update by NYZ end
 
     # 2024.06.28 update by NYZ start
@@ -2182,6 +2308,7 @@ class FAO(metaclass=FAOSingleton):
         self.__driver.set_bacteria_point_list(point_list)
         result = self.__driver.execute(target, ProcessType.Work, vel, acc)
         return {"result": result}
+
     # 2024.06.28 update by NYZ end
 
     # add by NYZ 机器人末端圆弧运动 2024.06.19
@@ -2227,6 +2354,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     def P2BoardGetPose(self, response=None, equip_status=None):
         return self.__driver.p2_board_get_pose_matrix()
+
     # 2024.03.29 auto teaching by NYZ end
 
     # TODO 该接口在英矽PLC异常处理时使用，需要标准化

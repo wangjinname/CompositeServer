@@ -29,6 +29,7 @@ from RobotModule.peripherals.ximaging.peripheral import Peripheral
 from RobotModule.peripherals.dhmec485.DHMEC485 import DHMEC485
 from RobotModule.peripherals.dhrgi485.DHRGI485 import DHRGI485
 from RobotModule.peripherals.jodellerg485 import JodellERG485
+from RobotModule.peripherals.ximaging.sucker_stack import SuckerStack
 
 from RobotModule.camera import defines as camera_defines
 from RobotModule.camera.Realsense.realsense_localization import RealsenseLocalization
@@ -804,6 +805,25 @@ class RobotDriver(object):
                         interface.enable_peripheral_event()
                         interface.peripheral_register_callback(name, self.peripherals_callback)
                         self.peripherals[name] = interface
+                    if interface_class == PeripheralClassType.SuckerStack.name:
+                        count = None
+                        opt_start = None
+                        opt_end = None
+                        if 'count' in self.peripheral_interface[name]:
+                            count = int(self.peripheral_interface[name]["count"])
+                        if 'opt_start' in self.peripheral_interface[name]:
+                            opt_start = int(self.peripheral_interface[name]["opt_start"])
+                        if 'opt_end' in self.peripheral_interface[name]:
+                            opt_end = int(self.peripheral_interface[name]["opt_end"])
+                        interface = SuckerStack(address, count)
+                        interface.initialize(opt_start, opt_end)
+                        interface.peripheral_register_callback(name, self.peripherals_callback)
+                        self.peripherals[name] = interface
+                        # if 'error_adr' in self.peripheral_interface[name]:
+                        #     error_adr = int(self.peripheral_interface[name]["error_adr"])
+                        # if 'reset_error' in self.peripheral_interface[name]:
+                        #     reset_error = int(self.peripheral_interface[name]["reset_error"])
+                        # interface.initialize(count, opt_start, opt_end, error_adr, reset_error)
                     if interface_class == PeripheralClassType.BWSensing.name:
                         interface = BWSensing()
                         interface.initialize(model, address, enable)
@@ -1018,6 +1038,9 @@ class RobotDriver(object):
 
     ####################################################################################################################
     # region 条件检查
+    def grip_status_check(self):
+        self.__grip_status_check()
+
     def __grip_status_check(self):
         """
             抓手状态检查
@@ -1518,7 +1541,7 @@ class RobotDriver(object):
         # 检查验证
         self.__link_check()  # 捷径区域检查，不在捷径区域才可执行
         target = self.__area_check(target)  # 动作区域检查
-        self.__grip_status_check()  # 抓手状态检查，抓着物体时无法执行
+        # self.__grip_status_check()  # 抓手状态检查，抓着物体时无法执行
         vel, acc = self.__motion_input_check(vel, acc)
         consumable = self.__consumable_check(consumable)
         # 状态获取
@@ -5433,6 +5456,8 @@ class RobotDriver(object):
             return self.__peripheral_check(action_type, value)
         elif peripheral_type == PeripheralType.RGI:
             return self.__peripheral_rgi_action(peripheral, action_type, value)
+        elif peripheral_type == PeripheralType.SuckerStack:
+            return self.__peripheral_sucker_action(peripheral, action_type, value)
 
     # 2024.07.08 check class by nyz add
     def __peripheral_check(self, check_name, check_value):
@@ -5859,6 +5884,25 @@ class RobotDriver(object):
         # 2024.10.08 update by NYZ end
     # endregion
 
+    def __peripheral_sucker_action(self, peripheral, sucker_index, value):
+        """
+            自研吸盘架
+
+            :param sucker_index: 吸盘序号
+            :param value: 1：吸  0：放开
+
+            :return:
+        """
+        interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
+        sucker_index = int(sucker_index)
+        value = int(value)
+        if value == 1:
+            interface.suck(sucker_index)
+        elif value == 0:
+            interface.blow(sucker_index)
+        else:
+            raise ExecuteError(XIMAGING_ERROR_PARAMS, "sucker action value error!")
+
     ####################################################################################################################
     # region 配置信息
     def get_configuration(self, detail=0):
@@ -6057,7 +6101,15 @@ class RobotDriver(object):
                         dhrgi_action_configuration[action]["lower"] = \
                             self.peripheral_group[peripheral]["lower"][action]
                 action_configuration[peripheral] = dhrgi_action_configuration
-            # add by nyz 2023.11.7
+            elif peripheral_type == PeripheralType.SuckerStack:
+                sucker_stack_configuration = dict()
+                sucker_stack_configuration['type'] = peripheral_type
+                upper = int(self.peripheral_group[peripheral]["upper"]["index"])
+                lower = int(self.peripheral_group[peripheral]["lower"]["index"])
+                sucker_stack_configuration['index_upper'] = upper
+                sucker_stack_configuration['index_lower'] = lower
+                action_configuration[peripheral] = sucker_stack_configuration
+                # add by nyz 2023.11.7
             elif peripheral_type == PeripheralType.Switch:
                 io_action_configuration = dict()
                 io_action_configuration['type'] = peripheral_type

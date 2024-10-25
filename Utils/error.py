@@ -115,6 +115,11 @@ XIMAGING_ERROR_DH485_ILLPARAM                   = "EC-24-5601" # 大寰485抓手
 XIMAGING_ERROR_JODELLEPG_EXEC                   = "EC-24-5700" # 钧舵EPG 485抓手执行错误
 XIMAGING_ERROR_JODELLEPG_ILLPARAM               = "EC-24-5701" # 钧舵EPG 485抓手参数错误
 
+XIMAGING_ERROR_SUCKERSTACK_INITIALIZE           = "EC-24-5800" # 自研吸盘架 初始化失败
+XIMAGING_ERROR_SUCKERSTACK_OPT_SUCK             = "EC-24-5801" # 自研吸盘架 吸动作失败
+XIMAGING_ERROR_SUCKERSTACK_OPT_BLOW             = "EC-24-5802" # 自研吸盘架 吹动作失败
+XIMAGING_ERROR_SUCKERSTACK_EVENT                = "EC-24-5809" # 自研吸盘架 异常事件上报
+
 
 ########################################################################################################################
 class BaseError(Exception):

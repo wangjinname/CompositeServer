@@ -228,7 +228,8 @@ class PeripheralType(int, BaseEnum):
     # 2024.07.08 check class by nyz add
     Check = 7           # check库
     # 2023.07.08 check class by nyz add end
-    RGI = 8           # RGI旋转抓手
+    RGI = 8             # RGI旋转抓手
+    SuckerStack = 9          # 自研吸盘
 
 
 # 2023.11.21 nyz add
@@ -248,6 +249,7 @@ class PeripheralClassType(str, BaseEnum):
     # 2023.07.08 check class by nyz add end
     DHRGI = 'DHRGI'           # 大寰RGI抓手
     JodellERG = 'JodellERG'   # 钧舵ERG抓手
+    SuckerStack = 'SuckerStack' # 吸盘堆栈
 
 
 

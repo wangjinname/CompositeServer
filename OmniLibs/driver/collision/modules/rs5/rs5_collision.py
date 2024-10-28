@@ -128,26 +128,34 @@ class RS5Collision(ICollision):
                 rne = self.__dynamics.rne(q0, q1, q2)
                 rne = dict(zip(joint_ids, rne))
                 # Print
-                # print(timestamp, velocity, torque, rne, current)
+                # print(timestamp, self.init_current, rne, current)
                 # self.txt_file.write("%s|%s|%s|%s|%s\n" % (timestamp, velocity, torque, rne, current))
                 # The smaller the value, the more sensitive it is
                 for key in current.keys():
-                    if abs(current[key]) > 0.001 and abs(velocity[key]) > 0.001:
+                    # 关节存在电流与速度时，才能进行力检测
+                    # if abs(current[key]) > 0.001 and abs(velocity[key]) > 0.001:
+                    if abs(current[key]) > 0.001:
                         vel_rank = abs(velocity[key]) / velocity_limit[key]
                         upper = self.upper[key] * (((1 - self.VEL_RATIO) + vel_rank * self.VEL_RATIO)
                                                    + self.LEVEL_RATIO * (1 - (self.level / 10)))
                         lower = self.lower[key] * (((1 - self.VEL_RATIO) + vel_rank * self.VEL_RATIO)
                                                    + self.LEVEL_RATIO * (1 - (self.level / 10)))
+                        # print("初始电流：", self.init_current)
                         if self.init_current[key] is not None:
                             init_offset = self.init_current[key] - rne[key]
                             offset = current[key] - rne[key]
+                            # print("误差计算：", init_offset, offset)
+                            # TODO 对解除碰撞的异常如何有效解决
                             if init_offset > upper or init_offset < lower:
+                                # 脱离碰撞
                                 if upper > offset > lower:
                                     self.init_current[key] = None
-                                if abs(offset) > abs(init_offset) * 1.5:
-                                    print(velocity, self.init_current, rne, current, offset, upper, lower, init_offset)
-                                    self.collision = True
-                                    return JUDGE_ACTION_COLLISION, "The %s joint collision" % key
+                                # 是否对二次碰撞提示报警
+                                # if abs(offset) > abs(init_offset) * 1.5:
+                                #     print(velocity, self.init_current, rne,
+                                #           current, offset, upper, lower, init_offset)
+                                #     self.collision = True
+                                #     return JUDGE_ACTION_COLLISION, "The %s joint collision" % key
                             else:
                                 self.init_current[key] = None
                         else:
@@ -218,6 +226,7 @@ class RS5Collision(ICollision):
                         vel[aid] = random.uniform(velocity_limit[aid] * 0.9, velocity_limit[aid])
                         acc[aid] = random.uniform(acceleration_limit[aid] * 0.9, acceleration_limit[aid])
                         if aid == '5':
+                            # TODO 关节大范围旋转可能碰撞到本体导致异常
                             joints[aid] = random.uniform(-130, 130)
                         else:
                             joints[aid] = random.uniform(lower_angle_limit[aid], upper_angle_limit[aid])
@@ -245,3 +254,4 @@ class RS5Collision(ICollision):
         if self.collision:
             self.initial = False
             self.collision = False
+            print("RS5 Collision recover")

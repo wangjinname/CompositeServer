@@ -722,7 +722,7 @@ class RS4Lite(object):
             point = omni.Point3D.fromlist([axis * 1000 for axis in pos])
             euler = OrientationMethod.euler_from_matrix(matrix)
             self.robot.move_endpos(point, euler, self.linear_velocity, self.linear_acceleration,
-                                   block=block, advance=advance)
+                                   block=block, advance=False)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 

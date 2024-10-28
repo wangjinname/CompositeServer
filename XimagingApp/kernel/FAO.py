@@ -960,7 +960,6 @@ class FAO(metaclass=FAOSingleton):
         return areas
 
     # 2024.05.22 sjhuang add
-    @_checking_equip_status
     @_type_hints_checking
     def EmergencyStop(self, response=None, equip_status=None):
         """
@@ -1339,6 +1338,7 @@ class FAO(metaclass=FAOSingleton):
         """
         return self.__driver.keep_motion()
 
+    @_checking_equip_status
     @_type_hints_checking
     def RobotControlStopMotion(self, response=None, equip_status=None):
         """
@@ -1381,6 +1381,7 @@ class FAO(metaclass=FAOSingleton):
         """
         return self.__driver.keep_pose_tuning()
 
+    @_checking_equip_status
     @_type_hints_checking
     def RobotControlStopPoseTuning(self, response=None, equip_status=None):
         """
@@ -1423,6 +1424,7 @@ class FAO(metaclass=FAOSingleton):
         """
         return self.__driver.keep_joints_tuning_alive()
 
+    @_checking_equip_status
     @_type_hints_checking
     def RobotControlStopJointsTuning(self, response=None, equip_status=None):
         """
@@ -1536,7 +1538,9 @@ class FAO(metaclass=FAOSingleton):
         """
         return self.__driver.set_robot_coordinate_by_name(name)
 
-    def RobotControlGetRobotCoordinateName(self):
+    @_checking_equip_status
+    @_type_hints_checking
+    def RobotControlGetRobotCoordinateName(self, response=None, equip_status=None):
         """
             获取机器人坐标系
 

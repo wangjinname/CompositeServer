@@ -728,11 +728,11 @@ class RS4(object):
             if o_point.module() < 2 or abs(o_point.z) > 2 or stepping:
                 self.robot.move_endpos([axis * 1000 for axis in pos],
                                        euler, self.linear_velocity, self.linear_acceleration,
-                                       block=block, advance=advance)
+                                       block=block, advance=False)
             else:
                 self.robot.movel([axis * 1000 for axis in pos],
                                  euler, self.linear_velocity, self.linear_acceleration,
-                                 block=block, advance=advance)
+                                 block=block, advance=False)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 

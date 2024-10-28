@@ -730,11 +730,11 @@ class RS5(object):
             if o_point.module() < 2 or abs(o_point.z) > 2 or stepping:
                 self.robot.move_endpos([axis * 1000 for axis in pos],
                                        euler, self.linear_velocity, self.linear_acceleration,
-                                       block=block, advance=advance)
+                                       block=block, advance=False)
             else:
                 self.robot.movel([axis * 1000 for axis in pos],
                                  euler, self.linear_velocity, self.linear_acceleration,
-                                 block=block, advance=advance)
+                                 block=block, advance=False)
             # joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2]),
             #           math.degrees(joints[3]), math.degrees(joints[4])]
             # self.robot.movej(self.robot.get_joint_ids(), joints, self.joint_velocity, self.joint_acceleration, block)

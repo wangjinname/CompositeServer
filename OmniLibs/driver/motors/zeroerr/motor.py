@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 # Thirdparty
 import os
+import sys
 import threading
 import time
 from queue import Queue
+from typing import Final
 
 # Location
 from OmniLibs.driver.motors.zeroerr.profile_zeroerr import *
@@ -56,6 +58,14 @@ class PVT(threading.Thread):
         (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
         (cw_index, cw_subindex) = ODZeroErr.OD_CONTROL_WORD
 
+        NANOSECONDS_IN_SECOND: Final[int] = 1_000_000_000
+        if sys.version_info > (3, 12):
+            msg_due_time = time.perf_counter_ns()
+            period = int(round(PVT_DURATION * 1e9))
+        else:
+            msg_due_time = time.perf_counter()
+            period = PVT_DURATION
+
         self.active = True
         while self.active:
             if self.pvt_start:
@@ -76,7 +86,7 @@ class PVT(threading.Thread):
                         duration = point[2]
                         # last = point[3]
                         # Wait for sync
-                        self.motor.canopen.sync.wait_for_reception(duration)
+                        # self.motor.canopen.sync.wait_for_reception(duration * 1.1)
                         # Set value to CSP rpdo
                         self.motor.node.rpdo[1][target_index].raw = position
                         self.motor.node.rpdo[1][cw_index].raw = StateZeroErr.CW_OPERATION_ENABLED \
@@ -98,11 +108,25 @@ class PVT(threading.Thread):
                             self.status = self.count
                         # time.sleep(duration)
                         # continue
+                        if sys.version_info > (3, 12):
+                            period = int(round(duration * 1e9))
+                        else:
+                            period = duration
                     else:
                         # self.status = self.count | PVT_BUFFER_EMPTY
                         self.pvt_start = False
                         self.event_status = 1
-            time.sleep(0.001)
+            # time.sleep(0.001)
+            # Compensate for the time it takes to send the message
+            if sys.version_info > (3, 12):
+                msg_due_time += period
+                delay_ns = msg_due_time - time.perf_counter_ns()
+                if delay_ns > 0:
+                    time.sleep(delay_ns / NANOSECONDS_IN_SECOND)
+            else:
+                delay = period - (time.perf_counter() - msg_due_time)
+                if delay > 0:
+                    time.sleep(delay)
 
     def update_motion(self):
         """

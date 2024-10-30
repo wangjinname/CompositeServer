@@ -216,8 +216,8 @@ class Network(MutableMapping):
                           arbitration_id=can_id,
                           data=data,
                           is_remote_frame=remote)
-        with self.send_lock:
-            self.bus.send(msg)
+        # with self.send_lock:
+        self.bus.send(msg)
         self.check()
 
     def send_periodic(

@@ -320,27 +320,27 @@ class ThreadBasedCyclicSendTask(
                 break
 
             # Prevent calling bus.send from multiple threads
-            with self.send_lock:
-                try:
-                    if self.modifier_callback is not None:
-                        self.modifier_callback(self.messages[msg_index])
-                    self.bus.send(self.messages[msg_index])
-                    # Add by sjhuang20240925 start
-                    with self.cond:
-                        self.cond.notify_all()
-                    # Add by sjhuang20240925 end
-                except Exception as exc:  # pylint: disable=broad-except
-                    log.exception(exc)
+            # with self.send_lock:
+            try:
+                if self.modifier_callback is not None:
+                    self.modifier_callback(self.messages[msg_index])
+                self.bus.send(self.messages[msg_index])
+                # # Add by sjhuang20240925 start
+                # with self.cond:
+                #     self.cond.notify_all()
+                # # Add by sjhuang20240925 end
+            except Exception as exc:  # pylint: disable=broad-except
+                log.exception(exc)
 
-                    # stop if `on_error` callback was not given
-                    if self.on_error is None:
-                        self.stop()
-                        raise exc
+                # stop if `on_error` callback was not given
+                if self.on_error is None:
+                    self.stop()
+                    raise exc
 
-                    # stop if `on_error` returns False
-                    if not self.on_error(exc):
-                        self.stop()
-                        break
+                # stop if `on_error` returns False
+                if not self.on_error(exc):
+                    self.stop()
+                    break
 
             if not USE_WINDOWS_EVENTS:
                 msg_due_time_ns += self.period_ns

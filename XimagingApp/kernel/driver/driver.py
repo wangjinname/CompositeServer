@@ -110,6 +110,7 @@ class RobotDriver(object):
             return self.daheng_localize
         else:
             return self.realsense_localize
+
     # endregion
 
     ####################################################################################################################
@@ -962,6 +963,7 @@ class RobotDriver(object):
         if self.camera_model == "Daheng":
             if self.camera.is_connected:
                 self.camera.finalize()
+
     # endregion
 
     def __robot_to_safe(self):
@@ -1382,6 +1384,7 @@ class RobotDriver(object):
             if not consumable:
                 consumable = None
         return consumable
+
     # endregion
 
     ####################################################################################################################
@@ -1488,6 +1491,7 @@ class RobotDriver(object):
             raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
         else:
             return areas[0]["AreaType"]
+
     # 2023.11.21 nyz add end
     # endregion
 
@@ -1647,6 +1651,7 @@ class RobotDriver(object):
             return True
         else:
             return False
+
     # 2023.03.07 nyz add end
 
     # 2024.03.26 nyz update
@@ -1669,6 +1674,7 @@ class RobotDriver(object):
         self.cache.set_switch(1)
         self.cache.set_process_id(0)
         return True
+
     # 2024.03.26 nyz update end
 
     @_initialized
@@ -2035,6 +2041,7 @@ class RobotDriver(object):
         wp = self.sql.fetch_one("SELECT Joints, Pos, Ori FROM t_waypoints "
                                 "WHERE Area = '{0}' AND Pose = 'On'".format(tag_area))
         return wp
+
     # 2023.11.21 nyz add end
 
     # 2023.07.06 nyz add
@@ -2071,6 +2078,7 @@ class RobotDriver(object):
         """
         self.transfer(store_lid_area, cover_area, vel, acc, consumable=consumable, wait=wait,
                       cover_type=CoverType.Cover, covered=0)
+
     # 2023.07.06 nyz end
 
     @_initialized
@@ -2447,7 +2455,7 @@ class RobotDriver(object):
 
     @_initialized
     def barcode_scan_ex_continue(self, source, target, scanner, barcode, error_target,
-                        vel=None, acc=None, consumable=None, covered=0):
+                                 vel=None, acc=None, consumable=None, covered=0):
         """
             抓取板，去指定位置扫码，后放置到目标位置
 
@@ -2488,7 +2496,7 @@ class RobotDriver(object):
 
     @_initialized
     def barcode_scan_continue(self, source, target, scanner, barcode,
-                        vel=None, acc=None, consumable=None, covered=0):
+                              vel=None, acc=None, consumable=None, covered=0):
         """
             抓取板，去指定位置扫码，后放置到目标位置
 
@@ -3054,6 +3062,7 @@ class RobotDriver(object):
             logger.error(err.message)
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, err.message)
         return value
+
     # endregion
 
     # region 定位相关
@@ -3368,6 +3377,7 @@ class RobotDriver(object):
             raise err
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, repr(err))
+
     # endregion
 
     # region 下装移动机构控制
@@ -3455,6 +3465,7 @@ class RobotDriver(object):
         except vehicle_defines.VehicleError as err:
             logger.error(err.message)
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, err.message)
+
     # 2023.12.21 nyz add end
 
     # 2023.04.26 nyz add
@@ -3479,6 +3490,7 @@ class RobotDriver(object):
         except vehicle_defines.VehicleError as err:
             logger.error(err.message)
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, err.message)
+
     # 2023.04.26 nyz add end
 
     @_initialized
@@ -3631,6 +3643,7 @@ class RobotDriver(object):
         """
         if self.vehicle.is_support_direction_motion():
             return self.vehicle.vehicle_direction_motion_stop()
+
     # 2023.01.19 nyz update end
     # endregion
 
@@ -4002,6 +4015,7 @@ class RobotDriver(object):
         if self.motion_keeping is not None:
             self.motion_keeping.join(0.1)
         self.motion_keeping = None
+
     # 2023.04.11 nyz add end
 
     @_initialized
@@ -4207,6 +4221,7 @@ class RobotDriver(object):
             raise err
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Collision Identify failed with error: %s" % repr(err))
+
     # endregion
 
     # region 外围设备
@@ -4300,6 +4315,7 @@ class RobotDriver(object):
             pass
 
         logger.warning("Software emergency stop")
+
     # 2024.05.22 sjhuang add end
     # endregion
     # endregion
@@ -4992,7 +5008,8 @@ class RobotDriver(object):
                         time.sleep(2)
                         for i in range(len(value)):
                             position_target1 = value[i][0]
-                            matrix_target1 = self.get_new_matrix_pick_bacteria_rz(pw_bottle_mouth, pw_bottle_bottom, position_target1)
+                            # matrix_target1 = self.get_new_matrix_pick_bacteria_rz(pw_bottle_mouth, pw_bottle_bottom, position_target1)
+                            matrix_target1 = self.get_new_matrix_pick_bacteria(pw_bottle_mouth, pw_bottle_bottom, position_target1)
                             ori_new1 = OrientationMethod.quaternion_from_matrix(matrix_target1)
                             new_waypoint1 = self.robot.inverse_kin(eval(pw_bottle_mouth["Joints"]), [matrix_target1[0][3], matrix_target1[1][3], matrix_target1[2][3]], ori_new1)
                             if new_waypoint1 is None:
@@ -5001,7 +5018,8 @@ class RobotDriver(object):
                             time.sleep(2)
 
                             position_target2 = value[i][1]
-                            matrix_target2 = self.get_new_matrix_pick_bacteria_rz(pw_bottle_mouth, pw_bottle_bottom, position_target2)
+                            # matrix_target2 = self.get_new_matrix_pick_bacteria_rz(pw_bottle_mouth, pw_bottle_bottom, position_target2)
+                            matrix_target2 = self.get_new_matrix_pick_bacteria(pw_bottle_mouth, pw_bottle_bottom, position_target2)
                             ori_new2 = OrientationMethod.quaternion_from_matrix(matrix_target2)
                             new_waypoint2 = self.robot.inverse_kin(new_waypoint1["joint"], [matrix_target2[0][3], matrix_target2[1][3], matrix_target2[2][3]], ori_new2)
                             if new_waypoint2 is None:
@@ -5010,7 +5028,8 @@ class RobotDriver(object):
                             time.sleep(2)
 
                             position_target3 = value[i][2]
-                            matrix_target3 = self.get_new_matrix_pick_bacteria_rz(pw_bottle_mouth, pw_bottle_bottom, position_target3)
+                            # matrix_target3 = self.get_new_matrix_pick_bacteria_rz(pw_bottle_mouth, pw_bottle_bottom, position_target3)
+                            matrix_target3 = self.get_new_matrix_pick_bacteria(pw_bottle_mouth, pw_bottle_bottom, position_target3)
                             ori_new3 = OrientationMethod.quaternion_from_matrix(matrix_target3)
                             new_waypoint3 = self.robot.inverse_kin(new_waypoint2["joint"], [matrix_target3[0][3], matrix_target3[1][3], matrix_target3[2][3]], ori_new3)
                             if new_waypoint3 is None:
@@ -5019,7 +5038,8 @@ class RobotDriver(object):
                             time.sleep(2)
 
                             position_target4 = value[i][3]
-                            matrix_target4 = self.get_new_matrix_pick_bacteria_rz(pw_bottle_mouth, pw_bottle_bottom, position_target4)
+                            # matrix_target4 = self.get_new_matrix_pick_bacteria_rz(pw_bottle_mouth, pw_bottle_bottom, position_target4)
+                            matrix_target4 = self.get_new_matrix_pick_bacteria(pw_bottle_mouth, pw_bottle_bottom, position_target4)
                             ori_new4 = OrientationMethod.quaternion_from_matrix(matrix_target4)
                             new_waypoint3 = self.robot.inverse_kin(new_waypoint2["joint"], [matrix_target4[0][3], matrix_target4[1][3], matrix_target4[2][3]], ori_new4)
                             if new_waypoint3 is None:
@@ -5048,6 +5068,7 @@ class RobotDriver(object):
             error_message = "Unknown process action error: %s" % repr(err)
             logger.error(error_message)
             raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+
     # endregion
 
     ####################################################################################################################
@@ -5463,6 +5484,7 @@ class RobotDriver(object):
     def __peripheral_check(self, check_name, check_value):
         interface = self.peripherals[self.peripheral_group["Check"]["interface"]]
         return interface.do_check(check_name, check_value)
+
     # 2023.07.08 check class by nyz add end
 
     def __peripheral_set_switch(self, io_name, io_value):
@@ -5489,6 +5511,7 @@ class RobotDriver(object):
             raise err
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, repr(err))
+
     # 2023.11.21 nyz add end
 
     def __peripheral_rotation(self, peripheral, action_type, value):
@@ -5882,6 +5905,7 @@ class RobotDriver(object):
                 else:
                     interface.set_gripper_position(int(self.peripheral_group[peripheral]["steps"]["Open"]))
         # 2024.10.08 update by NYZ end
+
     # endregion
 
     def __peripheral_sucker_action(self, peripheral, sucker_index, value):
@@ -6122,6 +6146,7 @@ class RobotDriver(object):
                 action_configuration[peripheral] = self.peripheral_group[peripheral]["map"]
             # 2023.07.08 check class by nyz add end
         return action_configuration
+
     # endregion
 
     ####################################################################################################################
@@ -6174,6 +6199,7 @@ class RobotDriver(object):
             # Add by sjhuang 20240105
             self.state.Error(None)
             logger.info("set event over")
+
     # Add sjhuang 20240617 end
 
     # Add sjhuang 20240718
@@ -6200,6 +6226,7 @@ class RobotDriver(object):
             self.events[GetUUID()] = event_obj
             self.state.Error(None)
             logger.info("set event over")
+
     # Add sjhuang 20240718 end
 
     def logs_record(self, log):
@@ -6218,6 +6245,7 @@ class RobotDriver(object):
             message = record['message']
             self.sql.commit("INSERT INTO t_logs SET Timestamp='%s', Level='%s', Anchor='%s', Message='%s';"
                             % (timestamp, level, anchor, pymysql.converters.escape_string(message)))
+
     # endregion
 
     ####################################################################################################################
@@ -6264,6 +6292,7 @@ class RobotDriver(object):
 
     def get_camera_offset(self):
         return self.camera.get_location()
+
     # 2023.11.21 nyz add end
 
     # 2024.1.11 camera相关偏移配置及计算  nyz update
@@ -6314,6 +6343,7 @@ class RobotDriver(object):
             self.robot.set_line_acc(lacc)
             self.robot.move_line(waypoints["joint"], waypoints["pos"], waypoints["ori"])
             return True
+
     # 2024.1.11 camera相关偏移配置及计算  nyz update end
 
     # 2024.10.08 update by NYZ start
@@ -6343,6 +6373,7 @@ class RobotDriver(object):
         waypoint_kin = self.robot.inverse_kin(robot_new_wp['joint'],
                                               robot_new_wp['pos'], robot_new_wp['ori'])
         return waypoint_kin
+
     # 2024.10.08 update by NYZ end
 
     # endregion
@@ -6423,6 +6454,7 @@ class RobotDriver(object):
             raise err
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Get Coordinate failed with error: %s" % repr(err))
+
     # endregion
 
     ####################################################################################################################
@@ -6446,6 +6478,7 @@ class RobotDriver(object):
 
     def get_status_start_time(self):
         return self.__status_manager.get_status_start_time()
+
     # update by nyz 2024.2.6 state manager end
     # endregion
 
@@ -6580,6 +6613,7 @@ class RobotDriver(object):
                 pose_data["success"] = True
             print("new_waypoints : {0}".format(pose_data["new_waypoints"]))
         return pose_data
+
     # 2024.03.29 auto teaching by NYZ end
     # endregion
 
@@ -6645,21 +6679,50 @@ class RobotDriver(object):
 
         pos = [matrix_end[0][3], matrix_end[1][3], matrix_end[2][3]]
         return pos
+
     # 2024.06.28 update by NYZ end
 
     # 获取两单位向量间的旋转矩阵
+    # def get_transformation_matrix_by_vector(self, vec1, vec2):
+    #     c = numpy.dot(vec1, vec2)
+    #     n_vector = numpy.cross(vec1, vec2)
+    #     s = numpy.linalg.norm(n_vector)
+    #     n_vector_invert = numpy.array((
+    #         [0, -n_vector[2], n_vector[1]],
+    #         [n_vector[2], 0, -n_vector[0]],
+    #         [-n_vector[1], n_vector[0], 0]
+    #     ))
+    #     I = numpy.eye(3)
+    #     r_w2c = I + n_vector_invert + numpy.dot(n_vector_invert, n_vector_invert) / (1 + c)
+    #     return r_w2c
+
     def get_transformation_matrix_by_vector(self, vec1, vec2):
-        c = numpy.dot(vec1, vec2)
-        n_vector = numpy.cross(vec1, vec2)
-        s = numpy.linalg.norm(n_vector)
-        n_vector_invert = numpy.array((
-            [0, -n_vector[2], n_vector[1]],
-            [n_vector[2], 0, -n_vector[0]],
-            [-n_vector[1], n_vector[0], 0]
-        ))
-        I = numpy.eye(3)
-        r_w2c = I + n_vector_invert + numpy.dot(n_vector_invert, n_vector_invert) / (1 + c)
-        return r_w2c
+        """
+        计算从vec1到vec2的旋转矩阵
+        :param vec1: 第一个单位向量
+        :param vec2: 第二个单位向量
+        :return: 旋转矩阵
+        """
+        # 计算向量点积（即它们的内积）
+        dot_product = numpy.dot(vec1, vec2)
+
+        # 防止出现极端情况，如完全相同的向量
+        if dot_product > 1:
+            dot_product = 1
+        elif dot_product < -1:
+            dot_product = -1
+
+        # 计算交叉向量
+        cross_product = numpy.cross(vec1, vec2)
+
+        # 创建旋转矩阵
+        rotation_matrix = numpy.array([
+            [dot_product, -cross_product[2], cross_product[1]],
+            [cross_product[2], dot_product, -cross_product[0]],
+            [-cross_product[1], cross_product[0], dot_product]
+        ])
+
+        return rotation_matrix
 
     # 向量归一化
     def vector_unit(self, vec):
@@ -6760,8 +6823,6 @@ class RobotDriver(object):
         matrix_mouth[2][3] = eval(pw_mouth["Pos"])[2]
         # 转成 瓶口工具末端矩阵
         matrix_tool_mouth = numpy.dot(matrix_mouth, self.grip_mounting_matrix)
-
-        euler_mouth = OrientationMethod.euler_from_matrix(matrix_tool_mouth)
         # 瓶口 工具末端 位置
         p_tool_mouth = numpy.array([matrix_tool_mouth[0][3], matrix_tool_mouth[1][3], matrix_tool_mouth[2][3]])
 
@@ -6775,19 +6836,15 @@ class RobotDriver(object):
         # 瓶底 工具末端 位置
         p_tool_bottom = numpy.array([matrix_tool_bottom[0][3], matrix_tool_bottom[1][3], matrix_tool_bottom[2][3]])
 
-        # 工具末端 瓶口到瓶底的向量
-        vector_tool_mouth2bottom = numpy.array([p_tool_bottom[0] - p_tool_mouth[0],
-                                                p_tool_bottom[1] - p_tool_mouth[1],
-                                                p_tool_bottom[2] - p_tool_mouth[2]])
         # 工具末端 瓶口到瓶底的 单位向量
-        vector_unit_tool_mouth2bottom = self.vector_unit(vector_tool_mouth2bottom)
+        vector_unit_tool_mouth2bottom = self.vector_unit(numpy.array([p_tool_bottom[0] - p_tool_mouth[0],
+                                                                      p_tool_bottom[1] - p_tool_mouth[1],
+                                                                      p_tool_bottom[2] - p_tool_mouth[2]]))
 
-        # 工具末端 瓶口到目标点的向量
-        vector_tool_mouth2target = numpy.array([position_target[0] - p_tool_mouth[0],
-                                                position_target[1] - p_tool_mouth[1],
-                                                position_target[2] - p_tool_mouth[2]])
         # 工具末端 瓶口到目标点的 单位向量
-        vector_unit_tool_mouth2target = self.vector_unit(vector_tool_mouth2target)
+        vector_unit_tool_mouth2target = self.vector_unit(numpy.array([position_target[0] - p_tool_mouth[0],
+                                                                      position_target[1] - p_tool_mouth[1],
+                                                                      position_target[2] - p_tool_mouth[2]]))
 
         # 计算两向量间的变化矩阵
         matrix_2vector = self.get_transformation_matrix_by_vector(vector_unit_tool_mouth2bottom,

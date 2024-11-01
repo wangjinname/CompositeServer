@@ -5068,6 +5068,9 @@ class RobotDriver(object):
             error_message = "Unknown process action error: %s" % repr(err)
             logger.error(error_message)
             raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+        finally:
+            if grasp == 0:
+                self.cache.set_grip(GripStatus.Empty)
 
     # endregion
 

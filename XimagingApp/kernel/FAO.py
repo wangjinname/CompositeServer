@@ -763,7 +763,7 @@ class FAO(metaclass=FAOSingleton):
         """
         self.__driver.transfer(source, mid_station, vel=vel, acc=acc, consumable=consumable, wait=1, covered=0)
         self.__driver.execute(mid_station, ProcessType.Pick, vel=vel, acc=acc, consumable=consumable, wait=1, covered=1)
-        self.__driver.execute(sucker, ProcessType.Pick, vel=vel, acc=acc, consumable=consumable, wait=1, covered=1)
+        self.__driver.execute(sucker, ProcessType.Pick, vel=vel, acc=acc, consumable=consumable, wait=wait, covered=1)
         self.__driver.execute(target, ProcessType.Place, vel=vel, acc=acc, consumable=consumable, wait=wait, covered=1)
 
     @_checking_equip_status

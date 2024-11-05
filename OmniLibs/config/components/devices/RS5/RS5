@@ -57,9 +57,9 @@ state_light = {
         "bytesize": 8, "parity": "N", "stopbits": 1, "timeout": 0.5
     }
 
-safety_io = {
-        "id": 1, "port": "/dev/ttyIO", "baudrate": 9600,
-        "bytesize": 8, "parity": "N", "stopbits": 1, "timeout": 0.5,
-        "input_maps": {'emergency': {'address': 0, 'trigger': 0}},
-        "output_maps": {},
-    }
+# safety_io = {
+#         "id": 1, "port": "/dev/ttyIO", "baudrate": 9600,
+#         "bytesize": 8, "parity": "N", "stopbits": 1, "timeout": 0.5,
+#         "input_maps": {'emergency': {'address': 0, 'trigger': 0}},
+#         "output_maps": {},
+#     }

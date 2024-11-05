@@ -1,0 +1,6 @@
+[CONNECTION]
+bus = CAN
+connections = {"can_id": 11, "channel_name": "PCAN_USBBUS1", "interface": "pcan", "baud_rate": 1000000}
+
+[PARAMETERS]
+timeout = 5

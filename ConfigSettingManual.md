@@ -73,6 +73,7 @@ jacc = 2.0 _# 机械臂关节运动速度，单位rad/s2_
 lvel = 1.0 _# 机械臂末端运动速度，单位m/s_  
 lacc = 1.0 _# 机械臂末端运动速度，单位m/s_  
 inborn_gripper = JodellEPGCAN _# 机械臂原生抓手，该字段可为空_  
+inborn_scan_code = ScanHome _# 机械臂原生扫码器，该字段可为空_  
 advance = 0 _# 机械臂是否提前到位，0 不提前到位；1 提前到位_  
 
 - YDKY机械臂配置
@@ -86,6 +87,7 @@ jacc = 2.0 _# 机械臂关节运动速度，单位rad/s2_
 lvel = 1.0 _# 机械臂末端运动速度，单位m/s_  
 lacc = 1.0 _# 机械臂末端运动速度，单位m/s_  
 inborn_gripper = DHRGICAN _# 机械臂原生抓手，该字段可为空_  
+inborn_scan_code = ScanHome _# 机械臂原生扫码器，该字段可为空_  
 advance = 0 _# 机械臂是否提前到位，0 不提前到位；1 提前到位_  
 
 - 慧灵机械臂配置
@@ -307,6 +309,22 @@ group = {
             'lower': {'Position': 0, 'Force': 20, 'Velocity': 1, 'Rotary': -4587380, 'RotaryVelocity': 1}
         }
     }
+```
+
+- 自带扫码器
+```
+interfaces = {
+                 'IF1': {
+                            'class': 'InbornScanCode', 'model': '', 'enable': 1, 'working_type': 1,
+                            'address': {}
+                 }
+             }
+
+group = {
+            'Scanner': {
+                        'type': 'Scanner', 'interface': 'IF1', 'standalone': 1, 'scan_timeout': 4
+            }
+        }
 ```
 
 [~~SCANNER~~] _# 扫码器设置_  

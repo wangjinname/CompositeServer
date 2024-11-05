@@ -4,7 +4,7 @@ import time
 import sys
 
 # Location
-from OmniLibs.driver.EOAT.modules.YOKOScan.defines import *
+from OmniLibs.driver.assembly.modules.YOKOScan.defines import *
 
 # Utils
 from OmniLibs.utils.tools import INT2HEXS, crc16_ibm

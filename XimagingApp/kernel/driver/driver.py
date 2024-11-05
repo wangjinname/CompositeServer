@@ -197,6 +197,12 @@ class RobotDriver(object):
                 self.inborn_gripper = self.config_loader.get_config("ROBOT", "inborn_gripper")
             self.robot_config["inborn_gripper"] = self.inborn_gripper
             # Modify by sjhuang 20240301 end
+            # Add by sjhuang 20241105
+            self.inborn_scan_code = None
+            if self.config_loader.check_config("ROBOT", "inborn_scan_code"):
+                self.inborn_scan_code = self.config_loader.get_config("ROBOT", "inborn_scan_code")
+            self.robot_config["inborn_scan_code"] = self.inborn_scan_code
+            # Add by sjhuang 20241105 end
             # Add by sjhuang 20240428
             self.robot_config["robot_detail"] = self.robot_detail.lower()
             # Add by sjhuang 20240428 end
@@ -879,6 +885,23 @@ class RobotDriver(object):
                         interface.enable_peripheral_event()
                         interface.peripheral_register_callback(name, self.peripherals_callback)
                         self.peripherals[name] = interface
+                    # Add by sjhuang 20241105
+                    if interface_class == PeripheralClassType.InbornScanCode.name:
+                        if 'working_type' in self.peripheral_interface[name]:
+                            working_type = int(self.peripheral_interface[name]["working_type"])
+                            if not working_type:    # 挂载在机械臂的扫码器不支持被动扫码模式
+                                error_message = "Inborn scanner is not supported passive working type"
+                                raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+                        if hasattr(self.robot, 'scan_code'):
+                            interface = self.robot.scan_code
+                        else:
+                            error_message = "Robot %s do not have inborn scan code" % self.robot_model
+                            raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
+                        # 设置状态回调
+                        interface.enable_peripheral_event()
+                        interface.peripheral_register_callback(name, self.peripherals_callback)
+                        self.peripherals[name] = interface
+                    # Add by sjhuang 20241105 end
             for peripheral in self.peripheral_group.keys():
                 interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
                 peripheral_type = PeripheralType.check(self.peripheral_group[peripheral]["type"])  # 检查类型

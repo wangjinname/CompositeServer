@@ -245,12 +245,13 @@ class PeripheralClassType(str, BaseEnum):
     BWSensing = 'BWSensing'
     DHMCE = 'DHMCE'
     # 2024.07.08 check class by nyz add
-    Check = 'Check'           # check库
+    Check = 'Check'                 # check库
     # 2023.07.08 check class by nyz add end
-    DHRGI = 'DHRGI'           # 大寰RGI抓手
-    JodellERG = 'JodellERG'   # 钧舵ERG抓手
-    SuckerStack = 'SuckerStack' # 吸盘堆栈
-
+    DHRGI = 'DHRGI'                 # 大寰RGI抓手
+    JodellERG = 'JodellERG'         # 钧舵ERG抓手
+    SuckerStack = 'SuckerStack'     # 吸盘堆栈
+    # Add by sjhuang 20241105
+    InbornScanCode = 'InbornScanCode'  # 机械臂末端自带扫码器
 
 
 # 抓手类型枚举

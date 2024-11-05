@@ -365,6 +365,171 @@ class Gripper(object):
 
 
 # /********************************************************************************************************************/
+# /****************************************      SDSMY Scan Code Controller      **************************************/
+# /********************************************************************************************************************/
+def _check_event(func):
+    """
+        事件检查修饰器
+    """
+    def _wrapped_func(*args, **kwargs):
+        if len(args) < 1 or not isinstance(args[0], ScanCode):
+            error_message = 'Functions that use the handle parameter wrapper need "self" as the first statement'
+            raise AssertError(XIMAGING_ERROR_FROZEN, error_message)
+
+        _self = args[0]
+        _self.check_event()
+        ans = func(*args, **kwargs)
+        return ans
+    return _wrapped_func
+
+
+class ScanCode(object):
+    SUPPORTED = ["ScanHome"]
+
+    def __init__(self):
+        self.assembly = None
+        self.robot = None
+        # 错误记录
+        self.last_error = None
+        # 回调方法
+        self.callback_model = None
+        self.callback = None
+
+    def load(self, robot, assembly):
+        """
+            Load assembly
+
+            :param robot: Robot handle
+            :param assembly: assembly of Robot
+        """
+        self.assembly = assembly
+        if self.assembly not in self.SUPPORTED:
+            raise RobotError(RobotErrorType.RobotError_Assert, "Unsupported inborn %s" % assembly)
+        self.robot = robot
+        self.robot.load_assembly(assembly)
+
+    # ///////////////////////////////////////////////////////////
+    # Main function declarations
+    # ///////////////////////////////////////////////////////////
+    def initialize(self, **kwargs):
+        """
+            Initialize inborn scan code.
+
+            :param kwargs: None
+
+            :return:
+        """
+        try:
+            self.robot.emit_assembly_signal(self.assembly, "initialize", args={})
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+
+    def finalize(self):
+        """
+            Finalize inborn scan code.
+
+            :return:
+        """
+        try:
+            self.robot.unload_assembly(self.assembly)
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+
+    @_check_event
+    def scan(self, block=False, timeout=5):
+        """
+            Barcode Scan
+
+            :param block: Is waiting code result or not
+            :param timeout: Scan code timed out
+
+            :return:
+        """
+        try:
+            return self.robot.emit_assembly_signal(self.assembly, "scan", {"block": block, "timeout": timeout})
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+
+    @_check_event
+    def get_scan(self, timeout=5):
+        """
+            Get scan result
+
+            :param timeout: Scan code timed out
+
+            :return:
+        """
+        try:
+            return self.robot.emit_assembly_signal(self.assembly, "get_scan", {"timeout": timeout})
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+
+    @_check_event
+    def stop_scan(self):
+        """
+            Get scan result
+
+            :return:
+        """
+        try:
+            return self.robot.emit_assembly_signal(self.assembly, "stop_scan", {})
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+
+    # ///////////////////////////////////////////////////////////
+    # Callback function declarations
+    # ///////////////////////////////////////////////////////////
+    # Add by sjhuang 20240820
+    def check_event(self):
+        """
+            检查外围设备是否发生异常事件
+
+            :return:
+        """
+        if self.last_error is not None:
+            raise self.last_error
+
+    # Add by sjhuang 20240718
+    def peripheral_reset(self):
+        """
+            外围设备事件重置
+
+            :return:
+        """
+        # 清除错误
+        pass
+
+    def enable_peripheral_event(self):
+        """
+            使能事件回调
+
+            :return:
+        """
+        pass
+
+    def peripheral_event_callback(self, event):
+        """
+            回调事件，调用注册的回调函数
+
+            :return:
+        """
+        pass
+
+    def peripheral_register_callback(self, model, callback):
+        """
+            注册事件回调
+
+            :param model: 外围设备名称
+            :param callback: 回调方法句柄
+
+            :return:
+        """
+        self.callback_model = model
+        self.callback = callback
+    # Add by sjhuang 20241105 end
+
+
+# /********************************************************************************************************************/
 # /*****************************************      SDSMY Robot Controller      *****************************************/
 # /********************************************************************************************************************/
 class SDSMY(object):
@@ -395,6 +560,8 @@ class SDSMY(object):
         self.move_state = False
         # Gripper related
         self.grip = Gripper()
+        # Scan Code related
+        self.scan_code = ScanCode()
         # State light
         self.statelight = None
 
@@ -443,6 +610,10 @@ class SDSMY(object):
                     inborn_gripper = self.config["inborn_gripper"]
                     if inborn_gripper is not None:
                         self.grip.load(self.robot, inborn_gripper)
+                if 'inborn_scan_code' in self.config.keys():
+                    inborn_scan_code = self.config["inborn_scan_code"]
+                    if inborn_scan_code is not None:
+                        self.scan_code.load(self.robot, inborn_scan_code)
                 self.statelight = self.robot.statelight
             self.connected = True
         except omni.OmniError as err:
@@ -526,7 +697,12 @@ class SDSMY(object):
                         self.robot.load(self.NAME, mode=robot_mode, parameters=robot_parameters)
                         if 'inborn_gripper' in self.config.keys():
                             inborn_gripper = self.config["inborn_gripper"]
-                            self.grip.load(self.robot, inborn_gripper)
+                            if inborn_gripper is not None:
+                                self.grip.load(self.robot, inborn_gripper)
+                        if 'inborn_scan_code' in self.config.keys():
+                            inborn_scan_code = self.config["inborn_scan_code"]
+                            if inborn_scan_code is not None:
+                                self.scan_code.load(self.robot, inborn_scan_code)
                         # 重新绑定事件
                         self.robot.set_event_callback(self.robot_event_callback)
                 else:

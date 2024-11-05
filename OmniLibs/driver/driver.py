@@ -10,6 +10,7 @@ from OmniLibs.driver.context import MotionStatus
 from OmniLibs.driver.kinematics.kinematics import *
 from OmniLibs.driver.dynamics.dynamics import *
 from OmniLibs.driver.EOAT.EOAT import *
+from OmniLibs.driver.assembly.assembly import *
 
 from OmniLibs.driver.extensions.statelight.statelight import StateLight
 from OmniLibs.driver.extensions.safety_io.safety_io import SafetyIO
@@ -42,7 +43,6 @@ class RobotConfig:
     __DYNAMICS_SECTION = 'DYNAMICS'
     __BASEOFFSET_SECTION = 'BASEOFFSET'
     __LINK_SECTION = 'LINK'
-    __EOAT_SECTION = 'EOAT'
     __COLLISION_SECTION = 'COLLISION'
     __TEACHING_SECTION = 'TEACHING'
     __EXTENSIONS_SECTION = 'EXTENSIONS'
@@ -97,8 +97,6 @@ class RobotConfig:
         self.__links = dict()
         # Dynamics related cache
         self.__dynamics = None
-        # EOAT related cache
-        self.__eoat = None
         # Collision related cache
         self.__collision = None
         self.__collision_identification = dict()
@@ -143,7 +141,6 @@ class RobotConfig:
             self.__read_kinematics(model_config_file)
             self.__read_dynamics(model_config_file)
             self.__read_base_offset(model_config_file)
-            self.__read_eoat(model_config_file)
             self.__read_collision(model_config_file)
             self.__read_teaching(model_config_file)
             self.__read_extensions(model_config_file)
@@ -244,15 +241,6 @@ class RobotConfig:
 
         if not self.__dynamics:
             return
-
-    def __read_eoat(self, file):
-        """
-            Read EOAT parameters from config file.
-
-            :return:
-        """
-        if self.__EOAT_SECTION in file.sections():
-            self.__eoat = self.read_parameter(self.__EOAT_SECTION, 'end_effector', file)
 
     def __read_collision(self, file):
         """
@@ -375,14 +363,6 @@ class RobotConfig:
             :return: Default hand-type for kinematics
         """
         return self.__handtype
-
-    def get_EOAT(self):
-        """
-            Get EOAT name.
-
-            :return: EOAT name
-        """
-        return self.__eoat
 
     def get_collision(self):
         """
@@ -605,6 +585,8 @@ class Driver:
         self.__dyn_table = dict()
         # Robot EOAT handle
         self.__EOAT = None
+        # Robot Assemblies handle
+        self.__assemblies = dict()
         # Robot collision module handle
         self.__collision_name = None
         self.__collision = None
@@ -871,16 +853,6 @@ class Driver:
             else:
                 logger.warning("Device(%s) do not have dynamics model" % name)
 
-        # EOAT_name = self.__config.get_EOAT()
-        # if EOAT_name is not None:
-        #     try:
-        #         self.load_EOAT(EOAT_name)
-        #     except OmniError as err:
-        #         logger.warning("Device(%s) load %s default EOAT failed, %s" % (name, EOAT_name, repr(err)))
-        #     except Exception as err:
-        #         logger.warning("Device(%s) load %s default EOAT failed with unknow error %s"
-        #                        % (name, EOAT_name, repr(err)))
-
         self.__lower_angle_limit = self.__commander.get_joint_parameters(self.__commander.get_joint_ids(),
                                                                          'lower_angle_limit')
         self.__upper_angle_limit = self.__commander.get_joint_parameters(self.__commander.get_joint_ids(),
@@ -922,6 +894,9 @@ class Driver:
             self.disable_teaching()
             # Unload EOAT
             self.unload_EOAT()
+            # Unload Assemblies
+            for assembly in list(self.__assemblies.keys()):
+                self.unload_assembly(assembly)
             # Power off
             try:
                 self.power_off()
@@ -2141,14 +2116,14 @@ class Driver:
         # Check EOAT module exist
         eoat_path = os.path.normpath(os.path.join(OMNILIBS_EOAT_CONFIG_PATH, name))
         if not os.path.exists(eoat_path):
-            error_message = "EOAT does not exist"
+            error_message = "%s EOAT does not exist" % name
             err = ParamError(XIMAGING_ERROR_PARAMS, error_message)
             logger.error(err.message)
             raise err
         # Check EOAT module config file exist
         eoat_params_path = os.path.join(eoat_path, 'parameters')
         if not os.path.exists(eoat_params_path):
-            error_message = "EOAT's parameters does not exist"
+            error_message = "%s EOAT's parameters does not exist" % name
             err = ParamError(XIMAGING_ERROR_PARAMS, error_message)
             logger.error(err.message)
             raise err
@@ -2209,6 +2184,81 @@ class Driver:
                     point_offset = Point3D(0.0, 0.0, 0.0)
                     euler_offset = Euler(0.0, 0.0, 0.0)
                     self.__kinematics.set_endpos_offset(point_offset, euler_offset)
+        except OmniError as err:
+            logger.error(err.message)
+            raise err
+
+    # ///////////////////////////////////////////////////////////
+    # Assembly function declarations
+    # ///////////////////////////////////////////////////////////
+    @initialized
+    def load_assembly(self, name):
+        """
+            Load assembly.
+
+            :param name: Name of assembly.
+
+            :return:
+        """
+        # Check assembly module exist
+        assembly_path = os.path.normpath(os.path.join(OMNILIBS_ASSEMBLIES_CONFIG_PATH, name))
+        if not os.path.exists(assembly_path):
+            error_message = "%s assembly does not exist" % name
+            err = ParamError(XIMAGING_ERROR_PARAMS, error_message)
+            logger.error(err.message)
+            raise err
+        # Check assembly module config file exist
+        assembly_params_path = os.path.join(assembly_path, 'parameters')
+        if not os.path.exists(assembly_params_path):
+            error_message = "%s assembly's parameters does not exist" % name
+            err = ParamError(XIMAGING_ERROR_PARAMS, error_message)
+            logger.error(err.message)
+            raise err
+
+        try:
+            # Unload previous assembly
+            if name in self.__assemblies.keys():
+                self.__assemblies[name].unload()
+                self.__assemblies.pop(name)
+            # Load assembly
+            assembly = Assembly()
+            assembly.load(name, self.__mode, self.__commander.connections)
+            self.__assemblies[name] = assembly
+        except OmniError as err:
+            logger.error(err.message)
+            raise err
+
+    @initialized
+    def emit_assembly_signal(self, name, func, args):
+        """
+            Emit assembly signal.
+
+            :param name: Name of assembly.
+            :param func: Assembly function name
+            :param args: Function arguments
+
+            :return: Function return
+        """
+        try:
+            if name in self.__assemblies.keys():
+                return self.__assemblies[name].emit_signal(func, args)
+        except OmniError as err:
+            logger.error(err.message)
+            raise err
+
+    @initialized
+    def unload_assembly(self, name):
+        """
+            Unload assembly.
+
+            :param name: Name of assembly.
+
+            :return:
+        """
+        try:
+            if name in self.__assemblies.keys():
+                self.__assemblies[name].unload()
+                self.__assemblies.pop(name)
         except OmniError as err:
             logger.error(err.message)
             raise err

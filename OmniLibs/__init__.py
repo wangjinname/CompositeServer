@@ -18,6 +18,7 @@ OMNILIBS_COMPO_PATH = os.path.join(OMNILIBS_DEVICE_PATH, 'components')
 OMNILIBS_MOTOR_CONFIG_PATH = os.path.abspath(os.path.join(OMNILIBS_COMPO_PATH, 'motors'))
 OMNILIBS_ROBOT_CONFIG_PATH = os.path.abspath(os.path.join(OMNILIBS_COMPO_PATH, 'devices'))
 OMNILIBS_EOAT_CONFIG_PATH = os.path.abspath(os.path.join(OMNILIBS_COMPO_PATH, 'EOAT'))
+OMNILIBS_ASSEMBLIES_CONFIG_PATH = os.path.abspath(os.path.join(OMNILIBS_COMPO_PATH, 'assemblies'))
 
 try:
     sysstr = platform.system()
@@ -34,8 +35,13 @@ try:
                         # OmniLibs
                         if key == "OMNILIBS_COMPO_PATH":
                             OMNILIBS_COMPO_PATH = value
-                            OMNILIBS_MOTOR_CONFIG_PATH = os.path.abspath(os.path.join(OMNILIBS_COMPO_PATH, 'motors'))
-                            OMNILIBS_ROBOT_CONFIG_PATH = os.path.abspath(os.path.join(OMNILIBS_COMPO_PATH, 'devices'))
-                            OMNILIBS_EOAT_CONFIG_PATH = os.path.abspath(os.path.join(OMNILIBS_COMPO_PATH, 'EOAT'))
+                            OMNILIBS_MOTOR_CONFIG_PATH = os.path.abspath(os.path.join(OMNILIBS_COMPO_PATH,
+                                                                                      'motors'))
+                            OMNILIBS_ROBOT_CONFIG_PATH = os.path.abspath(os.path.join(OMNILIBS_COMPO_PATH,
+                                                                                      'devices'))
+                            OMNILIBS_EOAT_CONFIG_PATH = os.path.abspath(os.path.join(OMNILIBS_COMPO_PATH,
+                                                                                     'EOAT'))
+                            OMNILIBS_ASSEMBLIES_CONFIG_PATH = os.path.abspath(os.path.join(OMNILIBS_COMPO_PATH,
+                                                                                           'assemblies'))
 except Exception as e:
     print(e)

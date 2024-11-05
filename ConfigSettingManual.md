@@ -122,7 +122,7 @@ auto_charge = {'enable': 1, 'charge_need': 45, 'charge_only': 20, 'charged_full'
 model = Omni_XXXX _# AGV型号_  
 needed_to_locate = 1 _# 是否需要定位_  
 address = {'Modbus': {'port': '/dev/ttyVehicle', 'baudrate': 38400, 
-'bytesize': 8, 'parity': 'N', 'stopbits': 2, 'timeout': 3}} _# Omni模块通讯地址_  
+'bytesize': 8, 'parity': 'N', 'stopbits': 2, 'timeout': 1}} _# Omni模块通讯地址_  
 vel = 100 _# 运动速度，单位mm/s或°/s_  
 acc = 100 _# 运动加速度，单位mm/s2或°/s2_  
 

@@ -124,6 +124,7 @@ class DHRGI485:
                     error_message = "Failed to initialize with error: %s" % str(err)
                     raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
+        start = time.monotonic()
         while True:
             error_status = self.get_error_status()
             if error_status:
@@ -133,6 +134,9 @@ class DHRGI485:
                     and self.get_rotary_initialize_status() == ROTARY_INITIALIZED:
                 break
             time.sleep(0.1)
+            if time.monotonic() - start > 20:
+                error_message = "DHRGI485 initialization timed out"
+                raise ExecuteError(XIMAGING_ERROR_DH485_EXEC, error_message)
 
     def finalize(self):
         """

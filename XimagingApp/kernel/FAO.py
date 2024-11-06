@@ -646,7 +646,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def BarcodeScan(self, target: str, error_target: str = None, barcode: str = None,
+    def BarcodeScan(self, target: str, error_target: str = None, barcode: str = "",
                     vel: float = None, acc: float = None, consumable: int = None,
                     wait: int = 0, covered: int = 0,
                     response=None, equip_status=None):
@@ -768,12 +768,16 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def BarcodeScanEx(self, source: str, target: str, scanner: str, error_target: str, barcode: str = None,
+    def BarcodeScanEx(self, source: str, target: str, scanner: str, error_target: str, barcode: str = "",
                       vel: float = None, acc: float = None, consumable: int = None,
                       wait: int = 0, covered: int = 0,
                       response=None, equip_status=None):
         """
             在起始区域抓取，在扫码器区域进行扫码，后放置到目标区域，扫码时进行条码匹配，主动放置到匹配错误的目标区域
+            (如果扫码器安装与机器人末端。即：self.inborn_scan_code不为空。
+                当 source=scanner时，先扫码，再搬运
+                当 target=scanner时，先搬运，再扫码
+            注：此时的error_target将没有用处)
 
             :param source: 起始抓取区域
             :param target: 目标放置区域

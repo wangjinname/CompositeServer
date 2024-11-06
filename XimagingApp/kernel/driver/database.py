@@ -372,16 +372,18 @@ class Database(object):
         for from_idx in range(len(from_area_list)):
             for to_idx in range(len(to_area_list)):
                 # 检索是否有捷径
-                link_name = self.__driver.sql.fetch_one("SELECT Link FROM t_links "
+                link_data = self.__driver.sql.fetch_one("SELECT Link, AreaFrom, AreaTo FROM t_links "
                                                         "WHERE (AreaFrom = '" + from_area_list[from_idx]["AreaName"]
                                                         + "' AND AreaTo = '" + to_area_list[to_idx]["AreaName"]
                                                         + "') OR (AreaFrom = '" + to_area_list[to_idx]["AreaName"]
                                                         + "' AND AreaTo = '" + from_area_list[from_idx]["AreaName"]
                                                         + "')")
-                if link_name is None:
+                if link_data is None:
                     continue
                 else:
-                    sql_text = "DELETE FROM t_link_process WHERE Link = '%s' " % (link_name["Link"])
+                    area_from = link_data["AreaFrom"]
+                    area_to = link_data["AreaTo"]
+                    sql_text = "DELETE FROM t_link_process WHERE Link = '%s' " % (link_data["Link"])
                     sql_txt_list.append(sql_text)
                     for process in processList:
                         if process['Pose'] == "Base" and (process['ProcessId'] != 0 and process['ProcessId'] != "0"):
@@ -389,9 +391,9 @@ class Database(object):
                         area = ""
                         if process['Area'] != 'LINK':
                             if process['ProcessId'] == 0 or process['ProcessId'] == "0":
-                                area = from_area_list[from_idx]["AreaName"]
+                                area = area_from
                             else:
-                                area = to_area_list[to_idx]["AreaName"]
+                                area = area_to
                         else:
                             area = 'LINK'
                         if process['ActionType'] == "无":
@@ -399,7 +401,7 @@ class Database(object):
                                        "(Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
                                        "Switch, Grasp, NextProcessId, IsOffset) " \
                                        "VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, %d, %d, %d)" \
-                                       % (link_name["Link"], area, process['ProcessId'],
+                                       % (link_data["Link"], area, process['ProcessId'],
                                           process['Pose'], process['MotionType'],
                                           process['VelRate'], process['AccRate'],
                                           process['Switch'], process['Grasp'],
@@ -409,7 +411,7 @@ class Database(object):
                                        "(Link, Area, ProcessId, Pose, MotionType, VelRate, AccRate, " \
                                        "Switch, Action, Grasp, NextProcessId, IsOffset) " \
                                        "VALUES ('%s', '%s', %d, '%s', '%s', %f, %f, %d, '%s', %d, %d, %d)" \
-                                       % (link_name["Link"], area, process['ProcessId'], process['Pose'],
+                                       % (link_data["Link"], area, process['ProcessId'], process['Pose'],
                                           process['MotionType'], process['VelRate'], process['AccRate'],
                                           process['Switch'], (process['ActionType'] + ','
                                                               + process['ActionPara'] + ','
@@ -419,11 +421,11 @@ class Database(object):
                         sql_txt_list.append(sql_text)
                         if process['ProcessId'] == 0:
                             sql_text = "UPDATE t_links SET PoseFrom = '%s' " \
-                                       "WHERE Link = '%s' " % (process['Pose'], link_name["Link"])
+                                       "WHERE Link = '%s' " % (process['Pose'], link_data["Link"])
                             sql_txt_list.append(sql_text)
                         if len(processList) - 1 == process['ProcessId']:
                             sql_text = "UPDATE t_links SET PoseTo = '%s' " \
-                                       "WHERE Link = '%s' " % (process['Pose'], link_name["Link"])
+                                       "WHERE Link = '%s' " % (process['Pose'], link_data["Link"])
                             sql_txt_list.append(sql_text)
 
         self.__driver.sql.commit_many(sql_txt_list)

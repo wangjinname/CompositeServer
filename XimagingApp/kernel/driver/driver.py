@@ -2403,7 +2403,7 @@ class RobotDriver(object):
             time.sleep(0.01)
 
     @_initialized
-    def barcode_scan(self, target, barcode, error_target, vel=None, acc=None, consumable=None, covered=0):
+    def barcode_scan(self, target, barcode, error_target, vel=None, acc=None, consumable=None, wait=0, covered=0):
         """
             去指定位置扫码
 
@@ -2413,11 +2413,12 @@ class RobotDriver(object):
             :param vel: 速度
             :param acc: 加速度
             :param consumable: 耗材类型
+            :param wait: 是否在捷径点等待
             :param covered: 是否带盖
 
             :return:
         """
-        result = self.execute(target, ProcessType.Work, vel, acc, consumable, covered=covered)
+        result = self.execute(target, ProcessType.Work, vel, acc, consumable, wait=wait, covered=covered)
         if result is None:
             error_message = "Illegal barcode scan return"
             logger.error(error_message)

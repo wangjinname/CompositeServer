@@ -646,7 +646,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def BarcodeScan(self, target: str, error_target: str, barcode: str = None,
+    def BarcodeScan(self, target: str, error_target: str = None, barcode: str = None,
                     vel: float = None, acc: float = None, consumable: int = None,
                     wait: int = 0, covered: int = 0,
                     response=None, equip_status=None):

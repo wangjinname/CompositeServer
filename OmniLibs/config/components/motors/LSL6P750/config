@@ -6,7 +6,7 @@ loop_control        = CLOSE
 
 # (ratio = motor ratio * 360 / (helical pitch)) in SLIDE
 # (ratio = motor ratio * 360 / (pitch line)) in SLIDE
-transmission_ratio  = 140
+transmission_ratio  = 8
 resolution          = 10000
 
 encoder_type        = RELATIVE

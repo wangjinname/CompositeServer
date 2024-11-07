@@ -894,6 +894,7 @@ class RobotDriver(object):
                                 raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
                         if hasattr(self.robot, 'scan_code'):
                             interface = self.robot.scan_code
+                            interface.initialize()
                         else:
                             error_message = "Robot %s do not have inborn scan code" % self.robot_model
                             raise AssertError(XIMAGING_ERROR_ASSERT, error_message)

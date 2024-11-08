@@ -5,7 +5,6 @@ import sys
 import threading
 import time
 from queue import Queue
-from typing import Final
 
 # Location
 from OmniLibs.driver.motors.zeroerr.profile_zeroerr import *
@@ -58,13 +57,14 @@ class PVT(threading.Thread):
         (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
         (cw_index, cw_subindex) = ODZeroErr.OD_CONTROL_WORD
 
-        NANOSECONDS_IN_SECOND: Final[int] = 1_000_000_000
         if sys.version_info > (3, 12):
             msg_due_time = time.perf_counter_ns()
             period = int(round(PVT_DURATION * 1e9))
+            NANOSECONDS_IN_SECOND: Final[int] = 1_000_000_000
         else:
             msg_due_time = time.perf_counter()
             period = PVT_DURATION
+            NANOSECONDS_IN_SECOND = None
 
         self.active = True
         while self.active:

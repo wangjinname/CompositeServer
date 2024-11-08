@@ -175,8 +175,8 @@ class ThreadBasedCyclicSendTask(ModifiableCyclicTaskABC,
             self.start_time = time.perf_counter()
             try:
                 self.bus.send(self.message)
-                # with self.cond:
-                #     self.cond.notify_all()
+                with self.cond:
+                    self.cond.notify_all()
                 # self.bus.send(self.message)
             except Exception as exc:
                 log.exception(exc)

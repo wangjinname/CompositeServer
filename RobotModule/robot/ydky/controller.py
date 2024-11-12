@@ -17,12 +17,12 @@ logger = LoggerManager().getLogger('ydky')
 
 # 2023.11.14 nyz add
 class RobotInfo:
-    rs4 = dict()
-    rs4["axis_number"] = '4'
-    rs4["axis_type"] = "['prismatic', 'revolute', 'revolute', 'revolute']"
-    rs4["lower"] = '[-0.0005, -115.0, -179.9, -179.9]'
-    rs4["upper"] = '[0.440, 115.0, 179.9, 179.9]'
-    rs4["work_radius"] = '0.6'
+    ydky = dict()
+    ydky["axis_number"] = '3'
+    ydky["axis_type"] = "['revolute', 'prismatic', 'revolute']"
+    ydky["lower"] = '[-179.9, -0.0005, -158.0]'
+    ydky["upper"] = '[179.9, 0.280, 158.0]'
+    ydky["work_radius"] = '0.90'
 
 
 # /********************************************************************************************************************/

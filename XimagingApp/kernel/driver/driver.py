@@ -2404,13 +2404,12 @@ class RobotDriver(object):
             time.sleep(0.01)
 
     @_initialized
-    def barcode_scan(self, target, barcode, error_target, vel=None, acc=None, consumable=None, wait=0, covered=0):
+    def barcode_scan(self, target, barcode, vel=None, acc=None, consumable=None, wait=0, covered=0):
         """
             去指定位置扫码
 
             :param target: 扫码位置点
             :param barcode: 需要验证的板码
-            :param error_target: 扫码不匹配后的工作区域（无实际动作）
             :param vel: 速度
             :param acc: 加速度
             :param consumable: 耗材类型
@@ -2436,7 +2435,6 @@ class RobotDriver(object):
         else:
             if result["barcode"] == "":
                 result["matching"] = 0
-                self.execute(error_target, ProcessType.Place, vel, acc, consumable, covered=covered)
                 error_message = "Barcode miss"
                 logger.error(error_message)
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
@@ -2445,8 +2443,43 @@ class RobotDriver(object):
         return result
 
     @_initialized
+    def barcode_scan_continue(self, target, barcode, vel=None, acc=None, consumable=None, wait=0, covered=0):
+        """
+            去指定位置扫码 扫码失败不报错
+
+            :param target: 扫码位置点
+            :param barcode: 需要验证的板码
+            :param vel: 速度
+            :param acc: 加速度
+            :param consumable: 耗材类型
+            :param wait: 是否在捷径点等待
+            :param covered: 是否带盖
+
+            :return:
+        """
+        result = self.execute(target, ProcessType.Work, vel, acc, consumable, wait=wait, covered=covered)
+        if result is None:
+            print("barcode_scan_continue result is none.")
+            result = {"barcode": "", "matching": 0}
+            return result
+        logger.info("BarcodeScan get barcode: %s" % result["barcode"])
+        if barcode != "":
+            if result["barcode"] != barcode or result["barcode"] == "":
+                result["matching"] = 0
+                return result
+            else:
+                result["matching"] = 1
+        else:
+            if result["barcode"] == "":
+                result["matching"] = 0
+                return result
+            else:
+                result["matching"] = 1
+        return result
+
+    @_initialized
     def barcode_scan_ex(self, source, target, scanner, barcode, error_target,
-                        vel=None, acc=None, consumable=None, covered=0):
+                        vel=None, acc=None, consumable=None, wait=0, covered=0):
         """
             抓取板，去指定位置扫码，后放置到目标位置
             (如果扫码器安装与机器人末端。即：self.inborn_scan_code不为空。
@@ -2462,6 +2495,7 @@ class RobotDriver(object):
             :param vel: 速度
             :param acc: 加速度
             :param consumable: 耗材类型
+            :param wait: 是否在捷径点等待
             :param covered: 是否带盖
 
             :return:
@@ -2483,7 +2517,7 @@ class RobotDriver(object):
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                 else:
                     result["matching"] = 1
-                    self.transfer(source, target, vel, acc, consumable, covered=covered)
+                    self.transfer(source, target, vel, acc, consumable, wait=wait, covered=covered)
             else:
                 if result["barcode"] == "":
                     result["matching"] = 0
@@ -2492,7 +2526,7 @@ class RobotDriver(object):
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                 else:
                     result["matching"] = 1
-                    self.transfer(source, target, vel, acc, consumable, covered=covered)
+                    self.transfer(source, target, vel, acc, consumable, wait=wait, covered=covered)
             return result
         elif target == scanner:
             if self.inborn_scan_code is None:
@@ -2512,6 +2546,7 @@ class RobotDriver(object):
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                 else:
                     result["matching"] = 1
+                    self.execute(target, ProcessType.Place, vel, acc, consumable, wait=wait, covered=covered)
             else:
                 if result["barcode"] == "":
                     result["matching"] = 0
@@ -2520,7 +2555,7 @@ class RobotDriver(object):
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                 else:
                     result["matching"] = 1
-                    self.execute(target, ProcessType.Place, vel, acc, consumable, covered=covered)
+                    self.execute(target, ProcessType.Place, vel, acc, consumable, wait=wait, covered=covered)
             return result
         else:
             self.execute(source, ProcessType.Pick, vel, acc, consumable, covered=covered)
@@ -2539,22 +2574,22 @@ class RobotDriver(object):
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                 else:
                     result["matching"] = 1
-                    self.execute(target, ProcessType.Place, vel, acc, consumable, covered=covered)
+                    self.execute(target, ProcessType.Place, vel, acc, consumable, wait=wait, covered=covered)
             else:
                 if result["barcode"] == "":
                     result["matching"] = 0
-                    self.execute(error_target, ProcessType.Place, vel, acc, consumable, covered=covered)
+                    self.execute(error_target, ProcessType.Place, vel, acc, consumable, wait=wait, covered=covered)
                     error_message = "Barcode miss"
                     logger.error(error_message)
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
                 else:
                     result["matching"] = 1
-                    self.execute(target, ProcessType.Place, vel, acc, consumable, covered=covered)
+                    self.execute(target, ProcessType.Place, vel, acc, consumable, wait=wait, covered=covered)
             return result
 
     @_initialized
     def barcode_scan_ex_continue(self, source, target, scanner, barcode, error_target,
-                                 vel=None, acc=None, consumable=None, covered=0):
+                                 vel=None, acc=None, consumable=None, wait=0, covered=0):
         """
             抓取板，去指定位置扫码，后放置到目标位置
 
@@ -2566,70 +2601,77 @@ class RobotDriver(object):
             :param vel: 速度
             :param acc: 加速度
             :param consumable: 耗材类型
+            :param wait: 是否在捷径点等待
             :param covered: 是否带盖
 
             :return:
         """
-        self.execute(source, ProcessType.Pick, vel, acc, consumable, covered=covered)
-        result = self.execute(scanner, ProcessType.Work, vel, acc, consumable, covered=covered)
-        logger.info("BarcodeScanExContinue get barcode: %s" % result["barcode"])
-        if result is None:
-            error_message = "Illegal barcode scan return"
-            logger.error(error_message)
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-        if barcode != "":
-            if result["barcode"] != barcode or result["barcode"] == "":
-                result["matching"] = 0
-                self.execute(error_target, ProcessType.Place, vel, acc, consumable, covered=covered)
+        if source == scanner:
+            if self.inborn_scan_code is None:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "scanner type is not supported")
+            result = self.execute(scanner, ProcessType.Work, vel, acc, consumable, wait=1, covered=covered)
+            logger.info("BarcodeScanExContinue get barcode: %s" % result["barcode"])
+            if result is None:
+                result = {"barcode": "", "matching": 0}
+                return result
+            if barcode != "":
+                if result["barcode"] != barcode or result["barcode"] == "":
+                    result["matching"] = 0
+                else:
+                    result["matching"] = 1
+                    self.transfer(source, target, vel, acc, consumable, wait=wait, covered=covered)
             else:
-                result["matching"] = 1
-                self.execute(target, ProcessType.Place, vel, acc, consumable, covered=covered)
+                if result["barcode"] == "":
+                    result["matching"] = 0
+                else:
+                    result["matching"] = 1
+                    self.transfer(source, target, vel, acc, consumable, wait=wait, covered=covered)
+            return result
+        elif target == scanner:
+            if self.inborn_scan_code is None:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "scanner type is not supported")
+            self.transfer(source, target, vel, acc, consumable, wait=1, covered=covered)
+            result = self.execute(scanner, ProcessType.Work, vel, acc, consumable, covered=covered)
+            logger.info("BarcodeScanEx get barcode: %s" % result["barcode"])
+            if result is None:
+                result = {"barcode": "", "matching": 0}
+                return result
+            if barcode != "":
+                if result["barcode"] != barcode or result["barcode"] == "":
+                    result["matching"] = 0
+                else:
+                    result["matching"] = 1
+                    self.execute(target, ProcessType.Place, vel, acc, consumable, wait=wait, covered=covered)
+            else:
+                if result["barcode"] == "":
+                    result["matching"] = 0
+                else:
+                    result["matching"] = 1
+                    self.execute(target, ProcessType.Place, vel, acc, consumable, wait=wait, covered=covered)
+            return result
         else:
-            if result["barcode"] == "":
+            self.execute(source, ProcessType.Pick, vel, acc, consumable, covered=covered)
+            result = self.execute(scanner, ProcessType.Work, vel, acc, consumable, covered=covered)
+            logger.info("BarcodeScanExContinue get barcode: %s" % result["barcode"])
+            if result is None:
+                result["barcode"] = ""
                 result["matching"] = 0
-                self.execute(error_target, ProcessType.Place, vel, acc, consumable, covered=covered)
+                self.execute(error_target, ProcessType.Place, vel, acc, consumable, wait=wait, covered=covered)
+            if barcode != "":
+                if result["barcode"] != barcode or result["barcode"] == "":
+                    result["matching"] = 0
+                    self.execute(error_target, ProcessType.Place, vel, acc, consumable, wait=wait, covered=covered)
+                else:
+                    result["matching"] = 1
+                    self.execute(target, ProcessType.Place, vel, acc, consumable, wait=wait, covered=covered)
             else:
-                result["matching"] = 1
-                self.execute(target, ProcessType.Place, vel, acc, consumable, covered=covered)
-        return result
-
-    @_initialized
-    def barcode_scan_continue(self, source, target, scanner, barcode,
-                              vel=None, acc=None, consumable=None, covered=0):
-        """
-            抓取板，去指定位置扫码，后放置到目标位置
-
-            :param source: 抓取板的工作区域
-            :param target: 放置板的工作区域
-            :param scanner: 扫码位置点
-            :param barcode: 需要验证的板码
-            :param vel: 速度
-            :param acc: 加速度
-            :param consumable: 耗材类型
-            :param covered: 是否带盖
-
-            :return:
-        """
-        self.execute(source, ProcessType.Pick, vel, acc, consumable, covered=covered)
-        result = self.execute(scanner, ProcessType.Work, vel, acc, consumable, covered=covered)
-        logger.info("BarcodeScanContinue get barcode: %s" % result["barcode"])
-        if result is None:
-            error_message = "Illegal barcode scan return"
-            logger.error(error_message)
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
-        if barcode != "":
-            if result["barcode"] != barcode or result["barcode"] == "":
-                result["matching"] = 0
-            else:
-                result["matching"] = 1
-                self.execute(target, ProcessType.Place, vel, acc, consumable, covered=covered)
-        else:
-            if result["barcode"] == "":
-                result["matching"] = 0
-            else:
-                result["matching"] = 1
-                self.execute(target, ProcessType.Place, vel, acc, consumable, covered=covered)
-        return result
+                if result["barcode"] == "":
+                    result["matching"] = 0
+                    self.execute(error_target, ProcessType.Place, vel, acc, consumable, wait=wait, covered=covered)
+                else:
+                    result["matching"] = 1
+                    self.execute(target, ProcessType.Place, vel, acc, consumable, wait=wait, covered=covered)
+            return result
 
     @_initialized
     def reset_event(self, recover, clear):
@@ -4642,9 +4684,28 @@ class RobotDriver(object):
                     if current_pose == processes[process].pose:
                         target_processes[processes[process].process_id] = processes[process]
                 if not target_processes:
-                    process_id = min(list(processes.keys()))
-                    logger.info(str(processes[process_id]))
-                    return processes[process_id]
+                    if self.cache.get_switch():
+                        raise ExecuteError(XIMAGING_ERROR_EXECUTE, "current processes error")
+                    # 获取当前的流程数据
+                    current_process_data = self.sql.fetch_all("SELECT * FROM t_process WHERE Area='%s' AND ProcessType='%s'"
+                                                              % (current_area, current_process_type.name))
+                    if current_process_data is None:
+                        error_message = "Can not find %s process in %s" % (current_process_type.name, current_area)
+                        logger.error(error_message)
+                        raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+                    # 整理
+                    current_processes = dict()
+                    for c_index in range(len(current_process_data)):
+                        c_process = Process(current_process_data[c_index])
+                        current_processes[c_process.process_id] = c_process
+
+                    next_current_process = current_processes[current_process_id]
+                    print("current_area: {0}; current_process_type: {1}; current_process_id: {2}".format
+                          (current_area, current_process_type, current_process_id))
+                    return next_current_process
+                    # process_id = min(list(processes.keys()))
+                    # logger.info(str(processes[process_id]))
+                    # return processes[process_id]
                 else:
                     min_process_id = min(list(target_processes.keys()))
                     logger.info(str(target_processes[min_process_id]))

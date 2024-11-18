@@ -646,33 +646,6 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def BarcodeScan(self, target: str, error_target: str = None, barcode: str = "",
-                    vel: float = None, acc: float = None, consumable: int = None,
-                    wait: int = 0, covered: int = 0,
-                    response=None, equip_status=None):
-        """
-            在目标扫码区域进行扫码，进行条码匹配，不主动放置到匹配错误的目标区域，该方法需搭配Pick和Place指令
-
-            :param target: 目标扫码区域
-            :param error_target: 匹配错误的目标区域，不主动放置
-            :param barcode: 需要匹配的条码
-            :param vel: 速度
-            :param acc: 加速度
-            :param consumable: 耗材类型
-            :param wait: 是否在捷径点等待
-            :param covered: 是否带盖
-            :param response: Post响应回调
-            :param equip_status: 设备状态回调
-
-            :return:
-        """
-        result = self.__driver.barcode_scan(target, barcode, error_target,
-                                            vel=vel, acc=acc, consumable=consumable,
-                                            wait=wait, covered=covered)
-        return {"result": result}
-
-    @_checking_equip_status
-    @_type_hints_checking
     def SuckForTransfer(self, source: str, sucker: str, target: str, vel: float = None, acc: float = None,
                         consumable: int = None, wait: int = 0, response=None, equip_status=None):
         """
@@ -768,6 +741,60 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
+    def BarcodeScan(self, target: str, barcode: str = "",
+                    vel: float = None, acc: float = None, consumable: int = None,
+                    wait: int = 0, covered: int = 0,
+                    response=None, equip_status=None):
+        """
+            在目标扫码区域进行扫码，进行条码匹配（barcode为空时，不做匹配），该方法需搭配Pick和Place指令。
+            未读到条码或条码不匹配时报错。
+
+            :param target: 目标扫码区域
+            :param barcode: 需要匹配的条码
+            :param vel: 速度
+            :param acc: 加速度
+            :param consumable: 耗材类型
+            :param wait: 是否在捷径点等待
+            :param covered: 是否带盖
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        result = self.__driver.barcode_scan(target, barcode,
+                                            vel=vel, acc=acc, consumable=consumable,
+                                            wait=wait, covered=covered)
+        return {"result": result}
+
+    @_checking_equip_status
+    @_type_hints_checking
+    def BarcodeScanContinue(self, target: str, barcode: str = "",
+                            vel: float = None, acc: float = None, consumable: int = None,
+                            wait: int = 0, covered: int = 0,
+                            response=None, equip_status=None):
+        """
+            在目标扫码区域进行扫码，进行条码匹配（barcode为空时，不做匹配），该方法需搭配Pick和Place指令。
+            未读到条码或条码不匹配时不会报错。
+
+            :param target: 目标扫码区域
+            :param barcode: 需要匹配的条码
+            :param vel: 速度
+            :param acc: 加速度
+            :param consumable: 耗材类型
+            :param wait: 是否在捷径点等待
+            :param covered: 是否带盖
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        result = self.__driver.barcode_scan_continue(target, barcode,
+                                                     vel=vel, acc=acc, consumable=consumable,
+                                                     wait=wait, covered=covered)
+        return {"result": result}
+
+    @_checking_equip_status
+    @_type_hints_checking
     def BarcodeScanEx(self, source: str, target: str, scanner: str, error_target: str, barcode: str = "",
                       vel: float = None, acc: float = None, consumable: int = None,
                       wait: int = 0, covered: int = 0,
@@ -795,7 +822,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         result = self.__driver.barcode_scan_ex(source, target, scanner, barcode, error_target,
-                                               vel=vel, acc=acc, consumable=consumable, covered=covered)
+                                               vel=vel, acc=acc, consumable=consumable, wait=wait, covered=covered)
         return {"result": result}
 
     @_checking_equip_status
@@ -823,34 +850,7 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         result = self.__driver.barcode_scan_ex_continue(source, target, scanner, barcode, error_target,
-                                                        vel=vel, acc=acc, consumable=consumable, covered=covered)
-        return {"result": result}
-
-    @_checking_equip_status
-    @_type_hints_checking
-    def BarcodeScanContinue(self, source: str, target: str, scanner: str, barcode: str = None,
-                            vel: float = None, acc: float = None, consumable: int = None,
-                            wait: int = 0, covered: int = 0,
-                            response=None, equip_status=None):
-        """
-            在起始区域抓取，在扫码器区域进行扫码，后放置到目标区域，扫码时进行条码匹配，扫码不正确不报错
-
-            :param source: 起始抓取区域
-            :param target: 目标放置区域
-            :param scanner: 扫码器区域
-            :param barcode: 需要匹配的条码，若不传入需要匹配的条码，则为简单扫码指令
-            :param vel: 速度
-            :param acc: 加速度
-            :param consumable: 耗材类型
-            :param wait: 是否在捷径点等待
-            :param covered: 是否带盖
-            :param response: Post响应回调
-            :param equip_status: 设备状态回调
-
-            :return:
-        """
-        result = self.__driver.barcode_scan_continue(source, target, scanner, barcode,
-                                                     vel=vel, acc=acc, consumable=consumable, covered=covered)
+                                                        vel=vel, acc=acc, consumable=consumable, wait=wait, covered=covered)
         return {"result": result}
 
     @_checking_equip_status

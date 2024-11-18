@@ -130,7 +130,7 @@ class SuckerStack(object):
         time.sleep(0.2)
         st_time = time.time()
         while True:
-            if (time.time() - st_time) > 5:
+            if (time.time() - st_time) > 10:
                 raise ExecuteError(XIMAGING_ERROR_SUCKERSTACK_OPT_SUCK, "SuckerStack action-suck execution timeout.")
             opt_sts = self.__master.execute(1, md.READ_COILS, opt_end_address, 1)
             if opt_sts[0] == STATE_TRUE:
@@ -150,7 +150,7 @@ class SuckerStack(object):
         time.sleep(0.2)
         st_time = time.time()
         while True:
-            if (time.time() - st_time) > 5:
+            if (time.time() - st_time) > 10:
                 raise ExecuteError(XIMAGING_ERROR_SUCKERSTACK_OPT_BLOW, "SuckerStack action-blow execution timeout.")
             opt_sts = self.__master.execute(1, md.READ_COILS, opt_end_address, 1)
             if opt_sts[0] == STATE_TRUE:

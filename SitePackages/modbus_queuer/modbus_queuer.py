@@ -84,7 +84,7 @@ class ModbusQueuer(threading.Thread):
                         response = self.__connection.read_holding_registers(address=address, count=count,
                                                                             unit=self.__axis_id, timeout=0.5)
                         if response.isError():
-                            raise Exception(response.message)
+                            raise Exception(str(response))
                         self.__recv_pool[msg.uuid] = response
                     # Write Register
                     elif cmd == "write_register":
@@ -93,7 +93,7 @@ class ModbusQueuer(threading.Thread):
                         response = self.__connection.write_register(address=address, value=value,
                                                                     unit=self.__axis_id, timeout=0.5)
                         if response.isError():
-                            raise Exception(response.message)
+                            raise Exception(str(response))
                         self.__recv_pool[msg.uuid] = response
                     # Write Registers
                     elif cmd == "write_registers":
@@ -102,7 +102,7 @@ class ModbusQueuer(threading.Thread):
                         response = self.__connection.write_registers(address=address, values=values,
                                                                      unit=self.__axis_id, timeout=0.5)
                         if response.isError():
-                            raise Exception(response.message)
+                            raise Exception(str(response))
                         self.__recv_pool[msg.uuid] = response
                     else:
                         raise Exception("Unknown Modbus command")

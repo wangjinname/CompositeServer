@@ -415,12 +415,17 @@ class Motor(MotorBase):
                     logger.error(error_message)
                     raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-        time.sleep(0.2)
-        while True:
-            running_status = self.__read_running_status(times=MAX_ATTEMPT)
-            if not running_status & STATUS_RUNNING and running_status & STATUS_HOMING_COMPELETE:
-                break
-            time.sleep(0.1)
+        try:
+            time.sleep(0.2)
+            while True:
+                running_status = self.__read_running_status(times=MAX_ATTEMPT)
+                if not running_status & STATUS_RUNNING and running_status & STATUS_HOMING_COMPELETE:
+                    break
+                # 检查驱动器事件
+                self.__check_error_status()
+                time.sleep(0.1)
+        except OmniError as err:
+            raise ConnError(err.message_code, err.message_text)
 
     def run_position_trapezoidal(self, position, velocity, acceleration):
         """

@@ -403,8 +403,11 @@ class Auboi5RobotNew:
         """
         self.move_pause()
         self.move_faststop()
-        if self.motion_process is not None:
-            self.motion_process.terminate()
+        try:
+            if self.motion_process is not None:
+                self.motion_process.terminate()
+        except Exception as err:
+            print(repr(err))
         self.move_state = False
 
     def check_event(self):

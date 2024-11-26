@@ -952,6 +952,41 @@ class RobotInfo:
     c7["work_radius"] = '0.819'
 
 
+# State related
+last_error = None
+is_estop = False
+# Callback handle
+callback = None
+
+
+@CallBackFuncType
+def robot_event_callback(event):
+    """
+        回调事件，调用注册的回调函数
+
+        :return:
+    """
+    global last_error
+    global is_estop
+    global callback
+
+    logger.info("callback event = {0}".format(event))
+    if event == 3182722:
+        is_estop = True
+
+    content = 'Unknown error'
+    if event in ERRORCODE.keys():
+        content = ERRORCODE[event]
+    last_error = RobotError(RobotErrorType.RobotError_Event, "%s-%s" % (event, content))
+    # 外部回调
+    if callable(callback):
+        callback_event = {
+            'type': event,
+            'content': content
+        }
+        callback(callback_event)
+
+
 class JakaRobot(object):
     # 客户端个数
     __client_count = 0
@@ -962,10 +997,6 @@ class JakaRobot(object):
         self.config = config
         # State related
         self.connected = False
-        self.last_error = None
-        self.is_estop = False
-        # Callback handle
-        self.callback = None
         # Event Enabled flag
         self.event_enabled = False
         # Coordinate related
@@ -983,6 +1014,16 @@ class JakaRobot(object):
     def __del__(self):
         JakaRobot.__client_count -= 1
         self.uninitialize()
+
+    @property
+    def is_estop(self):
+        global is_estop
+        return is_estop
+
+    @is_estop.setter
+    def is_estop(self, status):
+        global is_estop
+        is_estop = status
 
     # 2023.11.14 nyz add
     def get_robot_info(self, model):
@@ -1108,8 +1149,10 @@ class JakaRobot(object):
         """
             检查机械臂是否发生异常事件
         """
-        if self.last_error is not None:
-            raise self.last_error
+        global last_error
+
+        if last_error is not None:
+            raise last_error
         if not self.connected:
             raise RobotError(RobotErrorType.RobotError_ConnectFailed, "no socket link")
 
@@ -1118,13 +1161,16 @@ class JakaRobot(object):
             重置机械臂
         """
         print('重置机械臂')
-        if self.last_error is not None:
-            self.last_error = None
+        global last_error
+        global is_estop
+
+        if last_error is not None:
+            last_error = None
 
             # update by nyz 2024.1.10
             self.robot.clear_error(self.robot_handle)
             # update end by nyz 2024.1.10
-            self.is_estop = False
+            is_estop = False
 
     # ///////////////////////////////////////////////////////////
     # Callback function declarations
@@ -1138,41 +1184,20 @@ class JakaRobot(object):
         if self.connected:
             logger.info("enable_robot_event")
             # 文档不正确，ret是None
-            self.robot.set_error_handler(self.robot_handle, self.robot_event_callback)
+            self.robot.set_error_handler(self.robot_handle, robot_event_callback)
         else:
             raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 
-    @CallBackFuncType
-    def robot_event_callback(self, event):
-        """
-            回调事件，调用注册的回调函数
-
-            :return:
-        """
-        logger.info("callback event = {0}".format(event))
-        if event == 3182722:
-            self.is_estop = True
-
-        content = 'Unknown error'
-        if event in ERRORCODE.keys():
-            content = ERRORCODE[event]
-        self.last_error = RobotError(RobotErrorType.RobotError_Event, "%s-%s" % (event, content))
-        # 外部回调
-        if callable(self.callback):
-            callback_event = {
-                'type': event,
-                'content': content
-            }
-            self.callback(callback_event)
-
-    def robot_register_callback(self, callback):
+    def robot_register_callback(self, func):
         """
             注册事件回调
 
             :return:
         """
+        global callback
+
         logger.info("robot_register_callback")
-        self.callback = callback
+        callback = func
 
     # ///////////////////////////////////////////////////////////
     # IO function declarations

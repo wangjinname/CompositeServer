@@ -16,8 +16,9 @@ class SupportedModule:
     YDKY = "ydky"
     SDSMY = "sdsmy"
     RS4Lite = "rs4lite"
+    JAKACPP = "jakacpp"
 
-    Modules = [ABB, AUBO, AUBONEW, EPSON, JAKA, RS4, RS5, JAKA7, Hitbot, YDKY, SDSMY, RS4Lite]
+    Modules = [ABB, AUBO, AUBONEW, EPSON, JAKA, RS4, RS5, JAKA7, Hitbot, YDKY, SDSMY, RS4Lite, JAKACPP]
 
 
 # Edge direction

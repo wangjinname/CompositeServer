@@ -1,11 +1,11 @@
 [DETAIL]
 name                    = NiMotionCAN-M1
 id                      = 1
-motor                   = NiMotionSTMCAN
+motor                   = NiMotionPMMCAN
 type                    = wrist
 
-lower_angle_limit       = -360
-upper_angle_limit       = 360.0
+lower_angle_limit       = -3600.0
+upper_angle_limit       = 3600.0
 velocity_limit          = 600
 acceleration_limit      = 1200
 
@@ -23,9 +23,9 @@ mechanical_offset       = 0
 host_callback_mode      = 0
 
 # Useless
-calibration_mode        = 1
+calibration_mode        = 37
 calibration_direction   = -1
-calibration_bit         = 3
+calibration_bit         = 0
 calibration_factor      = 0.0
 calibration_isrest      = 0
 calibration_rest        = 0.0

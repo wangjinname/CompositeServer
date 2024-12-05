@@ -12,15 +12,76 @@ import subprocess
 from Utils.error import *
 from Utils.defines import *
 from Utils.logger import LoggerManager
+from Utils.unit import OrientationMethod
 from resources import DATA_PATH
 
 logger = LoggerManager().getLogger('ext.RealsenseLocalization')
+
+class MyAruco(object):
+    def __init__(self):
+        # 标记阵列大小
+        self.markersX_1 = 1  # X轴上标记的数量 单个标签
+        self.markersY_1 = 1  # Y轴上标记的数量 单个标签
+        self.markersX_2 = 2  # X轴上标记的数量 2*2的标签阵列
+        self.markersY_2 = 2  # Y轴上标记的数量 2*2的标签阵列
+        self.markersX_3 = 3  # X轴上标记的数量 3*3的标签阵列
+        self.markersY_3 = 3  # Y轴上标记的数量 3*3的标签阵列
+
+        self.markerLength_1 = 120  # 单个标记的长度，单位是像素
+        self.markerLength_2 = 80  # 2*2阵列中，单个标记的长度。单位是像素
+        self.markerLength_3 = 40  # 3*3阵列中，单个标记的长度。单位是像素
+
+        self.markerSeparation = 10  # 每个标记之间的间隔，单位像素
+
+        self.s_markerLength_1 = 0.024  # 实际标记的长度，单位是米
+        self.s_markerLength_2 = 0.016  # 实际标记的长度，单位是米
+        self.s_markerLength_3 = 0.0085  # 实际标记的长度，单位是米
+
+        self.s_markerSeparation = 0.0022  # 实际每个标记之间的间隔，单位米
+        self.margins = self.markerSeparation * 4  # 标记与边界之间的间隔
+        self.borderBits = 10  # 标记的边界所占的bit位数
+
+        self.dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_6X6_50)
+
+        self.board_1 = cv2.aruco.GridBoard((self.markersX_1, self.markersY_1), self.s_markerLength_1, self.s_markerSeparation, self.dictionary)
+        self.board_2 = cv2.aruco.GridBoard((self.markersX_2, self.markersY_2), self.s_markerLength_2, self.s_markerSeparation, self.dictionary)
+        self.board_3 = cv2.aruco.GridBoard((self.markersX_3, self.markersY_3), self.s_markerLength_3, self.s_markerSeparation, self.dictionary)
+
+    def creat_board_1(self, picPath):
+        # 生成标记 1*1
+        width = self.markersX_1 * (self.markerLength_1 + self.markerSeparation) - self.markerSeparation + 2 * self.margins
+        height = self.markersY_1 * (self.markerLength_1 + self.markerSeparation) - self.markerSeparation + 2 * self.margins
+        print("board ids: ", cv2.aruco.Board.getIds(self.board_1))
+        img = cv2.aruco.Board.generateImage(self.board_1, (width, height), 0, 1)
+        # picPath = "C:\\Robot\\Aruco\\1.png"
+        print("board_1 picPath : {0}".format(picPath))
+        cv2.imwrite(picPath, img)
+
+    def creat_board_2(self, picPath):
+        # 生成标记 2*2
+        width = self.markersX_2 * (self.markerLength_2 + self.markerSeparation) - self.markerSeparation + 2 * self.margins
+        height = self.markersY_2 * (self.markerLength_2 + self.markerSeparation) - self.markerSeparation + 2 * self.margins
+        print("board ids: ", cv2.aruco.Board.getIds(self.board_2))
+        img = cv2.aruco.Board.generateImage(self.board_2, (width, height), 0, 1)
+        # picPath = "C:\\Robot\\Aruco\\2.png"
+        print("board_2 picPath : {0}".format(picPath))
+        cv2.imwrite(picPath, img)
+
+    def creat_board_3(self, picPath):
+        # 生成标记 3*3
+        width = self.markersX_3 * (self.markerLength_3 + self.markerSeparation) - self.markerSeparation + 2 * self.margins
+        height = self.markersY_3 * (self.markerLength_3 + self.markerSeparation) - self.markerSeparation + 2 * self.margins
+        print("board ids: ", cv2.aruco.Board.getIds(self.board_3))
+        img = cv2.aruco.Board.generateImage(self.board_3, (width, height), 0, 1)
+        # picPath = "C:\\Robot\\Aruco\\3.png"
+        print("board_3 picPath : {0}".format(picPath))
+        cv2.imwrite(picPath, img)
 
 
 class RealsenseLocalization(object):
     width = 640
     height = 480
-    DEFAULT_TIMES = 3
+    DEFAULT_TIMES = 10
 
     def __init__(self, times=None):
         """
@@ -39,15 +100,20 @@ class RealsenseLocalization(object):
         self.pipeline = rs.pipeline()
         self.color_intrin = None
 
+        self.intrinsics_matrix = None
+        self.distCoeffs = None
+
         # Apriltags识别句柄
-        self.at_detector = apriltag.Detector(apriltag.DetectorOptions(families="tag36h11",
-                                                                      nthreads=1,
-                                                                      quad_decimate=1.0,
-                                                                      refine_edges=1,
-                                                                      debug=0))
+        # self.at_detector = apriltag.Detector(apriltag.DetectorOptions(families="tag36h11",
+        #                                                               nthreads=1,
+        #                                                               quad_decimate=1.0,
+        #                                                               refine_edges=1,
+        #                                                               debug=0))
 
         # USB HUB控制器
         self.__uhubctl = None
+        # Aruco标签
+        self.tag = MyAruco()
 
     @property
     def is_connected(self):
@@ -102,6 +168,9 @@ class RealsenseLocalization(object):
                     self.__db = db
                     self.__uhubctl = uhubctl
                     self.__is_connected = True
+                    self.intrinsics_matrix = numpy.array([[self.color_intrin.fx, 0, self.color_intrin.ppx],
+                                                     [0, self.color_intrin.fy, self.color_intrin.ppy], [0, 0, 1]])
+                    self.distCoeffs = numpy.array([0.0, 0.0, 0.0, 0.0, 0.0])
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_LOC_INITIALIZE,
                                "Initialize Realsense Apriltags Localization failed with error: " + str(err))
@@ -325,8 +394,8 @@ class RealsenseLocalization(object):
             cnt = 0
             avg_x = 0
             avg_y = 0
-            avg_rotate = 0
             avg_d = 0
+            avg_rotate = 0
             start = time.time()
             # 2023.11.21 nyz update
             # while self.__is_connected:
@@ -366,33 +435,42 @@ class RealsenseLocalization(object):
                         # 灰度增强，y=alpha*x+beta
                         # color = cv2.convertScaleAbs(color, alpha=2, beta=0)
                         detections = self.__detect(color)
-                        res_list = list()
-                        for detection in detections:
-                            if len(detection) > 0:
-                                detection.append(int(depth[detection[2][1], detection[2][0]]))
-                                res_list.append(detection)
-
-                        if res_list:
-                            if res_list[0]:
-                                res = res_list[0]
-                                x = res[2][0]
-                                y = res[2][1]
-                                rotate = res[3]
-                                d = res[-1]
-                                if d < 100:  # 深度范围外
-                                    continue
-
-                                avg_x += x
-                                avg_y += y
-                                avg_rotate += rotate
-                                avg_d += d
-                                cnt += 1
-                                if cnt > self.__times - 1:
-                                    break
+                        ###########################################################################################
+                        avg_x += detections[0]
+                        avg_y += detections[1]
+                        avg_d += detections[2]
+                        avg_rotate += detections[5]
+                        cnt += 1
+                        if cnt > self.__times - 1:
+                            break
+                        ###########################################################################################
+                        # res_list = list()
+                        # for detection in detections:
+                        #     if len(detection) > 0:
+                        #         detection.append(int(depth[detection[2][1], detection[2][0]]))
+                        #         res_list.append(detection)
+                        #
+                        # if res_list:
+                        #     if res_list[0]:
+                        #         res = res_list[0]
+                        #         x = res[2][0]
+                        #         y = res[2][1]
+                        #         rotate = res[3]
+                        #         d = res[-1]
+                        #         if d < 100:  # 深度范围外
+                        #             continue
+                        #
+                        #         avg_x += x
+                        #         avg_y += y
+                        #         avg_rotate += rotate
+                        #         avg_d += d
+                        #         cnt += 1
+                        #         if cnt > self.__times - 1:
+                        #             break
 
                 if time.time() - start > timeout:
                     return None
-                time.sleep(0.001)
+                time.sleep(0.01)
 
             if self.__is_connected:
                 avg_x = avg_x / self.__times
@@ -402,10 +480,12 @@ class RealsenseLocalization(object):
                     avg_d = fixed_depth
                 else:
                     avg_d = avg_d / self.__times
-                target = [(avg_x - self.color_intrin.ppx) * avg_d / self.color_intrin.fx,
-                          (avg_y - self.color_intrin.ppy) * avg_d / self.color_intrin.fy,
-                          avg_rotate,
-                          avg_d]
+                # target = [(avg_x - self.color_intrin.ppx) * avg_d / self.color_intrin.fx,
+                #           (avg_y - self.color_intrin.ppy) * avg_d / self.color_intrin.fy,
+                #           avg_rotate,
+                #           avg_d]
+                target = [avg_x, avg_y, avg_rotate, avg_d]
+                print("get_location target: {0}".format(target))
                 return target
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN,
@@ -418,26 +498,38 @@ class RealsenseLocalization(object):
             :return:
         """
         # image = cv2.convertScaleAbs(image, alpha=1.5, beta=0)
-        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-        tags = self.at_detector.detect(gray)
-        code_set = []
-        for tag in tags:
-            corners = [[int(tag.corners[0][0]), int(tag.corners[0][1])],  # left-bottom
-                       [int(tag.corners[1][0]), int(tag.corners[1][1])],  # right-bottom
-                       [int(tag.corners[2][0]), int(tag.corners[2][1])],  # right-top
-                       [int(tag.corners[3][0]), int(tag.corners[3][1])]]  # left-top
-            center = [int(tag.center[0]), int(tag.center[1])]
-            rotate = math.degrees(numpy.pi / 4 + numpy.arctan2(center[1] - corners[0][1], center[0] - corners[0][0]))
-            code_set.append([tag.tag_id, corners, center, rotate])
+        # gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        ###########################################################################################
+        ad = cv2.aruco.ArucoDetector(self.tag.dictionary)
+        # 从图片中找出 角和index （rejected_candidates是疑似角的信息，可以再度判断，这里略过）
+        # corners, ids, rejected_candidates = ad.detectMarkers(gray)
+        corners, ids, rejected_candidates = ad.detectMarkers(image)
+        if len(corners) < 1:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Tags are not in the view of the camera.")
+        # 将上述找到的角 和原始标准board图做比较，返回 3D世界点 和 2D世界点
+        objPoints, imgPoints = self.tag.board_3.matchImagePoints(corners, ids)
+        # 计算旋转向量 和 平移向量 （pnp算法，用到相机内参矩阵和畸变系数）
+        retval, rvec, tvec = cv2.solvePnP(objPoints, imgPoints, self.intrinsics_matrix, self.distCoeffs, flags=cv2.SOLVEPNP_ITERATIVE)
+        R_matrix = cv2.Rodrigues(rvec)[0]   # 罗德里格斯变化 旋转向量转旋转矩阵
+        euler = OrientationMethod.euler_from_matrix(R_matrix)
+        # [x, y, z, rx, ry, rz]
+        code_set = [tvec[0][0]*1000.0, tvec[1][0]*1000.0, tvec[2][0]*1000.0, euler[0], euler[1], euler[2]]
+        ###########################################################################################
+        # tags = self.at_detector.detect(gray)
+        # code_set = []
+        # for tag in tags:
+        #     corners = [[int(tag.corners[0][0]), int(tag.corners[0][1])],  # left-bottom
+        #                [int(tag.corners[1][0]), int(tag.corners[1][1])],  # right-bottom
+        #                [int(tag.corners[2][0]), int(tag.corners[2][1])],  # right-top
+        #                [int(tag.corners[3][0]), int(tag.corners[3][1])]]  # left-top
+        #     center = [int(tag.center[0]), int(tag.center[1])]
+        #     rotate = math.degrees(numpy.pi / 4 + numpy.arctan2(center[1] - corners[0][1], center[0] - corners[0][0]))
+        #     code_set.append([tag.tag_id, corners, center, rotate])
         return code_set
 
     # 2024.03.29 auto teaching by NYZ start
     def get_camera_intrin(self):
-        # self.color_intrin
-        intrinsics_matrix = numpy.array([[self.color_intrin.fx, 0, self.color_intrin.ppx],
-                                         [0, self.color_intrin.fy, self.color_intrin.ppy], [0, 0, 1]])
-        distCoeffs = numpy.array([0.0, 0.0, 0.0, 0.0, 0.0])
-        return intrinsics_matrix, distCoeffs
+        return self.intrinsics_matrix, self.distCoeffs
     # 2024.03.29 auto teaching by NYZ end
 
     def finalize(self):

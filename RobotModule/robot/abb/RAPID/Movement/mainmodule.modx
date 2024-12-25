@@ -1,0 +1,16 @@
+MODULE mainmodule
+    VAR string mode;                    ! Movement mode
+    VAR jointtarget joints;             ! Joints target cache
+    VAR robtarget pose;                 ! Joints target cache
+    VAR speeddata vel;                  ! Current motion speed
+
+    PERS zonedata zndCurrentZone;       ! Current zone data for TCP path corner
+
+    PROC main()
+        IF mode = "MoveL" THEN
+            MoveL pose, vel, zndCurrentZone, tool0, \WObj := wobj0;
+        ELSE
+            MoveAbsJ joints, vel, zndCurrentZone, tool0, \WObj := wobj0;
+        ENDIF
+    ENDPROC
+ENDMODULE

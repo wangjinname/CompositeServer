@@ -1,0 +1,6 @@
+[MODEL]
+name    = SliderL6P485GCBiotek
+
+[MOTORS]
+count   = 1
+motor1  = SliderL6P485GCBiotek-M1

@@ -37,10 +37,11 @@ user=root _# 数据库用户名， 一般默认为root_
 password=ximaging _# 数据库密码，一般默认为ximaging_  
 db=test_platform _# 数据库名称，一般根据项目改名_    
 charset=utf8 _# 数据库字符格式，一般utf8_    
+
 [ROBOT] _# 上装机械臂设置_  
 - AUBO机械臂配置  
 model = Aubo_i5 _# 机械臂产品型号_  
-address = {'ip': '192.168.193.20', 'port': 0} _# 机械臂通讯参数_
+address = {'ip': '192.168.193.20', 'port': 0} _# 机械臂通讯参数_  
 collision = 7 _# 机械臂碰撞等级_  
 payload = 1.0 _# 机械臂末端负载，单位kg_  
 com = (0.0, 0.0, 0.0) _# 机械臂末端重心，单位m_  
@@ -52,7 +53,7 @@ advance = 0 _# 机械臂是否提前到位，0 不提前到位；1 提前到位_
 
 - JAKA机械臂配置
 model = jaka_c5 _# 机械臂产品型号_  
-address = {'ip': '192.168.193.20', 'port': 8899} _# 机械臂通讯参数_
+address = {'ip': '192.168.193.20', 'port': 8899} _# 机械臂通讯参数_  
 collision = 6 _# 机械臂碰撞等级_  
 payload = 1.0 _# 机械臂末端负载，单位kg_  
 com = (0.0, 0.0, 0.0) _# 机械臂末端重心，单位m_  
@@ -64,7 +65,7 @@ advance = 0 _# 机械臂是否提前到位，0 不提前到位；1 提前到位_
 
 - RS5机械臂配置
 model = RS5 _# 机械臂产品型号_  
-address = {'mode': 1, 'parameters': {'CAN': {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan', 'baud_rate': 1000000, 'canopen': 1}}} _# 机械臂通讯参数_
+address = {'mode': 1, 'parameters': {'CAN': {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan', 'baud_rate': 1000000, 'canopen': 1}}} _# 机械臂通讯参数_  
 collision = 7 _# 机械臂碰撞等级_  
 payload = 1.0 _# 机械臂末端负载，单位kg_  
 com = (0.0, 0.0, 0.0) _# 机械臂末端重心，单位m_  
@@ -78,7 +79,7 @@ advance = 0 _# 机械臂是否提前到位，0 不提前到位；1 提前到位_
 
 - YDKY机械臂配置
 model = YDKY _# 机械臂产品型号_  
-address = {'mode': 1, 'parameters': {'CAN': {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan', 'baud_rate': 1000000, 'canopen': 1}}} _# 机械臂通讯参数_
+address = {'mode': 1, 'parameters': {'CAN': {'channel_name': 'PCAN_USBBUS1', 'interface': 'pcan', 'baud_rate': 1000000, 'canopen': 1}}} _# 机械臂通讯参数_  
 collision = 7 _# 机械臂碰撞等级_  
 payload = 1.0 _# 机械臂末端负载，单位kg_  
 com = (0.0, 0.0, 0.0) _# 机械臂末端重心，单位m_  
@@ -101,6 +102,19 @@ jacc = 140
 lvel = 70
 lacc = 140
 advance = 0 _# 机械臂是否提前到位，0 不提前到位；1 提前到位_  
+
+- ABB机械臂配置  
+model = abb _# 机械臂产品型号_  
+address = {'ip': '192.168.193.20', 'port': 443} _# 机械臂通讯参数_
+collision = 7 _# 机械臂碰撞等级_  
+payload = 1.0 _# 机械臂末端负载，单位kg_  
+com = (0.0, 0.0, 0.0) _# 机械臂末端重心，单位m_  
+jvel = 2000.0 _# 机械臂关节运动速度，单位rad/s_  
+jacc = 2000.0 _# 机械臂关节运动速度，单位rad/s2_  
+lvel = 2000.0 _# 机械臂末端运动速度，单位m/s_  
+lacc = 2000.0 _# 机械臂末端运动速度，单位m/s_  
+advance = 0 _# 机械臂是否提前到位，0 不提前到位；1 提前到位_  
+
 
 [VEHICLE] _# 下装移动机构设置_  
 enable = 0 _# 下装工具是否使能_  
@@ -150,7 +164,7 @@ rotate = {'rx': 0, 'ry': 0, 'rz': -90} _# 相机安装方向相对于机械臂�
 -普通抓手  
 enable = 1 _# 抓手是否使能_  
 model = DH485 _# 抓手型号_
-address = {'id': 10, 'port': '/dev/ttyGrip', 'baudrate': 115200,
+address = {'id': 1, 'port': '/dev/ttyGrip', 'baudrate': 115200,
 'bytesize': 8, 'parity': 'N', 'stopbits': 1, 'timeout': 3} _# 抓手连接参数_  
 force = 20 _# 抓手初始抓握力_  
 force_induction = 0 _# 抓手力控检测使能_  
@@ -159,8 +173,8 @@ velocity = 100 _# 抓手速度，该字段可为空_
 position = {'HOpen': 1000, 'HClose': 550, 'VOpen': 1000, 'VClose': 0} _# 横竖抓握位置_  
 upper = {'Force': 1000, 'Position': 1000} _# 上限_  
 lower = {'Force': 1, 'Position': 0} _# 下限_  
-offset = {'x': 0, 'y': 0.04326, 'z': 0.0696}    # 末端工具相对于机械臂末端坐标系中心的偏移位置_ 设置后可在前端设置查看工具末端坐标
-rotate = {'rx': 0, 'ry': 0, 'rz': 0}            # 末端工具相对于机械臂末端坐标系的欧拉角,xyz顺序_ 设置后可在前端设置查看工具末端坐标
+offset = {'x': 0, 'y': 0.04326, 'z': 0.0696} _# 末端工具相对于机械臂末端坐标系中心的偏移位置_ 设置后可在前端设置查看工具末端坐标_  
+rotate = {'rx': 0, 'ry': 0, 'rz': 0} _# 末端工具相对于机械臂末端坐标系的欧拉角,xyz顺序_ 设置后可在前端设置查看工具末端坐标_  
 
 -旋转抓手
 enable = 1 _# 抓手是否使能_  
@@ -353,7 +367,7 @@ pyarmor-webui -p 9088 -7
 ~~pyarmor-webui -p 9088~~  
 
 $ cd C:\Users\sjhuang\Data\Software\Python\Python3.12\Scripts  
-$ .\pyarmor.exe gen --output C:/Users/sjhuang/Data/Software/Code/GitProject/0-复合机器人/Obfuscated/Server/Backend --platform linux.x86_64 --exclude *\\Test -r C:/Users/sjhuang/Data/Software/Code/GitProject/0-复合机器人/CompositeServer  
+$ .\pyarmor.exe gen --output C:/Users/sjhuang/Data/Software/Code/GitProject/0-复合机器人/Obfuscated24/Server/Backend --platform linux.x86_64 --exclude *\\Test -r C:/Users/sjhuang/Data/Software/Code/GitProject/0-复合机器人/CompositeServer  
 
 ## pyarmor nginx
 server{  

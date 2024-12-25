@@ -46,10 +46,12 @@ class AccessToken(metaclass=TokenSingleton):
         payload = "%s#%s#%s#%s" % (str(robot), str(mode), str(serial), random_payload)
         token = base64.b64encode(payload.encode("utf-8")).decode("utf-8")
         if not forced:
-            if self.__controller is None or viewer:
-                self.__controller = token
-            else:
-                self.__viewers.append(token)
+            # 取消默认获取控制权
+            # if self.__controller is None or viewer:
+            #     self.__controller = token
+            # else:
+            #     self.__viewers.append(token)
+            self.__viewers.append(token)
         else:
             self.__controller = token
             self.__viewers = []

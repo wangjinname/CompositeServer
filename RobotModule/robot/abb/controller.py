@@ -283,7 +283,7 @@ class ABBRobot:
             :return:
         """
         try:
-            self.client.SetSpeed(maxvel[0], maxvel[0] / 2)
+            self.client.SetSpeed(maxvel[0], 500)
         except requests.exceptions.ConnectionError as err:
             self.raise_error(RobotErrorType.RobotError_ConnectFailed, repr(err))
         except Exception as err:
@@ -309,7 +309,7 @@ class ABBRobot:
             :return:
         """
         try:
-            self.client.SetSpeed(maxvel, maxvel / 2)
+            self.client.SetSpeed(maxvel, 500)
         except requests.exceptions.ConnectionError as err:
             self.raise_error(RobotErrorType.RobotError_ConnectFailed, repr(err))
         except Exception as err:
@@ -331,9 +331,9 @@ class ABBRobot:
         """
         self.check_event()
         try:
-            self.client.MoveJ([math.degrees(joints[0]), math.degrees(joints[1]),
-                               math.degrees(joints[2]), math.degrees(joints[3]),
-                               math.degrees(joints[4]), math.degrees(joints[5])], is_blocking=block)
+            self.client.Movement("MoveJ", [math.degrees(joints[0]), math.degrees(joints[1]),
+                                           math.degrees(joints[2]), math.degrees(joints[3]),
+                                           math.degrees(joints[4]), math.degrees(joints[5])], is_blocking=block)
         except requests.exceptions.ConnectionError as err:
             self.raise_error(RobotErrorType.RobotError_ConnectFailed, repr(err))
         except Exception as err:
@@ -354,8 +354,8 @@ class ABBRobot:
         """
         self.check_event()
         try:
-            self.client.MoveL([pos[0] * 1000, pos[1] * 1000, pos[2] * 1000,
-                               ori[0], ori[1], ori[2], ori[3]], is_blocking=block)
+            self.client.Movement("MoveL", [pos[0] * 1000, pos[1] * 1000, pos[2] * 1000,
+                                           ori[0], ori[1], ori[2], ori[3]], is_blocking=block)
         except requests.exceptions.ConnectionError as err:
             self.raise_error(RobotErrorType.RobotError_ConnectFailed, repr(err))
         except Exception as err:

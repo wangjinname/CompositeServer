@@ -1,5 +1,5 @@
 [DETAIL]
-name                = LSL6P750GZBiotek
+name                = LSL6P750GCBiotek
 version             = LeadShineL6P485
 
 loop_control        = CLOSE

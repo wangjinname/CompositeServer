@@ -1,7 +1,7 @@
 [DETAIL]
-name                    = SliderL6P485GZBiotek-M1
+name                    = SliderL6P485GCBiotek-M1
 id                      = 1
-motor                   = LSL6P750GZBiotek
+motor                   = LSL6P750GCBiotek
 type                    = PRISMATIC
 
 lower_angle_limit       = -0.5

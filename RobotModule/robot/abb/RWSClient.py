@@ -234,15 +234,12 @@ class RWSClient(object):
         opmode = self.get_panel_op_mode()
         if opmode != OPMode.AUTO:
             raise Exception("Current Operation mode is %s, Operation mode has to be AUTO" % opmode)
-            # self.mastership_request()
-            # time.sleep(1)
             # self.set_panel_op_mode(OPMode.AUTO)
-            # time.sleep(1)
-            # self.mastership_release()
         else:
             ctrlstate = self.get_panel_ctrl_state()
             if ctrlstate != CtrlState.MOTORON:
                 self.set_panel_ctrl_state(CtrlState.MOTORON)
+                time.sleep(0.5)
 
     # ///////////////////////////////////////////////////////////
     # Movement function declarations
@@ -295,27 +292,18 @@ class RWSClient(object):
                     cnt += 1
                     if cnt > 3:
                         raise err
-        self.mastership_request(MastershipDomain.EDIT)
-        time.sleep(0.4)
-        try:
-            # Set velocity variable to rapid
-            if vel is not None:
-                speed = [vel, vel, 0, 0]
-            else:
-                speed = self.__speed
-            self.set_rapid_variable("mainmodule/vel", speed)
-            time.sleep(0.1)
-            # Set joints variable to rapid
-            self.set_rapid_variable("mainmodule/joints", [joints, [0, 0, 0, 0, 0, 0]])
-        except Exception as err:
-            raise err
-        finally:
-            self.mastership_release(MastershipDomain.EDIT)
-            time.sleep(0.4)
         # Check motor on
         self.startup()
         # Reset Program Pointer to Main
         self.rapid_execution_resetpp()
+        # Set velocity variable to rapid
+        if vel is not None:
+            speed = [vel, vel, 0, 0]
+        else:
+            speed = self.__speed
+        self.set_rapid_variable("mainmodule/vel", speed)
+        # Set joints variable to rapid
+        self.set_rapid_variable("mainmodule/joints", [joints, [0, 0, 0, 0, 0, 0]])
         # Start RAPID
         self.rapid_execution_start()
         # Wait for RAPID execution done
@@ -355,30 +343,81 @@ class RWSClient(object):
                     cnt += 1
                     if cnt > 3:
                         raise err
-        self.mastership_request(MastershipDomain.EDIT)
-        time.sleep(0.4)
-        try:
-            # Set velocity variable to rapid
-            if vel is not None:
-                speed = [vel, vel, 0, 0]
-            else:
-                speed = self.__speed
-            self.set_rapid_variable("mainmodule/vel", speed)
-            time.sleep(0.1)
-            # Set joints variable to rapid
-            position = pose[:3]
-            quatornion = pose[3:]
-            self.set_rapid_variable("mainmodule/pose", [position, quatornion,
-                                                        [-1, -1, 0, 0], [0, 0, 0, 0, 0, 0]])
-        except Exception as err:
-            raise err
-        finally:
-            self.mastership_release(MastershipDomain.EDIT)
-            time.sleep(0.4)
         # Check motor on
         self.startup()
         # Reset Program Pointer to Main
         self.rapid_execution_resetpp()
+        # Set velocity variable to rapid
+        if vel is not None:
+            speed = [vel, vel, 0, 0]
+        else:
+            speed = self.__speed
+        self.set_rapid_variable("mainmodule/vel", speed)
+        # Set pose variable to rapid
+        position = pose[:3]
+        quatornion = pose[3:]
+        self.set_rapid_variable("mainmodule/pose", [position, quatornion,
+                                                    [-1, -1, 0, 0], [0, 0, 0, 0, 0, 0]])
+        # Start RAPID
+        self.rapid_execution_start()
+        # Wait for RAPID execution done
+        while is_blocking:
+            state = self.get_rapid_execution_state()
+            ctrlexecstate = state["ctrlexecstate"]
+            if ctrlexecstate == RAPIDExecutionState.STOPPED:
+                break
+            time.sleep(0.1)
+
+    @initialized
+    def Movement(self, mode, target, vel=None, is_blocking=True):
+        """
+            Moves the robot.
+
+            :param mode: Movement mode
+            :param target: Pose of Robot
+            :param vel: Velocity
+            :param is_blocking: Wait for motion stopping
+
+            :return:
+        """
+        state = self.get_rapid_execution_state()
+        ctrlexecstate = state["ctrlexecstate"]
+        if ctrlexecstate == RAPIDExecutionState.RUNNING:
+            raise Exception("Robot is running now")
+
+        if self.get_rapid_load_program() != "Movement":
+            # Load program to task
+            cnt = 0
+            while True:
+                try:
+                    self.rapid_load_program_to_task("home/Program/Movement/Movement.pgf")
+                    time.sleep(0.5)
+                    break
+                except Exception as err:
+                    print(repr(err))
+                    cnt += 1
+                    if cnt > 3:
+                        raise err
+        # Check motor on
+        self.startup()
+        # Reset Program Pointer to Main
+        self.rapid_execution_resetpp()
+        # Set velocity variable to rapid
+        if vel is not None:
+            speed = [vel, vel, 0, 0]
+        else:
+            speed = self.__speed
+        self.set_rapid_variable("mainmodule/vel", speed)
+        if mode == "MoveL":
+            # Set pose variable to rapid
+            position = target[:3]
+            quatornion = target[3:]
+            self.set_rapid_variable("mainmodule/pose", [position, quatornion,
+                                                        [-1, -1, 0, 0], [0, 0, 0, 0, 0, 0]])
+        else:
+            # Set joints variable to rapid
+            self.set_rapid_variable("mainmodule/joints", [target, [0, 0, 0, 0, 0, 0]])
+        self.set_rapid_variable("mainmodule/mode", "\"%s\"" % mode)
         # Start RAPID
         self.rapid_execution_start()
         # Wait for RAPID execution done
@@ -644,7 +683,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("mastership_request bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("mastership_request bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("mastership_request bad RWS request %s" % resp.status_code)
 
@@ -675,7 +715,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("mastership_request bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("mastership_request bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("mastership_request bad RWS request %s" % resp.status_code)
 
@@ -823,7 +864,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("get_panel_op_mode bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("get_panel_op_mode bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("get_panel_op_mode bad RWS request %s" % resp.status_code)
 
@@ -849,7 +891,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("set_panel_op_mode bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("set_panel_op_mode bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("set_panel_op_mode bad RWS request %s" % resp.status_code)
 
@@ -1690,7 +1733,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("get_motionsystem_jointtarget bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("get_motionsystem_jointtarget bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("get_motionsystem_jointtarget bad RWS request %s" % resp.status_code)
 
@@ -1710,9 +1754,9 @@ class RWSClient(object):
             self.__base_url + "/rw/rapid/tasks/%s/program" % task
         )
         if resp.status_code == 200:
-            program = ""
             content = xmltodict.parse(resp.content)
             program = content["html"]["body"]["div"]["ul"]["li"][0]["@title"]
+            print(program)
             return program
         if resp.status_code == 204:
             return ""
@@ -1721,7 +1765,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("get_rapid_load_program bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("get_rapid_load_program bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("get_rapid_load_program bad RWS request %s" % resp.status_code)
 
@@ -1760,7 +1805,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("rapid_load_program_to_task bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("rapid_load_program_to_task bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("rapid_load_program_to_task bad RWS request %s" % resp.status_code)
 
@@ -1798,7 +1844,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("set_rapid_variable bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("set_rapid_variable bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("set_rapid_variable bad RWS request %s" % resp.status_code)
 
@@ -1812,7 +1859,6 @@ class RWSClient(object):
 
             :return: variable value
         """
-
         resp = self.__session.get(
             self.__base_url + "/rw/rapid/symbol/RAPID/T_ROB1/" + symbolurl + "/data?value=1"
         )
@@ -1865,7 +1911,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("rapid_execution_start bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("rapid_execution_start bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("rapid_execution_start bad RWS request %s" % resp.status_code)
 
@@ -1894,7 +1941,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("rapid_execution_stop bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("rapid_execution_stop bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("rapid_execution_stop bad RWS request %s" % resp.status_code)
 
@@ -1910,13 +1958,15 @@ class RWSClient(object):
             params=params
         )
         if resp.status_code == 204:
+            time.sleep(0.2)
             return
         else:
             if resp.content:
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("rapid_execution_resetpp bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("rapid_execution_resetpp bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("rapid_execution_resetpp bad RWS request %s" % resp.status_code)
 
@@ -1962,7 +2012,10 @@ class RWSClient(object):
         if resp.status_code == 200:
             state = {}
             content = xmltodict.parse(resp.content)
-            spans = content["html"]["body"]["div"]["ul"]["li"]["span"]
+            if isinstance(content["html"]["body"]["div"], list):
+                spans = content["html"]["body"]["div"][1]["ul"]["li"]["span"]
+            else:
+                spans = content["html"]["body"]["div"]["ul"]["li"]["span"]
             state["ctrlexecstate"] = str(spans[0]["#text"]).lower()
             state["cycle"] = str(spans[1]["#text"]).lower()
             return state
@@ -1971,7 +2024,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("get_rapid_execution_state bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("get_rapid_execution_state bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("get_rapid_execution_state bad RWS request %s" % resp.status_code)
 
@@ -1982,24 +2036,25 @@ if __name__ == "__main__":
     # 'pos': (-0.454601837158203, 0.24279676818847698, 0.7704886474609379),
     # 'ori': (0.002254961034166018, 0.9999374677045231, 0.010949818269038259, -0.0002780490522007041)}
 
-    joints = [-3.63304, -0.04233904, -0.07225525, 0.004249105, 1.687074, -0.512858]
-    joints1 = [2.6501424934064994, -0.04234937543379075, -0.07223905183910476, 0.004263329493357426, 1.6870323894163863, -0.5044236828545926]
-
-    import math
+    # joints = [0.00264410022646189, 0.000161242671310902, 0.000189423910342157, -6.866455078125e-05, 0.000111170222226065, -9.90856206044555e-05]
+    # joints1 = [2.6501424934064994, -0.04234937543379075, -0.07223905183910476, 0.004263329493357426, 1.6870323894163863, -0.5044236828545926]
+    #
+    # import math
 
     # print([math.degrees(joint) for joint in joints1])
 
     rws_client = RWSClient()
-    rws_client.initialize("192.168.193.20")
+    rws_client.initialize("192.168.19.11")
+    # rws_client.startup()
     # print(rws_client.get_motionsystem_cartesian("ROB_1", "tool0", "wobj0", "Base", "FALSE"))
     # print(rws_client.get_motionsystem_robtarget("ROB_1", "tool0", "wobj0", "Base"))
     # print(rws_client.get_motionsystem_jointtarget("ROB_1"))
 
-    previews = rws_client.GetCurrentJoints()[:6]
-    configuration = rws_client.GetCurrentPose()[7:11]
-    print(rws_client.InverseKinematics(-454.601837158203, 242.79676818847698, 770.4886474609379,
-                                       0.002254961034166018, 0.9999374677045231, 0.010949818269038259, -0.0002780490522007041,
-                                       previews=previews, configuration=configuration))
+    # previews = rws_client.GetCurrentJoints()[:6]
+    # configuration = rws_client.GetCurrentPose()[7:11]
+    # print(rws_client.InverseKinematics(-454.601837158203, 242.79676818847698, 770.4886474609379,
+    #                                    0.002254961034166018, 0.9999374677045231, 0.010949818269038259, -0.0002780490522007041,
+    #                                    previews=previews, configuration=configuration))
 
     # print(rws_client.motionsystem_all_joints_solution("ROB_1", [-454.601837158203, 242.79676818847698, 770.4886474609379],
     #                                                [0, 0, 0, 0, 0, 0], [0, 0, 0],
@@ -2040,15 +2095,16 @@ if __name__ == "__main__":
     #     if ctrlstate != CtrlState.MOTORON:
     #         rws_client.set_panel_ctrl_state(CtrlState.MOTORON)
 
-    # rws_client.SetSpeed(5, 5)
-    # print(rws_client.GetCurrentPose())
-    # print(rws_client.GetCurrentJoints())
-    # print(rws_client.MoveJ([0.119960978627205, -33.6455535888672, 30.0991897583008,
-    #                         0.157659128308296, 92.7159423828125, -2.23862457275391]))
+    rws_client.SetSpeed(2000, 500)
+    print(rws_client.GetCurrentPose())
+    print(rws_client.GetCurrentJoints())
 
-    # print(rws_client.MoveL([233.350082397461, 0.892032623291016, 784.085388183594,
-    #                         0.00731571298092604, -0.020664943382144, 0.999758958816528, 0.00123142939992249],
-    #                        is_blocking=False))
+    for i in range(1000):
+        print(rws_client.Movement("MoveJ", [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]))
+        print(rws_client.Movement("MoveL", [604.231536388397, -0.000561308922897297, 706.345610618591,
+                                            0.573576509952545, 2.21463523075727e-07, 0.819151997566223, -4.76110557201537e-07]))
+
+    #
     #
     # time.sleep(5)
     #
@@ -2063,20 +2119,30 @@ if __name__ == "__main__":
     # print(rws_client.InverseKinematics(463.872222900391, -398.692443847656, 402.813232421875,
     #                                    0.00210908334702253, 0.702958405017853, 0.711166799068451, -0.00931500736624002))
 
-    # print(rws_client.get_rapid_variable("mainmodule/pose"))
+    # print(rws_client.get_rapid_variable("mainmodule/mode"))
+    # #
+    # print(rws_client.set_rapid_variable("mainmodule/mode", "\"MoveL\""))
+    #
+    # print(rws_client.get_rapid_variable("mainmodule/mode"))
 
-    # try:
+    # rws_client.mastership_request()
+    # time.sleep(1)
     # print(rws_client.set_rapid_variable("mainmodule/joints",
     #                                     [[0.119960978627205, -33.6455535888672, 30.0991897583008,
     #                                       0.157659128308296, 92.7159423828125, -2.23862457275391],
     #                                      [0, 0, 0, 0, 0, 0]]))
-    # except Exception as err:
-    #     raise err
-    # finally:
-    # print(rws_client.mastership_release())
-    #
-    #
     # time.sleep(1)
+    # rws_client.mastership_release()
+
+    # # rws_client.mastership_request()
+    # time.sleep(1)
+    # # rws_client.set_panel_op_mode(OPMode.AUTO)
+    # time.sleep(1)
+    # rws_client.mastership_release()
+
+    #
+    #
+    time.sleep(1)
     rws_client.shutdown()
 
 

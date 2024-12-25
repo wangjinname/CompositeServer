@@ -148,6 +148,26 @@ class ABBRobot:
         """
         try:
             self.client.startup()
+            collision = 7
+            if "collision" in self.config.keys():
+                collision = self.config["collision"]
+            tool_dynamics = RobotDefaultParameters.tool_dynamics
+            if "payload" in self.config.keys():
+                tool_dynamics["payload"] = self.config["payload"]
+            if "COM" in self.config.keys():
+                tool_dynamics["position"] = self.config["COM"]
+
+            motionsupervision = self.client.get_motionsystem_motionsupervision("ROB_1")
+            if motionsupervision[0] == 'FALSE':
+                self.client.mastership_request()
+                self.client.set_motionsystem_motionsupervision_mode("ROB_1", "TRUE")
+                self.client.set_motionsystem_motionsupervision_level("ROB_1", int(1 + ((300 - 1) / 10) * collision))
+                self.client.mastership_release()
+            else:
+                if motionsupervision[1] == int(1 + (collision / (10 * (300 - 1)))):
+                    self.client.mastership_request()
+                    self.client.set_motionsystem_motionsupervision_level("ROB_1", int(1 + ((300 - 1) / 10) * collision))
+                    self.client.mastership_release()
             self.last_error = None
         except requests.exceptions.ConnectionError as err:
             self.raise_error(RobotErrorType.RobotError_ConnectFailed, repr(err))

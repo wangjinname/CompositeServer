@@ -815,7 +815,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("set_panel_ctrl_state bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("set_panel_ctrl_state bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("set_panel_ctrl_state bad RWS request %s" % resp.status_code)
 
@@ -838,7 +839,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("get_panel_ctrl_state bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("get_panel_ctrl_state bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("get_panel_ctrl_state bad RWS request %s" % resp.status_code)
 
@@ -986,7 +988,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("get_panel_speed_ratio bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("get_panel_speed_ratio bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("get_panel_speed_ratio bad RWS request %s" % resp.status_code)
 
@@ -1023,7 +1026,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("set_panel_speed_ratio bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("set_panel_speed_ratio bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("set_panel_speed_ratio bad RWS request %s" % resp.status_code)
 
@@ -1427,7 +1431,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("motionsystem_joints_from_pose bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("motionsystem_joints_from_pose bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("motionsystem_joints_from_pose bad RWS request %s" % resp.status_code)
 
@@ -1489,7 +1494,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("motionsystem_joints_from_cartesian bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("motionsystem_joints_from_cartesian bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("motionsystem_joints_from_cartesian bad RWS request %s" % resp.status_code)
 
@@ -1546,7 +1552,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("motionsystem_pose_from_joints bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("motionsystem_pose_from_joints bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("motionsystem_pose_from_joints bad RWS request %s" % resp.status_code)
 
@@ -1608,10 +1615,10 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("motionsystem_all_joints_solution bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("motionsystem_all_joints_solution bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("motionsystem_all_joints_solution bad RWS request %s" % resp.status_code)
-
 
     @initialized
     def get_motionsystem_cartesian(self, mechunit, tool, wobj, coordinate, elog_at_err):
@@ -1651,7 +1658,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("get_motionsystem_cartesian bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("get_motionsystem_cartesian bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("get_motionsystem_cartesian bad RWS request %s" % resp.status_code)
 
@@ -1693,7 +1701,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("get_motionsystem_robtarget bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("get_motionsystem_robtarget bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("get_motionsystem_robtarget bad RWS request %s" % resp.status_code)
 
@@ -1737,6 +1746,98 @@ class RWSClient(object):
                                 % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("get_motionsystem_jointtarget bad RWS request %s" % resp.status_code)
+
+    @initialized
+    def set_motionsystem_motionsupervision_mode(self, mechunit, mode):
+        """
+            Set Motion Supervision Mode (Jog Supervision Mode)
+
+            :param mechunit: Mechunit is case sensitive
+            :param mode: Activate the motion supervision function during program execution, TRUE or FALSE
+
+            :return:
+        """
+        payload = {"mode": str(mode)}
+        resp = self.__session.post(
+            self.__base_url + "/rw/motionsystem/mechunits/%s/motionsupervision/mode" % mechunit,
+            data=payload
+        )
+        if resp.status_code == 204:
+            return
+        else:
+            if resp.content:
+                content = xmltodict.parse(resp.content)
+                error_code = content["html"]["body"]["div"]["span"][0]["#text"]
+                error_message = content["html"]["body"]["div"]["span"][1]["#text"]
+                raise Exception("set_motionsystem_motionsupervision_mode bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
+            else:
+                raise Exception("set_motionsystem_motionsupervision_mode bad RWS request %s" % resp.status_code)
+
+    @initialized
+    def set_motionsystem_motionsupervision_level(self, mechunit, level):
+        """
+            Set Motion Supervision Sensitivity (Jog Supervision Sensitivity)
+
+            :param mechunit: Mechunit is case sensitive
+            :param level: Motion supervision sensitivity level in percent (1 - 300%) of systemparameter level.
+                        A higher level gives more robust sensitivity. This argument canonly be combined with argument
+
+            :return:
+        """
+        payload = {"sensitivity": str(level)}
+        resp = self.__session.post(
+            self.__base_url + "/rw/motionsystem/mechunits/%s/motionsupervision/level" % mechunit,
+            data=payload
+        )
+        if resp.status_code == 204:
+            return
+        else:
+            if resp.content:
+                content = xmltodict.parse(resp.content)
+                error_code = content["html"]["body"]["div"]["span"][0]["#text"]
+                error_message = content["html"]["body"]["div"]["span"][1]["#text"]
+                raise Exception("set_motionsystem_motionsupervision_level bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
+            else:
+                raise Exception("set_motionsystem_motionsupervision_level bad RWS request %s" % resp.status_code)
+
+    @initialized
+    def get_motionsystem_motionsupervision(self, mechunit):
+        """
+            Get Motion Supervision.
+
+            :param mechunit: Mechunit is case sensitive
+
+            :return: variable value
+        """
+        params = {}
+        resp = self.__session.get(
+            self.__base_url + "/rw/motionsystem/mechunits/%s/motionsupervision" % mechunit,
+            params=params
+        )
+        if resp.status_code == 200:
+            motionsupervision = []
+            content = xmltodict.parse(resp.content)
+            spans = content["html"]["body"]["div"]["ul"]["li"]["span"]
+            result = {"mode-enabled": str, "level": int}
+            for span in spans:
+                if span["@class"] in result.keys():
+                    motionsupervision.append(result[span["@class"]](span["#text"]))
+                else:
+                    motionsupervision.append(span["#text"])
+            return motionsupervision
+        elif resp.status_code == 204:
+            return
+        else:
+            if resp.content:
+                content = xmltodict.parse(resp.content)
+                error_code = content["html"]["body"]["div"]["span"][0]["#text"]
+                error_message = content["html"]["body"]["div"]["span"][1]["#text"]
+                raise Exception("get_motionsystem_motionsupervision bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
+            else:
+                raise Exception("get_motionsystem_motionsupervision bad RWS request %s" % resp.status_code)
 
     # ///////////////////////////////////////////////////////////
     # RAPID function declarations
@@ -1992,7 +2093,8 @@ class RWSClient(object):
                 content = xmltodict.parse(resp.content)
                 error_code = content["html"]["body"]["div"]["span"][0]["#text"]
                 error_message = content["html"]["body"]["div"]["span"][1]["#text"]
-                raise Exception("rapid_execution_reset_specified_task_pp bad RWS request %s: %s, %s" % (resp.status_code, error_code, error_message))
+                raise Exception("rapid_execution_reset_specified_task_pp bad RWS request %s: %s, %s"
+                                % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("rapid_execution_reset_specified_task_pp bad RWS request %s" % resp.status_code)
 
@@ -2095,7 +2197,7 @@ if __name__ == "__main__":
     #     if ctrlstate != CtrlState.MOTORON:
     #         rws_client.set_panel_ctrl_state(CtrlState.MOTORON)
 
-    rws_client.SetSpeed(2000, 500)
+    rws_client.SetSpeed(100, 500)
     print(rws_client.GetCurrentPose())
     print(rws_client.GetCurrentJoints())
 

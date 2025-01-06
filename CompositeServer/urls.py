@@ -260,6 +260,8 @@ urlpatterns = [
     path('access/enum/', AccessGetEnumView.as_view()),
     # 2023.03.04 sjhunag add
     path('access/resetRobot/', AccessResetRobotView.as_view()),
+    # 2024.12.09 nyz add just for 挑菌项目的那台jakazu3
+    path('access/clearJakaZu3/', AccessClearJakaZu3View.as_view()),
 
     ######################################################################
     # 2023.03.09 sjhunag add

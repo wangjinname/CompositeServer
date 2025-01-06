@@ -9032,6 +9032,47 @@ class AccessResetRobotView(APIView):
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
+
+
+class AccessClearJakaZu3View(APIView):
+    schema = CustomSchema()
+
+    @schema_decorator
+    def post(self, request):
+        """
+        ---
+        summary: |
+            清除jaka机器人异常信息 !!! just for 挑菌项目的那台jakazu3 !!!
+
+        desc: |
+            清除jaka机器人异常信息 !!! just for 挑菌项目的那台jakazu3 !!!
+
+        input:
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            access_token = AccessToken()
+            if not access_token.isController(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+            fao.ClearJakaZu3()
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise base error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
 # endregion
 
 

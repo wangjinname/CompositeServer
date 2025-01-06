@@ -449,6 +449,24 @@ class FAO(metaclass=FAOSingleton):
         else:
             status_manager.force_set_robot_status(EQUIP_STATUS_READY)
 
+    @_type_hints_checking
+    def ClearJakaZu3(self, response=None, equip_status=None):
+        """
+            清除jaka机器人异常信息 !!! just for 挑菌项目的那台jakazu3 !!!
+
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        self.__driver.clear_jaka_zu3()
+        status_manager.set_charge_flag(True)
+        if equip_status is None:
+            status_manager.force_set_robot_status(EQUIP_STATUS_TEACHING_READY)
+        else:
+            status_manager.force_set_robot_status(EQUIP_STATUS_READY)
+
+
     @_checking_equip_status
     @_type_hints_checking
     def Home(self, response=None, equip_status=None):

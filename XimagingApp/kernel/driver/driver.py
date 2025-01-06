@@ -2803,6 +2803,18 @@ class RobotDriver(object):
         if self.is_estop:
             self.is_estop = False
 
+    @_initialized
+    def clear_jaka_zu3(self):
+        self.robot.reset_event()
+        self.cache.set_process_type(ProcessType.Safe)
+        self.cache.set_pose("SAFE", "Base")
+        self.cache.set_switch(1)
+        self.cache.set_process_id(0)
+        self.cache.set_eoat("DEFAULT")
+        if not self.events:
+            self.state.Recover()
+
+
     # region 示教
     @_initialized
     def teach(self, area, pose):
@@ -3326,6 +3338,9 @@ class RobotDriver(object):
                 print("机器人新姿态的矩阵: %s" % target_robot_matrix)
                 new_target_qua = OrientationMethod.quaternion_from_matrix(target_robot_matrix[0:3, 0:3])
                 new_target = copy.deepcopy(current_pos)
+                ############ ↓ 英矽ngs agv上傲博机械臂 某些角度下逆解时1轴会转360度的bug 修正对应 ↓  ############
+                current_j1 = new_target["joint"][0]
+                ############ ↑ 英矽ngs agv上傲博机械臂 某些角度下逆解时1轴会转360度的bug 修正对应 ↑ ############
                 new_target["ori"] = new_target_qua
                 new_target["pos"] = [target_robot_matrix[0][3],
                                      target_robot_matrix[1][3],
@@ -3335,6 +3350,24 @@ class RobotDriver(object):
                                                    new_target["pos"],
                                                    new_target["ori"])
                 print("位置偏移-逆解后姿态: %s" % waypoints)
+                ############ ↓ 英矽ngs agv上傲博机械臂 某些角度下逆解时1轴会转360度的bug 修正对应 ↓ ############
+                inverse_j1 = waypoints["joint"][0]
+                if abs(current_j1 - inverse_j1) > math.pi:
+                    logger.warning("发生逆解1关节反向")
+                    # 发生逆解1关节反向了 需要转向
+                    if inverse_j1 > 0:
+                        waypoints["joint"][0] = waypoints["joint"][0] - (2 * math.pi)
+                    else:
+                        waypoints["joint"][0] = waypoints["joint"][0] + (2 * math.pi)
+                    # forward check
+                    waypoint_forward = self.robot.forward_kin(waypoints["joint"])
+                    forward = robot2normal(waypoint_forward, self.robot_config["axis_type"])
+                    if abs(forward["pose"][0] - waypoints["pos"][0]) > 0.001 or abs(forward["pose"][1] - waypoints["pos"][1]) > 0.001 \
+                            or abs(forward["pose"][2] - waypoints["pos"][2]) > 0.001:
+                        logger.warning("发生逆解1关节反向,修正处理失败")
+                        raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, "发生逆解1关节反向, 修正处理失败")
+                    logger.warning("转向后 waypoints: {0}".format(waypoints))
+                ############ ↑ 英矽ngs agv上傲博机械臂 某些角度下逆解时1轴会转360度的bug 修正对应 ↑ ############
                 jvel = self.jvel * 0.01
                 jacc = self.jacc * 0.01
                 # 设置关节最大加速度
@@ -3343,80 +3376,7 @@ class RobotDriver(object):
                 self.robot.set_joint_acc(jacc)
                 self.robot.move_joint(waypoints["joint"], waypoints["pos"], waypoints["ori"], block=True)
 
-                # print("pos_loc: %s" % offset)
-                # if abs(offset[0]) >= 0 or abs(offset[1]) >= 0:
-                #     current_pos = self.robot.get_current_waypoint()
-                #     current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
-                #     current_pos_matrix[0][3] = current_pos["pos"][0]
-                #     current_pos_matrix[1][3] = current_pos["pos"][1]
-                #     current_pos_matrix[2][3] = current_pos["pos"][2]
-                #     # current_pos_matrix 是手矩阵
-                #     print("位置偏移-当前姿态: %s" % current_pos_matrix)
-                #     # 眼矩阵(已转图像坐标系)
-                #     sys_now_pos_matrix = numpy.dot(current_pos_matrix, self.camera_mounting_matrix)
-                #     # xyz偏差矩阵
-                #     pos_offset_matrix = numpy.array([
-                #         [1.0, 0.0, 0.0, -(offset[0] * 0.8) / 1000],
-                #         [0.0, 1.0, 0.0, -(offset[1] * 0.8) / 1000],
-                #         [0.0, 0.0, 1.0, -(offset[3] * 0.8) / 1000],
-                #         [0.0, 0.0, 0.0, 1.0]
-                #     ])
-                #     # 修正目标矩阵
-                #     target_matrix = numpy.dot(sys_now_pos_matrix, pos_offset_matrix)
-                #     # 转为机器人运动修正矩阵
-                #     target_robot_matrix = numpy.dot(target_matrix, numpy.linalg.pinv(self.camera_mounting_matrix))
-                #     print("位置偏移-位置目标: %s" % target_robot_matrix)
-                #     new_target_qua = OrientationMethod.quaternion_from_matrix(target_robot_matrix[0:3, 0:3])
-                #     new_target = copy.deepcopy(current_pos)
-                #     new_target["ori"] = new_target_qua
-                #     new_target["pos"] = [target_robot_matrix[0][3],
-                #                          target_robot_matrix[1][3],
-                #                          target_robot_matrix[2][3]]
-                #     print("位置偏移-计算后姿态: %s" % new_target)
-                #     waypoints = self.robot.inverse_kin(new_target["joint"],
-                #                                        new_target["pos"],
-                #                                        new_target["ori"])
-                #     print("位置偏移-逆解后姿态: %s" % waypoints)
-                #     self.robot.move_line(waypoints["joint"], waypoints["pos"], waypoints["ori"])
-                #     time.sleep(2)
-                # # 再修正rz偏移
-                # offset = self.get_location_offset(area)
-                # if abs(offset[2]) < r_range and abs(offset[0]) < p_range and abs(offset[1]) < p_range:
-                #     print("match range")
-                #     break
-                #
-                # print("rotate_loc: %s" % offset)
-                # rotate_loc = offset[2] * 0.8
-                # if abs(rotate_loc) >= 0:
-                #     # 获取当前位置信息
-                #     current_pos = self.robot.get_current_waypoint()
-                #     current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
-                #     current_pos_matrix[0][3] = current_pos["pos"][0]
-                #     current_pos_matrix[1][3] = current_pos["pos"][1]
-                #     current_pos_matrix[2][3] = current_pos["pos"][2]
-                #     print("姿态偏移-当前姿态: %s" % current_pos_matrix)
-                #     # 眼矩阵(已转图像坐标系)
-                #     sys_now_pos_matrix = numpy.dot(current_pos_matrix, self.camera_mounting_matrix)
-                #     # 姿态偏移 (目前只修正rz)
-                #     offset_rotate_matrix = numpy.array(OrientationMethod.euler_matrix(0.0, 0.0, rotate_loc))
-                #     # 修正目标矩阵
-                #     target_matrix = numpy.dot(sys_now_pos_matrix, offset_rotate_matrix)
-                #     # 转为机器人运动修正矩阵
-                #     target_robot_matrix = numpy.dot(target_matrix, numpy.linalg.pinv(self.camera_mounting_matrix))
-                #     print("姿态偏移-计算后姿态: %s" % target_robot_matrix)
-                #     new_target_qua = OrientationMethod.quaternion_from_matrix(target_robot_matrix[0:3, 0:3])
-                #     new_target = copy.deepcopy(current_pos)
-                #     new_target["ori"] = new_target_qua
-                #     new_target["pos"] = [target_robot_matrix[0][3],
-                #                          target_robot_matrix[1][3],
-                #                          target_robot_matrix[2][3]]
-                #     print("姿态偏移-计算后姿态: %s" % new_target)
-                #     waypoints = self.robot.inverse_kin(new_target["joint"],
-                #                                        new_target["pos"],
-                #                                        new_target["ori"])
-                #     print("位置偏移-逆解后姿态: %s" % waypoints)
-                #     self.robot.move_joint(waypoints["joint"], waypoints["pos"], waypoints["ori"], block=True)
-                #     time.sleep(2)
+
                 if align_times >= max_align_times:
                     logger.warning("Too much align times")
                     raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "vision error: Too much align times")

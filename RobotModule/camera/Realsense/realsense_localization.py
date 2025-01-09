@@ -518,18 +518,12 @@ class RealsenseLocalization(object):
         if pc_id < 0:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to detect the tag center.")
         center_tag_obj, center_tag_img = self.tag.board_3.matchImagePoints(corners[pc_id], ids[pc_id])
-        print("中心tag obj 4个角: ", center_tag_obj)
-        print("中心tag img 4个角: ", center_tag_img)
         # 计算中间标签的中心点
         objP_center = center_tag_obj.mean(axis=0)
         imgP_center = numpy.round(center_tag_img.mean(axis=0)).astype(int)
-        print("obj中心点: ", objP_center)
-        print("img中心点: ", imgP_center)
         # 将0位移至中心点位置
         objPoints_new = objPoints - objP_center
         imgPoints_new = imgPoints
-        print("objPoints_new: ", objPoints_new)
-        print("imgPoints_new: ", imgPoints_new)
         # 计算旋转向量 和 平移向量 （pnp算法，用到相机内参矩阵和畸变系数）
         retval, rvec, tvec = cv2.solvePnP(objPoints_new, imgPoints_new, self.intrinsics_matrix, self.distCoeffs, flags=cv2.SOLVEPNP_ITERATIVE)
         R_matrix = cv2.Rodrigues(rvec)[0]   # 罗德里格斯变化 旋转向量转旋转矩阵

@@ -35,9 +35,9 @@ class MyAruco(object):
 
         self.s_markerLength_1 = 0.024  # 实际标记的长度，单位是米
         self.s_markerLength_2 = 0.016  # 实际标记的长度，单位是米
-        self.s_markerLength_3 = 0.0085  # 实际标记的长度，单位是米
+        self.s_markerLength_3 = 0.0084  # 实际标记的长度，单位是米
 
-        self.s_markerSeparation = 0.0022  # 实际每个标记之间的间隔，单位米
+        self.s_markerSeparation = 0.0021  # 实际每个标记之间的间隔，单位米
         self.margins = self.markerSeparation * 4  # 标记与边界之间的间隔
         self.borderBits = 10  # 标记的边界所占的bit位数
 
@@ -508,8 +508,30 @@ class RealsenseLocalization(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Tags are not in the view of the camera.")
         # 将上述找到的角 和原始标准board图做比较，返回 3D世界点 和 2D世界点
         objPoints, imgPoints = self.tag.board_3.matchImagePoints(corners, ids)
+        # 找中间那个标签
+        for index, value in enumerate(ids):
+            if value[0] == 4:
+                pc_id = index
+                break
+            else:
+                pc_id = -1
+        if pc_id < 0:
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to detect the tag center.")
+        center_tag_obj, center_tag_img = self.tag.board_3.matchImagePoints(corners[pc_id], ids[pc_id])
+        print("中心tag obj 4个角: ", center_tag_obj)
+        print("中心tag img 4个角: ", center_tag_img)
+        # 计算中间标签的中心点
+        objP_center = center_tag_obj.mean(axis=0)
+        imgP_center = numpy.round(center_tag_img.mean(axis=0)).astype(int)
+        print("obj中心点: ", objP_center)
+        print("img中心点: ", imgP_center)
+        # 将0位移至中心点位置
+        objPoints_new = objPoints - objP_center
+        imgPoints_new = imgPoints
+        print("objPoints_new: ", objPoints_new)
+        print("imgPoints_new: ", imgPoints_new)
         # 计算旋转向量 和 平移向量 （pnp算法，用到相机内参矩阵和畸变系数）
-        retval, rvec, tvec = cv2.solvePnP(objPoints, imgPoints, self.intrinsics_matrix, self.distCoeffs, flags=cv2.SOLVEPNP_ITERATIVE)
+        retval, rvec, tvec = cv2.solvePnP(objPoints_new, imgPoints_new, self.intrinsics_matrix, self.distCoeffs, flags=cv2.SOLVEPNP_ITERATIVE)
         R_matrix = cv2.Rodrigues(rvec)[0]   # 罗德里格斯变化 旋转向量转旋转矩阵
         euler = OrientationMethod.euler_from_matrix(R_matrix)
         # [x, y, z, rx, ry, rz]

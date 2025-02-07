@@ -1003,9 +1003,9 @@ class Motor(MotorBase):
             if self.motion_mode == MOTION_PP and self.mode != OFFLINE:
                 run_time = time.monotonic() - self.motion_start_time
                 if run_time > self.motion_time:
+                    position = self.read("read_position")
                     error_message = "Failed in wait for motors when Joint %s motion timed out, " \
-                                    "run_time: %s, motion_time: %s" \
-                                    % (str(self.id), run_time, self.motion_time)
+                                    "position: %s" % (str(self.id), position)
                     self.motion_event = MOTION_TIMEOUT
                     raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_TIMEOUT, error_message)
 

@@ -1477,16 +1477,17 @@ class FAO(metaclass=FAOSingleton):
     # 2024.06.28 update by sjhuang start
     @_checking_equip_status
     @_type_hints_checking
-    def RobotControlCalibrate(self, response=None, equip_status=None):
+    def RobotControlCalibrate(self, forced: int = 0, response=None, equip_status=None):
         """
             机器人校准（归零）
 
+            :param forced: 强制校准
             :param response: Post响应回调
             :param equip_status: 设备状态回调
 
             :return:
         """
-        return self.__driver.robot_calibrate()
+        return self.__driver.robot_calibrate(forced=forced)
 
     # 2024.06.28 update by sjhuang end
 

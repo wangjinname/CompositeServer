@@ -386,3 +386,8 @@ server{
 ## static files dir
 
 /usr/local/lib/python3.6/dist-packages/pyarmor/webui/static  
+
+
+## 数据库位置
+
+/var/lib/mysql

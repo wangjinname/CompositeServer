@@ -1682,6 +1682,11 @@ class RobotControlCalibrate(APIView):
             上装机械臂校准
 
         input:
+          - name: forced
+            desc: 强制校准
+            type: integer
+            required: false
+            location: form
           - name: token
             desc: 接口令牌
             type: string
@@ -1694,13 +1699,16 @@ class RobotControlCalibrate(APIView):
         try:
             # 获取请求数据
             post_data = request.data
+            forced = post_data.get("forced")
+            if forced is None:
+                forced = 0
             token = post_data.get("token")
             access_token = AccessToken()
             if not access_token.isController(token):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            data["success"] = fao.RobotControlCalibrate()
+            data["success"] = fao.RobotControlCalibrate(forced)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise base error: %s" % (self.__class__.__name__, err.message))

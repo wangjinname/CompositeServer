@@ -1190,3 +1190,17 @@ class RS5(object):
             self.robot.collision_identify()
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+
+    # ///////////////////////////////////////////////////////////
+    # Calibration function declarations
+    # ///////////////////////////////////////////////////////////
+    def calibrate(self):
+        """
+            校准机械臂关节，RS5机械臂固定校准2轴
+
+            :return:
+        """
+        try:
+            self.robot.calibrate([2])
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)

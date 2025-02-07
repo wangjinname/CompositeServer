@@ -990,13 +990,15 @@ class RobotDriver(object):
 
     # endregion
 
-    def __robot_to_safe(self):
+    def __robot_to_safe(self, forced=False):
         """
             机械臂回安全位
 
+            :param forced: 强制校准
+
             :return:
         """
-        if hasattr(self.robot, 'is_calibrated') and not self.robot.is_calibrated:
+        if forced or (hasattr(self.robot, 'is_calibrated') and not self.robot.is_calibrated):
             # 机械臂校准
             self.robot.calibrate()
             # 清除位置记录
@@ -4241,14 +4243,16 @@ class RobotDriver(object):
         return robot2normal(waypoint_inverse, self.robot_config["axis_type"])
 
     @_initialized
-    def robot_calibrate(self):
+    def robot_calibrate(self, forced=False):
         """
             机械臂校准
+
+            :param forced: 强制校准
 
             :return:
         """
         try:
-            self.__robot_to_safe()
+            self.__robot_to_safe(forced=forced)
         except robot_defines.RobotError as err:
             logger.error(err.message)
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, err.message)

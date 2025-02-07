@@ -7,7 +7,7 @@ type                    = REVOLUTE
 lower_angle_limit       = -359.9
 upper_angle_limit       = 359.9
 velocity_limit          = 180
-acceleration_limit      = 250
+acceleration_limit      = 360
 
 kinematics_flip         = 0
 kinematics_offset       = 0.0

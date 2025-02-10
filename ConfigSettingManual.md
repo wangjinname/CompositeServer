@@ -104,7 +104,7 @@ lacc = 140
 advance = 0 _# 机械臂是否提前到位，0 不提前到位；1 提前到位_  
 
 - ABB机械臂配置  
-model = abb _# 机械臂产品型号_  
+model = abb_gofa5 _# 机械臂产品型号_  
 address = {'ip': '192.168.193.20', 'port': 443} _# 机械臂通讯参数_
 collision = 7 _# 机械臂碰撞等级_  
 payload = 1.0 _# 机械臂末端负载，单位kg_  

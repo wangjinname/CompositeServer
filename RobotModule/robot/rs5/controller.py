@@ -836,7 +836,7 @@ class RS5(object):
         """
         self.linear_velocity = maxvel
 
-    def move_joint(self, joints, pos, ori, block=True, index=None, stepping=False, advance=False):
+    def move_joint(self, joints, pos, ori, block=True, index=None, stepping=False, advance=False, teaching=False):
         """
             机械臂轴动
 
@@ -847,11 +847,14 @@ class RS5(object):
             :param index: 关节序号
             :param stepping: 是否步进运动
             :param advance: 是否提前结束运动
+            :param teaching: 是否是示教运动
 
             :return:
         """
         self.check_event()
         try:
+            # if teaching:
+            #     self.robot.pause_collision()
             joint_ids = self.robot.get_joint_ids()
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
                 raise RobotError(RobotErrorType.RobotError_IllegalParams, "Illegal joints size")
@@ -880,8 +883,11 @@ class RS5(object):
                                      block=block, advance=False)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+        # finally:
+        #     if teaching:
+        #         self.robot.resume_collision()
 
-    def move_line(self, joints, pos, ori, block=True, stepping=False, advance=False):
+    def move_line(self, joints, pos, ori, block=True, stepping=False, advance=False, teaching=False):
         """
             机械臂保持当前姿态直线运动
 
@@ -891,11 +897,14 @@ class RS5(object):
             :param block: 运动是否阻塞
             :param stepping: 是否步进运动
             :param advance: 是否提前结束运动
+            :param teaching: 是否是示教运动
 
             :return:
         """
         self.check_event()
         try:
+            # if teaching:
+            #     self.robot.pause_collision()
             matrix = OrientationMethod.quaternion_matrix(ori)
             point = omni.Point3D.fromlist([axis * 1000 for axis in pos])
             euler = OrientationMethod.euler_from_matrix(matrix)
@@ -916,6 +925,9 @@ class RS5(object):
             # self.robot.movej(self.robot.get_joint_ids(), joints, self.joint_velocity, self.joint_acceleration, block)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+        # finally:
+        #     if teaching:
+        #         self.robot.resume_collision()
 
     def forward_kin(self, joints):
         """
@@ -991,13 +1003,13 @@ class RS5(object):
         """
         if move_type == "MoveL":
             self.move_state = True
-            self.move_line(joints, pos, ori, block=False)
+            self.move_line(joints, pos, ori, block=False, teaching=True)
         elif move_type == "MoveJ":
             self.move_state = True
-            self.move_joint(joints, pos, ori, block=False, index=index)
+            self.move_joint(joints, pos, ori, block=False, index=index, teaching=True)
         elif move_type == "MoveRotate":
             self.move_state = True
-            self.move_joint(joints, pos, ori, block=False)
+            self.move_joint(joints, pos, ori, block=False, teaching=True)
 
     def stop(self):
         """
@@ -1020,6 +1032,7 @@ class RS5(object):
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
         finally:
             self.move_state = False
+            # self.robot.resume_collision()
 
     # ///////////////////////////////////////////////////////////
     # State function declarations

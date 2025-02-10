@@ -2,6 +2,7 @@
 # Thirdparty
 import math
 import numpy
+import copy
 
 # Location
 from ..defines import *
@@ -78,6 +79,7 @@ class SecParam(object):
 class Joints(ITrajectory):
     def __init__(self, arguments):
         ITrajectory.__init__(self, arguments)
+        self.input_velocity = 0.0
         self.velocity = list()
         self.acceleration = 0.0
         self.delta_t = 0.0
@@ -128,6 +130,7 @@ class Joints(ITrajectory):
         for pose in self.poses:
             if not CheckTypes.is_list_of_numbers(pose, len(joint_ids)):
                 raise ParamError(XIMAGING_ERROR_TRAJECTORY_ILLPARAM, "Illegal poses parameter")
+        self.input_velocity = velocity
         self.velocity.clear()
         if not CheckTypes.is_number(velocity) or velocity < MIN_VELOCITY:
             raise ParamError(XIMAGING_ERROR_TRAJECTORY_ILLPARAM, "Illegal velocity parameter")
@@ -233,7 +236,6 @@ class Joints(ITrajectory):
 
         # 计算
         for s in range(self.segments):
-            sec = list()
             if s == 0:
                 sec = self.start_section
             elif s == self.segments - 1:
@@ -326,7 +328,7 @@ class Joints(ITrajectory):
             for index in range(len(joint_ids)):
                 self.sfunc[s][index].set_time_scale(tacc, self.interval[s] - tacc - tdec, tdec)
 
-    def add(self, poses, velocity):
+    def add(self, poses, velocity=None):
         """
             Add poses to trajectory generator
 
@@ -335,7 +337,166 @@ class Joints(ITrajectory):
 
             :return:
         """
-        pass
+        if not self.is_set:
+            raise AssertError(XIMAGING_ERROR_TRAJECTORY_ASSERT, "Trajectory generator is not set")
+
+        if self.repeat != 1 or self.closed:
+            raise AssertError(XIMAGING_ERROR_TRAJECTORY_ASSERT, "Trajectory generator in repeat or closed")
+
+        vel = self.input_velocity
+        if velocity is not None:
+            vel = velocity
+            if vel < MIN_VELOCITY:
+                vel = MIN_VELOCITY
+
+        joint_ids = self.arguments["joint_ids"]
+
+        # 计算位置距离
+        dist = list()
+        for index in range(len(joint_ids)):
+            dist.append(poses[index] - self.poses[-1][index])
+
+        # 计算时间间隔
+        maxt = 0
+        for index in range(len(joint_ids)):
+            temp = math.fabs(dist[index] / vel)
+            if temp > maxt:
+                maxt = temp
+
+        if maxt < EPS:
+            return
+
+        self.poses.append(poses)
+        self.velocity.append(vel)
+        self.dists.append(dist)
+        interval_calc = copy.deepcopy(self.interval)
+        interval_calc.append(maxt)
+        self.interval.append(maxt)
+        self.looptime += maxt
+        self.segments += 1
+
+        if self.section < self.segments - 2:
+            print("section")
+            self.end_section.clear()
+
+            # 终点，结尾速度为0
+            s = self.segments - 1
+            for index in range(len(joint_ids)):
+                v1 = 0
+                v = self.dists[s][index] / interval_calc[s] if interval_calc[s] != 0 else 0
+                if self.segments > 1:
+                    ls = self.segments - 2
+                    vls = (self.dists[ls][index] / interval_calc[ls]) if interval_calc[ls] != 0 else 0
+                    if v * vls > 0:
+                        v1 = (v + vls) / 2
+                print("end_section v: ", v1, v, 0)
+                self.end_section.append(SecParam(self.dists[s][index], v1, v, 0))
+
+            # 终止点运行时间计算
+            tacc = 0.0
+            tdec = 0.0
+            for index in range(len(joint_ids)):
+                temp1 = math.fabs(self.end_section[index].vt - self.end_section[index].v1) / self.acceleration
+                temp2 = math.fabs(self.end_section[index].vt - self.end_section[index].v2) / self.acceleration
+                if tacc < temp1:
+                    tacc = temp1
+                if tdec < temp2:
+                    tdec = temp2
+
+            if tacc == 0 and interval_calc[s] < tdec:
+                tdec = interval_calc[s]
+            elif interval_calc[s] < tacc and tdec == 0:
+                tacc = interval_calc[s]
+            else:
+                if interval_calc[s] < (tacc + tdec):
+                    interval_calc[s] = tacc + tdec
+
+            for index in range(len(joint_ids)):
+                interval_ret = self.end_section[index].set_time_scale(tacc, interval_calc[s] - tacc - tdec, tdec)
+                print("end_section t: ", tacc, interval_calc[s] - tacc - tdec, tdec, interval_ret)
+                if interval_ret > self.interval[s]:
+                    self.interval[s] = interval_ret
+
+            self.sfunc.pop(-1)
+            for s in range(self.segments - 2, self.segments):
+                sec = list()
+                for index in range(len(joint_ids)):
+                    v1 = 0
+                    v = (self.dists[s][index] / interval_calc[s]) if interval_calc[s] != 0 else 0
+                    v3 = 0
+
+                    ls = (s - 1) if s > 0 else self.segments - 1
+                    vls = (self.dists[ls][index] / interval_calc[ls]) if interval_calc[ls] != 0 else 0
+                    if v * vls > 0:
+                        v1 = (v + vls) / 2
+
+                    ns = (s + 1) % self.segments
+                    vns = (self.dists[ns][index] / interval_calc[ns]) if interval_calc[ns] != 0 else 0
+                    if v * vns > 0:
+                        v3 = (v + vns) / 2
+                    sec.append(SecParam(self.dists[s][index], v1, v, v3))
+                self.sfunc.append(sec)
+
+            for s in range(self.segments - 2, self.segments):
+                if s == self.segments - 1:
+                    sec = self.end_section
+                else:
+                    sec = self.sfunc[s]
+
+                tacc = 0.0
+                tdec = 0.0
+                for index in range(len(joint_ids)):
+                    temp1 = math.fabs(sec[index].vt - sec[index].v1) / self.acceleration
+                    temp2 = math.fabs(sec[index].vt - sec[index].v2) / self.acceleration
+                    if tacc < temp1:
+                        tacc = temp1
+                    if tdec < temp2:
+                        tdec = temp2
+
+                if tacc == 0 and interval_calc[s] < tdec:
+                    tdec = interval_calc[s]
+                elif interval_calc[s] < tacc and tdec == 0:
+                    tacc = interval_calc[s]
+                else:
+                    if interval_calc[s] < (tacc + tdec):
+                        interval_calc[s] = tacc + tdec
+
+                for index in range(len(joint_ids)):
+                    interval_ret = sec[index].set_time_scale(tacc, interval_calc[s] - tacc - tdec, tdec)
+                    if interval_ret > self.interval[s]:
+                        self.interval[s] = interval_ret
+
+        # else:
+        #     print("segments")
+        #     self.end_section.clear()
+        #
+        #     # 终点，结尾速度为0
+        #     s = self.segments - 1
+        #     for index in range(len(joint_ids)):
+        #         v = self.dists[s][index] / self.interval[s] if self.interval[s] != 0 else 0
+        #         self.end_section.append(SecParam(self.dists[s][index], 0, v, 0))
+        #
+        #     # 终止点处理
+        #     tacc = 0.0
+        #     tdec = 0.0
+        #     for index in range(len(joint_ids)):
+        #         temp1 = math.fabs(self.end_section[index].vt - self.end_section[index].v1) / self.acceleration
+        #         temp2 = math.fabs(self.end_section[index].vt - self.end_section[index].v2) / self.acceleration
+        #         if tacc < temp1:
+        #             tacc = temp1
+        #         if tdec < temp2:
+        #             tdec = temp2
+        #
+        #     # if tacc == 0 and self.interval[s] < tdec:
+        #     #     tdec = self.interval[s]
+        #     # elif self.interval[s] < tacc and tdec == 0:
+        #     #     tacc = self.interval[s]
+        #     # else:
+        #     if self.interval[s] < (tacc + tdec):
+        #         self.interval[s] = tacc + tdec
+        #
+        #     for index in range(len(joint_ids)):
+        #         self.end_section[index].set_time_scale(tacc, self.interval[s] - tacc - tdec, tdec)
 
     def get(self):
         """
@@ -343,7 +504,6 @@ class Joints(ITrajectory):
 
             :return: PVT point and info
         """
-        pose = None
         info = TrajectoryInfo()
         if not self.is_set:
             raise AssertError(XIMAGING_ERROR_TRAJECTORY_ASSERT, "Trajectory generator is not set")
@@ -351,7 +511,9 @@ class Joints(ITrajectory):
         if 0 < self.repeat < self.cycle:
             raise AssertError(XIMAGING_ERROR_TRAJECTORY_ASSERT, "Trajectory generator out of repeat range")
 
-        nsection = list()
+        if self.section > (self.segments - 1):
+            raise AssertError(XIMAGING_ERROR_TRAJECTORY_ASSERT, "Trajectory generator out of section range")
+
         if self.cycle == 1 and self.section == 0:
             nsection = self.start_section
         elif self.cycle == self.repeat and self.section == (self.segments - 1):

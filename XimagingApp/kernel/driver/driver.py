@@ -685,14 +685,15 @@ class RobotDriver(object):
         logger.info("Loading Robot")
         # Modify by sjhuang 20230919
         self.robot.robot_startup()
-        # 获取机械臂末端最大线速度(m/s)
-        self.robot.set_line_vel(self.jvel)
         # 设置机械臂末端最大加速度(m/s)
         self.robot.set_line_acc(self.jacc)
-        # 设置关节最大速度
-        self.robot.set_joint_vel(self.jvel)
+        # 获取机械臂末端最大线速度(m/s)
+        self.robot.set_line_vel(self.jvel)
         # 设置关节最大加速度
         self.robot.set_joint_acc(self.jacc)
+        # 设置关节最大速度
+        self.robot.set_joint_vel(self.jvel)
+        logger.info("Robot Setup velocity and acceleration")
         # 设置状态回调
         self.robot.enable_robot_event()
         self.robot.robot_register_callback(self.robot_callback)

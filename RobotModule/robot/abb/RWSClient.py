@@ -2,11 +2,11 @@
 # Thirdparty
 import math
 import time
-import xmltodict
 import requests
 from requests import Response, Session
 from requests.auth import HTTPBasicAuth
 
+from SitePackages import xmltodict
 
 requests.packages.urllib3.disable_warnings()
 
@@ -230,8 +230,10 @@ class RWSClient(object):
         """
         # Get Robot System Event
         self.__robot_system_info = self.get_system()
+        print("robot_system_info %s" % self.__robot_system_info)
         # Check current Operation mode
         opmode = self.get_panel_op_mode()
+        print("current Operation mode %s" % opmode)
         if opmode != OPMode.AUTO:
             raise Exception("Current Operation mode is %s, Operation mode has to be AUTO" % opmode)
             # self.set_panel_op_mode(OPMode.AUTO)
@@ -2130,128 +2132,3 @@ class RWSClient(object):
                                 % (resp.status_code, error_code, error_message))
             else:
                 raise Exception("get_rapid_execution_state bad RWS request %s" % resp.status_code)
-
-
-if __name__ == "__main__":
-
-    # {'joint': [-3.63304, -0.04233904, -0.07225525, 0.004249105, 1.687074, -0.512858],
-    # 'pos': (-0.454601837158203, 0.24279676818847698, 0.7704886474609379),
-    # 'ori': (0.002254961034166018, 0.9999374677045231, 0.010949818269038259, -0.0002780490522007041)}
-
-    # joints = [0.00264410022646189, 0.000161242671310902, 0.000189423910342157, -6.866455078125e-05, 0.000111170222226065, -9.90856206044555e-05]
-    # joints1 = [2.6501424934064994, -0.04234937543379075, -0.07223905183910476, 0.004263329493357426, 1.6870323894163863, -0.5044236828545926]
-    #
-    # import math
-
-    # print([math.degrees(joint) for joint in joints1])
-
-    rws_client = RWSClient()
-    rws_client.initialize("192.168.19.11")
-    # rws_client.startup()
-    # print(rws_client.get_motionsystem_cartesian("ROB_1", "tool0", "wobj0", "Base", "FALSE"))
-    # print(rws_client.get_motionsystem_robtarget("ROB_1", "tool0", "wobj0", "Base"))
-    # print(rws_client.get_motionsystem_jointtarget("ROB_1"))
-
-    # previews = rws_client.GetCurrentJoints()[:6]
-    # configuration = rws_client.GetCurrentPose()[7:11]
-    # print(rws_client.InverseKinematics(-454.601837158203, 242.79676818847698, 770.4886474609379,
-    #                                    0.002254961034166018, 0.9999374677045231, 0.010949818269038259, -0.0002780490522007041,
-    #                                    previews=previews, configuration=configuration))
-
-    # print(rws_client.motionsystem_all_joints_solution("ROB_1", [-454.601837158203, 242.79676818847698, 770.4886474609379],
-    #                                                [0, 0, 0, 0, 0, 0], [0, 0, 0],
-    #                                                [0.002254961034166018, 0.9999374677045231, 0.010949818269038259, -0.0002780490522007041],
-    #                                                   [1.0, 0, 0, 0], "FALSE", [-1, 1, 0, 0]))
-
-    # print(rws_client.motionsystem_joints_from_pose("ROB_1", [-454.601837158203, 242.79676818847698, 770.4886474609379],
-    #                                                [0, 0, 0, 0, 0, 0], [0, 0, 0],
-    #                                                [0.002254961034166018, 0.9999374677045231, 0.010949818269038259, -0.0002780490522007041], [1.0, 0, 0, 0],
-    #                                                [math.radians(joint) for joint in joints1],
-    #                                                [0, 0, 0, 0, 0, 0], "FALSE", [-1, 1, 0, 0], "FALSE"))
-    #
-    # print(rws_client.motionsystem_pose_from_joints("ROB_1", [0, 0, 0], [1.0, 0, 0, 0],
-    #                                                [math.radians(-40.6077690124512), math.radians(11.7374114990234),
-    #                                                 math.radians(25.4089088439941), math.radians(-1.36009883880615),
-    #                                                 math.radians(52.6957244873047), math.radians(49.5496559143066)],
-    #                                                [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "FALSE", "FALSE"))
-
-    # print(rws_client.get_panel_speed_ratio())
-    # print(rws_client.set_panel_speed_ratio("implicit", 100))
-
-    # mastership = rws_client.get_mastership().values()
-    # print(mastership)
-    # print(rws_client.get_rapid_load_program(task='T_STOP'))
-    # print(rws_client.rapid_load_program_to_task("home/Program/MoveJ/MoveJ.pgf"))
-
-    # opmode = rws_client.get_panel_op_mode()
-    # print(opmode)
-    # if opmode != OPMode.AUTO:
-    #     rws_client.mastership_request()
-    #     time.sleep(1)
-    #     rws_client.set_panel_op_mode(OPMode.AUTO)
-    #     time.sleep(1)
-    #     rws_client.mastership_release()
-    # else:
-    #     ctrlstate = rws_client.get_panel_ctrl_state()
-    #     print(ctrlstate)
-    #     if ctrlstate != CtrlState.MOTORON:
-    #         rws_client.set_panel_ctrl_state(CtrlState.MOTORON)
-
-    rws_client.SetSpeed(100, 500)
-    print(rws_client.GetCurrentPose())
-    print(rws_client.GetCurrentJoints())
-
-    for i in range(1000):
-        print(rws_client.Movement("MoveJ", [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]))
-        print(rws_client.Movement("MoveL", [604.231536388397, -0.000561308922897297, 706.345610618591,
-                                            0.573576509952545, 2.21463523075727e-07, 0.819151997566223, -4.76110557201537e-07]))
-
-    #
-    #
-    # time.sleep(5)
-    #
-    # print(rws_client.rapid_execution_stop())
-
-    # print(rws_client.mastership_release())
-    # rws_client.SetSpeed(20, 20)
-
-    #
-    # print(rws_client.ForwardKinematics(-40.6078224182129, 11.7374610900879, 25.4089088439941,
-    #                                    -1.36014699935913, 52.6958847045898, 49.5498809814453))
-    # print(rws_client.InverseKinematics(463.872222900391, -398.692443847656, 402.813232421875,
-    #                                    0.00210908334702253, 0.702958405017853, 0.711166799068451, -0.00931500736624002))
-
-    # print(rws_client.get_rapid_variable("mainmodule/mode"))
-    # #
-    # print(rws_client.set_rapid_variable("mainmodule/mode", "\"MoveL\""))
-    #
-    # print(rws_client.get_rapid_variable("mainmodule/mode"))
-
-    # rws_client.mastership_request()
-    # time.sleep(1)
-    # print(rws_client.set_rapid_variable("mainmodule/joints",
-    #                                     [[0.119960978627205, -33.6455535888672, 30.0991897583008,
-    #                                       0.157659128308296, 92.7159423828125, -2.23862457275391],
-    #                                      [0, 0, 0, 0, 0, 0]]))
-    # time.sleep(1)
-    # rws_client.mastership_release()
-
-    # # rws_client.mastership_request()
-    # time.sleep(1)
-    # # rws_client.set_panel_op_mode(OPMode.AUTO)
-    # time.sleep(1)
-    # rws_client.mastership_release()
-
-    #
-    #
-    time.sleep(1)
-    rws_client.shutdown()
-
-
-    # get_motionsystem_mechunits
-    # get_motionsystem_cartesian
-    # get_motionsystem_robtarget
-    # get_motionsystem_jointtarget
-
-
-

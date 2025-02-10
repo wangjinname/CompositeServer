@@ -68,7 +68,7 @@ class Trajectory:
             error_message = "Trajectory set poses with error: %s" % repr(err)
             raise ExecuteError(XIMAGING_ERROR_TRAJECTORY_EXEC, error_message)
 
-    def add(self, poses, velocity):
+    def add(self, poses, velocity=None):
         """
             Add poses to trajectory generator
 

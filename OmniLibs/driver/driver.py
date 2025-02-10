@@ -2350,6 +2350,26 @@ class Driver:
             self.__collision = None
 
     @initialized
+    def pause_collision(self):
+        """
+            Pause Robot collision detection
+
+            :return:
+        """
+        if self.__collision_name is not None and self.__collision is not None:
+            self.__commander.context.remove_module_to_judgement("COLLISION_" + self.__collision_name)
+
+    @initialized
+    def resume_collision(self):
+        """
+            Resume Robot collision detection
+
+            :return:
+        """
+        if self.__collision_name is not None and self.__collision is not None:
+            self.__commander.context.add_module_to_judgement("COLLISION_" + self.__collision_name, self.__collision)
+
+    @initialized
     def enable_teaching(self, module=None, identification=None):
         """
             Enable Robot teaching function

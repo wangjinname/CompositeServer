@@ -29,3 +29,4 @@ else:
 # Not Version control
 from .cancustom import CANBusCustom, MultiCANBusCustom
 from .modbus_queuer import ModbusQueuer
+from .xmltodict import xmltodict

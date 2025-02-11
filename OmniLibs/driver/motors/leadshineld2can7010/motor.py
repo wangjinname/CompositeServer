@@ -760,6 +760,7 @@ class Motor(MotorBase):
                 # Clear Command Trigger
                 self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED \
                     | StateLD2CAN7010.CW_PP_CHANGE_SET_IMMEDIATELY
+                time.sleep(0.01)
                 # Set motion parameters
                 (index, subindex) = ODLD2CAN7010.OD_TARGET_POSITION
                 self.node.sdo[index].raw = unit_position
@@ -816,6 +817,9 @@ class Motor(MotorBase):
                             else:
                                 break
                         time.sleep(0.01)
+                # Clear Command Trigger
+                self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED \
+                    | StateLD2CAN7010.CW_PP_CHANGE_SET_IMMEDIATELY
             # Records motion variables
             self.motion_start_time = time.monotonic()
         except OmniError as err:

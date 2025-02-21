@@ -1,0 +1,49 @@
+# -*- coding: utf-8 -*-
+# Max command attempt
+MAX_ATTEMPT = 3
+
+# Address
+ADDRESS_INITIALIZE = 0x0000  # 初始化夹爪
+ADDRESS_SET_GRIPPER_POSITION = 0x0002  # 位置
+ADDRESS_SET_GRIPPER_VELOCITY = 0x0004  # 速度
+ADDRESS_SET_GRIPPER_FORCE = 0x0006  # 力值
+ADDRESS_SET_GRIPPER_ENABLE = 0x0016  # 使能电机
+ADDRESS_SET_GRIPPER_POINT = 0x0017  # 夹持点位控制点
+ADDRESS_GET_GRIPPER_INITIALIZE_STATUS = 0x0040  # 初始化状态反馈
+ADDRESS_GET_GRIPPER_STATUS = 0x0041  # 夹持状态反馈
+ADDRESS_GET_GRIPPER_POSITION = 0x0042  # 位置反馈
+ADDRESS_GET_GRIPPER_VELOCITY = 0x0044  # 速度反馈
+ADDRESS_GET_GRIPPER_FORCE = 0x0046  # 电流反馈
+ADDRESS_GET_ERROR_STATUS = 0x0050  # 错误/警告/信息反馈
+ADDRESS_SET_PARAM_ID = 0x0080  # ID
+ADDRESS_SET_PARAM_BAUDRATE = 0x0081  # 波特率
+ADDRESS_SET_PARAM_INIT_DIRECTION = 0x0082  # 初始化方向
+ADDRESS_SET_PARAM_AUTO_INIT = 0x0083  # 自动初始化
+ADDRESS_SET_PARAM_SAVE = 0x0084  # 保存参数
+ADDRESS_SET_PARAM_DEFAULT = 0x0085  # 恢复默认
+ADDRESS_SET_PARAM_IO = 0x0090  # IO模式开关
+
+# Initialize function params
+ALL_INITIALIZE = 0x01  # 回零位（找单向位置）
+
+# Set gripper force function params
+GRIPPER_FORCE_MIN = 0.1
+GRIPPER_FORCE_MAX = 0.5
+
+# Set gripper position function params
+GRIPPER_POSITION_MIN = 0
+GRIPPER_POSITION_MAX = 2000
+
+# Set gripper velocity function params
+GRIPPER_VELOCITY_MIN = 1
+GRIPPER_VELOCITY_MAX = 200
+
+# Set gripper initialize status function params
+GRIPPER_NO_INITIALIZED = 0x00  # 未初始化
+GRIPPER_INITIALIZED = 0x05  # 初始化成功
+
+# Get gripper status function params
+GRIPPER_NO_CATCH = 0x00  # 到达位置
+GRIPING = 0x01  # 运动中
+GRIPPER_CATCH = 0x02  # 夹住物体
+GRIPPER_FALLING = 0x03  # 物体掉落

@@ -816,7 +816,7 @@ class Motor(MotorBase):
                 self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED \
                     | StateZeroErr.CW_PP_NEW_SET_POINT | StateZeroErr.CW_PP_CHANGE_SET_IMMEDIATELY
                 # Wait for Target value acknowledge
-                timeout = time.monotonic() + 1.0
+                timeout = time.monotonic() + 0.5
                 while True:
                     statusword = self.node.check_statusword()
                     (mask, bits) = StateZeroErr.SW_MASK['INTERNAL LIMIT ACTIVE']
@@ -830,15 +830,17 @@ class Motor(MotorBase):
                     if time.monotonic() > timeout:
                         logger.warning(self.message_filter("wait for TARGET VALUE ACKNOWLEDGE timed out, "
                                                            "Current statusword: %s" % statusword))
-                        self.power_off()
-                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN,
-                                        self.message_filter("wait for TARGET VALUE ACKNOWLEDGE timed out"))
+                        # self.power_off()
+                        # raise ConnError(XIMAGING_ERROR_DRIVER_CONN,
+                        #                 self.message_filter("wait for TARGET VALUE ACKNOWLEDGE timed out"))
+                        break
                     time.sleep(0.01)
                 # Clear Command Trigger
-                time.sleep(0.01)
+                time.sleep(0.05)
                 self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED | StateZeroErr.CW_PP_CHANGE_SET_IMMEDIATELY
                 # Wait for MOTION COMPLETE reset
-                logger.info(self.message_filter("Wait for MOTION COMPLETE reset, range: %s" % self.motion_range))
+                logger.info(self.message_filter("Wait for MOTION COMPLETE reset, range: %s, option mode: %s"
+                                                % (self.motion_range, self.node.op_mode)))
                 if self.motion_range > self.config.get('motion_complete_limit'):
                     timeout = time.monotonic() + 0.5
                     while True:
@@ -1445,8 +1447,9 @@ class Motor(MotorBase):
                 self.node.sdo[target_index].raw = actual_value
                 self.node.rpdo[1][target_index].raw = actual_value
                 # Switch operation mode in the PROFILED POSITION mode
-                self.node.op_mode = 'PROFILED POSITION'
-                time.sleep(0.05)
+                while self.node.op_mode != 'PROFILED POSITION':
+                    self.node.op_mode = 'PROFILED POSITION'
+                    time.sleep(0.05)
             self.motion_mode = MOTION_PP
         if mode == MOTION_PV:
             if self.node.op_mode != 'PROFILED VELOCITY':
@@ -1477,8 +1480,9 @@ class Motor(MotorBase):
                 (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
                 self.node.sdo[index].raw = 0
                 # Switch operation mode in the PROFILED VELOCITY mode
-                self.node.op_mode = 'PROFILED VELOCITY'
-                time.sleep(0.05)
+                while self.node.op_mode != 'PROFILED VELOCITY':
+                    self.node.op_mode = 'PROFILED VELOCITY'
+                    time.sleep(0.05)
             self.motion_mode = MOTION_PV
         if mode == MOTION_PT:
             if self.node.op_mode != 'PROFILED TORQUE':
@@ -1509,8 +1513,9 @@ class Motor(MotorBase):
                 (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
                 self.node.sdo[index].raw = 0
                 # Switch operation mode in the PROFILED TORQUE mode
-                self.node.op_mode = 'PROFILED TORQUE'
-                time.sleep(0.05)
+                while self.node.op_mode != 'PROFILED TORQUE':
+                    self.node.op_mode = 'PROFILED TORQUE'
+                    time.sleep(0.05)
             self.motion_mode = MOTION_PT
         if mode == MOTION_CSP:
             if self.node.op_mode != 'CYCLIC SYNCHRONOUS POSITION':
@@ -1570,10 +1575,11 @@ class Motor(MotorBase):
                 # self.node.rpdo[1].start()
                 # time.sleep(0.01)
                 # Switch operation mode in the CYCLIC SYNCHRONOUS POSITION mode
-                self.node.op_mode = 'CYCLIC SYNCHRONOUS POSITION'
+                while self.node.op_mode != 'CYCLIC SYNCHRONOUS POSITION':
+                    self.node.op_mode = 'CYCLIC SYNCHRONOUS POSITION'
+                    time.sleep(0.05)
                 # # Make sure switching in the OPERATION ENABLED state
                 # self.node.state = 'OPERATION ENABLED'
-                time.sleep(0.05)
             self.motion_mode = MOTION_CSP
 
     # ///////////////////////////////////////////////////////////

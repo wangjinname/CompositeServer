@@ -261,7 +261,7 @@ class RobotDriver(object):
             self.grip_model = self.config_loader.get_config("GRIPPER", "model")
             self.grip_address = ast.literal_eval(self.config_loader.get_config("GRIPPER", "address"))
             self.grip_force_induction = int(self.config_loader.get_config("GRIPPER", "force_induction"))
-            self.grip_force = int(self.config_loader.get_config("GRIPPER", "force"))
+            self.grip_force = float(self.config_loader.get_config("GRIPPER", "force"))
             self.grip_position = ast.literal_eval(self.config_loader.get_config("GRIPPER", "position"))
             self.grip_upper = ast.literal_eval(self.config_loader.get_config("GRIPPER", "upper"))
             self.grip_lower = ast.literal_eval(self.config_loader.get_config("GRIPPER", "lower"))

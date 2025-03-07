@@ -5,7 +5,7 @@ motor                   = LEADSHINE-LD2-CAN7010B
 type                    = PRISMATIC
 
 lower_angle_limit       = -0.5
-upper_angle_limit       = 145.0
+upper_angle_limit       = 295.0
 velocity_limit          = 400
 acceleration_limit      = 600
 
@@ -19,25 +19,26 @@ dynamics_jm             = 0.0
 dynamics_b              = 0.1
 dynamics_tc             = [0, 0]
 
-motion_complete_limit   = 0.1
+motion_complete_limit   = 0.2
 motion_complete_ratio   = 1.5
+motion_complete_preview = 0.5
 control_error_time      = 3
 
 mounting_direction      = 1
 mechanical_stop         = 1
-mechanical_offset       = 135.0
+mechanical_offset       = 0
 
 host_callback_mode      = 1
 
-calibration_mode        = 0
+calibration_mode        = 17
 calibration_direction   = -1
-calibration_bit         = 3
+calibration_bit         = 0
 calibration_factor      = 0.0
 calibration_isrest      = 0
 calibration_rest        = 0.0
-calibration_vel1        = 15.0
-calibration_acc1        = 30.0
+calibration_vel1        = 5.0
+calibration_acc1        = 10.0
 calibration_vel2        = 5.0
-calibration_acc2        = 30.0
-calibration_vel_rest    = 80.0
-calibration_acc_rest    = 120.0
+calibration_acc2        = 10.0
+calibration_vel_rest    = 30.0
+calibration_acc_rest    = 60.0

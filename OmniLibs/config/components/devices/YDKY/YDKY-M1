@@ -19,8 +19,9 @@ dynamics_jm             = 0.0
 dynamics_b              = 0.1
 dynamics_tc             = [0, 0]
 
-motion_complete_limit   = 0.1
+motion_complete_limit   = 0.2
 motion_complete_ratio   = 1.5
+motion_complete_preview = 0.5
 control_error_time      = 3
 
 mounting_direction      = 1
@@ -41,3 +42,5 @@ calibration_vel2        = 5.0
 calibration_acc2        = 30.0
 calibration_vel_rest    = 80.0
 calibration_acc_rest    = 120.0
+
+collision_brake_release = 1

@@ -34,6 +34,9 @@ class PVT(threading.Thread):
         self.velocity = 0
         self.current = 0
         self.torque = 0
+        # Record
+        self.last_position = 0
+        self.last_velocity = 0
         # PVT params
         self.max_count = max_count
         self.buffer_size = buffer_size
@@ -82,7 +85,7 @@ class PVT(threading.Thread):
                     self.queue_size -= 1
                     if point is not None:
                         position = point[0]
-                        # velocity = point[1]
+                        velocity = point[1]
                         duration = point[2]
                         # last = point[3]
                         # Wait for sync
@@ -93,6 +96,8 @@ class PVT(threading.Thread):
                             | StateZeroErr.CW_PP_NEW_SET_POINT
                         # if not self.motor.node.rpdo[1].is_periodic:
                         self.motor.node.rpdo[1].transmit()
+                        self.last_position = position
+                        self.last_velocity = velocity
                         # time.sleep(duration)
                         # if self.motor.node.state != "OPERATION ENABLED":
                         #     self.stop()
@@ -229,9 +234,9 @@ class PVT(threading.Thread):
         if self.pvt_start:
             self.queue.queue.clear()
             # self.status = self.count | PVT_BUFFER_EMPTY
-            self.pvt_start = False
             self.queue.put(None)
-            self.event_status = 1
+            # self.pvt_start = False
+            # self.event_status = 1
 
     def finalize(self):
         self.stop()
@@ -789,7 +794,9 @@ class Motor(MotorBase):
                 # if self.node.state != 'OPERATION ENABLED':
                 self.power_on(set_mode=False)
                 # Clear Command Trigger
-                self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED | StateZeroErr.CW_PP_CHANGE_SET_IMMEDIATELY
+                # self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED | StateZeroErr.CW_PP_CHANGE_SET_IMMEDIATELY
+                (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+                self.node.sdo[index].raw = StateZeroErr.CW_OPERATION_ENABLED | StateZeroErr.CW_PP_CHANGE_SET_IMMEDIATELY
                 # Set motion parameters
                 (index, subindex) = ODZeroErr.OD_TARGET_POSITION
                 self.node.sdo[index].raw = unit_position
@@ -813,7 +820,10 @@ class Motor(MotorBase):
         try:
             if self.mode == ONLINE:
                 # Motion start (Set new point and Immediate update)
-                self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED \
+                # self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED \
+                #     | StateZeroErr.CW_PP_NEW_SET_POINT | StateZeroErr.CW_PP_CHANGE_SET_IMMEDIATELY
+                (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+                self.node.sdo[index].raw = StateZeroErr.CW_OPERATION_ENABLED \
                     | StateZeroErr.CW_PP_NEW_SET_POINT | StateZeroErr.CW_PP_CHANGE_SET_IMMEDIATELY
                 # Wait for Target value acknowledge
                 timeout = time.monotonic() + 0.5
@@ -837,7 +847,9 @@ class Motor(MotorBase):
                     time.sleep(0.01)
                 # Clear Command Trigger
                 time.sleep(0.05)
-                self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED | StateZeroErr.CW_PP_CHANGE_SET_IMMEDIATELY
+                # self.node.controlword = StateZeroErr.CW_OPERATION_ENABLED | StateZeroErr.CW_PP_CHANGE_SET_IMMEDIATELY
+                (index, subindex) = ODZeroErr.OD_CONTROL_WORD
+                self.node.sdo[index].raw = StateZeroErr.CW_OPERATION_ENABLED | StateZeroErr.CW_PP_CHANGE_SET_IMMEDIATELY
                 # Wait for MOTION COMPLETE reset
                 logger.info(self.message_filter("Wait for MOTION COMPLETE reset, range: %s, option mode: %s"
                                                 % (self.motion_range, self.node.op_mode)))
@@ -1560,11 +1572,11 @@ class Motor(MotorBase):
                 (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
                 self.node.sdo[index].raw = 0
                 (index, subindex) = ODZeroErr.OD_PROFILE_VELOCITY
-                self.node.sdo[index].raw = 262144
+                self.node.sdo[index].raw = 84000
                 (index, subindex) = ODZeroErr.OD_PROFILE_ACCELERATION
-                self.node.sdo[index].raw = 262144
+                self.node.sdo[index].raw = 84000
                 (index, subindex) = ODZeroErr.OD_PROFILE_DECELERATION
-                self.node.sdo[index].raw = 262144
+                self.node.sdo[index].raw = 84000
                 # Set Initial value to CSP rpdo
                 self.node.rpdo[1][target_index].raw = actual_value
                 # (velocity_index, velocity_subindex) = ODZeroErr.OD_VELOCITY_OFFSET

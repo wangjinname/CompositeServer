@@ -247,7 +247,8 @@ class Poller(threading.Thread):
                 # update by nyz 2024.2.22 state manager
                 if not charging:
                     if battery_level < charge_params['charge_only']:
-                        self.__interface.is_available = False
+                        # TODO 会导致系统无法控制的异常
+                        # self.__interface.is_available = False
                         if self.__interface.read_robot_status() == EQUIP_STATUS_READY \
                                 and self.__interface.cache.get_grip() == GripStatus.Empty \
                                 and self.__interface.get_charge_flag():

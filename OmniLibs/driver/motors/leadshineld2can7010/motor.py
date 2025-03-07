@@ -660,7 +660,9 @@ class Motor(MotorBase):
         if self.node.state != 'OPERATION ENABLED':
             self.power_on(set_mode=False)
         # Clear Command Trigger
-        self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED
+        # self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED
+        (index, subindex) = ODLD2CAN7010.OD_CONTROL_WORD
+        self.node.sdo[index].raw = StateLD2CAN7010.CW_OPERATION_ENABLED
         # Set Homing high speed
         (index, subindex) = ODLD2CAN7010.OD_HOMING_HIGH_VELOCITY
         self.node.sdo[index][subindex].raw = unit_velocity1
@@ -674,12 +676,18 @@ class Motor(MotorBase):
         (index, subindex) = ODLD2CAN7010.OD_HOMING_METHOD
         self.node.sdo[index].raw = calibration_mode
         # Set to homing mode
-        self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED | StateLD2CAN7010.CW_HOMING_START
+        # self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED | StateLD2CAN7010.CW_HOMING_START
+        (index, subindex) = ODLD2CAN7010.OD_CONTROL_WORD
+        self.node.sdo[index].raw = StateLD2CAN7010.CW_OPERATION_ENABLED | StateLD2CAN7010.CW_HOMING_START
         time.sleep(0.01)
-        self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED
+        # self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED
+        (index, subindex) = ODLD2CAN7010.OD_CONTROL_WORD
+        self.node.sdo[index].raw = StateLD2CAN7010.CW_OPERATION_ENABLED
         time.sleep(0.01)
         # Start homing
-        self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED | StateLD2CAN7010.CW_HOMING_START
+        # self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED | StateLD2CAN7010.CW_HOMING_START
+        (index, subindex) = ODLD2CAN7010.OD_CONTROL_WORD
+        self.node.sdo[index].raw = StateLD2CAN7010.CW_OPERATION_ENABLED | StateLD2CAN7010.CW_HOMING_START
         time.sleep(0.01)
         # Wait for MOTION COMPLETE reset
         start = time.monotonic()
@@ -758,7 +766,10 @@ class Motor(MotorBase):
                 if self.node.state != 'OPERATION ENABLED':
                     self.power_on(set_mode=False)
                 # Clear Command Trigger
-                self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED \
+                # self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED \
+                #     | StateLD2CAN7010.CW_PP_CHANGE_SET_IMMEDIATELY
+                (index, subindex) = ODLD2CAN7010.OD_CONTROL_WORD
+                self.node.sdo[index].raw = StateLD2CAN7010.CW_OPERATION_ENABLED \
                     | StateLD2CAN7010.CW_PP_CHANGE_SET_IMMEDIATELY
                 time.sleep(0.01)
                 # Set motion parameters
@@ -790,7 +801,11 @@ class Motor(MotorBase):
         try:
             if self.mode == ONLINE:
                 # Motion start (Set new point and Immediate update)
-                self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED \
+                # self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED \
+                #                         | StateLD2CAN7010.CW_PP_NEW_SET_POINT \
+                #                         | StateLD2CAN7010.CW_PP_CHANGE_SET_IMMEDIATELY
+                (index, subindex) = ODLD2CAN7010.OD_CONTROL_WORD
+                self.node.sdo[index].raw = StateLD2CAN7010.CW_OPERATION_ENABLED \
                                         | StateLD2CAN7010.CW_PP_NEW_SET_POINT \
                                         | StateLD2CAN7010.CW_PP_CHANGE_SET_IMMEDIATELY
                 # Wait for MOTION COMPLETE reset
@@ -818,7 +833,10 @@ class Motor(MotorBase):
                                 break
                         time.sleep(0.01)
                 # Clear Command Trigger
-                self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED \
+                # self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED \
+                #     | StateLD2CAN7010.CW_PP_CHANGE_SET_IMMEDIATELY
+                (index, subindex) = ODLD2CAN7010.OD_CONTROL_WORD
+                self.node.sdo[index].raw = StateLD2CAN7010.CW_OPERATION_ENABLED \
                     | StateLD2CAN7010.CW_PP_CHANGE_SET_IMMEDIATELY
             # Records motion variables
             self.motion_start_time = time.monotonic()

@@ -20,8 +20,8 @@ class RobotInfo:
     rs5 = dict()
     rs5["axis_number"] = '5'
     rs5["axis_type"] = "['revolute', 'prismatic', 'revolute', 'revolute', 'revolute']"
-    rs5["lower"] = '[-359.9, -0.0005, -115.0, -179.9, -359.9]'
-    rs5["upper"] = '[359.9, 0.475, 115.0, 179.9, 359.9]'
+    rs5["lower"] = '[-359.9, -0.0005, -119.0, -179.9, -359.9]'
+    rs5["upper"] = '[359.9, 0.475, 119.0, 179.9, 359.9]'
     rs5["work_radius"] = '0.6'
 
 

@@ -30,7 +30,8 @@ class RS5Collision(ICollision):
     LEVEL_RATIO = 0.5
     IDENTIFY_RATIO = 1.3
 
-    INIT_COUNT = 20
+    INIT_COUNT = 10
+    RECOVER_COUNT = 20
 
     def __init__(self, arguments):
         ICollision.__init__(self, arguments)
@@ -39,6 +40,8 @@ class RS5Collision(ICollision):
 
         self.init_current = {"1": None, "2": None, "3": None, "4": None, "5": None}
         self.init_count = 0
+
+        self.recover_count = {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0}
 
         self.upper = {'1': 2178.54, '2': 1153.83, '3': 2384.33, '4': 4269.13, '5': 1774.12}
         self.lower = {'1': -2546.14, '2': -108.67, '3': -2917.07, '4': -3630.80, '5': -1624.87}
@@ -95,7 +98,7 @@ class RS5Collision(ICollision):
                 self.init_count += 1
                 if self.init_count > self.INIT_COUNT:
                     for aid in joint_ids:
-                        self.init_current[aid] /= self.INIT_COUNT
+                        self.init_current[aid] /= self.init_count
                     self.initial = True
 
             if self.identifying:
@@ -134,31 +137,22 @@ class RS5Collision(ICollision):
                 for key in current.keys():
                     # 关节存在电流与速度时，才能进行力检测
                     # if abs(current[key]) > 0.001 and abs(velocity[key]) > 0.001:
-                    if abs(current[key]) > 0.001:
-                        vel_rank = abs(velocity[key]) / velocity_limit[key]
-                        upper = self.upper[key] * (((1 - self.VEL_RATIO) + vel_rank * self.VEL_RATIO)
-                                                   + self.LEVEL_RATIO * (1 - (self.level / 10)))
-                        lower = self.lower[key] * (((1 - self.VEL_RATIO) + vel_rank * self.VEL_RATIO)
-                                                   + self.LEVEL_RATIO * (1 - (self.level / 10)))
-                        # print("初始电流：", self.init_current)
-                        if self.init_current[key] is not None:
-                            init_offset = self.init_current[key] - rne[key]
-                            offset = current[key] - rne[key]
-                            # print("误差计算：", init_offset, offset)
-                            # TODO 对解除碰撞的异常如何有效解决
-                            if init_offset > upper or init_offset < lower:
-                                # 脱离碰撞
-                                if upper > offset > lower:
-                                    self.init_current[key] = None
-                                # 是否对二次碰撞提示报警
-                                # if abs(offset) > abs(init_offset) * 1.5:
-                                #     print(velocity, self.init_current, rne,
-                                #           current, offset, upper, lower, init_offset)
-                                #     self.collision = True
-                                #     return JUDGE_ACTION_COLLISION, "The %s joint collision" % key
-                            else:
+                    vel_rank = abs(velocity[key]) / velocity_limit[key]
+                    upper = self.upper[key] * (((1 - self.VEL_RATIO) + vel_rank * self.VEL_RATIO)
+                                               + self.LEVEL_RATIO * (1 - (self.level / 10)))
+                    lower = self.lower[key] * (((1 - self.VEL_RATIO) + vel_rank * self.VEL_RATIO)
+                                               + self.LEVEL_RATIO * (1 - (self.level / 10)))
+                    # print("初始电流：", self.init_current)
+                    if self.init_current[key] is not None:
+                        offset = current[key] - rne[key]
+                        if upper > offset > lower:
+                            self.recover_count[key] += 1
+                            if self.recover_count[key] > self.RECOVER_COUNT:
                                 self.init_current[key] = None
-                        else:
+                                self.recover_count[key] = 0
+                                print("Joint %s recover form collision" % key)
+                    else:
+                        if abs(current[key]) > 0.001:
                             offset = current[key] - rne[key]
                             if offset > upper or offset < lower:
                                 print(velocity, self.init_current, rne, current, offset, upper, lower)
@@ -253,5 +247,6 @@ class RS5Collision(ICollision):
     def recover(self):
         if self.collision:
             self.initial = False
+            self.init_count = 0
             self.collision = False
             print("RS5 Collision recover")

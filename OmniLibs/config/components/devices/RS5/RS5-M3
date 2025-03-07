@@ -4,8 +4,8 @@ id                      = 3
 motor                   = eRob70H100I-FHM-18CT
 type                    = REVOLUTE
 
-lower_angle_limit       = -115
-upper_angle_limit       = 115
+lower_angle_limit       = -119
+upper_angle_limit       = 119
 velocity_limit          = 360
 acceleration_limit      = 360
 

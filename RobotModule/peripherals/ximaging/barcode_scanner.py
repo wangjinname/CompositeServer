@@ -204,6 +204,13 @@ class ScanCode(object):
                     if mode == ONLINE:
                         self.__comm = Communication(port, baudrate, timeout)
                         time.sleep(0.5)
+                elif self.__model == 'NLSCAN':
+                    port = address["port"]
+                    baudrate = address["baudrate"]
+                    timeout = address["timeout"]
+                    if mode == ONLINE:
+                        self.__comm = Communication(port, baudrate, timeout)
+                        time.sleep(0.5)
                 else:
                     raise Exception("Unrecognized ScanCode model")
                 self.__working_type = working_type
@@ -217,6 +224,11 @@ class ScanCode(object):
         try:
             if self.__comm:
                 if self.__model == 'RS232':
+                    if self.__mode == ONLINE:
+                        self.__comm.stop()
+                        self.__comm = None
+                    self.__is_comm = False
+                elif self.__model == 'NLSCAN':
                     if self.__mode == ONLINE:
                         self.__comm.stop()
                         self.__comm = None
@@ -237,6 +249,21 @@ class ScanCode(object):
                 self.__comm.recv(clear=True)
                 if self.__working_type == WORKING_TYPE_ACTIVE:
                     self.__comm.send("04E40400FF14")
+                    time.sleep(0.1)
+                    self.__is_scan = True
+                if block:
+                    barcode = self.get_scan(timeout)
+                    self.stop_scan()
+                    return barcode
+                else:
+                    return ""
+            except Exception as err:
+                raise PeripheralError(PeripheralErrorType.PeripheralError_ExecuteError, repr(err))
+        elif self.__model == 'NLSCAN':
+            try:
+                self.__comm.recv(clear=True)
+                if self.__working_type == WORKING_TYPE_ACTIVE:
+                    self.__comm.send("015404")
                     time.sleep(0.1)
                     self.__is_scan = True
                 if block:
@@ -299,6 +326,41 @@ class ScanCode(object):
                 return recv
             except Exception as err:
                 raise PeripheralError(PeripheralErrorType.PeripheralError_ExecuteError, repr(err))
+        elif self.__model == 'NLSCAN':
+            try:
+                data = ""
+                length = 0
+                start = time.monotonic()
+                while self.__is_comm:
+                    if time.monotonic() - start > timeout:
+                        return ""
+
+                    if self.__working_type == WORKING_TYPE_ACTIVE:
+                        if not self.__is_scan:
+                            data = self.__comm.recv(clear=True)
+                            break
+
+                    data = self.__comm.recv()
+                    if data != "":
+                        if length != len(data):
+                            length = len(data)
+                            time.sleep(0.1)
+                        else:
+                            data = self.__comm.recv(clear=True)
+                            break
+                    time.sleep(0.01)
+
+                print(data)
+                data = HEXS2STR(data)
+                data = data.strip()
+                if '\r' in data:
+                    barcode_data = data.split("\r")
+                    recv = barcode_data[-1]
+                else:
+                    recv = data
+                return recv
+            except Exception as err:
+                raise PeripheralError(PeripheralErrorType.PeripheralError_ExecuteError, repr(err))
 
     @_check_event
     def stop_scan(self):
@@ -311,6 +373,13 @@ class ScanCode(object):
                 if self.__is_scan and self.__working_type == WORKING_TYPE_ACTIVE:
                     self.__is_scan = False
                     self.__comm.send("04E50400FF13")
+            except Exception as err:
+                raise PeripheralError(PeripheralErrorType.PeripheralError_ExecuteError, repr(err))
+        elif self.__model == 'NLSCAN':
+            try:
+                if self.__is_scan and self.__working_type == WORKING_TYPE_ACTIVE:
+                    self.__is_scan = False
+                    self.__comm.send("015004")
             except Exception as err:
                 raise PeripheralError(PeripheralErrorType.PeripheralError_ExecuteError, repr(err))
 
@@ -365,6 +434,16 @@ class ScanCode(object):
             :return:
         """
         if self.__model == 'RS232':
+            callback_event = {
+                'type': event["type"],
+                'model': self.callback_model,
+                'content': event["content"]
+            }
+            self.last_error = PeripheralError(callback_event['type'], callback_event['content'])
+            # 外部回调
+            if callable(self.callback):
+                self.callback(callback_event)
+        if self.__model == 'NLSCAN':
             callback_event = {
                 'type': event["type"],
                 'model': self.callback_model,

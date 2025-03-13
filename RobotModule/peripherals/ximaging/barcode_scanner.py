@@ -43,12 +43,13 @@ def _check_event(func):
 class Communication(threading.Thread):
     __buffer_lock = False
 
-    def __init__(self, port, baudrate, timeout):
+    def __init__(self, port, baudrate, timeout, bytesize=8, parity='N', stopbits=1):
         super().__init__()
         self.__buffer = ""
         self.__recvMsgs = dict()
 
-        self.__serial = serial.Serial(port, baudrate, bytesize=8, parity='N', stopbits=1, timeout=timeout)
+        self.__serial = serial.Serial(port, baudrate,
+                                      bytesize=bytesize, parity=parity, stopbits=stopbits, timeout=timeout)
         self.__isAlive = True
 
         # 通讯回调
@@ -194,6 +195,7 @@ class ScanCode(object):
 
     def initialize(self, model, address, working_type=WORKING_TYPE_PASSIVE, mode=ONLINE):
         try:
+            # bytesize=8, parity='N', stopbits=1
             if not self.__comm:
                 self.__model = model
                 # RS232通讯
@@ -201,15 +203,33 @@ class ScanCode(object):
                     port = address["port"]
                     baudrate = address["baudrate"]
                     timeout = address["timeout"]
+                    bytesize = 8
+                    if 'bytesize' in address.keys():
+                        bytesize = address["bytesize"]
+                    parity = 'N'
+                    if 'parity' in address.keys():
+                        parity = address["parity"]
+                    stopbits = 1
+                    if 'stopbits' in address.keys():
+                        stopbits = address["stopbits"]
                     if mode == ONLINE:
-                        self.__comm = Communication(port, baudrate, timeout)
+                        self.__comm = Communication(port, baudrate, timeout, bytesize, parity, stopbits)
                         time.sleep(0.5)
                 elif self.__model == 'NLSCAN':
                     port = address["port"]
                     baudrate = address["baudrate"]
                     timeout = address["timeout"]
+                    bytesize = 8
+                    if 'bytesize' in address.keys():
+                        bytesize = address["bytesize"]
+                    parity = 'N'
+                    if 'parity' in address.keys():
+                        parity = address["parity"]
+                    stopbits = 1
+                    if 'stopbits' in address.keys():
+                        stopbits = address["stopbits"]
                     if mode == ONLINE:
-                        self.__comm = Communication(port, baudrate, timeout)
+                        self.__comm = Communication(port, baudrate, timeout, bytesize, parity, stopbits)
                         time.sleep(0.5)
                 else:
                     raise Exception("Unrecognized ScanCode model")

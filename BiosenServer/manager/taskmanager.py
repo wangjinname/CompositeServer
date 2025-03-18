@@ -48,7 +48,7 @@ class HeatBeat(object):
         self.equipment_id = ""
         self.workflow_id = ""
         self.equipment_status = EQUIP_STATUS_READY
-        self.actual_device_status = ACTUAL_DEVICE_STATUS_CONNECT
+        self.actual_device_status = ACTUAL_DEVICE_STATUS_NULL
         self.timestamp = ""
         self.connected = 0
 
@@ -238,6 +238,7 @@ class ITask(object):
                 res.workflow_id = self.__fao.workflow_id
                 res.timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                 res.connected = 1
+                res.actual_device_status = self.__fao.actual_device_status
                 self.__clientmanager.send(self.__addr, res.dumps(), self.__server)
             # 网关心跳包
             elif self.message_type == MT_GATEWAY_HEART_BEAT:
@@ -518,8 +519,8 @@ class ITask(object):
                     "equipment_type": EQUIP_TYPE,
                     "data_type": data_type,
                     "status": status}
-            params = {'name':
-                          hashlib.md5((json.dumps(data, ensure_ascii=False) + TERMINATOR).encode("utf-8")).hexdigest()}
+            params = {'name': hashlib.md5((json.dumps(data, ensure_ascii=False)
+                                           + TERMINATOR).encode("utf-8")).hexdigest()}
             headers = {'Content-Type': 'application/json'}
             self.__post(url=HTTP_URI, data=json.dumps(data, ensure_ascii=False),
                         params=params, headers=headers, timeout=POST_TIMEOUT)

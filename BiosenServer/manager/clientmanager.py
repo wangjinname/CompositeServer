@@ -93,7 +93,7 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
         """
             客户端管理器
         """
-        configureloader = ConfigureLoader()
+        global configureloader
         # Biosen驱动服务句柄
         self.__socket = dict()
         self.__addr = dict()
@@ -140,37 +140,37 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
                     debug_client.append({'ip': self.__debug_addr[index][0], 'port': self.__debug_addr[index][1]})
             return debug_client
 
-    def isLogin(self, addr=None):
+    def is_login(self, addr=None):
         if addr is None:
             return self.__isLogin
         else:
             index = "%s:%s" % (str(addr[0]), str(addr[1]))
             return index in self.__socket.keys()
 
-    def debug_isLogin(self, addr=None):
+    def debug_is_login(self, addr=None):
         if addr is None:
             return self.__debug_isLogin
         else:
             index = "%s:%s" % (str(addr[0]), str(addr[1]))
             return index in self.__debug.keys()
 
-    def login(self, socket, addr, server="socket"):
+    def login(self, handle, addr, server="socket"):
         """
             客户端登录
 
-            :param socket: 客户端Socket句柄
+            :param handle: 客户端Socket句柄
             :param addr: 客户端地址
             :param server: 注册的服务类别
             :return:
         """
         if server == "socket":
             index = "%s:%s" % (str(addr[0]), str(addr[1]))
-            self.__socket[index] = socket
+            self.__socket[index] = handle
             self.__addr[index] = addr
             self.__isLogin = True
         else:
             index = "%s:%s" % (str(addr[0]), str(addr[1]))
-            self.__debug[index] = socket
+            self.__debug[index] = handle
             self.__debug_addr[index] = addr
             self.__debug_isLogin = True
 
@@ -217,41 +217,41 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
         """
         if server == "socket":
             if addr is None:
-                try:
-                    if self.__isLogin:
-                        for i in self.__socket.keys():
-                            self.__socket[i].shutdown(2)
-                            self.__socket[i].close()
-                except Exception as e:
-                    logger.warning("Client shutdown error: %s" % repr(e))
+                for index in self.__socket.keys():
+                    try:
+                        self.__socket[index].shutdown(2)
+                        self.__socket[index].close()
+                        logger.info("Client: %s shutdown" % index)
+                    except Exception as e:
+                        logger.warning("Client shutdown error: %s" % repr(e))
                 self.logout(server)
             else:
                 index = "%s:%s" % (str(addr[0]), str(addr[1]))
                 try:
                     if index in self.__socket.keys():
-                        socket = self.__socket[index]
-                        socket.shutdown(2)
-                        socket.close()
+                        handle = self.__socket[index]
+                        handle.shutdown(2)
+                        handle.close()
                 except Exception as e:
                     logger.warning("%s Client shutdown error: %s" % (index, repr(e)))
                 self.logout(addr, server)
         else:
             if addr is None:
-                try:
-                    if self.__debug_isLogin:
-                        for i in self.__debug.keys():
-                            self.__debug[i].shutdown(2)
-                            self.__debug[i].close()
-                except Exception as e:
-                    logger.warning("Client shutdown error: %s" % repr(e))
+                for index in self.__debug.keys():
+                    try:
+                        self.__debug[index].shutdown(2)
+                        self.__debug[index].close()
+                        logger.info("Client: %s shutdown" % index)
+                    except Exception as e:
+                        logger.warning("Client shutdown error: %s" % repr(e))
                 self.logout(server)
             else:
                 index = "%s:%s" % (str(addr[0]), str(addr[1]))
                 try:
                     if index in self.__debug.keys():
-                        socket = self.__debug[index]
-                        socket.shutdown(2)
-                        socket.close()
+                        handle = self.__debug[index]
+                        handle.shutdown(2)
+                        handle.close()
                 except Exception as e:
                     logger.warning("%s Client shutdown error: %s" % (index, repr(e)))
                 self.logout(addr, server)
@@ -272,15 +272,15 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
             try:
                 if server == "socket":
                     if index in self.__socket.keys():
-                        socket = self.__socket[index]
-                        socket.send(data)
+                        handle = self.__socket[index]
+                        handle.send(data)
                         break
                     else:
                         is_sent = False
-                        for key in self.__socket.keys():
-                            if str(addr[0]) in key:
-                                socket = self.__socket[key]
-                                socket.send(data)
+                        for index in self.__socket.keys():
+                            if str(addr[0]) in index:
+                                handle = self.__socket[index]
+                                handle.send(data)
                                 is_sent = True
                         if not is_sent:
                             raise Exception("Not login.")
@@ -288,15 +288,15 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
                             break
                 else:
                     if index in self.__debug.keys():
-                        socket = self.__debug[index]
-                        socket.send(data)
+                        handle = self.__debug[index]
+                        handle.send(data)
                         break
                     else:
                         is_sent = False
-                        for key in self.__debug.keys():
-                            if str(addr[0]) in key:
-                                socket = self.__debug[key]
-                                socket.send(data)
+                        for index in self.__debug.keys():
+                            if str(addr[0]) in index:
+                                handle = self.__debug[index]
+                                handle.send(data)
                                 is_sent = True
                         if not is_sent:
                             raise Exception("Not login.")
@@ -319,12 +319,12 @@ class ClientManager(object, metaclass=ClientManagerSingleton):
         if server == "socket":
             data = ''
             if index in self.__socket.keys():
-                socket = self.__socket[index]
-                data = socket.recv(self.__bufsize)
+                handle = self.__socket[index]
+                data = handle.recv(self.__bufsize)
             return data
         else:
             data = ''
             if index in self.__debug.keys():
-                socket = self.__debug[index]
-                data = socket.recv(self.__debug_bufsize)
+                handle = self.__debug[index]
+                data = handle.recv(self.__debug_bufsize)
             return data

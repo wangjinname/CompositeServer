@@ -47,10 +47,11 @@ EQUIP_STATUS_ERROR = -1
 ACTUAL_DEVICE_STATUS_NULL = 0           # 未获取到设备的真实状态，设备不支持/驱动版本太低
 ACTUAL_DEVICE_STATUS_CONNECT = 1        # 真实设备与驱动连接成功
 ACTUAL_DEVICE_STATUS_DISCONNECT = 2     # 真实设备与驱动连接失败
-ACTUAL_DEVICE_STATUS_READY = 3          # 真实设备处于准备/空闲状态（暂不用）
-ACTUAL_DEVICE_STATUS_BUSY = 4           # 真实设备处于忙碌状态（暂不用）
-ACTUAL_DEVICE_STATUS_PAUSED = 5         # 真实设备处于动作暂停状态（暂不用）
-ACTUAL_DEVICE_STATUS_ERROR = 6          # 真实设备处于错误状态（暂不用）
+ACTUAL_DEVICE_STATUS_READY = 3          # 真实设备处于准备/空闲状态(暂无逻辑)
+ACTUAL_DEVICE_STATUS_BUSY = 4           # 真实设备处于忙碌状态(运行中)(暂无逻辑)
+ACTUAL_DEVICE_STATUS_PAUSED = 5         # 真实设备处于动作暂停状态(暂无逻辑)
+ACTUAL_DEVICE_STATUS_ERROR = 6          # 真实设备处于错误状态(暂无逻辑)
+ACTUAL_DEVICE_STATUS_WARNING = 7        # 真实设备运行有风险，需要Init
 
 # Post数据类型
 DATA_TYPE_STATUS = 10  # 推送设备的状态数据

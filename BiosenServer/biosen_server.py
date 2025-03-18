@@ -149,7 +149,7 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
         self.__MAX_CLIENT = 1
         try:
             self.__MAX_CLIENT = int(configureloader.get_config("NETWORK", "max_client"))
-        except Exception as err:
+        except Exception:
             logger.warning("Server can not get max_client configuration, default 1 client")
 
         # 状态标志
@@ -274,7 +274,7 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
     def __recv(self, addr):
         # 消息接受
         start = time.monotonic()
-        while self.__clientmanager.isLogin(addr):
+        while self.__clientmanager.is_login(addr):
             try:
                 msg = self.__clientmanager.recv(addr)
                 msg = msg.decode('utf-8')
@@ -285,7 +285,7 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
                     # print("ip: %s, port: %s, recv: %s" % (addr[0], str(addr[1]), msg))
                     start = time.monotonic()
                     self.__converter.add_message(addr, msg)
-            except BlockingIOError as err:
+            except BlockingIOError:
                 if time.monotonic() - start > self.__DEFAULT_TIMEOUT:
                     # 忽略 or 踢出客户端
                     # pass
@@ -315,7 +315,7 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
 
             :return:
         """
-        if self.__clientmanager.isLogin():
+        if self.__clientmanager.is_login():
             self.__clientmanager.shutdown()
         if self.__sock is not None:
             try:
@@ -389,4 +389,3 @@ class BiosenServer(threading.Thread, metaclass=BiosenServerSingleton):
                 configureloader.set_config("DEVICE", "equipment_id", equipment_id)
         if url is not None:
             configureloader.set_config("DEVICE", "http_uri", url)
-

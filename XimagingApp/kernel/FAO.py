@@ -215,6 +215,7 @@ class FAO(metaclass=FAOSingleton):
 
     def __init__(self):
         self.__equip_status = EQUIP_STATUS_READY
+        self.__actual_device_status = ACTUAL_DEVICE_STATUS_WARNING
         self.__workflow_id = ""
         self.__driver = RobotDriver()
 
@@ -270,6 +271,14 @@ class FAO(metaclass=FAOSingleton):
     def equip_status(self, status):
         # 2023.07.10 sjhuang add
         self.__equip_status = status
+
+    @property
+    def actual_device_status(self):
+        return self.__actual_device_status
+
+    @actual_device_status.setter
+    def actual_device_status(self, status):
+        self.__actual_device_status = status
 
     @property
     def workflow_id(self):
@@ -404,7 +413,7 @@ class FAO(metaclass=FAOSingleton):
     # region 通用功能性接口
     @_type_hints_checking
     def Initialize(self, homed: int = 0, forced: int = 0,
-                   response=None, equip_status=None):
+                   response=None, equip_status=None, **kwargs):
         """
             机器人初始化，用于第一次上电启动时，对机器人及机器人各个部件进行加载与连接
 
@@ -416,10 +425,11 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         self.__driver.initialize(homed, forced)
+        self.__actual_device_status = ACTUAL_DEVICE_STATUS_CONNECT
 
     @_checking_equip_status
     @_type_hints_checking
-    def Finalize(self, response=None, equip_status=None):
+    def Finalize(self, response=None, equip_status=None, **kwargs):
         """
             机器人反初始化，执行该方法后，对机器人及机器人各个部件进行卸载或断连
 
@@ -431,7 +441,8 @@ class FAO(metaclass=FAOSingleton):
         self.__driver.finalize()
 
     @_type_hints_checking
-    def ResetRobot(self, recover: int = 0, clear: int = 1, response=None, equip_status=None):
+    def ResetRobot(self, recover: int = 0, clear: int = 1,
+                   response=None, equip_status=None, **kwargs):
         """
             重置机器人事件，自动修复机器人相关问题
 
@@ -450,7 +461,7 @@ class FAO(metaclass=FAOSingleton):
             status_manager.force_set_robot_status(EQUIP_STATUS_READY)
 
     @_type_hints_checking
-    def ClearJakaZu3(self, response=None, equip_status=None):
+    def ClearJakaZu3(self, response=None, equip_status=None, **kwargs):
         """
             清除jaka机器人异常信息 !!! just for 挑菌项目的那台jakazu3 !!!
 
@@ -466,10 +477,9 @@ class FAO(metaclass=FAOSingleton):
         else:
             status_manager.force_set_robot_status(EQUIP_STATUS_READY)
 
-
     @_checking_equip_status
     @_type_hints_checking
-    def Home(self, response=None, equip_status=None):
+    def Home(self, response=None, equip_status=None, **kwargs):
         """
             回到机器人该区域的安全位
 
@@ -485,7 +495,7 @@ class FAO(metaclass=FAOSingleton):
     def Transfer(self, source: str, target: str,
                  vel: float = None, acc: float = None, consumable: int = None,
                  wait: int = 0, covered: int = 0,
-                 response=None, equip_status=None):
+                 response=None, equip_status=None, **kwargs):
         """
             机器人转运，包含起始区域抓取动作与目标区域放置动作
 
@@ -508,7 +518,7 @@ class FAO(metaclass=FAOSingleton):
     def Pick(self, target: str,
              vel: float = None, acc: float = None, consumable: int = None,
              wait: int = 0, covered: int = 0,
-             response=None, equip_status=None):
+             response=None, equip_status=None, **kwargs):
         """
             机器人执行目标区域抓取流程
 
@@ -531,7 +541,7 @@ class FAO(metaclass=FAOSingleton):
     def Place(self, target: str,
               vel: float = None, acc: float = None, consumable: int = None,
               wait: int = 0, covered: int = 0,
-              response=None, equip_status=None):
+              response=None, equip_status=None, **kwargs):
         """
             机器人执行目标区域放置流程
 
@@ -553,7 +563,7 @@ class FAO(metaclass=FAOSingleton):
     def Perform(self, target: str,
                 vel: float = None, acc: float = None, consumable: int = None,
                 wait: int = 0, covered: int = 0,
-                response=None, equip_status=None):
+                response=None, equip_status=None, **kwargs):
         """
             机器人执行目标区域工作流程
 
@@ -575,7 +585,7 @@ class FAO(metaclass=FAOSingleton):
     @_type_hints_checking
     def ReadyTo(self, target: str,
                 vel: float = None, acc: float = None, consumable: int = None,
-                response=None, equip_status=None):
+                response=None, equip_status=None, **kwargs):
         """
             机器人移动到目标区域准备
 
@@ -596,7 +606,7 @@ class FAO(metaclass=FAOSingleton):
     @_type_hints_checking
     def GoToBase(self, area,
                  vel: float = None, acc: float = None, consumable: int = None,
-                 response=None, equip_status=None):
+                 response=None, equip_status=None, **kwargs):
         """
             机器人移动到目标区域准备, 该功能由ReadyTo替代
 
@@ -621,7 +631,7 @@ class FAO(metaclass=FAOSingleton):
     def Uncover(self, uncover_area: str, store_lid_area: str,
                 vel: float = None, acc: float = None, consumable: int = None,
                 wait: int = 0,
-                response=None, equip_status=None):
+                response=None, equip_status=None, **kwargs):
         """
             开盖，抓取需要开盖区域的盖子，后将盖子放置到储存盖子的区域
 
@@ -643,7 +653,7 @@ class FAO(metaclass=FAOSingleton):
     def Cover(self, store_lid_area, cover_area,
               vel: float = None, acc: float = None, consumable: int = None,
               wait: int = 0,
-              response=None, equip_status=None):
+              response=None, equip_status=None, **kwargs):
         """
             关盖，抓取储存盖子的区域的盖子
 
@@ -665,7 +675,8 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def SuckForTransfer(self, source: str, sucker: str, target: str, vel: float = None, acc: float = None,
-                        consumable: int = None, wait: int = 0, response=None, equip_status=None):
+                        consumable: int = None, wait: int = 0,
+                        response=None, equip_status=None, **kwargs):
         """
             在起始区域抓取，在吸盘区域进行吸操作(去盖)，后放置到目标区域，再放置到目标区域
 
@@ -688,7 +699,8 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def BlowForTransfer(self, source: str, sucker: str, target: str, vel: float = None, acc: float = None,
-                        consumable: int = None, wait: int = 0, response=None, equip_status=None):
+                        consumable: int = None, wait: int = 0,
+                        response=None, equip_status=None, **kwargs):
         """
             在起始区域抓取，在吸盘区域进行吸操作(去盖)，后放置到目标区域，再放置到目标区域
 
@@ -711,7 +723,8 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def SuckForTransfer_Mid(self, source: str, sucker: str, mid_station: str, target: str, vel: float = None, acc: float = None,
-                            consumable: int = None, wait: int = 0, response=None, equip_status=None):
+                            consumable: int = None, wait: int = 0,
+                            response=None, equip_status=None, **kwargs):
         """
             在起始区域抓取，在吸盘区域进行吸操作(去盖)，后放置到目标区域，再放置到目标区域
 
@@ -735,7 +748,8 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def BlowForTransfer_Mid(self, source: str, sucker: str, mid_station: str, target: str, vel: float = None, acc: float = None,
-                            consumable: int = None, wait: int = 0, response=None, equip_status=None):
+                            consumable: int = None, wait: int = 0,
+                            response=None, equip_status=None, **kwargs):
         """
             在起始区域抓取，在吸盘区域进行吸操作(去盖)，后放置到目标区域，再放置到目标区域
 
@@ -762,7 +776,7 @@ class FAO(metaclass=FAOSingleton):
     def BarcodeScan(self, target: str, barcode: str = "",
                     vel: float = None, acc: float = None, consumable: int = None,
                     wait: int = 0, covered: int = 0,
-                    response=None, equip_status=None):
+                    response=None, equip_status=None, **kwargs):
         """
             在目标扫码区域进行扫码，进行条码匹配（barcode为空时，不做匹配），该方法需搭配Pick和Place指令。
             未读到条码或条码不匹配时报错。
@@ -789,7 +803,7 @@ class FAO(metaclass=FAOSingleton):
     def BarcodeScanContinue(self, target: str, barcode: str = "",
                             vel: float = None, acc: float = None, consumable: int = None,
                             wait: int = 0, covered: int = 0,
-                            response=None, equip_status=None):
+                            response=None, equip_status=None, **kwargs):
         """
             在目标扫码区域进行扫码，进行条码匹配（barcode为空时，不做匹配），该方法需搭配Pick和Place指令。
             未读到条码或条码不匹配时不会报错。
@@ -816,7 +830,7 @@ class FAO(metaclass=FAOSingleton):
     def BarcodeScanEx(self, source: str, target: str, scanner: str, error_target: str, barcode: str = "",
                       vel: float = None, acc: float = None, consumable: int = None,
                       wait: int = 0, covered: int = 0,
-                      response=None, equip_status=None):
+                      response=None, equip_status=None, **kwargs):
         """
             在起始区域抓取，在扫码器区域进行扫码，后放置到目标区域，扫码时进行条码匹配，主动放置到匹配错误的目标区域
             (如果扫码器安装与机器人末端。即：self.inborn_scan_code不为空。
@@ -848,7 +862,7 @@ class FAO(metaclass=FAOSingleton):
     def BarcodeScanExContinue(self, source: str, target: str, scanner: str, error_target: str, barcode: str = None,
                               vel: float = None, acc: float = None, consumable: int = None,
                               wait: int = 0, covered: int = 0,
-                              response=None, equip_status=None):
+                              response=None, equip_status=None, **kwargs):
         """
             在起始区域抓取，在扫码器区域进行扫码，后放置到目标区域，扫码时进行条码匹配，主动放置到匹配错误的目标区域，扫码不正确不报错
 
@@ -876,7 +890,7 @@ class FAO(metaclass=FAOSingleton):
     def Scan(self, target: str,
              vel: float = None, acc: float = None, consumable: int = None,
              wait: int = 0, covered: int = 0,
-             response=None, equip_status=None):
+             response=None, equip_status=None, **kwargs):
         """
             目标扫码区域进行扫码，返回对应的条码
 
@@ -902,7 +916,7 @@ class FAO(metaclass=FAOSingleton):
     @_type_hints_checking
     def SwitchEOAT(self, name: str,
                    vel: float = None, acc: float = None,
-                   response=None, equip_status=None):
+                   response=None, equip_status=None, **kwargs):
         """
             切换末端工具
 
@@ -919,7 +933,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def Teach(self, area: str, pose: str,
-              response=None, equip_status=None):
+              response=None, equip_status=None, **kwargs):
         """
             示教区域动作
 
@@ -935,7 +949,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def TeachArray(self, area: str, calc_type: str, poses: list,
-                   response=None, equip_status=None):
+                   response=None, equip_status=None, **kwargs):
         """
             队列示教，对阵列点位进行动作计算并保存
 
@@ -951,7 +965,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def GetCurrentPosition(self, response=None, equip_status=None):
+    def GetCurrentPosition(self, response=None, equip_status=None, **kwargs):
         """
             获取当前机器人位置
 
@@ -964,7 +978,7 @@ class FAO(metaclass=FAOSingleton):
         return {"position": position}
 
     @_type_hints_checking
-    def TrySyncAreas(self, response=None, equip_status=None):
+    def TrySyncAreas(self, response=None, equip_status=None, **kwargs):
         """
             同步机器人点位信息
 
@@ -983,7 +997,7 @@ class FAO(metaclass=FAOSingleton):
 
     # 2024.05.22 sjhuang add
     @_type_hints_checking
-    def EmergencyStop(self, response=None, equip_status=None):
+    def EmergencyStop(self, response=None, equip_status=None, **kwargs):
         """
             机器人急停，该急停会触发软急停事件，需通过ResetRobot指令重置
 
@@ -1004,7 +1018,7 @@ class FAO(metaclass=FAOSingleton):
     @_type_hints_checking
     def GripAction(self, action_type: str, value: str = '',
                    grasp: int = 0, access: int = 0, check_flag: int = 1,
-                   response=None, equip_status=None):
+                   response=None, equip_status=None, **kwargs):
         """
             抓手动作
 
@@ -1023,7 +1037,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def PeripheralAction(self, peripheral: str, action: str, value: str,
-                         response=None, equip_status=None):
+                         response=None, equip_status=None, **kwargs):
         """
             外围设备动作
 
@@ -1046,7 +1060,8 @@ class FAO(metaclass=FAOSingleton):
     # 2023.11.21 nyz add
     @_checking_equip_status
     @_type_hints_checking
-    def CalibrateLocation(self, location: str, response=None, equip_status=None):
+    def CalibrateLocation(self, location: str,
+                          response=None, equip_status=None, **kwargs):
         """
             标签区域校准（示教标签信息）
 
@@ -1059,7 +1074,7 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.calibrate_location(location)
 
     @_type_hints_checking
-    def GetCameraJPG(self, response=None, equip_status=None):
+    def GetCameraJPG(self, response=None, equip_status=None, **kwargs):
         """
             获取摄像头图像
 
@@ -1071,7 +1086,7 @@ class FAO(metaclass=FAOSingleton):
         self.__driver.get_camera_jpg()
 
     @_type_hints_checking
-    def GetCameraOffset(self, response=None, equip_status=None):
+    def GetCameraOffset(self, response=None, equip_status=None, **kwargs):
         """
             获取当前标签定位数据
 
@@ -1088,7 +1103,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def MoveCameraToRobotOffset(self, vel: float, acc: float,
-                                response=None, equip_status=None):
+                                response=None, equip_status=None, **kwargs):
         """
             移动机器人进行偏移修正（只修正位置，不改变姿态）
 
@@ -1110,7 +1125,7 @@ class FAO(metaclass=FAOSingleton):
     # region 下装移动工具控制
     @_checking_equip_status
     @_type_hints_checking
-    def VehicleHome(self, response=None, equip_status=None):
+    def VehicleHome(self, response=None, equip_status=None, **kwargs):
         """
             下装移动工具回零
 
@@ -1124,7 +1139,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def VehicleSetPosition(self, position: str, velocity: float, acceleration: float,
-                           response=None, equip_status=None):
+                           response=None, equip_status=None, **kwargs):
         """
             下装移动工具移动到指定位置
 
@@ -1140,7 +1155,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def VehicleReset(self, response=None, equip_status=None):
+    def VehicleReset(self, response=None, equip_status=None, **kwargs):
         """
             下装移动工具重置，自动修复下装移动工具相关问题
 
@@ -1154,7 +1169,7 @@ class FAO(metaclass=FAOSingleton):
     # 2023.04.26 nyz add
     @_checking_equip_status
     @_type_hints_checking
-    def VehicleStop(self, response=None, equip_status=None):
+    def VehicleStop(self, response=None, equip_status=None, **kwargs):
         """
             下装移动工具运动停止
 
@@ -1169,7 +1184,7 @@ class FAO(metaclass=FAOSingleton):
 
     # 2023.12.21 nyz add
     @_type_hints_checking
-    def VehicleGetMapList(self, response=None, equip_status=None):
+    def VehicleGetMapList(self, response=None, equip_status=None, **kwargs):
         """
             获取下装移动工具的地图列表
 
@@ -1181,7 +1196,8 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.vehicle_get_map_list()
 
     @_type_hints_checking
-    def VehicleGetLoadMap(self, map_name: str, response=None, equip_status=None):
+    def VehicleGetLoadMap(self, map_name: str,
+                          response=None, equip_status=None, **kwargs):
         """
             下装移动工具获取地图信息
 
@@ -1196,7 +1212,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def VehicleControlMotion(self, vx: float = 0, vy: float = 0, vw: float = 0,
-                             response=None, equip_status=None):
+                             response=None, equip_status=None, **kwargs):
         """
             下装持续的方向运动开始
 
@@ -1211,7 +1227,7 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.vehicle_control_motion(vx, vy, vw)
 
     @_type_hints_checking
-    def VehicleControlKeep(self, response=None, equip_status=None):
+    def VehicleControlKeep(self, response=None, equip_status=None, **kwargs):
         """
             下装持续的方向运动保持
 
@@ -1223,7 +1239,7 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.vehicle_control_keep()
 
     @_type_hints_checking
-    def VehicleControlStop(self, response=None, equip_status=None):
+    def VehicleControlStop(self, response=None, equip_status=None, **kwargs):
         """
             下装持续的方向运动停止
 
@@ -1244,7 +1260,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def RobotControlSetRobotIO(self, io_type: str, io_name: str, io_value: str,
-                               response=None, equip_status=None):
+                               response=None, equip_status=None, **kwargs):
         """
             设置机器人IO输出
 
@@ -1263,7 +1279,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def RobotControlInverse(self, waypoint: dict,
-                            response=None, equip_status=None):
+                            response=None, equip_status=None, **kwargs):
         """
             机器人运动学逆解
 
@@ -1279,7 +1295,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def RobotControlForward(self, waypoint: dict,
-                            response=None, equip_status=None):
+                            response=None, equip_status=None, **kwargs):
         """
             机器人运动学正解
 
@@ -1296,7 +1312,7 @@ class FAO(metaclass=FAOSingleton):
     @_type_hints_checking
     def RobotControlSetJointsStepping(self, steps: list,
                                       vel: float, acc: float,
-                                      response=None, equip_status=None):
+                                      response=None, equip_status=None, **kwargs):
         """
             机器人关节步进控制
 
@@ -1314,7 +1330,7 @@ class FAO(metaclass=FAOSingleton):
     @_type_hints_checking
     def RobotControlSetPoseStepping(self, steps: list,
                                     vel: float, acc: float,
-                                    response=None, equip_status=None):
+                                    response=None, equip_status=None, **kwargs):
         """
             机器人姿态步进控制
 
@@ -1333,7 +1349,7 @@ class FAO(metaclass=FAOSingleton):
     @_type_hints_checking
     def RobotControlSetMotion(self, waypoint: str, motion: str,
                               vel: float, acc: float,
-                              response=None, equip_status=None):
+                              response=None, equip_status=None, **kwargs):
         """
             机器人进行手动运动控制（设置机械臂示教运动）
 
@@ -1349,7 +1365,7 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.set_motion(waypoint, motion, vel, acc)
 
     @_type_hints_checking
-    def RobotControlKeepMotionAlive(self, response=None, equip_status=None):
+    def RobotControlKeepMotionAlive(self, response=None, equip_status=None, **kwargs):
         """
             机器人手动运动控制保持
 
@@ -1362,7 +1378,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def RobotControlStopMotion(self, response=None, equip_status=None):
+    def RobotControlStopMotion(self, response=None, equip_status=None, **kwargs):
         """
             停止机器人手动运动控制
 
@@ -1377,7 +1393,7 @@ class FAO(metaclass=FAOSingleton):
     @_type_hints_checking
     def RobotControlSetPoseTuning(self, directions: str,
                                   vel: float, acc: float,
-                                  response=None, equip_status=None):
+                                  response=None, equip_status=None, **kwargs):
         """
             手动设置机器人姿态调整
 
@@ -1392,7 +1408,7 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.set_pose_tuning(directions, vel, acc)
 
     @_type_hints_checking
-    def RobotControlKeepPoseTuningAlive(self, response=None, equip_status=None):
+    def RobotControlKeepPoseTuningAlive(self, response=None, equip_status=None, **kwargs):
         """
             机器人手动姿态调整保持
 
@@ -1405,7 +1421,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def RobotControlStopPoseTuning(self, response=None, equip_status=None):
+    def RobotControlStopPoseTuning(self, response=None, equip_status=None, **kwargs):
         """
             机器人手动姿态调整停止
 
@@ -1420,7 +1436,7 @@ class FAO(metaclass=FAOSingleton):
     @_type_hints_checking
     def RobotControlSetJointsTuning(self, directions: list,
                                     vel: float, acc: float,
-                                    response=None, equip_status=None):
+                                    response=None, equip_status=None, **kwargs):
         """
             手动设置机器人关节调整
 
@@ -1435,7 +1451,7 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.set_joints_tuning(directions, vel, acc)
 
     @_type_hints_checking
-    def RobotControlKeepJointsTuningAlive(self, response=None, equip_status=None):
+    def RobotControlKeepJointsTuningAlive(self, response=None, equip_status=None, **kwargs):
         """
             机器人手动关节调整保持
 
@@ -1448,7 +1464,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def RobotControlStopJointsTuning(self, response=None, equip_status=None):
+    def RobotControlStopJointsTuning(self, response=None, equip_status=None, **kwargs):
         """
             机器人手动关节调整停止
 
@@ -1463,7 +1479,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def RobotControlShutdown(self, response=None, equip_status=None):
+    def RobotControlShutdown(self, response=None, equip_status=None, **kwargs):
         """
             关闭机器人（断电，掉使能，断连）
 
@@ -1477,7 +1493,8 @@ class FAO(metaclass=FAOSingleton):
     # 2024.06.28 update by sjhuang start
     @_checking_equip_status
     @_type_hints_checking
-    def RobotControlCalibrate(self, forced: int = 0, response=None, equip_status=None):
+    def RobotControlCalibrate(self, forced: int = 0,
+                              response=None, equip_status=None, **kwargs):
         """
             机器人校准（归零）
 
@@ -1494,7 +1511,7 @@ class FAO(metaclass=FAOSingleton):
     # 2024.07.22 update by sjhuang start
     @_checking_equip_status
     @_type_hints_checking
-    def RobotControlRelease(self, response=None, equip_status=None):
+    def RobotControlRelease(self, response=None, equip_status=None, **kwargs):
         """
             机械臂关节上锁（开启示教模式）
 
@@ -1507,7 +1524,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def RobotControlHold(self, response=None, equip_status=None):
+    def RobotControlHold(self, response=None, equip_status=None, **kwargs):
         """
             机械臂关节解锁（关闭示教模式）
 
@@ -1520,7 +1537,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def RobotControlTeachingIdentify(self, response=None, equip_status=None):
+    def RobotControlTeachingIdentify(self, response=None, equip_status=None, **kwargs):
         """
             拖拽示教模型参数自整定
 
@@ -1533,7 +1550,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def RobotControlCollisionIdentify(self, response=None, equip_status=None):
+    def RobotControlCollisionIdentify(self, response=None, equip_status=None, **kwargs):
         """
             碰撞模型参数自整定
 
@@ -1549,7 +1566,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def RobotControlSetRobotCoordinateByName(self, name: str,
-                                             response=None, equip_status=None):
+                                             response=None, equip_status=None, **kwargs):
         """
             设置机器人坐标系
 
@@ -1563,7 +1580,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def RobotControlGetRobotCoordinateName(self, response=None, equip_status=None):
+    def RobotControlGetRobotCoordinateName(self, response=None, equip_status=None, **kwargs):
         """
             获取机器人坐标系
 
@@ -1581,7 +1598,7 @@ class FAO(metaclass=FAOSingleton):
     # 2023.01.30 sjhunag add
     @_type_hints_checking
     def ConfigurationGetConfigurations(self, detail: int,
-                                       response=None, equip_status=None):
+                                       response=None, equip_status=None, **kwargs):
         """
             获取系统配置文件信息
 
@@ -1596,7 +1613,7 @@ class FAO(metaclass=FAOSingleton):
     # 2023.02.21 sjhunag add
     @_type_hints_checking
     def ConfigurationSetConfigurations(self, config: str,
-                                       response=None, equip_status=None):
+                                       response=None, equip_status=None, **kwargs):
         """
             设置系统配置文件信息
 
@@ -1611,7 +1628,7 @@ class FAO(metaclass=FAOSingleton):
     # 2023.02.21 sjhunag add
     @_type_hints_checking
     def ConfigurationGetRobotConfigurations(self, detail: int,
-                                            response=None, equip_status=None):
+                                            response=None, equip_status=None, **kwargs):
         """
             获取机器人配置文件信息
 
@@ -1626,7 +1643,7 @@ class FAO(metaclass=FAOSingleton):
     # 2023.02.21 sjhunag add
     @_type_hints_checking
     def ConfigurationSetRobotConfigurations(self, config: str,
-                                            response=None, equip_status=None):
+                                            response=None, equip_status=None, **kwargs):
         """
             设置机器人配置文件信息
 
@@ -1640,7 +1657,7 @@ class FAO(metaclass=FAOSingleton):
 
     # 2023.02.21 sjhunag add
     @_type_hints_checking
-    def ConfigurationGetActionDeviceConfiguration(self, response=None, equip_status=None):
+    def ConfigurationGetActionDeviceConfiguration(self, response=None, equip_status=None, **kwargs):
         """
             获取系统配置文件信息
 
@@ -1659,153 +1676,173 @@ class FAO(metaclass=FAOSingleton):
     # region 数据库 TODO 数据库相关方法的格式需要修改
     # 2023.02.09 sjhunag add
     @_type_hints_checking
-    def DatabaseFindAreas(self, name, description, rotation, response=None, equip_status=None):
+    def DatabaseFindAreas(self, name, description, rotation,
+                          response=None, equip_status=None, **kwargs):
         return self.__driver.database.FindAreas(name, description, rotation)
 
     @_type_hints_checking
-    def DatabaseGetEOATs(self, response=None, equip_status=None):
+    def DatabaseGetEOATs(self, response=None, equip_status=None, **kwargs):
         return self.__driver.database.GetEOATs()
 
     # 2023.02.15 nyz add
     @_checking_equip_status
     @_type_hints_checking
-    def DatabaseUpdateArea(self, editAreaEOAT, areaForward, areaNameList, areaOffsetZ, response=None,
-                           equip_status=None):
+    def DatabaseUpdateArea(self, editAreaEOAT, areaForward, areaNameList, areaOffsetZ,
+                           response=None, equip_status=None, **kwargs):
         return self.__driver.database.UpdateArea(editAreaEOAT, areaForward, areaNameList, areaOffsetZ)
 
     # 2023.02.15 nyz add
     @_checking_equip_status
     @_type_hints_checking
-    def DatabaseDeleteArea(self, deleName, response=None, equip_status=None):
+    def DatabaseDeleteArea(self, deleName,
+                           response=None, equip_status=None, **kwargs):
         return self.__driver.database.DeleteArea(deleName)
 
     # 2023.02.22 nyz add
     @_type_hints_checking
-    def DatabaseGetAreasProcess(self, areaName, processType, response=None, equip_status=None):
+    def DatabaseGetAreasProcess(self, areaName, processType,
+                                response=None, equip_status=None, **kwargs):
         return self.__driver.database.GetAreasProcess(areaName, processType)
 
     # 2023.03.07 nyz add
     @_type_hints_checking
-    def DatabaseGetLinksProcess(self, link, response=None, equip_status=None):
+    def DatabaseGetLinksProcess(self, link,
+                                response=None, equip_status=None, **kwargs):
         return self.__driver.database.GetLinksProcess(link)
 
     # 2023.03.07 nyz add
     @_type_hints_checking
-    def DatabaseGetAllLinkPose(self, response=None, equip_status=None):
+    def DatabaseGetAllLinkPose(self, response=None, equip_status=None, **kwargs):
         return self.__driver.database.DatabaseGetAllLinkPose()
 
     # 2023.02.22 nyz add
     @_type_hints_checking
-    def DatabaseGetWaypoints(self, areaName, Pose, response=None, equip_status=None):
+    def DatabaseGetWaypoints(self, areaName, Pose,
+                             response=None, equip_status=None, **kwargs):
         return self.__driver.database.GetWaypoints(areaName, Pose)
 
     # 2023.02.23 nyz add
     @_type_hints_checking
-    def DatabaseGetCacheAreaPose(self, response=None, equip_status=None):
+    def DatabaseGetCacheAreaPose(self, response=None, equip_status=None, **kwargs):
         return self.__driver.database.GetCacheAreaPose()
 
     # 2023.02.23 nyz add
     @_type_hints_checking
-    def DatabaseGetCurrentWaypoint(self, response=None, equip_status=None):
+    def DatabaseGetCurrentWaypoint(self, response=None, equip_status=None, **kwargs):
         return self.__driver.database.GetCurrentWaypoint()
 
     # 2023.02.25 nyz add
     @_checking_equip_status
     @_type_hints_checking
-    def DatabaseStackContinuation(self, response=None, equip_status=None):
+    def DatabaseStackContinuation(self, response=None, equip_status=None, **kwargs):
         return self.__driver.database.StackContinuation()
 
     # 2023.02.25 nyz add
     @_type_hints_checking
-    def DatabaseGetRealNameList(self, response=None, equip_status=None):
+    def DatabaseGetRealNameList(self, response=None, equip_status=None, **kwargs):
         return self.__driver.database.GetRealNameList()
 
     # 2023.02.27 nyz add
     @_type_hints_checking
-    def DatabaseGetLogData(self, startDate, endDate, level, response=None, equip_status=None):
+    def DatabaseGetLogData(self, startDate, endDate, level,
+                           response=None, equip_status=None, **kwargs):
         return self.__driver.database.GetLogData(startDate, endDate, level)
 
     # 2023.02.27 nyz add
     @_checking_equip_status
     @_type_hints_checking
-    def DatabaseNewArea(self, nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ, area_type, tag_area,
-                        atype, response=None, equip_status=None):
+    def DatabaseNewArea(self, nameList, eoat, pose, rotation, offsetZ, uplandZ,
+                        teachPlateInsideZ, area_type, tag_area, atype,
+                        response=None, equip_status=None, **kwargs):
         return self.__driver.database.CreateNewArea(nameList, eoat, pose, rotation, offsetZ, uplandZ, teachPlateInsideZ,
                                                     area_type, tag_area, atype)
 
     @_type_hints_checking
-    def DatabaseGetAllTagArea(self, response=None, equip_status=None):
+    def DatabaseGetAllTagArea(self, response=None, equip_status=None, **kwargs):
         return self.__driver.database.get_all_tag_area()
 
     # 2023.03.01 nyz add
     @_checking_equip_status
     @_type_hints_checking
-    def DatabaseUpdateProcess(self, areaName, processType, processList, response=None, equip_status=None):
+    def DatabaseUpdateProcess(self, areaName, processType, processList,
+                              response=None, equip_status=None, **kwargs):
         return self.__driver.database.updateProcess(areaName, processType, processList)
 
     # 2023.03.02 nyz add
     @_checking_equip_status
     @_type_hints_checking
-    def DatabaseSaveWaypoint(self, areaName, Pose, waypoint, response=None, equip_status=None):
+    def DatabaseSaveWaypoint(self, areaName, Pose, waypoint,
+                             response=None, equip_status=None, **kwargs):
         return self.__driver.database.SaveWaypoint(areaName, Pose, waypoint)
 
     # 2023.03.06 nyz add
     @_type_hints_checking
-    def DatabaseFindLinksData(self, areaName1, areaName2, response=None, equip_status=None):
+    def DatabaseFindLinksData(self, areaName1, areaName2,
+                              response=None, equip_status=None, **kwargs):
         return self.__driver.database.FindLinksData(areaName1, areaName2)
 
     # 2023.03.06 nyz add
     @_type_hints_checking
-    def DatabaseGetAreaPose(self, area_name, response=None, equip_status=None):
+    def DatabaseGetAreaPose(self, area_name,
+                            response=None, equip_status=None, **kwargs):
         return self.__driver.database.GetAreaPose(area_name)
 
     # 2024.06.04 nyz add
     @_type_hints_checking
-    def DatabaseGetPoseByRealName(self, real_name, response=None, equip_status=None):
+    def DatabaseGetPoseByRealName(self, real_name,
+                                  response=None, equip_status=None, **kwargs):
         return self.__driver.database.get_pose_by_realname(real_name)
 
     @_type_hints_checking
-    def DatabaseSaveInsideLink(self, real_name, pose, response=None, equip_status=None):
+    def DatabaseSaveInsideLink(self, real_name, pose,
+                               response=None, equip_status=None, **kwargs):
         return self.__driver.database.save_inside_link(real_name, pose)
 
     @_type_hints_checking
-    def DatabaseSaveGroupLink(self, from_real_name, from_pose, to_real_name, to_pose, response=None, equip_status=None):
+    def DatabaseSaveGroupLink(self, from_real_name, from_pose, to_real_name, to_pose,
+                              response=None, equip_status=None, **kwargs):
         return self.__driver.database.save_group_link(from_real_name, from_pose, to_real_name, to_pose)
 
     @_type_hints_checking
-    def DatabaseGroupLinksDelete(self, from_real_name, to_real_name, response=None, equip_status=None):
+    def DatabaseGroupLinksDelete(self, from_real_name, to_real_name,
+                                 response=None, equip_status=None, **kwargs):
         return self.__driver.database.delete_group_links(from_real_name, to_real_name)
 
     # 2023.03.08 nyz add
     @_checking_equip_status
     @_type_hints_checking
-    def DatabaseSaveNewLink(self, linkName, areaFrom, areaTo, poseFrom, poseTo, response=None, equip_status=None):
+    def DatabaseSaveNewLink(self, linkName, areaFrom, areaTo, poseFrom, poseTo,
+                            response=None, equip_status=None, **kwargs):
         return self.__driver.database.SaveNewLink(linkName, areaFrom, areaTo, poseFrom, poseTo)
 
     # 2023.03.10 nyz add
     @_type_hints_checking
-    def DatabaseDeleteLink(self, linkName, response=None, equip_status=None):
+    def DatabaseDeleteLink(self, linkName,
+                           response=None, equip_status=None, **kwargs):
         return self.__driver.database.DeleteLink(linkName)
 
     # 2023.03.11 nyz add
     @_checking_equip_status
     @_type_hints_checking
-    def DatabaseUpdateLinkProcess(self, link, processList, response=None, equip_status=None):
+    def DatabaseUpdateLinkProcess(self, link, processList,
+                                  response=None, equip_status=None, **kwargs):
         return self.__driver.database.UpdateLinkProcess(link, processList)
 
     @_checking_equip_status
     @_type_hints_checking
-    def DatabaseSaveGroupProcess(self, link, processList, response=None, equip_status=None):
+    def DatabaseSaveGroupProcess(self, link, processList,
+                                 response=None, equip_status=None, **kwargs):
         return self.__driver.database.update_group_link_process(link, processList)
 
     # 2023.04.07 nyz add
     @_type_hints_checking
-    def DatabaseCheckProcess(self, area, response=None, equip_status=None):
+    def DatabaseCheckProcess(self, area,
+                             response=None, equip_status=None, **kwargs):
         return self.__driver.database.CheckProcess(area)
 
     # 2023.11.01 nyz add
     @_type_hints_checking
-    def DatabaseGetConsumableData(self, response=None, equip_status=None):
+    def DatabaseGetConsumableData(self, response=None, equip_status=None, **kwargs):
         return self.__driver.database.GetConsumableData()
 
     @_checking_equip_status
@@ -1813,7 +1850,7 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseSaveConsumableData(self, cid, consumable_type, name, wells, offset_inside_z,
                                    offset_uncover_z, offset_lid_bottom, offset_bottom,
                                    offset_covered, cover_squeexe, squeeze, unsqueeze,
-                                   unsqueezeresponse=None, equip_status=None):
+                                   response=None, equip_status=None, **kwargs):
         return self.__driver.database.SaveConsumable(cid, consumable_type, name, wells, offset_inside_z,
                                                      offset_uncover_z, offset_lid_bottom, offset_bottom,
                                                      offset_covered, cover_squeexe, squeeze, unsqueeze)
@@ -1823,14 +1860,15 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseUpdateConsumableData(self, cid, consumable_type, name, wells, offset_inside_z,
                                      offset_uncover_z, offset_lid_bottom, offset_bottom,
                                      offset_covered, cover_squeexe, squeeze, unsqueeze,
-                                     unsqueezeresponse=None, equip_status=None):
+                                     response=None, equip_status=None, **kwargs):
         return self.__driver.database.UpdateConsumable(cid, consumable_type, name, wells, offset_inside_z,
                                                        offset_uncover_z, offset_lid_bottom, offset_bottom,
                                                        offset_covered, cover_squeexe, squeeze, unsqueeze)
 
     @_checking_equip_status
     @_type_hints_checking
-    def DatabaseDeleteConsumableData(self, cid, unsqueezeresponse=None, equip_status=None):
+    def DatabaseDeleteConsumableData(self, cid,
+                                     response=None, equip_status=None, **kwargs):
         return self.__driver.database.DeleteConsumable(cid)
 
     # endregion
@@ -1843,7 +1881,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def ExecScript(self, contents: str, arguments: dict,
-                   response=None, equip_status=None):
+                   response=None, equip_status=None, **kwargs):
         """
             根据内容执行脚本
 
@@ -1863,7 +1901,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def ExecScriptByName(self, name: str, arguments: dict,
-                         response=None, equip_status=None):
+                         response=None, equip_status=None, **kwargs):
         """
             根据名称执行脚本
 
@@ -1882,7 +1920,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_checking_equip_status
     @_type_hints_checking
-    def StopScript(self, response=None, equip_status=None):
+    def StopScript(self, response=None, equip_status=None, **kwargs):
         """
             停止脚本运行
 
@@ -1900,7 +1938,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def SaveScript(self, name: str, contents: str,
-                   response=None, equip_status=None):
+                   response=None, equip_status=None, **kwargs):
         """
             根据名称保存脚本内容
 
@@ -1917,7 +1955,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def DeleteScript(self, name: str,
-                     response=None, equip_status=None):
+                     response=None, equip_status=None, **kwargs):
         """
             根据名称删除脚本
 
@@ -1932,7 +1970,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_type_hints_checking
     def GetScript(self, name: str,
-                  response=None, equip_status=None):
+                  response=None, equip_status=None, **kwargs):
         """
             根据名称获取脚本内容
 
@@ -1946,7 +1984,7 @@ class FAO(metaclass=FAOSingleton):
         return script_exec.project.script.get(name)
 
     @_type_hints_checking
-    def GetScriptList(self, response=None, equip_status=None):
+    def GetScriptList(self, response=None, equip_status=None, **kwargs):
         """
             获取脚本名称列表
 
@@ -1959,7 +1997,7 @@ class FAO(metaclass=FAOSingleton):
         return script_exec.project.script.list()
 
     @_type_hints_checking
-    def GetScriptStatus(self, response=None, equip_status=None):
+    def GetScriptStatus(self, response=None, equip_status=None, **kwargs):
         """
             获取脚本执行状态
 
@@ -2020,7 +2058,7 @@ class FAO(metaclass=FAOSingleton):
     # 2024.04.15 nyz add
     @_type_hints_checking
     def BlocklySaveProgramXMLTXT(self, program_name: str, xml_txt: str,
-                                 response=None, equip_status=None):
+                                 response=None, equip_status=None, **kwargs):
         """
             保存Blockly程序内容
 
@@ -2035,7 +2073,7 @@ class FAO(metaclass=FAOSingleton):
         return script_exec.save_program_xml_txt(program_name, xml_txt)
 
     @_type_hints_checking
-    def BlocklyGetAllProgramName(self, response=None, equip_status=None):
+    def BlocklyGetAllProgramName(self, response=None, equip_status=None, **kwargs):
         """
             获取所有Blockly程序名称
 
@@ -2049,7 +2087,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_type_hints_checking
     def BlocklyShowProgramByName(self, program_name: str,
-                                 response=None, equip_status=None):
+                                 response=None, equip_status=None, **kwargs):
         """
             根据名称获取Blockly程序
 
@@ -2064,7 +2102,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_type_hints_checking
     def BlocklyDeleteProgram(self, program_name: str,
-                             response=None, equip_status=None):
+                             response=None, equip_status=None, **kwargs):
         """
             根据名称获取Blockly程序
 
@@ -2086,88 +2124,103 @@ class FAO(metaclass=FAOSingleton):
     # FIXME 脚本接口是否需要删除？
     # region API
     @_checking_equip_status
-    def ScriptGripAction(self, action_type, value='', grasp=0, access=False, check_flag=1, response=None, equip_status=None):
+    def ScriptGripAction(self, action_type, value='', grasp=0, access=False, check_flag=1,
+                         response=None, equip_status=None, **kwargs):
         return self.__driver.grip_action(action_type, value, grasp, access, check_flag)
 
     @_checking_equip_status
-    def ScriptPeripheralAction(self, peripheral, action, value, response=None, equip_status=None):
+    def ScriptPeripheralAction(self, peripheral, action, value,
+                               response=None, equip_status=None, **kwargs):
         return self.__driver.peripheral_action(peripheral, action, value)
 
-    def ScriptGetCurLocation(self, response=None, equip_status=None):
+    def ScriptGetCurLocation(self, response=None, equip_status=None, **kwargs):
         return self.__driver.get_vehicle_location()
 
     @_checking_equip_status
-    def ScriptGetCurLock(self, response=None, equip_status=None):
+    def ScriptGetCurLock(self, response=None, equip_status=None, **kwargs):
         return self.__driver.get_vehicle_lock()
 
-    def ScriptGetBattery(self, response=None, equip_status=None):
+    def ScriptGetBattery(self, response=None, equip_status=None, **kwargs):
         return self.__driver.get_vehicle_battery()
 
     @_checking_equip_status
-    def ScriptMoveTo(self, location, vel=None, acc=None, response=None, equip_status=None):
+    def ScriptMoveTo(self, location, vel=None, acc=None,
+                     response=None, equip_status=None, **kwargs):
         return self.__driver.move_to(location, vel, acc)
 
     @_checking_equip_status
-    def ScriptCalibrateLocation(self, area, response=None, equip_status=None):
+    def ScriptCalibrateLocation(self, area,
+                                response=None, equip_status=None, **kwargs):
         return self.__driver.calibrate_location(area)
 
     @_checking_equip_status
-    def ScriptGetLocationOffset(self, area, response=None, equip_status=None):
+    def ScriptGetLocationOffset(self, area,
+                                response=None, equip_status=None, **kwargs):
         return self.__driver.get_location_offset(area)
 
     @_checking_equip_status
-    def ScriptSetCurLocationOffset(self, location, name, location_offset, response=None, equip_status=None):
+    def ScriptSetCurLocationOffset(self, location, name, location_offset,
+                                   response=None, equip_status=None, **kwargs):
         return self.__driver.set_cur_location_offset(location, name, location_offset)
 
     @_checking_equip_status
-    def ScriptGetCurLocationOffset(self, response=None, equip_status=None):
+    def ScriptGetCurLocationOffset(self, response=None, equip_status=None, **kwargs):
         return self.__driver.get_cur_location_offset()
 
     @_checking_equip_status
-    def ScriptClearCurLocationOffset(self, response=None, equip_status=None):
+    def ScriptClearCurLocationOffset(self, response=None, equip_status=None, **kwargs):
         return self.__driver.clear_cur_location_offset()
 
     # Add by sjhuang 20230920
     @_checking_equip_status
-    def ScriptAlignLocation(self, area):
+    def ScriptAlignLocation(self, area,
+                            response=None, equip_status=None, **kwargs):
         return self.__driver.align_location(area)
 
     @_checking_equip_status
-    def ScriptCalcPoseBaseLocation(self, current_pos, base_pos, target_pos):
+    def ScriptCalcPoseBaseLocation(self, current_pos, base_pos, target_pos,
+                                   response=None, equip_status=None, **kwargs):
         return self.__driver.calc_pose_base_location(current_pos, base_pos, target_pos)
 
     # Add by sjhuang 20230920 end
 
     @_checking_equip_status
-    def ScriptTeach(self, pose, response=None, equip_status=None):
+    def ScriptTeach(self, pose, response=None, equip_status=None, **kwargs):
         return self.__driver.teach(SpecialArea.SCRIPT.name, pose)
 
     @_checking_equip_status
-    def ScriptGetPose(self, area, pose, response=None, equip_status=None):
+    def ScriptGetPose(self, area, pose,
+                      response=None, equip_status=None, **kwargs):
         return self.__driver.get_pose(area, pose)
 
     @_checking_equip_status
-    def ScriptGetCurrentPose(self, model=PoseModelType.EULER, response=None, equip_status=None):
+    def ScriptGetCurrentPose(self, model=PoseModelType.EULER,
+                             response=None, equip_status=None, **kwargs):
         return self.__driver.get_current_pose(model)
 
     @_checking_equip_status
-    def ScriptMove(self, waypoint, motion, vel, acc, response=None, equip_status=None):
+    def ScriptMove(self, waypoint, motion, vel, acc,
+                   response=None, equip_status=None, **kwargs):
         return self.__driver.robot_move(waypoint, motion, vel, acc)
 
     @_checking_equip_status
-    def ScriptForward(self, waypoint, response=None, equip_status=None):
+    def ScriptForward(self, waypoint,
+                      response=None, equip_status=None, **kwargs):
         return self.__driver.forward(waypoint)
 
     @_checking_equip_status
-    def ScriptInverse(self, waypoint, response=None, equip_status=None):
+    def ScriptInverse(self, waypoint,
+                      response=None, equip_status=None, **kwargs):
         return self.__driver.inverse(waypoint)
 
     @_checking_equip_status
-    def ScriptResetRobot(self, recover, clear, response=None, equip_status=None):
+    def ScriptResetRobot(self, recover, clear,
+                         response=None, equip_status=None, **kwargs):
         return self.__driver.reset_event(recover, clear)
 
     @_checking_equip_status
-    def ScriptGetConsumable(self, consumable, response=None, equip_status=None):
+    def ScriptGetConsumable(self, consumable,
+                            response=None, equip_status=None, **kwargs):
         return self.__driver.get_consumable(consumable)
 
     # endregion
@@ -2180,7 +2233,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def AppStart(self, name: str,
-                 response=None, equip_status=None):
+                 response=None, equip_status=None, **kwargs):
         """
             根据名称启动APP
 
@@ -2195,7 +2248,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def AppRestart(self, name: str,
-                   response=None, equip_status=None):
+                   response=None, equip_status=None, **kwargs):
         """
             根据名称重新启动APP
 
@@ -2210,7 +2263,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def AppStop(self, name: str,
-                response=None, equip_status=None):
+                response=None, equip_status=None, **kwargs):
         """
             根据名称关闭APP
 
@@ -2224,7 +2277,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_type_hints_checking
     def AppState(self, name: str,
-                 response=None, equip_status=None):
+                 response=None, equip_status=None, **kwargs):
         """
             根据名称获取APP运行状态
 
@@ -2238,7 +2291,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_type_hints_checking
     def AppError(self, name: str,
-                 response=None, equip_status=None):
+                 response=None, equip_status=None, **kwargs):
         """
             根据名称获取APP运行错误信息
 
@@ -2251,7 +2304,7 @@ class FAO(metaclass=FAOSingleton):
         return self.__app_manager.get_app_error(name)
 
     @_type_hints_checking
-    def AppGetList(self, response=None, equip_status=None):
+    def AppGetList(self, response=None, equip_status=None, **kwargs):
         """
             获取APP列表
 
@@ -2265,7 +2318,7 @@ class FAO(metaclass=FAOSingleton):
     @_checking_equip_status
     @_type_hints_checking
     def AppEmitSignal(self, name: str, func: str, args: dict,
-                      response=None, equip_status=None):
+                      response=None, equip_status=None, **kwargs):
         """
             根据名称执行APP的内置方法
 
@@ -2288,7 +2341,7 @@ class FAO(metaclass=FAOSingleton):
     # region 相关接口
     @_type_hints_checking
     def GetEnum(self, key: str = None,
-                response=None, equip_status=None):
+                response=None, equip_status=None, **kwargs):
         """
             获取机器人枚举值
 
@@ -2302,7 +2355,7 @@ class FAO(metaclass=FAOSingleton):
 
     @_type_hints_checking
     def SetLight(self, r: int, g: int, b: int, w: int = 0x00,
-                 response=None, equip_status=None):
+                 response=None, equip_status=None, **kwargs):
         """
             设置机器人灯光
 
@@ -2330,7 +2383,8 @@ class FAO(metaclass=FAOSingleton):
 
     # 2024.06.28 update by NYZ start
     @_checking_equip_status
-    def PickBacteria(self, target, point_list, vel=None, acc=None, response=None, equip_status=None):
+    def PickBacteria(self, target, point_list, vel=None, acc=None,
+                     response=None, equip_status=None, **kwargs):
         # str {"point_list":[[[1,2,3], [4,5,6], [7,8,9], [0,1,2]], [[1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3], [4, 4, 4]], ...... ]}
         self.__driver.set_bacteria_point_list(point_list)
         result = self.__driver.execute(target, ProcessType.Work, vel, acc)
@@ -2371,22 +2425,24 @@ class FAO(metaclass=FAOSingleton):
 
     # 2024.03.29 auto teaching by NYZ start
     @_checking_equip_status
-    def auto_teach(self, forward_type, camera_height, teach_height, move_type, speed, response=None, equip_status=None):
+    def auto_teach(self, forward_type, camera_height, teach_height, move_type, speed,
+                   response=None, equip_status=None, **kwargs):
         return self.__driver.auto_robot_teach(forward_type, camera_height, teach_height, move_type, speed)
 
     @_checking_equip_status
-    def FindBoardGetPose(self, forward_type, camera_height=0.08, response=None, equip_status=None):
+    def FindBoardGetPose(self, forward_type, camera_height=0.08,
+                         response=None, equip_status=None, **kwargs):
         return self.__driver.find_board_get_pose_matrix(forward_type, camera_height)
 
     @_checking_equip_status
-    def P2BoardGetPose(self, response=None, equip_status=None):
+    def P2BoardGetPose(self, response=None, equip_status=None, **kwargs):
         return self.__driver.p2_board_get_pose_matrix()
 
     # 2024.03.29 auto teaching by NYZ end
 
     # TODO 该接口在英矽PLC异常处理时使用，需要标准化
     @_type_hints_checking
-    def RobotEquipInitialize(self, response=None, equip_status=None):
+    def RobotEquipInitialize(self, response=None, equip_status=None, **kwargs):
         """
             重置机器人PLC报警事件，并做相关回零操作
 

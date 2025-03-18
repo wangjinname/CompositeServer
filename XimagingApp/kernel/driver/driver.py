@@ -5058,9 +5058,9 @@ class RobotDriver(object):
                         lvel = self.lvel * motion_vel_percent
                         lacc = self.lacc * motion_acc_percent
                         # 获取机械臂末端最大线加速度(m/s)
-                        self.robot.set_end_velc(lvel)
+                        self.robot.set_line_vel(lvel)
                         # 设置机械臂末端最大线加速度(m/s)
-                        self.robot.set_end_acc(lacc)
+                        self.robot.set_line_acc(lacc)
                         self.robot.move_line(robot_joints, robot_pos, robot_ori, advance=advance)
 
                     # vehicle

@@ -139,6 +139,14 @@ class Monitor(threading.Thread):
             self.__last_event = copy.deepcopy(self.__interface.events)
         else:
             events = copy.deepcopy(self.__interface.events)
+            # 新增事件状态改变actual_device_status
+            if events != {}:
+                self.__interface.fao.actual_device_status = ACTUAL_DEVICE_STATUS_ERROR
+            else:
+                if self.__interface.is_initialized == INITIALIZED:
+                    self.__interface.fao.actual_device_status = ACTUAL_DEVICE_STATUS_CONNECT
+                else:
+                    self.__interface.fao.actual_device_status = ACTUAL_DEVICE_STATUS_WARNING
             if events != {} and self.__last_event == {}:
                 if not self.__event_flag:
                     self.__event_flag = True

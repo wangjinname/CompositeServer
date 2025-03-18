@@ -114,7 +114,9 @@ class RobotDriver(object):
     # endregion
 
     ####################################################################################################################
-    def __init__(self):
+    def __init__(self, parent):
+        self.fao = parent
+
         self.init_error = None
 
         # 相关状态

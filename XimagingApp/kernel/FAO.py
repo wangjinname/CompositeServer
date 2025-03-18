@@ -217,7 +217,7 @@ class FAO(metaclass=FAOSingleton):
         self.__equip_status = EQUIP_STATUS_READY
         self.__actual_device_status = ACTUAL_DEVICE_STATUS_WARNING
         self.__workflow_id = ""
-        self.__driver = RobotDriver()
+        self.__driver = RobotDriver(self)
 
         # 2023.10.13 sjhuang add
         self.__app_manager = AppManager(self)

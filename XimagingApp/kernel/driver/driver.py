@@ -4651,7 +4651,7 @@ class RobotDriver(object):
                     if current_pose == processes[process].pose:
                         target_processes[processes[process].process_id] = processes[process]
                 if not target_processes:
-                    if self.cache.get_switch():
+                    if not self.cache.get_switch():
                         raise ExecuteError(XIMAGING_ERROR_EXECUTE, "current processes error")
                     # 获取当前的流程数据
                     current_process_data = self.sql.fetch_all("SELECT * FROM t_process WHERE Area='%s' AND ProcessType='%s'"

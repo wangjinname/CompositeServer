@@ -1018,6 +1018,11 @@ class Database(object):
             # region 遍历area 逐个区域创建
             for areaData in nameList:
                 areaID += 1
+                # check AreaName
+                area_list = self.__driver.sql.fetch_all("SELECT * FROM t_areas WHERE AreaName='%s'" % (areaData["areaName"]))
+                if area_list is not None:
+                    raise ExecuteError(XIMAGING_ERROR_EXECUTE, "%s 区域名称重复，不可新建。" % (areaData["areaName"]))
+
                 # region t_areas 表处理
                 sqltxt = "DELETE FROM t_areas WHERE AreaName='%s'" % (areaData["areaName"])
                 sqlTxtList.append(sqltxt)
@@ -1175,12 +1180,27 @@ class Database(object):
                                                      self.getIsOffsetValue("Turn", areaType, area_kind))
                     sqlTxtList.append(sqltxt)
                     prdid_pk += 1
-                # Place--Base2
-                sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk,
-                                                 'Base', ('JMove' if "Turn" in pose else 'LMove'),
-                                                 actionOpen, 1, self.checkGraspValue(areaType, 0),
-                                                 self.getIsOffsetValue("Base", areaType, area_kind))
-                sqlTxtList.append(sqltxt)
+                # Place--Base2--Safe
+                if area_kind == AreaKind.DYNAMICALLY:
+                    sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk,
+                                                     'Base', ('JMove' if "Turn" in pose else 'LMove'),
+                                                     actionOpen, 0, self.checkGraspValue(areaType, 0),
+                                                     self.getIsOffsetValue("Base", areaType, area_kind))
+                    sqlTxtList.append(sqltxt)
+                    prdid_pk += 1
+
+                    # Place--Safe
+                    sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk,
+                                                     'Safe', 'JMove',
+                                                     actionOpen, 1, self.checkGraspValue(areaType, 0),
+                                                     self.getIsOffsetValue("Base", areaType, area_kind))
+                    sqlTxtList.append(sqltxt)
+                else:
+                    sqltxt = self.editSqlTextProcess('Place', areaData["areaName"], prdid_pk,
+                                                     'Base', ('JMove' if "Turn" in pose else 'LMove'),
+                                                     actionOpen, 1, self.checkGraspValue(areaType, 0),
+                                                     self.getIsOffsetValue("Base", areaType, area_kind))
+                    sqlTxtList.append(sqltxt)
                 # endregion
 
                 # region t_process Work 流程处理
@@ -1452,12 +1472,25 @@ class Database(object):
                                                      self.getIsOffsetValue("Turn", areaType, area_kind), 3, 10)
                     sqlTxtList.append(sqltxt)
                     prdid_pk += 1
+
                 # Safe--Base
-                sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Base',
-                                                 ('JMove' if "Turn" in pose else 'LMove'),
-                                                 actionOpen, 1, self.checkGraspValue(areaType, 0),
-                                                 self.getIsOffsetValue("Base", areaType, area_kind), 3, 10)
-                sqlTxtList.append(sqltxt)
+                if area_kind == AreaKind.DYNAMICALLY:
+                    sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Base',
+                                                     ('JMove' if "Turn" in pose else 'LMove'),
+                                                     actionOpen, 0, self.checkGraspValue(areaType, 0),
+                                                     self.getIsOffsetValue("Base", areaType, area_kind), 3, 10)
+                    sqlTxtList.append(sqltxt)
+                    prdid_pk += 1
+                    sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Safe',
+                                                     'JMove', actionOpen, 1, self.checkGraspValue(areaType, 0),
+                                                     self.getIsOffsetValue("Base", areaType, area_kind), 3, 10)
+                    sqlTxtList.append(sqltxt)
+                else:
+                    sqltxt = self.editSqlTextProcess('Safe', areaData["areaName"], prdid_pk, 'Base',
+                                                     ('JMove' if "Turn" in pose else 'LMove'),
+                                                     actionOpen, 1, self.checkGraspValue(areaType, 0),
+                                                     self.getIsOffsetValue("Base", areaType, area_kind), 3, 10)
+                    sqlTxtList.append(sqltxt)
                 # endregion
                 # endregion
 

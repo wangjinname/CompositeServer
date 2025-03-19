@@ -170,6 +170,7 @@ class RealsenseLocalization(object):
                     self.__is_connected = True
                     self.intrinsics_matrix = numpy.array([[self.color_intrin.fx, 0, self.color_intrin.ppx],
                                                      [0, self.color_intrin.fy, self.color_intrin.ppy], [0, 0, 1]])
+                    print("#### intrinsics_matrix : ", self.intrinsics_matrix)
                     self.distCoeffs = numpy.array([0.0, 0.0, 0.0, 0.0, 0.0])
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_LOC_INITIALIZE,
@@ -323,13 +324,16 @@ class RealsenseLocalization(object):
         if location_data is None:
             raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "vision error: Illegal Location.")
         record = ast.literal_eval(location_data["Value"])
-
         current = self.get_location(fixed_depth=record[3], timeout=timeout)
         if current is None:
             raise ExecuteError(XIMAGING_ERROR_LOC_CALIBRATE,
                                "vision error: Get Realsense Apriltags Localization Offset failed.")
-
-        return [current[i] - record[i] for i in range(len(record))]
+        offset = [current[i] - record[i] for i in range(len(record))]
+        # 2025-02-24 update by nyz st
+        real_current_2 = self.get_real_angle(record[2], current[2])
+        offset[2] = real_current_2 - record[2]
+        # 2025-02-24 update by nyz end
+        return offset
 
     # 2023.11.21 nyz add
     def get_camera_jpg(self):
@@ -399,6 +403,7 @@ class RealsenseLocalization(object):
             start = time.time()
             # 2023.11.21 nyz update
             # while self.__is_connected:
+            rz_first = None
             while True:
                 if not self.__is_connected:
                     if not self.restart():
@@ -432,41 +437,26 @@ class RealsenseLocalization(object):
                         depth = numpy.asanyarray(depth_frame.get_data())
                         ret_code, jpg_buffer = cv2.imencode(".jpg", image, [int(cv2.IMWRITE_PNG_COMPRESSION), 0])
                         color = cv2.imdecode(numpy.frombuffer(jpg_buffer, dtype=numpy.uint8), -1)
-                        # 灰度增强，y=alpha*x+beta
-                        # color = cv2.convertScaleAbs(color, alpha=2, beta=0)
                         detections = self.__detect(color)
-                        ###########################################################################################
                         avg_x += detections[0]
                         avg_y += detections[1]
                         avg_d += detections[2]
-                        avg_rotate += detections[5]
+                        # 2025-02-24 update by nyz st
+                        # avg_rotate += detections[5]
+                        if rz_first is None:
+                            rz_first = detections[5]
+                            print("get_location rz_first: {0}".format(rz_first))
+                            avg_rotate += detections[5]
+                        else:
+                            print("get_location detections[5]: {0}".format(detections[5]))
+                            real_angle = self.get_real_angle(rz_first, detections[5])
+                            avg_rotate += real_angle
+                            print("get_location new detections[5]: {0}".format(real_angle))
+                        print("get_location avg_rotate: {0}".format(avg_rotate))
+                        # 2025-02-24 update by nyz end
                         cnt += 1
                         if cnt > self.__times - 1:
                             break
-                        ###########################################################################################
-                        # res_list = list()
-                        # for detection in detections:
-                        #     if len(detection) > 0:
-                        #         detection.append(int(depth[detection[2][1], detection[2][0]]))
-                        #         res_list.append(detection)
-                        #
-                        # if res_list:
-                        #     if res_list[0]:
-                        #         res = res_list[0]
-                        #         x = res[2][0]
-                        #         y = res[2][1]
-                        #         rotate = res[3]
-                        #         d = res[-1]
-                        #         if d < 100:  # 深度范围外
-                        #             continue
-                        #
-                        #         avg_x += x
-                        #         avg_y += y
-                        #         avg_rotate += rotate
-                        #         avg_d += d
-                        #         cnt += 1
-                        #         if cnt > self.__times - 1:
-                        #             break
 
                 if time.time() - start > timeout:
                     return None
@@ -476,6 +466,7 @@ class RealsenseLocalization(object):
                 avg_x = avg_x / self.__times
                 avg_y = avg_y / self.__times
                 avg_rotate = avg_rotate / self.__times
+                print("avg_rotate / {0} = {1}".format(self.__times, avg_rotate))
                 if fixed_depth is not None:
                     avg_d = fixed_depth
                 else:
@@ -491,6 +482,16 @@ class RealsenseLocalization(object):
             raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN,
                                "Get Realsense Apriltags Location failed with unknown error: %s." % repr(err))
 
+    def get_real_angle(self, first_angle, angle):
+        diff = [abs(angle - 720.0 - first_angle),
+                abs(angle - 360.0 - first_angle),
+                abs(angle - first_angle),
+                abs(angle + 360.0 - first_angle),
+                abs(angle + 720.0 - first_angle)]
+        min_v = min(diff)
+        min_dex = diff.index(min_v)
+        return angle + ((min_dex - 2) * 360.0)
+
     def __detect(self, image):
         """
             获取标签数据
@@ -503,7 +504,8 @@ class RealsenseLocalization(object):
         ad = cv2.aruco.ArucoDetector(self.tag.dictionary)
         # 从图片中找出 角和index （rejected_candidates是疑似角的信息，可以再度判断，这里略过）
         # corners, ids, rejected_candidates = ad.detectMarkers(gray)
-        corners, ids, rejected_candidates = ad.detectMarkers(image)
+        corners_f1, ids_f1, rejected_candidates = ad.detectMarkers(image)
+        corners, ids, newRejected, newStatus = ad.refineDetectedMarkers(image, self.tag.board_3, corners_f1, ids_f1, rejected_candidates)
         if len(corners) < 1:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Tags are not in the view of the camera.")
         # 将上述找到的角 和原始标准board图做比较，返回 3D世界点 和 2D世界点
@@ -516,11 +518,14 @@ class RealsenseLocalization(object):
             else:
                 pc_id = -1
         if pc_id < 0:
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to detect the tag center.")
-        center_tag_obj, center_tag_img = self.tag.board_3.matchImagePoints(corners[pc_id], ids[pc_id])
-        # 计算中间标签的中心点
-        objP_center = center_tag_obj.mean(axis=0)
-        imgP_center = numpy.round(center_tag_img.mean(axis=0)).astype(int)
+            print("Central marker not directly detected.  get ids:", ids)
+            objP_center = self.__rejectedImgPoints_dispose(image, corners, ids)
+        else:
+            center_tag_obj, center_tag_img = self.tag.board_3.matchImagePoints(corners[pc_id], ids[pc_id])
+            # 计算中间标签的中心点
+            objP_center = center_tag_obj.mean(axis=0)
+            print("*objP_center:", objP_center)
+            # imgP_center = numpy.round(center_tag_img.mean(axis=0)).astype(int)
         # 将0位移至中心点位置
         objPoints_new = objPoints - objP_center
         imgPoints_new = imgPoints
@@ -542,6 +547,77 @@ class RealsenseLocalization(object):
         #     rotate = math.degrees(numpy.pi / 4 + numpy.arctan2(center[1] - corners[0][1], center[0] - corners[0][0]))
         #     code_set.append([tag.tag_id, corners, center, rotate])
         return code_set
+
+    def __rejectedImgPoints_dispose(self, image, corners, ids):
+        if [0] in ids and [8] in ids:
+            id_0 = ids.tolist().index([0])
+            id_8 = ids.tolist().index([8])
+            p1_obj, p1_img = self.tag.board_3.matchImagePoints(corners[id_0], ids[id_0])
+            p2_obj, p2_img = self.tag.board_3.matchImagePoints(corners[id_8], ids[id_8])
+            objP1 = p1_obj.mean(axis=0)
+            objP2 = p2_obj.mean(axis=0)
+            objP_center = numpy.array([objP1, objP2]).mean(axis=0)
+            print("__objP_center_08", objP_center)
+            return objP_center
+        elif [1] in ids and [7] in ids:
+            id_1 = ids.tolist().index([1])
+            id_7 = ids.tolist().index([7])
+            p1_obj, p1_img = self.tag.board_3.matchImagePoints(corners[id_1], ids[id_1])
+            p2_obj, p2_img = self.tag.board_3.matchImagePoints(corners[id_7], ids[id_7])
+            objP1 = p1_obj.mean(axis=0)
+            objP2 = p2_obj.mean(axis=0)
+            objP_center = numpy.array([objP1, objP2]).mean(axis=0)
+            print("__objP_center_17", objP_center)
+            return objP_center
+        elif [2] in ids and [6] in ids:
+            id_2 = ids.tolist().index([2])
+            id_6 = ids.tolist().index([6])
+            p1_obj, p1_img = self.tag.board_3.matchImagePoints(corners[id_2], ids[id_2])
+            p2_obj, p2_img = self.tag.board_3.matchImagePoints(corners[id_6], ids[id_6])
+            objP1 = p1_obj.mean(axis=0)
+            objP2 = p2_obj.mean(axis=0)
+            objP_center = numpy.array([objP1, objP2]).mean(axis=0)
+            print("__objP_center_26", objP_center)
+            return objP_center
+        elif [3] in ids and [5] in ids:
+            id_3 = ids.tolist().index([3])
+            id_5 = ids.tolist().index([5])
+            p1_obj, p1_img = self.tag.board_3.matchImagePoints(corners[id_3], ids[id_3])
+            p2_obj, p2_img = self.tag.board_3.matchImagePoints(corners[id_5], ids[id_5])
+            objP1 = p1_obj.mean(axis=0)
+            objP2 = p2_obj.mean(axis=0)
+            objP_center = numpy.array([objP1, objP2]).mean(axis=0)
+            print("__objP_center_35", objP_center)
+            return objP_center
+        else:
+            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+            sharpening_kernel = numpy.array([[0, -1, 0], [-1, 3, -1], [0, 1, 0]])
+            sharpenen_image = cv2.filter2D(gray, -1, sharpening_kernel)
+            ad = cv2.aruco.ArucoDetector(self.tag.dictionary)
+            # 从图片中找出 角和index （rejected_candidates是疑似角的信息，可以再度判断，这里略过）
+            corners_f1, ids_f1, rejected_candidates = ad.detectMarkers(sharpenen_image)
+            corners, ids, newRejected, newStatus = ad.refineDetectedMarkers(sharpenen_image, self.tag.board_3, corners_f1, ids_f1, rejected_candidates)
+            if len(corners) < 1:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Tags are not in the view of the camera.")
+            # 将上述找到的角 和原始标准board图做比较，返回 3D世界点 和 2D世界点
+            objPoints, imgPoints = self.tag.board_3.matchImagePoints(corners, ids)
+            # 找中间那个标签
+            for index, value in enumerate(ids):
+                if value[0] == 4:
+                    pc_id = index
+                    break
+                else:
+                    pc_id = -1
+            if pc_id < 0:
+                print("ids:", ids)
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Unable to detect the tag center.")
+            else:
+                center_tag_obj, center_tag_img = self.tag.board_3.matchImagePoints(corners[pc_id], ids[pc_id])
+                # 计算中间标签的中心点
+                objP_center = center_tag_obj.mean(axis=0)
+                print("___objP_center", objP_center)
+                return objP_center
+
 
     # 2024.03.29 auto teaching by NYZ start
     def get_camera_intrin(self):

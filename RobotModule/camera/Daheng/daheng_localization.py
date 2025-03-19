@@ -151,7 +151,12 @@ class DahengLocalization(object):
             raise ExecuteError(XIMAGING_ERROR_LOC_ILLEGAL_LOCATION, "vision error: Illegal Location.")
 
         record = ast.literal_eval(location_data["Value"])
-        return [current[i] - record[i] for i in range(len(record))]
+        offset = [current[i] - record[i] for i in range(len(record))]
+        # 2025-02-24 update by nyz st
+        real_current_2 = self.get_real_angle(record[2], current[2])
+        offset[2] = real_current_2 - record[2]
+        # 2025-02-24 update by nyz end
+        return offset
 
     # 2023.11.21 nyz add
     def get_camera_jpg(self):
@@ -208,6 +213,7 @@ class DahengLocalization(object):
             avg_y = 0
             avg_rotate = 0
             avg_d = 0
+            rz_first = None
             start = time.monotonic()
             while self.__is_connected:
                 try:
@@ -240,6 +246,16 @@ class DahengLocalization(object):
                                 x = res[2][0]
                                 y = res[2][1]
                                 rotate = int(res[3])
+                                # 2025-02-24 update by nyz st
+                                # avg_rotate += detections[5]
+                                if rz_first is None:
+                                    rz_first = rotate
+                                    print("get_location rz_first: {0}".format(rz_first))
+                                else:
+                                    print("get_location rotate: {0}".format(detections[5]))
+                                    rotate = self.get_real_angle(rz_first, rotate)
+                                    print("get_location new rotate: {0}".format(rotate))
+                                # 2025-02-24 update by nyz end
                                 d = res[-1]
                                 avg_x += x
                                 avg_y += y
@@ -266,6 +282,16 @@ class DahengLocalization(object):
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN,
                                "Get Daheng Apriltags Location failed with unknown error: %s." % repr(err))
+
+    def get_real_angle(self, first_angle, angle):
+        diff = [abs(angle - 720.0 - first_angle),
+                abs(angle - 360.0 - first_angle),
+                abs(angle - first_angle),
+                abs(angle + 360.0 - first_angle),
+                abs(angle + 720.0 - first_angle)]
+        min_v = min(diff)
+        min_dex = diff.index(min_v)
+        return angle + ((min_dex - 2) * 360.0)
 
     def __detect(self, image):
         """

@@ -173,7 +173,7 @@ class FAO(metaclass=FAOSingleton):
                   'TrySyncAreas', 'EmergencyStop',
                   'GripAction', 'PeripheralAction',
                   'VehicleHome', 'VehicleSetPosition', 'VehicleReset', 'VehicleStop',
-                  'VehicleGetMapList', 'VehicleGetLoadMap',
+                  'VehicleGetMapList', 'VehicleGetLoadMap',  "VehicleMoveTo",
                   # 'VehicleControlMotion', 'VehicleControlKeep', 'VehicleControlStop',
                   # 'CalibrateLocation', 'GetCameraJPG', 'GetCameraOffset',
                   # 'RobotControlSetRobotIO'，
@@ -206,7 +206,7 @@ class FAO(metaclass=FAOSingleton):
                       "VehicleHome", "VehicleSetPosition", "VehicleReset",
                       "ExecScript", "ExecScriptByName", "StopScript", "SaveScript", "DeleteScript",
                       "ScriptGripAction", "ScriptRotation", "ScriptGetCurLocation", "ScriptGetCurLock",
-                      "ScriptMoveTo", "ScriptCalibrateLocation", "ScriptGetLocationOffset",
+                      "VehicleMoveTo", "ScriptCalibrateLocation", "ScriptGetLocationOffset",
                       "ScriptSetCurLocationOffset", "ScriptGetCurLocationOffset", "ScriptTeach", "ScriptGetPose",
                       "ScriptGetCurrentPose", "ScriptMove", "ScriptForward", "ScriptInverse", "ScriptResetRobot",
                       "ScriptGetConsumable",
@@ -2144,7 +2144,8 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.get_vehicle_battery()
 
     @_checking_equip_status
-    def ScriptMoveTo(self, location, vel=None, acc=None,
+    @_type_hints_checking
+    def VehicleMoveTo(self, location, vel=None, acc=None,
                      response=None, equip_status=None, **kwargs):
         return self.__driver.move_to(location, vel, acc)
 

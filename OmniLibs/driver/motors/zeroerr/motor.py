@@ -8,6 +8,8 @@ from queue import Queue
 
 # Location
 from OmniLibs.driver.motors.zeroerr.profile_zeroerr import *
+# Custom
+from OmniLibs.driver.motors.zeroerr.zeroerr_custom import CANBusCustom, OD, TargetReachState
 
 # Utils
 from SitePackages import PcanError
@@ -248,6 +250,8 @@ class PVT(threading.Thread):
 # /*********************************************      Motor ZeroErr      **********************************************/
 # /********************************************************************************************************************/
 class Motor(MotorBase):
+    TIMEOUT = 2.0
+
     def __init__(self, aid, model, connection, mode=ONLINE, resources=None):
         MotorBase.__init__(self, aid, model, connection, mode, resources)
         # 轴ID (Node-ID)
@@ -261,6 +265,8 @@ class Motor(MotorBase):
             self.node = BaseNodeZeroErr(self.axis_id, self.__eds_file)
             # PVT Motion
             self.pvt_motion = PVT(self, MAX_PVT_COUNT, PVT_BUFFER_SIZE_DEFAULT)
+            # CAN网络节点句柄
+            self.bus = CANBusCustom(self.axis_id, self.connection['bus'], self.connection['notifier'])
 
     # ///////////////////////////////////////////////////////////
     # Main function declarations
@@ -402,6 +408,9 @@ class Motor(MotorBase):
             #     logger.warning(error_message)
             #     self.node.reset_from_fault()
             #     logger.info(self.message_filter("reset from fault state"))
+
+            # Initialized CAN Bus custom
+            self.bus.initialize()
             # Power on motor
             self.power_on()
             # endregion
@@ -584,6 +593,7 @@ class Motor(MotorBase):
                     if statusword & mask == bits:
                         error_message = self.message_filter("exseeds internal limit")
                         logger.error(error_message)
+                        self.power_off()
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
                     (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
                     if statusword & mask == bits:
@@ -619,37 +629,55 @@ class Motor(MotorBase):
                 self.pvt_motion.stop()
             else:
                 if not self.read_event_status() and self.node.state == 'OPERATION ENABLED':
+                    # # Quick stop
+                    # # (quick_stop_index, quick_stop_subindex) = ODZeroErr.OD_QUICK_STOP_OPTION_CODE
+                    # # self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_ENERGIZED
+                    # try:
+                    #     self.node.state = 'QUICK STOP ACTIVE'
+                    # except Exception as err:
+                    #     logger.warning(self.message_filter(str(err)))
+                    # # # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
+                    # # timeout = time.monotonic() + 0.2
+                    # # while True:
+                    # #     if self.node.state == 'SWITCH ON DISABLE':
+                    # #         break
+                    # #     if time.monotonic() > timeout:
+                    # #         logger.warning(self.message_filter("stop, wait for QUICK STOP ACTIVE timed out"))
+                    # #         break
+                    # #     time.sleep(0.05)
+                    # # Clear target position
+                    # (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
+                    # (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
+                    # actual_value = self.node.sdo[actual_index].raw
+                    # self.node.sdo[target_index].raw = actual_value
+                    # self.node.rpdo[1][target_index].raw = actual_value
+                    # # Clear target velocity
+                    # (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
+                    # self.node.sdo[index].raw = 0
+                    # # Clear target torque
+                    # (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
+                    # self.node.sdo[index].raw = 0
+                    # # Power on
+                    # # self.node.state = 'OPERATION ENABLED'
+                    # # time.sleep(0.2)
+                    # self.power_off()
+
+                    # Custom
                     # Quick stop
-                    # (quick_stop_index, quick_stop_subindex) = ODZeroErr.OD_QUICK_STOP_OPTION_CODE
-                    # self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_ENERGIZED
-                    try:
-                        self.node.state = 'QUICK STOP ACTIVE'
-                    except Exception as err:
-                        logger.warning(self.message_filter(str(err)))
-                    # # Make sure quick stop, and auto switch to SWITCH ON DISABLE state
-                    # timeout = time.monotonic() + 0.2
-                    # while True:
-                    #     if self.node.state == 'SWITCH ON DISABLE':
-                    #         break
-                    #     if time.monotonic() > timeout:
-                    #         logger.warning(self.message_filter("stop, wait for QUICK STOP ACTIVE timed out"))
-                    #         break
-                    #     time.sleep(0.05)
-                    # Clear target position
-                    (target_index, target_subindex) = ODZeroErr.OD_TARGET_POSITION
-                    (actual_index, actual_subindex) = ODZeroErr.OD_ACTUAL_POSITION_VALUE
-                    actual_value = self.node.sdo[actual_index].raw
-                    self.node.sdo[target_index].raw = actual_value
-                    self.node.rpdo[1][target_index].raw = actual_value
-                    # Clear target velocity
-                    (index, subindex) = ODZeroErr.OD_TARGET_VELOCITY
-                    self.node.sdo[index].raw = 0
-                    # Clear target torque
-                    (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
-                    self.node.sdo[index].raw = 0
-                    # Power on
-                    # self.node.state = 'OPERATION ENABLED'
-                    # time.sleep(0.2)
+                    default_dec = 262144  # 90 degree/s
+                    self.bus.transmit(OD.OD_PROFILE_DECELERATION, default_dec)
+                    self.bus.transmit(OD.OD_MOTION_STOP)
+                    # Make sure quick stop is done
+                    # TODO 需要判断急停是否结束
+                    timeout = time.monotonic() + self.TIMEOUT
+                    while True:
+                        if time.monotonic() > timeout:
+                            break
+                        state = self.bus.transmit(OD.OD_TARGET_REACH_STATE)
+                        if state != TargetReachState.RUNNING:
+                            break
+                        time.sleep(0.01)
+                    # Power off
                     self.power_off()
 
             if set_mode:
@@ -833,6 +861,7 @@ class Motor(MotorBase):
                     if statusword & mask == bits:
                         error_message = self.message_filter("exseeds internal limit")
                         logger.error(error_message)
+                        self.power_off()
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
                     (mask, bits) = StateZeroErr.SW_MASK['TARGET VALUE ACKNOWLEDGE']
                     if statusword & mask == bits:
@@ -937,6 +966,7 @@ class Motor(MotorBase):
                     if statusword & mask == bits:
                         error_message = self.message_filter("exseeds internal limit")
                         logger.error(error_message)
+                        self.power_off()
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
                     (mask, bits) = StateZeroErr.SW_MASK['MOTION COMPLETED']
                     if statusword & mask == bits:
@@ -1572,11 +1602,11 @@ class Motor(MotorBase):
                 (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
                 self.node.sdo[index].raw = 0
                 (index, subindex) = ODZeroErr.OD_PROFILE_VELOCITY
-                self.node.sdo[index].raw = 84000
+                self.node.sdo[index].raw = 262144
                 (index, subindex) = ODZeroErr.OD_PROFILE_ACCELERATION
-                self.node.sdo[index].raw = 84000
+                self.node.sdo[index].raw = 262144
                 (index, subindex) = ODZeroErr.OD_PROFILE_DECELERATION
-                self.node.sdo[index].raw = 84000
+                self.node.sdo[index].raw = 262144
                 # Set Initial value to CSP rpdo
                 self.node.rpdo[1][target_index].raw = actual_value
                 # (velocity_index, velocity_subindex) = ODZeroErr.OD_VELOCITY_OFFSET

@@ -806,16 +806,23 @@ class Motor(MotorBase):
                 #                         | StateLD2CAN7010.CW_PP_CHANGE_SET_IMMEDIATELY
                 (index, subindex) = ODLD2CAN7010.OD_CONTROL_WORD
                 self.node.sdo[index].raw = StateLD2CAN7010.CW_OPERATION_ENABLED \
-                                        | StateLD2CAN7010.CW_PP_NEW_SET_POINT \
-                                        | StateLD2CAN7010.CW_PP_CHANGE_SET_IMMEDIATELY
+                    | StateLD2CAN7010.CW_PP_NEW_SET_POINT \
+                    | StateLD2CAN7010.CW_PP_CHANGE_SET_IMMEDIATELY
                 # Wait for MOTION COMPLETE reset
                 logger.info(self.message_filter("Wait for MOTION COMPLETE reset, range: %s" % self.motion_range))
                 if self.motion_range > self.config.get('motion_complete_limit'):
-                    timeout = time.monotonic() + 0.5
+                    timeout = time.monotonic() + 1.0
                     while True:
-                        event_status = self.read("read_event_status")
+                        statusword = self.node.check_statusword()
+                        (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
+                        if statusword & mask == bits:
+                            error_message = self.message_filter("exseeds internal limit")
+                            logger.error(error_message)
+                            self.power_off()
+                            raise ConnError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
+                        (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
                         # MOTION COMPLETE reset
-                        if not event_status:
+                        if not statusword & mask == bits:
                             logger.info(self.message_filter("MOTION COMPLETE status reset"))
                             break
                         # Timed out
@@ -823,8 +830,9 @@ class Motor(MotorBase):
                             current_position = self.read("read_position")
                             offset = abs(current_position - self.motion_position)
                             error_message = self.message_filter("motion reset timed out, "
-                                                                "target: %s, current: %s"
-                                                                % (self.motion_position, current_position))
+                                                                "target: %s, current: %s, "
+                                                                "Current statusword: %s"
+                                                                % (self.motion_position, current_position, statusword))
                             logger.warning(error_message)
                             if offset > self.config.get('motion_complete_limit'):
                                 self.power_off()
@@ -901,6 +909,7 @@ class Motor(MotorBase):
                     if statusword & mask == bits:
                         error_message = self.message_filter("exseeds internal limit")
                         logger.error(error_message)
+                        self.power_off()
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
                     (mask, bits) = StateLD2CAN7010.SW_MASK['MOTION COMPLETED']
                     if statusword & mask == bits:

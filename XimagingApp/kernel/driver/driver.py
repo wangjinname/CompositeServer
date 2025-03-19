@@ -3517,13 +3517,6 @@ class RobotDriver(object):
                 if acceleration > self.vehicle_acc:
                     acceleration = self.vehicle_acc
                 self.vehicle.vehicle_goto_position(position, velocity, acceleration)
-                # if self.vehicle_model == "SEER":
-                #     self.vehicle.move_to(str(position))
-                # else:
-                #     if acceleration > self.vehicle_acc:
-                #         acceleration = self.vehicle_acc
-                #     self.vehicle.servo_set_position(position, velocity, acceleration)
-                # 2023.01.19 nyz update end
             else:
                 time.sleep(1)
         except vehicle_defines.VehicleError as err:
@@ -3689,34 +3682,6 @@ class RobotDriver(object):
                 #             'create_on': '', 'current': 0.0, 'manual_charge': False,
                 #             'max_charge_current': 0.0, 'max_charge_voltage': 0.0, 'ret_code': 0, 'voltage': 0.0}
                 # 2023.01.19 nyz update end
-            else:
-                time.sleep(1)
-        except vehicle_defines.VehicleError as err:
-            logger.error(err.message)
-            raise ExecuteError(XIMAGING_ERROR_EXECUTE, err.message)
-
-    @_initialized
-    def move_to(self, location, vel=None, acc=None):
-        """
-            下装移动工具运动到指定位置
-
-            :param location: 下装移动工具位置
-            :param vel: 移动速度
-            :param acc: 移动加速度
-            :return:
-        """
-        try:
-            if self.base_mode != OFFLINE and self.vehicle_enable:
-                if vel is None:
-                    vel = self.vehicle_vel
-
-                if acc is None:
-                    acc = self.vehicle_acc
-
-                # 2023.01.19 nyz update
-                svel = self.vehicle_vel * vel
-                sacc = self.vehicle_acc * acc
-                self.vehicle.vehicle_goto_position(location, svel, sacc)
             else:
                 time.sleep(1)
         except vehicle_defines.VehicleError as err:

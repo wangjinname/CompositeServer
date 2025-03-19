@@ -5333,7 +5333,7 @@ class VehicleGotoLocationView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao.VehicleMoveTo(location)
+            fao.VehicleSetPosition(location)
             data['result'] = True
             response.Success(data=data)
         except BaseError as err:

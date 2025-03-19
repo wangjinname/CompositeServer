@@ -281,14 +281,14 @@ class Poller(threading.Thread):
                             self.__interface.set_robot_status(EQUIP_STATUS_BUSY)
                             try:
                                 print("auto charge charge_need move")
-                                self.__interface.move_to(charge_params['charge_point'])
+                                self.__interface.vehicle_set_position(charge_params['charge_point'], 0.0, 0.0)
                                 print("auto charge charge_need move ok")
                             except ExecuteError as err:
                                 if err.message_code in [VehicleErrorType.VehicleError_AuthorityError, VehicleErrorType.VehicleError_EmergencyStop]:
                                     print("auto_charge charge_need error Authority or EmergencyStop : {0}".format(err))
                                 else:
                                     print("auto_charge charge_need error : {0}".format(err))
-                                    self.__interface.move_to(charge_params['park_point'])
+                                    self.__interface.vehicle_set_position(charge_params['park_point'], 0.0, 0.0)
                             print("auto_charge charge_need set_robot_status READY ")
                             self.__interface.set_robot_status(EQUIP_STATUS_READY)
                     else:
@@ -296,7 +296,7 @@ class Poller(threading.Thread):
                 else:
                     # AGV在离开充电桩的运动过程中，离开动作已经开始，但最初的一段时间AGV依然接通着电，依然会处于充电中状态。
                     if battery_level > charge_params['charged_full']:
-                        self.__interface.move_to(charge_params['park_point'])
+                        self.__interface.vehicle_set_position(charge_params['park_point'], 0.0, 0.0)
                         self.__interface.is_available = True
                         if self.__interface.read_robot_status() == EQUIP_STATUS_BUSY and self.__interface.get_charge_flag():
                             print("auto_charge charged_full set_robot_status READY ")

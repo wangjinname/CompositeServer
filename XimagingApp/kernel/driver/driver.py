@@ -6088,14 +6088,34 @@ class RobotDriver(object):
         return configuration
 
     @_initialized
-    def set_configuration(self, config):
+    def set_configuration(self, configuration):
         """
             设置配置文件信息
 
-            :param config: 配置文件字典
+            :param configuration: 配置文件字典
             :return:
         """
-        return
+        if isinstance(configuration, str):
+            configuration = ast.literal_eval(configuration)
+
+        if not isinstance(configuration, dict):
+            error_message = "'configuration' must be type of dict"
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_PARAMS, error_message)
+
+        if 'base' in configuration.keys():
+            base_configuration = configuration['base']
+            if 'name' in base_configuration.keys():
+                self.base_name = base_configuration['name']
+                self.config_loader.set_config("Base", "name", self.base_name)
+            if 'model' in base_configuration.keys():
+                self.base_model = base_configuration['model']
+                self.config_loader.set_config("Base", "model", self.base_model)
+            if 'serial' in base_configuration.keys():
+                self.base_serial = base_configuration['serial']
+                self.config_loader.set_config("Base", "serial", self.base_serial)
+
+        # TODO 其他基本信息配置未完善
 
     def get_robot_configuration(self, detail=0):
         """

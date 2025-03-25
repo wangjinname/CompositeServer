@@ -301,7 +301,7 @@ class ConfigurationUpdateConfigurationsView(APIView):
             更新机器人配置
 
         desc: |
-            更新机器人配置（暂不支持）。
+            更新机器人配置。
 
         input:
           - name: configurations

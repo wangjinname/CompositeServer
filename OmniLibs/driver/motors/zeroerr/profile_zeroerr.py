@@ -94,12 +94,16 @@ class DeviceError(object):
     DE_OVER_CURRENT = 0x2214  # 电机电流过流(Motor current is over current)
     DE_SUM_OF_THREE_PHASE_CURRENT_EXCEED_LIMIT = 0x2250  # 电机三相电流和超限（Sum of three phase current exceed the limit）
     DE_U_PHASE_OVER_CURRENT = 0x2341  # U 相过流（The U phase over current）
-    DE_V_PHASE_OVER_CURRENT = 0x2341  # V 相过流（The V phase over current）
-    DE_W_PHASE_OVER_CURRENT = 0x2341  # W 相过流（The W phase over current）
+    DE_V_PHASE_OVER_CURRENT = 0x2342  # V 相过流（The V phase over current）
+    DE_W_PHASE_OVER_CURRENT = 0x2343  # W 相过流（The W phase over current）
     DE_OVER_VOLTAGE = 0x3210  # 母线电压过压（The bus voltage is overvoltage）
     DE_UNDER_VOLTAGE = 0x3220  # 母线电压欠压（The bus voltage is undervoltage）
     DE_HIGH_TEMPERATURE = 0x4110  # 功率部分温度过高（The temperature of the power component is too high）
     DE_MOTOR_BLOCKED = 0x7121  # 电机堵转（Blocked motor rotation）
+    # 负载端单圈编码器读取的数据出错（The data read from the single-turn encoder at the load side is incorrect）
+    DE_LOAD_SIDE_ENCODER_DATA_ERROR = 0x7305
+    # 电机端单圈编码器读取的数据出错（The data read from the single-turn encoder at the motor side is incorrect）
+    DE_MOTOR_SIDE_ENCODER_DATA_ERROR = 0x7306
     DE_BATTERY_WARNING_ERROR = 0x730D  # 电池警告错误（Battery warning error）
     DE_BATTERY_LOW = 0x730F  # 电池电压低（Battery low voltage）
     # 采样的电机端位置误差超限（The position error of the sampled motor end exceeds the limit）
@@ -110,6 +114,12 @@ class DeviceError(object):
     DE_LOAD_SIDE_POSITION_ERROR = 0x7315
     DE_MOTOR_SIDE_ENCODER_NOT_SUPPORTED = 0x7350  # 电机端编码器类型不支持（Motor side encoder type is not supported）
     DE_MULTI_TURN_POSITION_ERROR = 0x7374  # 多圈位置错误（Multi-turn position error）
+    DE_RESET_PIN_ERROR = 0x7377  # 检测到复位引脚的报错信息（Error message for reset pin detected）
+    # 负载端单圈编码器启动错误（Error in startup of single-turn encoder at the load side）
+    DE_LOAD_SIDE_STARTUP_ERROR = 0x737A
+    # 电机端单圈编码器启动错误（Error in startup of single-turn encoder at the motor side）
+    DE_MOTOR_SIDE_STARTUP_ERROR = 0x737E
+    DE_CAN_HEARTBEAT_ERROR = 0x8130  # CAN 心跳错误（CAN Heartbeat error）
     DE_VELOCITY_ERROR_OVER_LIMIT = 0x8400  # 速度误差超出限制值（The velocity error exceeds the limit value）
     DE_MOTOR_VELOCITY_OVER_LIMIT = 0x8401  # 电机速度过高（Motor velocity exceeds the limit value）
     DE_POSITION_ERROR_OVER_LIMIT = 0x8500  # 位置误差超出限制值（The position error exceeds the limit value）
@@ -117,6 +127,8 @@ class DeviceError(object):
     DE_ETHERCAT_INIT_ERROR = 0xF004  # EtherCAT 初始化错误（EtherCAT initialization error）
     DE_STO_IS_ACTIVATED = 0xF005  # STO 功能被激活（The STO function is activated）
     DE_MULTI_TURN_CIRCLE_COUNT_ERROR = 0xF006  # 多圈计数错误（Multi-turn circle count error）
+    # 母线电压低于允许的最小供电电压（19V）（The bus voltage is lower than the minimum allowable supply voltage 19V）
+    DE_UNDER_LOWER_VOLTAGE_ERROR = 0xF008
 
     FATAL_ERROR = [DE_OVER_CURRENT,
                    DE_SUM_OF_THREE_PHASE_CURRENT_EXCEED_LIMIT,
@@ -133,7 +145,48 @@ class DeviceError(object):
                    DE_MULTI_TURN_POSITION_ERROR,
                    DE_MASTER_STATION_OFFLINE,
                    DE_ETHERCAT_INIT_ERROR,
-                   DE_MULTI_TURN_CIRCLE_COUNT_ERROR]
+                   DE_MULTI_TURN_CIRCLE_COUNT_ERROR,
+                   DE_UNDER_LOWER_VOLTAGE_ERROR]
+
+    # Message report
+    MESSAGE_REPORT = {
+        DE_READY_TO_SWITCH_ON: "伺服准备好（Ready to switch on）",
+        DE_OVER_CURRENT: "电机电流过流(Motor current is over current)",
+        DE_SUM_OF_THREE_PHASE_CURRENT_EXCEED_LIMIT: "电机三相电流和超限（Sum of three phase current exceed the limit）",
+        DE_U_PHASE_OVER_CURRENT: "U 相过流（The U phase over current）",
+        DE_V_PHASE_OVER_CURRENT: "V 相过流（The V phase over current）",
+        DE_W_PHASE_OVER_CURRENT: "W 相过流（The W phase over current）",
+        DE_OVER_VOLTAGE: "母线电压过压（The bus voltage is overvoltage）",
+        DE_UNDER_VOLTAGE: "母线电压欠压（The bus voltage is undervoltage）",
+        DE_HIGH_TEMPERATURE: "功率部分温度过高（The temperature of the power component is too high）",
+        DE_MOTOR_BLOCKED: "电机堵转（Blocked motor rotation）",
+        DE_LOAD_SIDE_ENCODER_DATA_ERROR: "负载端单圈编码器读取的数据出错"
+                                         "（The data read from the single-turn encoder at the load side is incorrect）",
+        DE_MOTOR_SIDE_ENCODER_DATA_ERROR: "电机端单圈编码器读取的数据出错"
+                                          "（The data read from the single-turn encoder at the motor side is incorrect）",
+        DE_BATTERY_WARNING_ERROR: "电池警告错误（Battery warning error）",
+        DE_BATTERY_LOW: "电池电压低（Battery low voltage）",
+        DE_MOTOR_SIDE_POSITION_ERROR: "采样的电机端位置误差超限"
+                                      "（The position error of the sampled motor end exceeds the limit）",
+        DE_MULTI_TURN_ENCODER_POWER_FAILTURE: "检测到多圈计数用电池重新接入过，重置负载端编码器清除该报警"
+                                              "（The power failure is detected）",
+        DE_LOAD_SIDE_POSITION_ERROR: "采样的负载端位置误差超限（The sampling load position error exceeds the upper limit）",
+        DE_MOTOR_SIDE_ENCODER_NOT_SUPPORTED: "电机端编码器类型不支持（Motor side encoder type is not supported）",
+        DE_MULTI_TURN_POSITION_ERROR: "多圈位置错误（Multi-turn position error）",
+        DE_RESET_PIN_ERROR: "检测到复位引脚的报错信息（Error message for reset pin detected）",
+        DE_LOAD_SIDE_STARTUP_ERROR: "负载端单圈编码器启动错误（Error in startup of single-turn encoder at the load side）",
+        DE_MOTOR_SIDE_STARTUP_ERROR: "电机端单圈编码器启动错误（Error in startup of single-turn encoder at the motor side）",
+        DE_CAN_HEARTBEAT_ERROR: "CAN 心跳错误（CAN Heartbeat error）",
+        DE_VELOCITY_ERROR_OVER_LIMIT: "速度误差超出限制值（The velocity error exceeds the limit value）",
+        DE_MOTOR_VELOCITY_OVER_LIMIT: "电机速度过高（Motor velocity exceeds the limit value）",
+        DE_POSITION_ERROR_OVER_LIMIT: "位置误差超出限制值（The position error exceeds the limit value）",
+        DE_MASTER_STATION_OFFLINE: "主站掉线（The master station goes offline）",
+        DE_ETHERCAT_INIT_ERROR: "EtherCAT 初始化错误（EtherCAT initialization error）",
+        DE_STO_IS_ACTIVATED: "STO 功能被激活（The STO function is activated）",
+        DE_MULTI_TURN_CIRCLE_COUNT_ERROR: "多圈计数错误（Multi-turn circle count error）",
+        DE_UNDER_LOWER_VOLTAGE_ERROR: "母线电压低于允许的最小供电电压（19V）"
+                                      "（The bus voltage is lower than the minimum allowable supply voltage 19V）"
+    }
 
 
 # /********************************************************************************************************************/

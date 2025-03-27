@@ -252,6 +252,7 @@ class PeripheralClassType(str, BaseEnum):
     SuckerStack = 'SuckerStack'     # 吸盘堆栈
     # Add by sjhuang 20241105
     InbornScanCode = 'InbornScanCode'  # 机械臂末端自带扫码器
+    DHRGITCP = 'DHRGITCP'  # 大寰RGI抓手，485转TCP
 
 
 # 抓手类型枚举

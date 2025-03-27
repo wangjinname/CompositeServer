@@ -30,6 +30,7 @@ from RobotModule.peripherals.dhmec485.DHMEC485 import DHMEC485
 from RobotModule.peripherals.dhrgi485.DHRGI485 import DHRGI485
 from RobotModule.peripherals.jodellerg485 import JodellERG485
 from RobotModule.peripherals.ximaging.sucker_stack import SuckerStack
+from RobotModule.peripherals.dhrgitcp.DHRGITCP import DHRGITCP
 
 from RobotModule.camera import defines as camera_defines
 from RobotModule.camera.Realsense.realsense_localization import RealsenseLocalization
@@ -797,6 +798,7 @@ class RobotDriver(object):
                     enable = int(self.peripheral_interface[name]["enable"])  # 使能情况
                     model = self.peripheral_interface[name]["model"]  # 通讯模式
                     address = self.peripheral_interface[name]["address"]  # 通讯地址信息
+                    logger.info("Loading Peripheral: %s with %s, %s, %s" % (interface_class, enable, model, address))
                     if interface_class == PeripheralClassType.Peripheral.name:
                         interface = Peripheral(self)
                         interface.initialize(model, address, enable)
@@ -906,6 +908,21 @@ class RobotDriver(object):
                         interface.peripheral_register_callback(name, self.peripherals_callback)
                         self.peripherals[name] = interface
                     # Add by sjhuang 20241105 end
+                    # Add by sjhuang 20250326
+                    if interface_class == PeripheralClassType.DHRGITCP.name:
+                        velocity = None
+                        if 'init_velocity' in self.peripheral_interface[name]:
+                            velocity = int(self.peripheral_interface[name]["init_velocity"])  # 抓手速度
+                        velocity_rotary = None
+                        if 'init_velocity_rotary' in self.peripheral_interface[name]:
+                            velocity_rotary = int(self.peripheral_interface[name]["init_velocity_rotary"])  # 旋转速度
+                        interface = DHRGITCP(0, address, None)
+                        interface.initialize(enable=enable, velocity=velocity, velocity_rotary=velocity_rotary)
+                        # 设置状态回调
+                        interface.enable_peripheral_event()
+                        interface.peripheral_register_callback(name, self.peripherals_callback)
+                        self.peripherals[name] = interface
+                    # Add by sjhuang 20250326 end
             for peripheral in self.peripheral_group.keys():
                 interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
                 peripheral_type = PeripheralType.check(self.peripheral_group[peripheral]["type"])  # 检查类型
@@ -6469,7 +6486,7 @@ class RobotDriver(object):
             :param end_offset_z: z方向的偏移量
             :return:
         """
-        end_offset_z = end_offset_z * -1.0
+        end_offset_z *= -1.0
         current_pos = self.robot.get_current_waypoint()
         current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
         current_pos_matrix[0][3] = current_pos["pos"][0]

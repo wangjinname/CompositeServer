@@ -549,10 +549,10 @@ class YDKY(object):
         # Robot handle
         self.robot = None
         # Motion related
-        self.joint_velocity = 1.0           # degree/s
-        self.joint_acceleration = 1.0       # degree/s2
-        self.linear_velocity = 100.0        # mm/s
-        self.linear_acceleration = 100.0    # mm/s2
+        self.joint_velocity = 2.6           # degree/s
+        self.joint_acceleration = 3.5       # degree/s2
+        self.linear_velocity = 0.18         # mm/s
+        self.linear_acceleration = 0.20     # mm/s2
         # Coordinate related
         self.coordinate = {}
         # Rotate related
@@ -806,7 +806,7 @@ class YDKY(object):
 
             :return:
         """
-        self.joint_acceleration = maxacc
+        self.joint_acceleration = maxacc * 360 / math.pi
 
     def set_joint_vel(self, maxvel):
         """
@@ -816,7 +816,7 @@ class YDKY(object):
 
             :return:
         """
-        self.joint_velocity = maxvel
+        self.joint_velocity = maxvel * 360 / math.pi
 
     def set_line_acc(self, maxacc):
         """
@@ -826,7 +826,7 @@ class YDKY(object):
 
             :return:
         """
-        self.linear_acceleration = maxacc
+        self.linear_acceleration = maxacc * 1000
 
     def set_line_vel(self, maxvel):
         """
@@ -836,7 +836,7 @@ class YDKY(object):
 
             :return:
         """
-        self.linear_velocity = maxvel
+        self.linear_velocity = maxvel * 1000
 
     def move_joint(self, joints, pos, ori, block=True, index=None, stepping=False, advance=False, teaching=False):
         """

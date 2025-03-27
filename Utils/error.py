@@ -123,6 +123,9 @@ XIMAGING_ERROR_SUCKERSTACK_EVENT                = "EC-24-5809" # 自研吸盘架
 XIMAGING_ERROR_HITBOTEPG_EXEC                   = "EC-24-5900" # 慧灵EPG 485抓手执行错误
 XIMAGING_ERROR_HITBOTEPG_ILLPARAM               = "EC-24-5901" # 慧灵EPG 485抓手参数错误
 
+XIMAGING_ERROR_DHTCP_EXEC                       = "EC-24-6000" # 大寰485转TCP抓手执行错误
+XIMAGING_ERROR_DHTCP_ILLPARAM                   = "EC-24-6001" # 大寰485转TCP抓手参数错误
+
 
 ########################################################################################################################
 class BaseError(Exception):

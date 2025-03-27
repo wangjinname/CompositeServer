@@ -69,10 +69,10 @@ address = {'mode': 1, 'parameters': {'CAN': {'channel_name': 'PCAN_USBBUS1', 'in
 collision = 7 _# 机械臂碰撞等级_  
 payload = 1.0 _# 机械臂末端负载，单位kg_  
 com = (0.0, 0.0, 0.0) _# 机械臂末端重心，单位m_  
-jvel = 300.0 _# 机械臂关节运动速度，单位rad/s_  
-jacc = 400.0 _# 机械臂关节运动速度，单位rad/s2_  
-lvel = 180.0 _# 机械臂末端运动速度，单位m/s_  
-lacc = 200.0 _# 机械臂末端运动速度，单位m/s_  
+jvel = 2.6 _# 机械臂关节运动速度，单位rad/s, !!! 更新v1.20.11版本需要修改配置_  
+jacc = 3.5 _# 机械臂关节运动速度，单位rad/s2, !!! 更新v1.20.11版本需要修改配置_  
+lvel = 0.18 _# 机械臂末端运动速度，单位m/s, !!! 更新v1.20.11版本需要修改配置_  
+lacc = 0.2 _# 机械臂末端运动速度，单位m/s, !!! 更新v1.20.11版本需要修改配置_  
 inborn_gripper = JodellEPGCAN _# 机械臂原生抓手，该字段可为空_  
 inborn_scan_code = ScanHome _# 机械臂原生扫码器，该字段可为空_  
 advance = 0 _# 机械臂是否提前到位，0 不提前到位；1 提前到位_  
@@ -83,10 +83,10 @@ address = {'mode': 1, 'parameters': {'CAN': {'channel_name': 'PCAN_USBBUS1', 'in
 collision = 7 _# 机械臂碰撞等级_  
 payload = 1.0 _# 机械臂末端负载，单位kg_  
 com = (0.0, 0.0, 0.0) _# 机械臂末端重心，单位m_  
-jvel = 2.0 _# 机械臂关节运动速度，单位rad/s_  
-jacc = 2.0 _# 机械臂关节运动速度，单位rad/s2_  
-lvel = 1.0 _# 机械臂末端运动速度，单位m/s_  
-lacc = 1.0 _# 机械臂末端运动速度，单位m/s_  
+jvel = 1.0 _# 机械臂关节运动速度，单位rad/s, !!! 更新v1.20.11版本需要修改配置_  
+jacc = 1.5 _# 机械臂关节运动速度，单位rad/s2, !!! 更新v1.20.11版本需要修改配置_  
+lvel = 0.18 _# 机械臂末端运动速度，单位m/s, !!! 更新v1.20.11版本需要修改配置_  
+lacc = 0.18 _# 机械臂末端运动速度，单位m/s, !!! 更新v1.20.11版本需要修改配置_  
 inborn_gripper = DHRGICAN _# 机械臂原生抓手，该字段可为空_  
 inborn_scan_code = ScanHome _# 机械臂原生扫码器，该字段可为空_  
 advance = 0 _# 机械臂是否提前到位，0 不提前到位；1 提前到位_  
@@ -315,8 +315,8 @@ interfaces = {
     }
 
 group = {
-        'DHRGI': {
-            'type': 'DHRGI', 'interface': 'IF1', 'velocity': 60, 'velocity_rotary': 60, 'force': 60, 'timeout': 3,
+        'RGI': {
+            'type': 'RGI', 'interface': 'IF1', 'velocity': 60, 'velocity_rotary': 60, 'force': 60, 'timeout': 3,
             'steps': {'Open': 1000, 'Close': 0},
             'upper': {'Position': 1000, 'Force': 80, 'Velocity': 100, 'Rotary': 4587380, 'RotaryVelocity': 100},
             'lower': {'Position': 0, 'Force': 20, 'Velocity': 1, 'Rotary': -4587380, 'RotaryVelocity': 1}
@@ -338,6 +338,25 @@ group = {
                         'type': 'Scanner', 'interface': 'IF1', 'standalone': 1, 'scan_timeout': 4
             }
         }
+```
+
+- 大寰旋转抓手，485转TCP示例
+```
+interfaces = {
+        'IF1': {
+            'class': 'DHRGITCP', 'model': '', 'enable': 1, 'init_velocity': 60, 'init_velocity_rotary': 60,
+            'address': {'id': 1, 'host': '192.168.10.36', 'port': 502, 'timeout': 3}
+        }
+    }
+
+group = {
+        'RGI': {
+            'type': 'RGI', 'interface': 'IF1', 'velocity': 60, 'velocity_rotary': 60, 'force': 60, 'timeout': 3,
+            'steps': {'Open': 1000, 'Close': 0},
+            'upper': {'Position': 1000, 'Force': 80, 'Velocity': 100, 'Rotary': 4587380, 'RotaryVelocity': 100},
+            'lower': {'Position': 0, 'Force': 20, 'Velocity': 1, 'Rotary': -4587380, 'RotaryVelocity': 1}
+        }
+    }
 ```
 
 [~~SCANNER~~] _# 扫码器设置_  

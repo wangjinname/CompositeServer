@@ -394,12 +394,13 @@ class Motor(MotorBase):
             (index, subindex) = ODLD2CAN7010.OD_ERROR_CODE
             error_code = self.node.sdo[index].raw
             if error_code != DeviceError.DE_READY_TO_SWITCH_ON:
-                error_message = self.message_filter("Errorcode Register(0x603F) is %s" % error_code)
+                error_message = self.message_filter("Errorcode Register(0x603F) is %s, detail: %s"
+                                                    % (error_code, DeviceError.MESSAGE_REPORT[error_code]))
                 if error_code == DeviceError.DE_IO_EMERGENCY_STOP:
                     (index, subindex) = ODLD2CAN7010.OD_DIGITAL_INPUTS
                     signal = self.node.sdo[index].raw
                     if signal & 0x800000 != 0:
-                        error_message = self.message_filter("STO is actived")
+                        error_message = self.message_filter("STO is actived, Emergency stop")
                         logger.error(error_message)
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
                 logger.warning(error_message)
@@ -1317,7 +1318,7 @@ class Motor(MotorBase):
             :return: fault status <integer>
         """
         try:
-            status = {"fault": 0, "msg": ""}
+            status = {"fault": 0, "emergency": 0, "msg": ""}
             if self.mode == OFFLINE:
                 return status
             else:
@@ -1325,7 +1326,8 @@ class Motor(MotorBase):
                 error_status = self.node.tpdo_value[index]
                 status["fault"] = error_status
                 if error_status != DeviceError.DE_READY_TO_SWITCH_ON:
-                    status["msg"] = self.message_filter("raise an fault, error code: %s" % error_status)
+                    status["msg"] = self.message_filter("raise an fault, error code: %s, detail: %s"
+                                                        % (error_status, DeviceError.MESSAGE_REPORT[error_status]))
                     if error_status == DeviceError.DE_IO_EMERGENCY_STOP:
                         status["emergency"] = 1
                     else:

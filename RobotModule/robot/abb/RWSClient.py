@@ -371,17 +371,26 @@ class RWSClient(object):
             time.sleep(0.1)
 
     @initialized
-    def Movement(self, mode, target, vel=None, is_blocking=True):
+    def Movement(self, mode, joints, pos, ori, vel=None, is_blocking=True):
         """
             Moves the robot.
 
             :param mode: Movement mode
-            :param target: Pose of Robot
+            :param joints: Joint target
+            :param pos: Position target, like [x, y, z]
+            :param ori: Orientation target, like [q1, q2, q3, q4]
             :param vel: Velocity
             :param is_blocking: Wait for motion stopping
 
             :return:
         """
+        def conf(target):
+            cf = int(taget / 90)
+            if target >= 0:
+                return cf
+            else:
+                return cf - 1
+
         state = self.get_rapid_execution_state()
         ctrlexecstate = state["ctrlexecstate"]
         if ctrlexecstate == RAPIDExecutionState.RUNNING:
@@ -412,13 +421,12 @@ class RWSClient(object):
         self.set_rapid_variable("mainmodule/vel", speed)
         if mode == "MoveL":
             # Set pose variable to rapid
-            position = target[:3]
-            quatornion = target[3:]
-            self.set_rapid_variable("mainmodule/pose", [position, quatornion,
-                                                        [-1, -1, 0, 0], [0, 0, 0, 0, 0, 0]])
+            self.set_rapid_variable("mainmodule/pose", [pos, ori,
+                                                        [conf(joints[0]), conf(joints[3]), conf(joints[5]), 0],
+                                                        [0, 0, 0, 0, 0, 0]])
         else:
             # Set joints variable to rapid
-            self.set_rapid_variable("mainmodule/joints", [target, [0, 0, 0, 0, 0, 0]])
+            self.set_rapid_variable("mainmodule/joints", [joints, [0, 0, 0, 0, 0, 0]])
         self.set_rapid_variable("mainmodule/mode", "\"%s\"" % mode)
         # Start RAPID
         self.rapid_execution_start()

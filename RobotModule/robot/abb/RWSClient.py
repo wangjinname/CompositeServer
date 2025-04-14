@@ -238,6 +238,7 @@ class RWSClient(object):
             raise Exception("Current Operation mode is %s, Operation mode has to be AUTO" % opmode)
             # self.set_panel_op_mode(OPMode.AUTO)
         else:
+            self.StopMotion()
             ctrlstate = self.get_panel_ctrl_state()
             if ctrlstate != CtrlState.MOTORON:
                 self.set_panel_ctrl_state(CtrlState.MOTORON)
@@ -432,6 +433,9 @@ class RWSClient(object):
         self.rapid_execution_start()
         # Wait for RAPID execution done
         while is_blocking:
+            ctrlstate = self.get_panel_ctrl_state()
+            if ctrlstate != CtrlState.MOTORON:
+                raise Exception("Robot is power off when running")
             state = self.get_rapid_execution_state()
             ctrlexecstate = state["ctrlexecstate"]
             if ctrlexecstate == RAPIDExecutionState.STOPPED:

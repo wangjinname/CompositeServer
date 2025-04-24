@@ -57,7 +57,7 @@ class PVT(threading.Thread):
         (target_index, target_subindex) = ODNiMotion.OD_TARGET_POSITION
         (cw_index, cw_subindex) = ODNiMotion.OD_CONTROL_WORD
 
-        if sys.version_info > (3, 12):
+        if sys.version_info > (3, 10):
             msg_due_time = time.perf_counter_ns()
             period = int(round(PVT_DURATION * 1e9))
             NANOSECONDS_IN_SECOND: Final[int] = 1_000_000_000
@@ -108,7 +108,7 @@ class PVT(threading.Thread):
                             self.status = self.count
                         # time.sleep(duration)
                         # continue
-                        if sys.version_info > (3, 12):
+                        if sys.version_info > (3, 10):
                             period = int(round(duration * 1e9))
                         else:
                             period = duration
@@ -118,7 +118,7 @@ class PVT(threading.Thread):
                         self.event_status = 1
             # time.sleep(0.001)
             # Compensate for the time it takes to send the message
-            if sys.version_info > (3, 12):
+            if sys.version_info > (3, 10):
                 msg_due_time += period
                 delay_ns = msg_due_time - time.perf_counter_ns()
                 if delay_ns > 0:

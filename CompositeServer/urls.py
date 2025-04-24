@@ -21,7 +21,7 @@ from django import __version__
 
 from Utils.tools import compare_versions
 
-if sys.version_info > (3, 12) and compare_versions(__version__, "5.0.0") == 1:
+if sys.version_info > (3, 10) and compare_versions(__version__, "5.0.0") == 1:
     from rest_framework import permissions
     from drf_yasg.views import get_schema_view
     from drf_yasg import openapi
@@ -335,7 +335,7 @@ urlpatterns = [
     # 2024.05.22 sjhuang update end
 ]
 
-if sys.version_info > (3, 12) and compare_versions(__version__, "5.0.0") == 1:
+if sys.version_info > (3, 10) and compare_versions(__version__, "5.0.0") == 1:
     urlpatterns.extend([
         path('admin/', admin.site.urls),
 

@@ -273,7 +273,7 @@ class Listener(can.Listener):
 
 class DrempowerCAN(threading.Thread):
     # Transmit timed out
-    TIMEOUT = 5
+    TIMEOUT = 1
     # Max Transmit count
     MAX_COUNT = 65536
 
@@ -799,6 +799,16 @@ class DrempowerCAN(threading.Thread):
             读取一体化关节当前q轴电流，单位安（A）。
         """
         return self.get_property('dr.motor.Iq_measured')
+
+    # 读取关节当前PID
+    def get_PID(self):
+        """
+            读取一体化关节当前PID值
+        """
+        p = self.get_property('dr.controller.config.angle_gain')
+        i = self.get_property('dr.controller.config.speed_integrator_gain')
+        d = self.get_property('dr.controller.config.speed_gain')
+        return [p, i, d]
 
     # 设置输出轴自适应转速
     def set_speed_adaptive(self, speed_adaptive=1):

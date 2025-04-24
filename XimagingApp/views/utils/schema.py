@@ -34,7 +34,7 @@ def schema_decorator(func):
             print("%s raise an error %s in schema_decorator" % (func.__name__, err))
             yaml_doc = None
 
-    if (sys.version_info > (3, 12) and compare_versions(__version__, "5.0.0") == 1) and func.__name__ == 'get':
+    if (sys.version_info > (3, 10) and compare_versions(__version__, "5.0.0") == 1) and func.__name__ == 'get':
         from drf_yasg.utils import swagger_auto_schema
         from drf_yasg import openapi
 
@@ -141,7 +141,7 @@ def schema_decorator(func):
         def _wrapped_get(*args, **kwargs):
             return func(*args, **kwargs)
         return _wrapped_get
-    elif (sys.version_info > (3, 12) and compare_versions(__version__, "5.0.0") == 1) and func.__name__ == 'post':
+    elif (sys.version_info > (3, 10) and compare_versions(__version__, "5.0.0") == 1) and func.__name__ == 'post':
         from drf_yasg.utils import swagger_auto_schema
         from drf_yasg import openapi
 

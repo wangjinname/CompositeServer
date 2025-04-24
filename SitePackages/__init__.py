@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 import sys
 
-if sys.version_info > (3, 12):
+if sys.version_info > (3, 10):
     print("import can312")
     from .can_suit import can312 as can
     from .canopen_suit import canopen312 as canopen

@@ -34,7 +34,7 @@ from RobotModule.peripherals.dhrgitcp.DHRGITCP import DHRGITCP
 
 from RobotModule.camera import defines as camera_defines
 from RobotModule.camera.Realsense.realsense_localization import RealsenseLocalization
-from RobotModule.camera.Daheng.daheng_localization import DahengLocalization
+# from RobotModule.camera.Daheng.daheng_localization import DahengLocalization
 
 from ..ext.statelight.statelight import StateLight
 from ..statesmanager import StatusManager
@@ -108,7 +108,9 @@ class RobotDriver(object):
     @property
     def camera(self):
         if self.camera_model == "Daheng":
-            return self.daheng_localize
+            # return self.daheng_localize
+            error_message = "Daheng camera is not supported"
+            raise AssertError(XIMAGING_ERROR_ASSERT, error_message)
         else:
             return self.realsense_localize
 
@@ -149,7 +151,7 @@ class RobotDriver(object):
 
             # 视觉定位
             self.realsense_localize = RealsenseLocalization()
-            self.daheng_localize = DahengLocalization()
+            # self.daheng_localize = DahengLocalization()
 
             # 外围设备
             self.peripherals = dict()

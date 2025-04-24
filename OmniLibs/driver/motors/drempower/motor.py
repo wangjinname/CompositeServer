@@ -273,6 +273,7 @@ class Motor(MotorBase):
             if set_mode:
                 self.motion_mode = MOTION_PP
 
+            logger.info(self.message_filter("power on with pid: %s" % self.bus.get_PID()))
             self.bus.set_mode(2)
         except OmniError as err:
             raise err

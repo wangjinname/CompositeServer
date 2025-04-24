@@ -11,7 +11,7 @@ import os
 from django import __version__
 from Utils.tools import compare_versions
 
-if sys.version_info > (3, 12) and compare_versions(__version__, "5.0.0") == 1:
+if sys.version_info > (3, 10) and compare_versions(__version__, "5.0.0") == 1:
     from pathlib import Path
 
     print("Start Django 5")

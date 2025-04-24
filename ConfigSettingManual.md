@@ -381,7 +381,7 @@ address = {"id": 1, "port": "/dev/ttyLight", "baudrate": 9600,
 
 pyarmor-webui -p 9088 -7 
 
-### For pyton3.12
+### For python3.12
 
 ~~pyarmor-webui -p 9088~~  
 

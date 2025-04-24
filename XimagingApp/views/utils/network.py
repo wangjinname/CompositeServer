@@ -10,7 +10,7 @@ from Utils.error import *
 
 
 class Network(object):
-    if sys.version_info > (3, 12):
+    if sys.version_info > (3, 10):
         NETPLANFILE = '/etc/netplan/50-cloud-init.yaml'
     else:
         NETPLANFILE = '/etc/netplan/01-network-manager-all.yaml'
@@ -170,7 +170,7 @@ class Network(object):
                 netplan['network']['ethernets'][netcard]['nameservers']['addresses'] = [gateway,
                                                                                         '8.8.8.8',
                                                                                         '114.114.114.114']
-                if sys.version_info > (3, 12):
+                if sys.version_info > (3, 10):
                     netplan['network']['ethernets'][netcard]['routes'] = [{"to": "default", "via": gateway}]
                 else:
                     netplan['network']['ethernets'][netcard]['gateway4'] = gateway

@@ -340,6 +340,7 @@ class Context:
 #    ready     |             run(6-8)              |                 quiescence(1-5)                     |  emergency
 #      9       |     8          7            6     |     5         4         3          2          1     |      0
 #  true/false  |  ST_NONE  ST_RUN_MOVE  ST_RUN_PVT |  ST_NONE   ST_PAUSE   ST_STOP   ST_CEASE   ST_HALT  |  true/false
+# 可运动/拖拽    | 初始值     梯形运动       PVT运动    | 初始值      暂停        停止打断    运动完成     急停     |  急停/未急停
 
 class MStatus:
     def __init__(self, ready=True, run=ST_NONE, quiescence=ST_CEASE, error=XIMAGING_OK, emergency=False):

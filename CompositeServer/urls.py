@@ -181,6 +181,10 @@ urlpatterns = [
     path('database/updateConsumable/', DatabaseUpdateConsumableData.as_view()),
     path('database/deleteConsumable/', DatabaseDeleteConsumableData.as_view()),
 
+    # 2025.03.19 nyz add
+    path('database/getRobotConfig/', DatabaseGetRobotConfig.as_view()),
+    # 2025.03.19 nyz end
+
     ######################################################################
     # 2023.03.13 nyz add
     path('actionControl/peripheralControl/', PeripheralControl.as_view()),

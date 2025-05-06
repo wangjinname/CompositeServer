@@ -313,6 +313,7 @@ class Auboi5Robot:
                 if libpyauboi5.login(self.rshd, ip, port) == AuboErrorType.AuboError_SUCC:
                     self.connected = True
                     time.sleep(0.3)
+                    return AuboErrorType.AuboError_SUCC
                     # self.rotate = RotateProcess(ip, port)
                     # self.rotate.ProcessStart()
                 else:
@@ -455,13 +456,18 @@ class Auboi5Robot:
 
             :return:
         """
-        print("aubo callback event={0}".format(event))
         # 2023.04.11 nyz add end
         if event['type'] == AuboEventType.AuboEvent_softEmergency \
                 or (event['type'] == 2403 and event['content'] == "Robot teachpendant emergency stop") \
                 or (event['type'] == 2401 and event['content'] == "Robot extern emergency stop"):
+            print("aubo callback event={0}".format(event))
             self.is_estop = True
         if event['type'] == AuboEventType.AuboEvent_exitSoftEmergency:
+            print("aubo callback event={0}".format(event))
+            self.is_estop = False
+        if event['type'] == AuboEventType.AuboEvent_robotStartupDoneResult \
+                and "RobotStartupDone." in event['content']:
+            print("aubo callback event={0}".format(event))
             self.is_estop = False
 
         # update by nyz 2024.2.1
@@ -525,7 +531,7 @@ class Auboi5Robot:
 
         type, io, no = io_name.split("_")
         index = int(no)
-        name = self.get_do_name(type, index)
+        name = self.get_do_name(type, io, index)
         if io != "O":
             raise RobotError(RobotErrorType.RobotError_ExecuteError, "The io_name is wrong")
 
@@ -544,18 +550,27 @@ class Auboi5Robot:
         if int(value) != io_value:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, "set_io_status is error")
 
+    def get_do_name(self, type, io, index):
+        if "ControlBox" in type:
+            if io == "I":
+                return "U_DI_" + str(index).zfill(2)
+            else:
+                return "U_DO_" + str(index).zfill(2)
+        else:
+            raise RobotError(RobotErrorType.RobotError_ConnectFailed, "IO type not supported.")
+
     # TODO 有方法缺失，需测试
     # 2024.07.08 check class by nyz add
     def read_io_status(self, io_name):
         type, io, no = io_name.split("_")
         index = int(no)
-        name = self.get_do_name(type, index)
+        name = self.get_do_name(type, io, index)
 
         if self.rshd >= 0 and self.connected:
             if "EndTool" in type:
                 return self.get_tool_io_status(name)
             elif "ControlBox" in type:
-                return self.get_board_io_status(RobotIOType.User_DO, name)
+                return self.get_board_io_status(RobotIOType.User_DI, name)
             elif "Extend" in type:
                 raise RobotError(RobotErrorType.RobotError_MoveError, "Extend IO type is not supported by aubo")
         else:
@@ -577,7 +592,7 @@ class Auboi5Robot:
             if board_io_status is None:
                 raise RobotError(RobotErrorType.RobotError_ExecuteError, "Get board io status failed")
             else:
-                return board_io_status
+                return int(board_io_status)
         else:
             raise RobotError(RobotErrorType.RobotError_ConnectFailed, "RSHD uninitialized or not login")
 

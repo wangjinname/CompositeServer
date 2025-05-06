@@ -5493,7 +5493,7 @@ class RobotDriver(object):
                     raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
 
                 try:
-                    self.grip.set_rotary_position(float(value), block=not access)
+                    self.grip.set_rotary_position(float(value))
                 except Exception as err:
                     error_message = "Execute rotary action failed with error: %s" % repr(err)
                     logger.error(error_message)
@@ -5970,7 +5970,7 @@ class RobotDriver(object):
         elif action_type == PeripheralRGIType.Velocity:
             interface.set_gripper_velocity(int(value))
         elif action_type == PeripheralRGIType.Rotary:
-            interface.set_rotary_position(int(value), block=False)
+            interface.set_rotary_position(int(value))
         # elif action_type == PeripheralRGIType.Encap:
         #     pass
         # elif action_type == PeripheralRGIType.Decap:

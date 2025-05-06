@@ -1656,7 +1656,7 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.set_robot_configuration(config)
 
     # 2023.02.21 sjhunag add
-    @_type_hints_checking
+    # @_type_hints_checking
     def ConfigurationGetActionDeviceConfiguration(self, response=None, equip_status=None, **kwargs):
         """
             获取系统配置文件信息
@@ -1870,6 +1870,13 @@ class FAO(metaclass=FAOSingleton):
     def DatabaseDeleteConsumableData(self, cid,
                                      response=None, equip_status=None, **kwargs):
         return self.__driver.database.DeleteConsumable(cid)
+
+    # 2025.03.19 nyz add 配置文件处理
+    @_type_hints_checking
+    def DatabaseGetRobotConfig(self, response=None, equip_status=None, **kwargs):
+        return self.__driver.database.get_kernel_config()
+
+    # 2025.03.19 nyz end 配置文件处理
 
     # endregion
 

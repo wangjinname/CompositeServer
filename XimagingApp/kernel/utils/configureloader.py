@@ -42,6 +42,9 @@ class ConfigureLoader(object):
             config_file.add_section(config_type)
         config_file.set(config_type, config_parameter, config_value)
 
+    def get_config_file(self):
+        return self.__configure_file
+
     def get_config(self, section, key):
         try:
             return self.__read_parameter(section, key, self.__configure_file)

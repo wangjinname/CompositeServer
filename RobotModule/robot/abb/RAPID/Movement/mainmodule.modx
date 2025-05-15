@@ -6,7 +6,10 @@ MODULE mainmodule
 
     PERS zonedata zndCurrentZone;       ! Current zone data for TCP path corner
 
+    PRES loaddata payload := [ 2.5, [200, 0, 0], [1, 0, 0, 0], 0, 0, 0 ];
+
     PROC main()
+        GripLoad payload;
         IF mode = "MoveL" THEN
             MoveL pose, vel, zndCurrentZone, tool0, \WObj := wobj0;
         ELSE

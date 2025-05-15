@@ -17,3 +17,6 @@ current_limit       = 1.2
 # Keep default
 i_max_ps            = 1
 ts_s                = 1
+
+# PVT Trajectory supported
+is_trajectory_supported = 1

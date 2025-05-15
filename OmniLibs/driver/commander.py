@@ -835,9 +835,11 @@ class Commander:
                                       {str(aid): calibration_acc_rest})
                     self.wait_for_motors([str(aid)])
                 logger.info("Joint %s calibration completed" % aid)
-            elif version == LEADSHINECL2C485 or version == LEADSHINEL6P485 or version == LEADSHINELD2CAN7010 \
+            elif version == LEADSHINECL2C485 or version == LEADSHINECL2J485 \
+                    or version == LEADSHINEL6P485 or version == LEADSHINELD2RS485 \
+                    or version == LEADSHINELD2CAN7010 \
                     or version == JMCIESS or version == JMCIHSS57 \
-                    or version == NIMOTIONPMMCAN or version == NIMOTIONSTMCAN:
+                    or version == NIMOTIONPMMCAN or version == NIMOTIONSTMCAN or version == NIMOTIONPSMCAN:
                 calibration_isrest = self.__joints[str(aid)].config.get('calibration_isrest')
                 calibration_rest = self.__joints[str(aid)].config.get('calibration_rest')
                 calibration_vel_rest = self.__joints[str(aid)].config.get('calibration_vel_rest')

@@ -987,18 +987,3 @@ class DrempowerCAN(threading.Thread):
         data_type = PROPERTY_TYPE[prop]
         data = self.format_data([address, DATA_TYPES[data_type], value], 'u16 u16 ' + data_type, 'encode')
         self.transmit(cmd=0x1F, data=data)
-
-
-if __name__ == "__main__":
-    tbus = can.interface.Bus(channel="PCAN_USBBUS1", interface='pcan', bitrate=1000000)
-    # CAN bus notifier
-    tnotifier = can.Notifier(tbus, [])
-
-    drempower = DrempowerCAN(0x02, tbus, tnotifier)
-    drempower.initialize()
-    time.sleep(1)
-    print(drempower.set_angle(90, 10, 10, mode=1))
-    drempower.position_done()
-    print(1)
-    time.sleep(5)
-    drempower.shutdown()

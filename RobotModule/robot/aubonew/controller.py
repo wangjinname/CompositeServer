@@ -471,6 +471,9 @@ class Auboi5RobotNew:
             self.disconnect()
         # update by nyz 2024.2.1 end
 
+        if event['type'] == 39 and event['code'] == 0:
+            return
+
         if event['type'] not in AuboEventType.NoError:
             message = "Event type{0} code={1} msg={2}".format(event['type'], event['code'], event['content'])
             self.last_error = RobotError(RobotErrorType.RobotError_Event, message)

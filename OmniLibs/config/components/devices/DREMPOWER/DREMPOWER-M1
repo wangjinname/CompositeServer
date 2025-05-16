@@ -1,18 +1,18 @@
 [DETAIL]
 name                    = DREMPOWER-M1
-id                      = 2
+id                      = 7
 motor                   = DREMPOWER
 type                    = wrist
 
 lower_angle_limit       = -360
 upper_angle_limit       = 360.0
-velocity_limit          = 600
-acceleration_limit      = 1200
+velocity_limit          = 3000
+acceleration_limit      = 3600
 
 kinematics_flip         = 0
 kinematics_offset       = 0.0
 
-motion_complete_limit   = 0.01
+motion_complete_limit   = 0.1
 motion_complete_ratio   = 1.5
 control_error_time      = 3
 

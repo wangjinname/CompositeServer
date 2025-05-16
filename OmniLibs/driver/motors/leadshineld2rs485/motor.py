@@ -71,8 +71,8 @@ class Motor(MotorBase):
                     logger.error(error_message)
                     raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
-        if control_mode != CONTROL_MODE_PR:
-            error_message = self.message_filter("can not initialize without PR control mode")
+        if control_mode != CONTROL_MODE_POSITION:
+            error_message = self.message_filter("can not initialize without PR control mode %s" % control_mode)
             logger.error(error_message)
             raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
@@ -120,7 +120,9 @@ class Motor(MotorBase):
             attempt = 0
             while True:
                 try:
-                    message = {"cmd": "write_register", "address": SIMULATED_IO, "value": 1}
+                    input_io = self.read("read_input")
+                    value = self.config.get('power_on_io')
+                    message = {"cmd": "write_register", "address": INPUT_IO_STATUS, "value": input_io | value}
                     self.mq.transmit(message)
                     time.sleep(0.1)
                     break
@@ -162,44 +164,46 @@ class Motor(MotorBase):
             time.sleep(0.1)
             return
 
-        # # 读取使能状态
-        # status = self.__read_running_status(times=MAX_ATTEMPT)
-        # if status & STATUS_RUN:
-        #     # 失能电机
-        #     attempt = 0
-        #     while True:
-        #         try:
-        #             message = {"cmd": "write_register", "address": SIMULATED_IO, "value": 0}
-        #             self.mq.transmit(message)
-        #             time.sleep(0.1)
-        #             break
-        #         except Exception as err:
-        #             if attempt < MAX_ATTEMPT:
-        #                 time.sleep(0.01)
-        #                 attempt += 1
-        #                 logger.warning(self.message_filter("try to power off motor, %s attempt" % attempt))
-        #                 continue
-        #             else:
-        #                 error_message = self.message_filter("failed to power off motor with error: %s" % str(err))
-        #                 logger.error(error_message)
-        #                 raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-        #
-        #     try:
-        #         start_power_off_time = time.monotonic()
-        #         while True:
-        #             if time.monotonic() - start_power_off_time > 3:
-        #                 error_message = self.message_filter("Power off motor timed out")
-        #                 logger.error(error_message)
-        #                 raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
-        #             # 读取使能状态
-        #             status = self.__read_running_status(times=MAX_ATTEMPT)
-        #             if not status & STATUS_RUN:
-        #                 break
-        #             time.sleep(0.1)
-        #     except Exception as err:
-        #         error_message = self.message_filter("failed to power off motor with error: %s" % str(err))
-        #         logger.error(error_message)
-        #         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+        # 读取使能状态
+        status = self.__read_running_status(times=MAX_ATTEMPT)
+        if status & STATUS_RUN:
+            # 失能电机
+            attempt = 0
+            while True:
+                try:
+                    input_io = self.read("read_input")
+                    value = self.config.get('power_on_io')
+                    message = {"cmd": "write_register", "address": INPUT_IO_STATUS, "value": input_io & ~ value}
+                    self.mq.transmit(message)
+                    time.sleep(0.1)
+                    break
+                except Exception as err:
+                    if attempt < MAX_ATTEMPT:
+                        time.sleep(0.01)
+                        attempt += 1
+                        logger.warning(self.message_filter("try to power off motor, %s attempt" % attempt))
+                        continue
+                    else:
+                        error_message = self.message_filter("failed to power off motor with error: %s" % str(err))
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+
+            try:
+                start_power_off_time = time.monotonic()
+                while True:
+                    if time.monotonic() - start_power_off_time > 3:
+                        error_message = self.message_filter("Power off motor timed out")
+                        logger.error(error_message)
+                        raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
+                    # 读取使能状态
+                    status = self.__read_running_status(times=MAX_ATTEMPT)
+                    if not status & STATUS_RUN:
+                        break
+                    time.sleep(0.1)
+            except Exception as err:
+                error_message = self.message_filter("failed to power off motor with error: %s" % str(err))
+                logger.error(error_message)
+                raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
 
     # ///////////////////////////////////////////////////////////
     # Torque control function declarations
@@ -311,6 +315,7 @@ class Motor(MotorBase):
                 # 设置高速
                 message = {"cmd": "write_register", "address": HIGH_HOMING_VELOCITY,
                            "value": abs(unit_velocity2)}
+                self.mq.transmit(message)
                 break
             except Exception as err:
                 if attempt < MAX_ATTEMPT:
@@ -329,6 +334,7 @@ class Motor(MotorBase):
                 # 设置低速
                 message = {"cmd": "write_register", "address": LOW_HOMING_VELOCITY,
                            "value": abs(unit_velocity1)}
+                self.mq.transmit(message)
                 break
             except Exception as err:
                 if attempt < MAX_ATTEMPT:
@@ -1431,6 +1437,13 @@ class Motor(MotorBase):
             if error_status:
                 status["msg"] = self.message_filter("raise an fault, error code: %s" % error_status)
                 status["fault"] = error_status
+            else:
+                if self.motion_event == MOTION_TIMEOUT:
+                    status["fault"] = 1
+                    status["msg"] = self.message_filter("Motion timed out")
+                if self.motion_event == MOTION_LOST_TIMING:
+                    status["fault"] = 1
+                    status["msg"] = self.message_filter("Motion lost timing")
             return status
 
     def read_buffer_status(self):
@@ -1542,7 +1555,7 @@ class Motor(MotorBase):
         value = self.config.get('transmission_ratio') * self.enc_to_deg(value) / 6      # °/s to rpm
         value *= self.config.get('mounting_direction')
         ivalue = int(value)
-        if abs(ivalue) < 1:
+        if 0 < abs(ivalue) < 1:
             ivalue = 1 * value / abs(value)
         return int(ivalue)
 
@@ -1554,7 +1567,7 @@ class Motor(MotorBase):
             :param value: The value need to convert
             :return : The value after convert
         """
-        value = 10000 / (self.enc_to_deg(value) / 6)  # °/s2 to ms/1000rpm
+        value = 1000 / (self.enc_to_deg(value) / 6)  # °/s2 to ms/1000rpm
         value *= self.config.get('mounting_direction')
         return int(value)
 

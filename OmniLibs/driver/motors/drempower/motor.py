@@ -243,8 +243,9 @@ class Motor(MotorBase):
             :return:
         """
         try:
-            # Finalize PVT motion
-            self.pvt_motion.finalize()
+            if self.mode != OFFLINE:
+                # Finalize PVT motion
+                self.pvt_motion.finalize()
             # Shutdown simulator
             self.shutdown()
             # Power off
@@ -981,7 +982,7 @@ class Motor(MotorBase):
         """
         value = self.deg_to_enc(value * 6 / self.config.get('transmission_ratio'))  # rpm to °/s
         value /= self.config.get('mounting_direction')
-        return int(value)
+        return value
 
     def enc_to_viu(self, value):
         """
@@ -993,10 +994,9 @@ class Motor(MotorBase):
         """
         value = self.config.get('transmission_ratio') * self.enc_to_deg(value) / 6  # °/s to rpm
         value *= self.config.get('mounting_direction')
-        ivalue = int(value)
-        if abs(ivalue) < 1:
-            ivalue = 1 * value / abs(value)
-        return int(ivalue)
+        if 0 < abs(value) < 1:
+            value = 1 * value / abs(value)
+        return value
 
     # Acceleration/Deceleration unit conversion
     def enc_to_aiu(self, value):
@@ -1008,10 +1008,9 @@ class Motor(MotorBase):
         """
         value = self.config.get('transmission_ratio') * self.enc_to_deg(value) / 6  # °/s2 to rpm/2
         value *= self.config.get('mounting_direction')
-        ivalue = int(value)
-        if abs(ivalue) < 1:
-            ivalue = 1 * value / abs(value)
-        return int(ivalue)
+        if 0 < abs(value) < 1:
+            value = 1 * value / abs(value)
+        return value
 
     # Current/Torque unit conversion
     def ciu_to_amp(self, value):

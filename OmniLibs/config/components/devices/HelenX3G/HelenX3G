@@ -1,0 +1,24 @@
+[MODEL]
+name    = HelenX3G
+
+[MOTORS]
+count   = 4
+motor1  = HelenX3G-M1
+motor2  = HelenX3G-M2
+motor3  = HelenX3G-M3
+motor4  = HelenX3G-M4
+
+[KINEMATICS]
+model   = wsww
+type    = FREE
+
+[BASEOFFSET]
+offset  = {"x": 0.0, "y": 0.0, "z": 0.0, "roll": 0.0, "pitch": 0.0, "yaw": 0.0}
+
+[LINK]
+# modified DH model (MDH)
+link1 = {'alpha': 0.0, 'a': 0.0, 'd': 222.5, 'theta': 0.0}
+link2 = {'alpha': 0.0, 'a': 165.0, 'd': -74.0, 'theta': 0.0}
+link3 = {'alpha': 0.0, 'a': 325.0, 'd': -78.0, 'theta': 180.0}
+link4 = {'alpha': 0.0, 'a': 275.0, 'd': 0.0, 'theta': 180.0}
+

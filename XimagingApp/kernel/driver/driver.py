@@ -276,6 +276,9 @@ class RobotDriver(object):
             grip_rotate = None
             if self.config_loader.check_config("GRIPPER", "rotate"):
                 grip_rotate = ast.literal_eval(self.config_loader.get_config("GRIPPER", "rotate"))
+            self.force_check = 0
+            if self.config_loader.check_config("GRIPPER", "force_check"):
+                self.force_check = int(self.config_loader.get_config("GRIPPER", "force_check"))
             self.grip_mounting_matrix = None
             if grip_offset is not None and grip_rotate is not None:
                 grip_rotate_matrix = OrientationMethod.euler_matrix(grip_rotate["rx"],
@@ -4432,6 +4435,7 @@ class RobotDriver(object):
             :return:
         """
         result = None
+        force_check = self.force_check
         process = self.__process(area, process_type)
         advance = False
         if OtherActionType.Inaction.name in process.action and self.robot_advance == 1:
@@ -4488,6 +4492,7 @@ class RobotDriver(object):
             :return:
         """
         result = None
+        force_check = self.force_check
         process = self.__link_process(link, link_direction_type, target_process, end)
         advance = False
         if process.action is None:
@@ -5345,14 +5350,15 @@ class RobotDriver(object):
                                 and self.cache.get_eoat() == self.DEFAULT_EOAT and check_flag:
                             status = self.grip.get_gripper_status()
                             # 增加抓手状态的二次校验
-                            if status == gripper_defines.STATUS_GRIP_NO_CATCH \
-                                    or status == gripper_defines.STATUS_GRIP_FALL:
-                                time.sleep(0.1)
-                                status = self.grip.get_gripper_status()
-                                if status == gripper_defines.STATUS_GRIP_NO_CATCH:
-                                    raise Exception("Grip catch nothing")
-                                if status == gripper_defines.STATUS_GRIP_FALL:
-                                    raise Exception("Dropped from the gripper")
+                            if self.force_check == 1:
+                                if status == gripper_defines.STATUS_GRIP_NO_CATCH \
+                                        or status == gripper_defines.STATUS_GRIP_FALL:
+                                    time.sleep(1.0)
+                                    status = self.grip.get_gripper_status()
+                                    if status == gripper_defines.STATUS_GRIP_NO_CATCH:
+                                        raise Exception("Grip catch nothing")
+                                    if status == gripper_defines.STATUS_GRIP_FALL:
+                                        raise Exception("Dropped from the gripper")
                     except BaseError as err:
                         raise err
                     except Exception as err:
@@ -5374,14 +5380,15 @@ class RobotDriver(object):
                                 and self.cache.get_eoat() == self.DEFAULT_EOAT and check_flag:
                             status = self.grip.get_gripper_status()
                             # 增加抓手状态的二次校验
-                            if status == gripper_defines.STATUS_GRIP_NO_CATCH \
-                                    or status == gripper_defines.STATUS_GRIP_FALL:
-                                time.sleep(0.1)
-                                status = self.grip.get_gripper_status()
-                                if status == gripper_defines.STATUS_GRIP_NO_CATCH:
-                                    raise Exception("Grip catch nothing")
-                                if status == gripper_defines.STATUS_GRIP_FALL:
-                                    raise Exception("Dropped from the gripper")
+                            if self.force_check == 1:
+                                if status == gripper_defines.STATUS_GRIP_NO_CATCH \
+                                        or status == gripper_defines.STATUS_GRIP_FALL:
+                                    time.sleep(1.0)
+                                    status = self.grip.get_gripper_status()
+                                    if status == gripper_defines.STATUS_GRIP_NO_CATCH:
+                                        raise Exception("Grip catch nothing")
+                                    if status == gripper_defines.STATUS_GRIP_FALL:
+                                        raise Exception("Dropped from the gripper")
                     except Exception as err:
                         # TODO 抓手报错后需打开抓手，若报错则恢复到抓取前的位置
                         self.grip.set_gripper_position(float(position))
@@ -5425,14 +5432,15 @@ class RobotDriver(object):
                                 and self.cache.get_eoat() == self.DEFAULT_EOAT and check_flag:
                             status = self.grip.get_gripper_status()
                             # 增加抓手状态的二次校验
-                            if status == gripper_defines.STATUS_GRIP_NO_CATCH \
-                                    or status == gripper_defines.STATUS_GRIP_FALL:
-                                time.sleep(0.1)
-                                status = self.grip.get_gripper_status()
-                                if status == gripper_defines.STATUS_GRIP_NO_CATCH:
-                                    raise Exception("Grip catch nothing")
-                                if status == gripper_defines.STATUS_GRIP_FALL:
-                                    raise Exception("Dropped from the gripper")
+                            if self.force_check == 1:
+                                if status == gripper_defines.STATUS_GRIP_NO_CATCH \
+                                        or status == gripper_defines.STATUS_GRIP_FALL:
+                                    time.sleep(1.0)
+                                    status = self.grip.get_gripper_status()
+                                    if status == gripper_defines.STATUS_GRIP_NO_CATCH:
+                                        raise Exception("Grip catch nothing")
+                                    if status == gripper_defines.STATUS_GRIP_FALL:
+                                        raise Exception("Dropped from the gripper")
                         if grasp:
                             self.cache.set_grip(GripStatus.InHand)
                         else:

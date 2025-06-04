@@ -177,7 +177,7 @@ class FAO(metaclass=FAOSingleton):
                   # 'VehicleControlMotion', 'VehicleControlKeep', 'VehicleControlStop',
                   # 'CalibrateLocation', 'GetCameraJPG', 'GetCameraOffset',
                   # 'RobotControlSetRobotIO'，
-                  'RobotControlInverse', 'RobotControlForward',
+                  'RobotControlInverse', 'RobotControlForward', 'VehicleSetPosition',
                   # 'RobotControlSetJointsStepping', 'RobotControlSetPoseStepping',
                   # 'RobotControlSetMotion', 'RobotControlKeepMotionAlive', 'RobotControlStopMotion',
                   # 'RobotControlSetPoseTuning', 'RobotControlKeepPoseTuningAlive', 'RobotControlStopPoseTuning',

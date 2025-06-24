@@ -274,7 +274,6 @@ class DH485:
                 message = {"cmd": "read_holding_registers", "address": ADDRESS_GET_GRIPPER_INITIALIZE_STATUS,
                            "count": 1}
                 response = self.__mq.transmit(message)
-                print(read_int(response.registers[0], 8))
                 return read_int(response.registers[0], 8)
             except Exception as err:
                 if attempt < MAX_ATTEMPT:

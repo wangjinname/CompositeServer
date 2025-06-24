@@ -177,7 +177,7 @@ class FAO(metaclass=FAOSingleton):
                   # 'VehicleControlMotion', 'VehicleControlKeep', 'VehicleControlStop',
                   # 'CalibrateLocation', 'GetCameraJPG', 'GetCameraOffset',
                   # 'RobotControlSetRobotIO'，
-                  'RobotControlInverse', 'RobotControlForward', 'VehicleSetPosition',
+                  'RobotControlInverse', 'RobotControlForward',
                   # 'RobotControlSetJointsStepping', 'RobotControlSetPoseStepping',
                   # 'RobotControlSetMotion', 'RobotControlKeepMotionAlive', 'RobotControlStopMotion',
                   # 'RobotControlSetPoseTuning', 'RobotControlKeepPoseTuningAlive', 'RobotControlStopPoseTuning',
@@ -194,7 +194,7 @@ class FAO(metaclass=FAOSingleton):
                   # 'BlocklySaveProgramXMLTXT', 'BlocklyGetAllProgramName',
                   # 'BlocklyShowProgramByName', 'BlocklyDeleteProgram',
                   'AppStart', 'AppRestart', 'AppStop', 'AppState', 'AppError', 'AppGetList', 'AppEmitSignal',
-                  'GetEnum', 'SetLight', 'GetStatusTXT'
+                  'GetEnum', 'SetLight', 'GetStatusTXT', 'SopaPipetteSuck', 'SopaPipetteDrain', 'SopaPipetteEjectTip',
                   ]
 
     block_function = ["Initialize", "Finalize", "ResetRobot", 'RobotEquipInitialize',
@@ -210,7 +210,7 @@ class FAO(metaclass=FAOSingleton):
                       "ScriptSetCurLocationOffset", "ScriptGetCurLocationOffset", "ScriptTeach", "ScriptGetPose",
                       "ScriptGetCurrentPose", "ScriptMove", "ScriptForward", "ScriptInverse", "ScriptResetRobot",
                       "ScriptGetConsumable",
-                      "move_circular_8",
+                      "move_circular_8", 'SopaPipetteSuck', 'SopaPipetteDrain', 'SopaPipetteEjectTip',
                       ]
 
     def __init__(self):
@@ -884,6 +884,57 @@ class FAO(metaclass=FAOSingleton):
         result = self.__driver.barcode_scan_ex_continue(source, target, scanner, barcode, error_target,
                                                         vel=vel, acc=acc, consumable=consumable, wait=wait, covered=covered)
         return {"result": result}
+
+    @_checking_equip_status
+    @_type_hints_checking
+    def SopaPipetteEjectTip(self, target: str,
+             response=None, equip_status=None, **kwargs):
+        """
+            目标区域进行推枪头
+
+            :param target: 目标区域
+
+            :return:
+        """
+        self.__driver.clear_action_queue()
+        self.__driver.action_queue.put('EjectTip,0')
+        self.__driver.execute(target, ProcessType.Work)
+        self.__driver.clear_action_queue()
+
+
+    @_checking_equip_status
+    @_type_hints_checking
+    def SopaPipetteSuck(self, target: str, val: int = 0,
+             response=None, equip_status=None, **kwargs):
+        """
+            目标区域进行吸液
+
+            :param target: 目标区域
+            :param val: 吸液绝对位
+
+            :return:
+        """
+        self.__driver.clear_action_queue()
+        self.__driver.action_queue.put('RelAspirate,' + str(val))
+        self.__driver.execute(target, ProcessType.Work)
+        self.__driver.clear_action_queue()
+
+    @_checking_equip_status
+    @_type_hints_checking
+    def SopaPipetteDrain(self, target: str, val: int = 0,
+                        response=None, equip_status=None, **kwargs):
+        """
+            目标区域进行排液
+
+            :param target: 目标区域
+            :param val: 排液绝对位
+
+            :return:
+        """
+        self.__driver.clear_action_queue()
+        self.__driver.action_queue.put('RelDrainage,' + str(val))
+        self.__driver.execute(target, ProcessType.Work)
+        self.__driver.clear_action_queue()
 
     @_checking_equip_status
     @_type_hints_checking

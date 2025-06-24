@@ -231,6 +231,7 @@ class PeripheralType(int, BaseEnum):
     RGI = 8             # RGI旋转抓手
     SuckerStack = 9          # 自研吸盘
     CG = 10             # 对心夹爪
+    SopaPipette = 11    # 硕控移液枪
 
 
 # 2023.11.21 nyz add
@@ -255,6 +256,7 @@ class PeripheralClassType(str, BaseEnum):
     # Add by sjhuang 20241105
     InbornScanCode = 'InbornScanCode'  # 机械臂末端自带扫码器
     DHRGITCP = 'DHRGITCP'  # 大寰RGI抓手，485转TCP
+    SopaPipette = 'SopaPipette' # 硕控移液枪
 
 
 # 抓手类型枚举
@@ -340,6 +342,13 @@ class PeripheralScannerActionType(int, BaseEnum):
     GetScan = 1
     StopScan = 2
 
+# 外围设备-Sopa移液枪动作类型枚举
+class PeripheralSopaPipetteActionType(int, BaseEnum):
+    EjectTip = 0
+    AbsAspirate = 1
+    RelAspirate = 2
+    RelDrainage = 3
+    Home = 4
 
 # 外围设备-带定位板位动作类型枚举
 class PeripheralPlateSiteActionType(int, BaseEnum):

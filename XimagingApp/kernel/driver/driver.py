@@ -2,6 +2,7 @@
 import copy
 import datetime
 import numbers
+import queue
 import re
 import importlib
 import ast
@@ -9,6 +10,7 @@ import time
 import numpy
 
 # 2024.03.29 auto teaching by NYZ start
+from RobotModule.peripherals.ximaging.sopa_pipette import SopaPipette
 from .autoteaching import AutoTeaching
 # 2024.03.29 auto teaching by NYZ end
 from .listener import StatusListener
@@ -132,6 +134,7 @@ class RobotDriver(object):
         self.is_robot_estop = False
         self.is_estop = False
         self.is_software_estop = False
+        self.action_queue = queue.Queue()
 
         try:
             # 事件记录
@@ -822,6 +825,10 @@ class RobotDriver(object):
                         interface.enable_peripheral_event()
                         interface.peripheral_register_callback(name, self.peripherals_callback)
                         self.peripherals[name] = interface
+                    if interface_class == PeripheralClassType.SopaPipette.name:
+                        interface = SopaPipette(address["port"], baudrate=int(address["baudrate"]))
+                        interface.initialize(enable=enable)
+                        self.peripherals[name] = interface
                     if interface_class == PeripheralClassType.SuckerStack.name:
                         count = None
                         opt_start = None
@@ -942,6 +949,8 @@ class RobotDriver(object):
                 # 2023.07.08 check class by nyz add end
                 # 扫码枪
                 if peripheral_type == PeripheralType.Scanner:
+                    pass
+                if peripheral_type == PeripheralType.SopaPipette:
                     pass
                 # 带定位装置板位
                 if peripheral_type == PeripheralType.PlateSite:
@@ -5070,6 +5079,10 @@ class RobotDriver(object):
             logger.error(err.message)
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, err.message)
 
+    def clear_action_queue(self):
+        if not self.action_queue.empty():
+            data = self.action_queue.get()
+
     def __action(self, action, set_value=None, grasp=0, access=False, consumable=None, cover_type=CoverType.Normal):
         """
             拆分设备动作，并执行
@@ -5094,6 +5107,14 @@ class RobotDriver(object):
             peripheral, action_type, value = action.split(COMMA)
             peripheral = peripheral.strip()
             action_type = action_type.strip()
+            try:
+                if action_type == "?":
+                    data = self.action_queue.get()
+                    action_type, value = data.split(COMMA)
+                elif value == "?":
+                    value = self.action_queue.get()
+            except Exception as err:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "action data format is abnormal.")
             value = value.strip()
             if peripheral == ActionDeviceType.Gripper.name:
                 return self.__gripper_action(action_type, value,
@@ -5587,6 +5608,8 @@ class RobotDriver(object):
             return self.__peripheral_rotation(peripheral, action_type, value)
         elif peripheral_type == PeripheralType.Scanner:
             return self.__peripheral_scan_code(peripheral, action_type, value)
+        elif peripheral_type == PeripheralType.SopaPipette:
+            return self.__peripheral_sopa_pipette_action(peripheral, action_type, value)
         elif peripheral_type == PeripheralType.PlateSite:
             return self.__peripheral_plate_site_action(peripheral, action_type, value)
         elif peripheral_type == PeripheralType.Slider:
@@ -5736,6 +5759,36 @@ class RobotDriver(object):
             return {"barcode": barcode}
         elif action_type == PeripheralScannerActionType.StopScan:
             interface.stop_scan()
+
+    def __peripheral_sopa_pipette_action(self, peripheral, action_type, value):
+        """
+            扫码控制
+
+            :param peripheral: 外围设备名称
+            :param action_type: 动作类型
+            :param value: 输入参数
+            :return:
+        """
+        action_type = PeripheralSopaPipetteActionType.check(action_type)
+        interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
+        if action_type == PeripheralSopaPipetteActionType.EjectTip:
+            interface.eject_tip()
+        elif action_type == PeripheralSopaPipetteActionType.Home:
+            interface.initialize()
+        else:
+            try:
+                if not isinstance(value, int):
+                    value = int(value)
+            except Exception as err:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Sopa pipette action value format is abnormal")
+            if action_type == PeripheralSopaPipetteActionType.AbsAspirate:
+                interface.abs_aspirate(value)
+            elif action_type == PeripheralSopaPipetteActionType.RelAspirate:
+                interface.rel_aspirate(value)
+            elif action_type == PeripheralSopaPipetteActionType.RelDrainage:
+                interface.rel_drainage(value)
+            else:
+                raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Sopa pipette action type is abnormal")
 
     def __peripheral_plate_site_action(self, peripheral, action_type, value):
         """
@@ -6287,6 +6340,8 @@ class RobotDriver(object):
                 # TODO 需要检视一下直接返回map的作用
                 action_configuration[peripheral] = self.peripheral_group[peripheral]["map"]
             # 2023.07.08 check class by nyz add end
+            elif peripheral_type == PeripheralType.SopaPipette:
+                action_configuration[peripheral] = "SopaPipette"
         return action_configuration
 
     # endregion

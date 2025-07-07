@@ -5296,20 +5296,17 @@ class RobotDriver(object):
                         if check_flag:
                             finish_flag = False
                             position = None
-                            sts = None
                             while (datetime.datetime.now() - time_st).total_seconds() < time_out:
                                 position = self.grip.get_gripper_position()
-                                sts = self.grip.get_gripper_status()
-                                if sts != gripper_defines.STATUS_GRIP_NO_CATCH \
-                                        or abs(position - int(self.grip_position["VOpen"])) > 1:
+                                if abs(position - int(self.grip_position["VOpen"])) > 10:
                                     time.sleep(0.1)
                                 else:
                                     finish_flag = True
                                     break
                             if not finish_flag:
                                 raise ExecuteError(XIMAGING_ERROR_EXECUTE,
-                                                   "gripper open obstruction with position: %s, status: %s!"
-                                                   % (position, sts))
+                                                   "gripper open obstruction with position: %s"
+                                                   % position)
                     except BaseError as err:
                         raise err
                     except Exception as err:
@@ -5331,20 +5328,17 @@ class RobotDriver(object):
                         if check_flag:
                             finish_flag = False
                             position = None
-                            sts = None
                             while (datetime.datetime.now() - time_st).total_seconds() < time_out:
                                 position = self.grip.get_gripper_position()
-                                sts = self.grip.get_gripper_status()
-                                if sts != gripper_defines.STATUS_GRIP_NO_CATCH \
-                                        or abs(position - int(self.grip_position["HOpen"])) > 1:
+                                if abs(position - int(self.grip_position["HOpen"])) > 10:
                                     time.sleep(0.1)
                                 else:
                                     finish_flag = True
                                     break
                             if not finish_flag and check_flag:
                                 raise ExecuteError(XIMAGING_ERROR_EXECUTE,
-                                                   "gripper open obstruction with position: %s, status: %s!"
-                                                   % (position, sts))
+                                                   "gripper open obstruction with position: %s"
+                                                   % position)
                     except BaseError as err:
                         raise err
                     except Exception as err:
@@ -5470,19 +5464,17 @@ class RobotDriver(object):
                             if check_flag:
                                 finish_flag = False
                                 position = None
-                                sts = None
                                 while (datetime.datetime.now() - time_st).total_seconds() < time_out:
                                     position = self.grip.get_gripper_position()
-                                    sts = self.grip.get_gripper_status()
-                                    if sts != gripper_defines.STATUS_GRIP_NO_CATCH or abs(position - float(value)) > 1:
+                                    if abs(position - float(value)) > 10:
                                         time.sleep(0.1)
                                     else:
                                         finish_flag = True
                                         break
                                 if not finish_flag:
                                     raise ExecuteError(XIMAGING_ERROR_EXECUTE,
-                                                       "gripper open obstruction with position: %s, status: %s!"
-                                                       % (position, sts))
+                                                       "gripper open obstruction with position: %s"
+                                                       % position)
                             self.cache.set_grip(GripStatus.Empty)
                             self.cache.set_offset_z(0.0)
                     except BaseError as err:

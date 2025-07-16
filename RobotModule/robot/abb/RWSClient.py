@@ -386,7 +386,7 @@ class RWSClient(object):
             :return:
         """
         def conf(target):
-            cf = int(taget / 90)
+            cf = int(target / 90)
             if target >= 0:
                 return cf
             else:

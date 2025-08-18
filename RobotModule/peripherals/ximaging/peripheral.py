@@ -497,7 +497,7 @@ class Peripheral(object):
         elif self.__model == 'ModbusTCP-Action':
             try:
                 self.__comm.execute(1, md.WRITE_MULTIPLE_REGISTERS, arg['Action'],
-                                    output_value=write_dint(arg['Steps']))
+                                    output_value=write_dint(arg['Zero']))
                 time.sleep(0.5)
             except Exception as err:
                 raise PeripheralError(PeripheralErrorType.PeripheralError_ExecuteError, repr(err))

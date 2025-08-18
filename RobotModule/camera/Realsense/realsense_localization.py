@@ -170,7 +170,6 @@ class RealsenseLocalization(object):
                     self.__is_connected = True
                     self.intrinsics_matrix = numpy.array([[self.color_intrin.fx, 0, self.color_intrin.ppx],
                                                      [0, self.color_intrin.fy, self.color_intrin.ppy], [0, 0, 1]])
-                    print("#### intrinsics_matrix : ", self.intrinsics_matrix)
                     self.distCoeffs = numpy.array([0.0, 0.0, 0.0, 0.0, 0.0])
         except Exception as err:
             raise ExecuteError(XIMAGING_ERROR_LOC_INITIALIZE,

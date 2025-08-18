@@ -185,7 +185,7 @@ class FAO(metaclass=FAOSingleton):
                   'RobotControlShutdown', 'RobotControlCalibrate',
                   'RobotControlRelease', 'RobotControlHold',
                   'RobotControlTeachingIdentify', 'RobotControlCollisionIdentify',
-                  'RobotControlSetRobotCoordinateByName',
+                  'RobotControlSetRobotCoordinateByName', 'VisualGuidanceTask',
                   # 'ConfigurationGetConfigurations', 'ConfigurationSetConfigurations',
                   # 'ConfigurationGetRobotConfigurations', 'ConfigurationSetRobotConfigurations',
                   # 'ConfigurationGetActionDeviceConfiguration',
@@ -198,7 +198,7 @@ class FAO(metaclass=FAOSingleton):
                   ]
 
     block_function = ["Initialize", "Finalize", "ResetRobot", 'RobotEquipInitialize',
-                      "Home", "Transfer", "Perform", "Pick", "Place", "Move",
+                      "Home", "Transfer", "Perform", "Pick", "Place", "Move", 'VisualGuidanceTask',
                       "SuckForTransfer", "BlowForTransfer", "SuckForTransfer_Mid", "BlowForTransfer_Mid",
                       "BarcodeScan", 'BarcodeScanContinue', "BarcodeScanEx", "BarcodeScanExContinue", "Scan",
                       "SwitchEOAT", "Uncover", "Cover", "GetMethods",
@@ -210,7 +210,7 @@ class FAO(metaclass=FAOSingleton):
                       "ScriptSetCurLocationOffset", "ScriptGetCurLocationOffset", "ScriptTeach", "ScriptGetPose",
                       "ScriptGetCurrentPose", "ScriptMove", "ScriptForward", "ScriptInverse", "ScriptResetRobot",
                       "ScriptGetConsumable",
-                      "move_circular_8", 'SopaPipetteSuck', 'SopaPipetteDrain', 'SopaPipetteEjectTip',
+                      'SopaPipetteSuck', 'SopaPipetteDrain', 'SopaPipetteEjectTip',
                       ]
 
     def __init__(self):
@@ -512,6 +512,21 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         self.__driver.transfer(source, target, vel, acc, consumable, wait, covered=covered)
+
+    @_checking_equip_status
+    @_type_hints_checking
+    def VisualGuidanceTask(self, area: str, task: str, response=None, equip_status=None, **kwargs):
+        """
+            机器人执行视觉跟随任务
+
+            :param area: 任务区域
+            :param task: 任务类型
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        self.__driver.visual_guidance_task(area, task)
 
     @_checking_equip_status
     @_type_hints_checking
@@ -1513,7 +1528,7 @@ class FAO(metaclass=FAOSingleton):
         """
         return self.__driver.keep_joints_tuning_alive()
 
-    @_checking_equip_status
+
     @_type_hints_checking
     def RobotControlStopJointsTuning(self, response=None, equip_status=None, **kwargs):
         """
@@ -2444,37 +2459,6 @@ class FAO(metaclass=FAOSingleton):
         return {"result": result}
 
     # 2024.06.28 update by NYZ end
-
-    # add by NYZ 机器人末端圆弧运动 2024.06.19
-    # @_checking_equip_status
-    # def move_circular_8(self, area_name, vel, acc, cnt=1, mode=0, response=None, equip_status=None):
-    #     self.__driver.move_circular_8(area_name, vel, acc, cnt, mode)
-    # add end
-
-    # 自动调水平接口
-    # @_checking_equip_status
-    # def RobotControlAdjustPoseLevel(self, source_rx, source_ry, target_rx, target_ry, response=None, equip_status=None):
-    #     return self.__driver.adjustPoseLevel(source_rx, source_ry, target_rx, target_ry)
-    #
-    # @_checking_equip_status
-    # def RobotControlAutoAdjustPoseLevel(self, target_rx, target_ry, response=None, equip_status=None):
-    #     return self.__driver.autoAdjustPoseLevel(target_rx, target_ry)
-    #
-    # @_checking_equip_status
-    # def RobotControlGetRxRy(self):
-    #     return self.__driver.getRxRy()
-    #
-    # @_checking_equip_status
-    # def RobotControlSetRelativeZero(self):
-    #     return self.__driver.setRelativeZero()
-    #
-    # @_checking_equip_status
-    # def RobotControlSetAbsoluteZero(self):
-    #     return self.__driver.setAbsoluteZero()
-    #
-    # @_checking_equip_status
-    # def RobotControlToRxRyZero(self):
-    #     return self.__driver.toRxRyZero()
 
     # 2024.03.29 auto teaching by NYZ start
     @_checking_equip_status

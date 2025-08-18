@@ -237,6 +237,7 @@ class PeripheralType(int, BaseEnum):
 # 2023.11.21 nyz add
 class CameraActionType(str, BaseEnum):
     PoseCorrect = 'PoseCorrect'
+    PoseTrackCorrect = 'PoseTrackCorrect'
 # 2023.11.21 nyz add end
 
 

@@ -204,4 +204,4 @@ class InkjetE800t_RS232(object):
             :param fontsize: 字体大小
             :return:
         """
-
+        pass

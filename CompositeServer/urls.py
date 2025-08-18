@@ -127,6 +127,8 @@ urlpatterns = [
     # 2024.03.29 auto teaching by NYZ end
     # 2024.06.28 update by NYZ start
     path('robotControl/getCurrentEndPos/', GetCurrentEndPosView.as_view()),
+    path('robotControl/visualGuidanceTask/', VisualGuidanceTaskView.as_view()),
+
     # 2024.06.28 update by NYZ end
 
     ######################################################################

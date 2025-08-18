@@ -867,7 +867,8 @@ class HelenX4(object):
                     if abs(index[i]):
                         joint_ids_avaliable.append(joint_ids[i])
                         joints_avaliable.append(joints[i])
-                if stepping:
+                # if stepping:
+                if '1' in joint_ids_avaliable or stepping:
                     self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
                                            self.joint_velocity, self.joint_acceleration,
                                            block=block, advance=advance)
@@ -898,7 +899,8 @@ class HelenX4(object):
             euler = OrientationMethod.euler_from_matrix(matrix)
             c_point, c_euler = self.robot.get_endpos()
             o_point = c_point - point
-            if stepping:
+            # if stepping:
+            if o_point.module() < 2 or abs(o_point.z) > 2 or stepping:
                 self.robot.move_endpos([axis * 1000 for axis in pos],
                                        euler, self.linear_velocity, self.linear_acceleration,
                                        block=block, advance=False)
@@ -906,6 +908,9 @@ class HelenX4(object):
                 self.robot.movel([axis * 1000 for axis in pos],
                                  euler, self.linear_velocity, self.linear_acceleration,
                                  block=block, advance=False)
+            self.robot.movel([axis * 1000 for axis in pos],
+                             euler, self.linear_velocity, self.linear_acceleration,
+                             block=block, advance=False)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 
@@ -1178,5 +1183,19 @@ class HelenX4(object):
     def collision_identify(self):
         try:
             self.robot.collision_identify()
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+
+    # ///////////////////////////////////////////////////////////
+    # Calibration function declarations
+    # ///////////////////////////////////////////////////////////
+    def calibrate(self):
+        """
+            校准机械臂关节，机械臂固定校准1轴
+
+            :return:
+        """
+        try:
+            self.robot.calibrate([1])
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)

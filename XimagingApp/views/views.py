@@ -3798,6 +3798,56 @@ class GetCurrentEndPosView(APIView):
         return Response(response.dict)
 # 2024.06.28 update by NYZ end
 
+# 2025.08.12 update by NYZ start
+class VisualGuidanceTaskView(APIView):
+    schema = CustomSchema()
+
+    @schema_decorator
+    def post(self, request):
+        """
+        ---
+        summary: |
+            获取当前末端坐标
+
+        desc: |
+            获取当前末端坐标。
+
+        input:
+          - name: token
+            desc: 接口令牌
+            type: string
+            required: true
+            location: form
+
+        ret:
+          - name: pos
+            desc: 末端坐标 [x, y, z]
+            type: array
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            post_data = request.data
+            token = post_data.get("token")
+            area = post_data.get("area")
+            task = post_data.get("task")
+            access_token = AccessToken()
+            if not access_token.isAccessible(token):
+                response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
+                return Response(response.dict)
+
+            data["ret"] = fao.VisualGuidanceTask(area, task)
+            response.Success(data=data)
+        except BaseError as err:
+            logger.error("%s raise base error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+# 2025.08.12 update by NYZ
+
 
 # 2023.02.23 nyz add
 class DatabaseGetCurrentWaypoint(APIView):
@@ -6217,7 +6267,6 @@ class RestartView(APIView):
             data = {"restart": "ok"}
             response.Success(data=data)
         except Exception as err:
-            print("#### error: %s" % repr(err))
             data = {"restart": "error"}
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
@@ -6255,7 +6304,6 @@ class ClrUpgradeView(APIView):
             data = {"clrUpgrade": "ok"}
             response.Success(data=data)
         except Exception as err:
-            print("#### error: %s" % repr(err))
             data = {"clrUpgrade": "error"}
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)

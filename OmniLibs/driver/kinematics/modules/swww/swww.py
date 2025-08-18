@@ -39,10 +39,12 @@ class SWWW(IKinematics):
         # Solutions
         solutions = list()
         if euler.roll != 0.0 or euler.pitch != 0.0:
-            raise ExecuteError(XIMAGING_ERROR_KINEMATIC_NO_SOLUTION,
-                               "Point(%s, %s, %s), Euler(%s, %s, %s) "
-                               "don't have any solutions in %s kinematics module"
-                               % (point.x, point.y, point.z, euler.roll, euler.pitch, euler.yaw, "wswww"))
+            euler.roll = 0.0
+            euler.pitch = 0.0
+            # raise ExecuteError(XIMAGING_ERROR_KINEMATIC_NO_SOLUTION,
+            #                    "Point(%s, %s, %s), Euler(%s, %s, %s) "
+            #                    "don't have any solutions in %s kinematics module"
+            #                    % (point.x, point.y, point.z, euler.roll, euler.pitch, euler.yaw, "swww"))
         # Transfrom to offset rotation matrix
         rotation = numpy.array(OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw))
         rotation[0, 3] = point.x
@@ -98,7 +100,7 @@ class SWWW(IKinematics):
                 raise ExecuteError(XIMAGING_ERROR_KINEMATIC_NO_SOLUTION,
                                    "Point(%s, %s, %s), Euler(%s, %s, %s) "
                                    "don't have any solutions in %s kinematics module"
-                                   % (point.x, point.y, point.z, euler.roll, euler.pitch, euler.yaw, "wswww"))
+                                   % (point.x, point.y, point.z, euler.roll, euler.pitch, euler.yaw, "swww"))
         s2_values = [math.sqrt(c2_r), -math.sqrt(c2_r)]
         for s2 in s2_values:
             m = math.atan2(py, px)
@@ -143,8 +145,9 @@ class SWWW(IKinematics):
                         continue
 
             if closer and (abs(previews[3] - solution[3]) > abs(upper4 - lower4) * 0.8):
-                if solution[3] * previews[3] < 0:
-                    continue
+                continue
+                # if solution[3] * previews[3] < 0:
+                #     continue
             # Calc distance
             if previews is not None:
                 joint_dis = 0.0
@@ -160,7 +163,7 @@ class SWWW(IKinematics):
             raise ExecuteError(XIMAGING_ERROR_KINEMATIC_NO_SOLUTION,
                                "Point(%s, %s, %s), Euler(%s, %s, %s) "
                                "don't have any solutions in %s kinematics module"
-                               % (point.x, point.y, point.z, euler.roll, euler.pitch, euler.yaw, "wswww"))
+                               % (point.x, point.y, point.z, euler.roll, euler.pitch, euler.yaw, "swww"))
         return best_solution
 
     # Add by sjhuang 20240523

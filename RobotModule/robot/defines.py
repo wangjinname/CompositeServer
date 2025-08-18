@@ -19,10 +19,11 @@ class SupportedModule:
     JAKACPP = "jakacpp"
     HELENX3G = "helenx3g"
     HELENX4 = "helenx4"
+    HELENX4LITE = "helenx4lite"
 
     Modules = [ABB, AUBO, AUBONEW, EPSON, JAKA, RS4, RS5,
                JAKA7, Hitbot, YDKY, SDSMY, RS4Lite, JAKACPP,
-               HELENX3G, HELENX4]
+               HELENX3G, HELENX4, HELENX4LITE]
 
 
 # Edge direction

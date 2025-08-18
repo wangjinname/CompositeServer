@@ -205,6 +205,7 @@ class Motor(MotorBase):
         self.axis_id = self.config.get('id')
         if self.mode != OFFLINE:
             # CAN网络节点句柄
+            print("DrempowerCAN   id:{0}, bus:{1}, notifier:{2} ".format(self.axis_id, self.connection['bus'], self.connection['notifier']))
             self.bus = DrempowerCAN(self.axis_id, self.connection['bus'], self.connection['notifier'])
             # PVT Motion
             self.pvt_motion = PVT(self, MAX_PVT_COUNT, PVT_BUFFER_SIZE_DEFAULT)
@@ -583,13 +584,12 @@ class Motor(MotorBase):
                     if not bit_checking:
                         if self.motion_mode == MOTION_PP:
                             # 检查到位情况，强制作为运动结束的条件保障
-                            # time.sleep(0.1)
                             position = self.read("read_position")
                             motion_complete_limit = self.config.get('motion_complete_limit')
                             error = abs(position - self.motion_position)
                             if error > motion_complete_limit:
                                 self.motion_event = MOTION_LOST_TIMING
-                                error_message = "Failed in wait for motors when Joint %s motion losing timing, " \
+                                error_message = "MOTION_PP Failed in wait for motors when Joint %s motion losing timing, " \
                                                 "current: %s, target: %s" \
                                                 % (str(self.id), position, self.motion_position)
                                 logger.error(error_message)
@@ -615,7 +615,7 @@ class Motor(MotorBase):
 
             fault_status = self.read("read_fault_status")
             if fault_status['fault']:
-                error_message = "Failed in wait for motors when Joint %s in fault status(%s)" \
+                error_message = "fault_status Failed in wait for motors when Joint %s in fault status(%s)" \
                                 % (self.id, fault_status)
                 self.motion_event = MOTION_FAULT
                 raise ExecuteError(XIMAGING_ERROR_DRIVER_MOTION_FAULT, error_message)
@@ -624,7 +624,7 @@ class Motor(MotorBase):
             if self.motion_mode == MOTION_PP and self.mode != OFFLINE:
                 run_time = time.monotonic() - self.motion_start_time
                 if run_time > self.motion_time:
-                    error_message = "Failed in wait for motors when Joint %s motion timed out, " \
+                    error_message = "time out Failed in wait for motors when Joint %s motion timed out, " \
                                     "run_time: %s, motion_time: %s" \
                                     % (str(self.id), run_time, self.motion_time)
                     self.motion_event = MOTION_TIMEOUT

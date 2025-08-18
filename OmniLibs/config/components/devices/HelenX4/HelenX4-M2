@@ -16,14 +16,14 @@ motion_complete_limit   = 0.2
 motion_complete_ratio   = 1.5
 control_error_time      = 3
 
-mounting_direction      = 1
+mounting_direction      = -1
 mechanical_stop         = 0
 mechanical_offset       = 0
 
 host_callback_mode      = 0
 
 # Useless
-calibration_mode        = 1
+calibration_mode        = 0
 calibration_direction   = -1
 calibration_bit         = 3
 calibration_factor      = 0.0

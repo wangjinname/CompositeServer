@@ -964,7 +964,8 @@ class Database(object):
         if area_kind == AreaKind.DYNAMICALLY and len(tag_area.strip()) < 1:
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "area_type:dynamically, tag_area cannot be empty")
 
-        if area_kind == 'tagArea' or area_kind == 'fixed' or area_kind == 'rotationtag':
+        # if area_kind == 'tagArea' or area_kind == 'fixed' or area_kind == 'rotationtag':
+        if area_kind == 'tagArea' or area_kind == 'rotationtag':
             tag_area = ""
 
         try:

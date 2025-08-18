@@ -53,6 +53,8 @@ class RS5Teaching(ITeaching):
         self.identify_upper_torque = {"1": -65536, "2": -65536, "3": -65536, "4": -65536, "5": -65536}
         self.identify_steady_torque = {"1": 0.0, "2": 0.0, "3": 0.0, "4": 0.0, "5": 0.0}
 
+        self.torque_list = []
+
         self.__kinematics = None
         self.__dynamics = None
 

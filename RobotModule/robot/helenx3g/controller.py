@@ -18,11 +18,11 @@ logger = LoggerManager().getLogger('HelenX3G')
 # 2023.11.14 nyz add
 class RobotInfo:
     helenx3g = dict()
-    helenx3g["axis_number"] = '4'
-    helenx3g["axis_type"] = "['revolute', 'prismatic', 'revolute', 'revolute']"
-    helenx3g["lower"] = '[-179.9, -0.0005, -115.0, -179.9]'
-    helenx3g["upper"] = '[179.9, 0.440, 115.0, 179.9]'
-    helenx3g["work_radius"] = '0.6'
+    helenx3g["axis_number"] = '3'
+    helenx3g["axis_type"] = "['revolute', 'prismatic', 'revolute']"
+    helenx3g["lower"] = '[-179.0, 0.000, -179.0]'
+    helenx3g["upper"] = '[179.0, 0.480, 179.0]'
+    helenx3g["work_radius"] = '0.751'
 
 
 # /********************************************************************************************************************/
@@ -856,7 +856,7 @@ class HelenX3G(object):
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
                 raise RobotError(RobotErrorType.RobotError_IllegalParams, "Illegal joints size")
             joints = [math.degrees(joints[0]), joints[1] * 1000,
-                      math.degrees(joints[2]), math.degrees(joints[3])]
+                      math.degrees(joints[2])]
             if index is None or not isinstance(index, list):
                 self.robot.move_joints(joint_ids, joints, velocity=self.joint_velocity,
                                        acceleration=self.joint_acceleration, block=block, advance=advance)
@@ -913,13 +913,13 @@ class HelenX3G(object):
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
                 raise RobotError(RobotErrorType.RobotError_IllegalParams, "Illegal joints size")
             joints = [math.degrees(joints[0]), joints[1] * 1000,
-                      math.degrees(joints[2]), math.degrees(joints[3])]
+                      math.degrees(joints[2])]
             point, euler = self.robot.kinematics.forward(joints)
             matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
             quaternion = OrientationMethod.quaternion_from_matrix(matrix)
             # 2023.11.17 add by nyz
             joints = [math.radians(joints[0]), joints[1] / 1000,
-                      math.radians(joints[2]), math.radians(joints[3])]
+                      math.radians(joints[2])]
             # 2023.11.17 add end
             result = {'joint': joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
             return result
@@ -945,12 +945,12 @@ class HelenX3G(object):
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
                 raise RobotError(RobotErrorType.RobotError_IllegalParams, "Illegal joints size")
             joints = [math.degrees(joints[0]), joints[1] * 1000,
-                      math.degrees(joints[2]), math.degrees(joints[3])]
+                      math.degrees(joints[2])]
             matrix = OrientationMethod.quaternion_matrix(ori)
             euler = OrientationMethod.euler_from_matrix(matrix)
             joints = self.robot.kinematics.inverse([axis * 1000 for axis in pos], euler, previews=joints)
             joints = [math.radians(joints[0]), joints[1] / 1000,
-                      math.radians(joints[2]), math.radians(joints[3])]
+                      math.radians(joints[2])]
             result = {'joint': joints, 'pos': pos, 'ori': ori}
             return result
         except omni.OmniError as err:
@@ -1012,11 +1012,15 @@ class HelenX3G(object):
                 位置 'pos': []
                 姿态 'ori': []}
         """
+        # print("X3 get_current_waypoint")
         joints = self.robot.get_joints(self.robot.get_joint_ids())
         joints = [math.radians(joints[0]), joints[1] / 1000,
-                  math.radians(joints[2]), math.radians(joints[3])]
+                  math.radians(joints[2])]
+        # print("X3 joints : ", joints)
         try:
             point, euler = self.robot.get_endpos()
+            # print("X3 get_endpos point : ", point)
+            # print("X3 get_endpos euler : ", euler)
             matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
             quaternion = OrientationMethod.quaternion_from_matrix(matrix)
             return {'joint': joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
@@ -1070,7 +1074,7 @@ class HelenX3G(object):
             matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
             quaternion = OrientationMethod.quaternion_from_matrix(matrix)
             edge_joints = [math.radians(edge_joints[0]), edge_joints[1] / 1000,
-                           math.radians(edge_joints[2]), math.radians(edge_joints[3])]
+                           math.radians(edge_joints[2])]
             return {'joint': edge_joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
@@ -1100,7 +1104,7 @@ class HelenX3G(object):
         matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
         quaternion = OrientationMethod.quaternion_from_matrix(matrix)
         stepping_joints = [math.radians(stepping_joints[0]), stepping_joints[1] / 1000,
-                           math.radians(stepping_joints[2]), math.radians(stepping_joints[3])]
+                           math.radians(stepping_joints[2])]
         return {'joint': stepping_joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
 
     def is_move(self):

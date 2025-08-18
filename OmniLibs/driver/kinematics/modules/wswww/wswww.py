@@ -36,7 +36,6 @@ class WSWWW(IKinematics):
 
             :return: Joints of robot
         """
-        # Solutions
         solutions = list()
         if euler.roll != 0.0 or euler.pitch != 0.0:
             raise ExecuteError(XIMAGING_ERROR_KINEMATIC_NO_SOLUTION,
@@ -185,6 +184,94 @@ class WSWWW(IKinematics):
                                "don't have any solutions in %s kinematics module"
                                % (point.x, point.y, point.z, euler.roll, euler.pitch, euler.yaw, "wswww"))
         return best_solution
+
+    def inverse2(self, point, euler, previews, handtype_match=True, closer=False):
+        if euler.roll != 0.0 or euler.pitch != 0.0:
+            raise ExecuteError(XIMAGING_ERROR_KINEMATIC_NO_SOLUTION,
+                               "Point(%s, %s, %s), Euler(%s, %s, %s) "
+                               "don't have any solutions in %s kinematics module"
+                               % (point.x, point.y, point.z, euler.roll, euler.pitch, euler.yaw, "wswww"))
+        # Transfrom to offset rotation matrix
+        rotation = numpy.array(OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw))
+        rotation[0, 3] = point.x
+        rotation[1, 3] = point.y
+        rotation[2, 3] = point.z
+        # Calc base rotation matrix
+
+        # Get DH table variables
+        a3 = self.dh_table["link3"]["a"]
+        a4 = self.dh_table["link4"]["a"]
+        a5 = self.dh_table["link5"]["a"]
+
+        d1 = self.dh_table["link1"]["d"]
+        d3 = self.dh_table["link3"]["d"]
+        d4 = self.dh_table["link4"]["d"]
+
+        joint1 = self.dh_table["link1"]["theta"]
+        th4 = math.radians(self.dh_table["link4"]["theta"])
+
+        new_joints = [0, 0, 0, 0, 0]
+        if previews is not None:
+            joint1 += previews[0]
+        rotation_joint1 = numpy.array(OrientationMethod.euler_matrix(0.0, 0.0, -joint1))
+        rotation = numpy.dot(rotation_joint1, rotation)
+
+        _px = rotation[0][3]
+        _py = rotation[1][3]
+
+        px = _px - a3
+        py = _py
+        # print("px: {0}  py:{1}".format(px, py))
+
+        # Check handtype
+        handtype = KINEMATIC_HANDTYPE_FREE
+        if previews[3] != 0.0:
+            handtype_define = self.adjust(math.radians(previews[3]) - th4)
+            if handtype_define < 0:
+                handtype = KINEMATIC_HANDTYPE_LEFT
+                # print("左手")
+            if handtype_define > 0:
+                handtype = KINEMATIC_HANDTYPE_RIGHT
+                # print("右手")
+
+        new_joints[0] = joint1
+        new_joints[1] = point.z - d4 - d3 - d1
+        a45_2 = math.pow(px, 2) + math.pow(py, 2)
+        a45 = math.sqrt(a45_2)
+        if a45 > a4 + a5:
+            raise ExecuteError(XIMAGING_ERROR_KINEMATIC_NO_SOLUTION, "The position is unreachable")
+        cos_r2 = (math.pow(a4, 2) + a45_2 - math.pow(a5, 2)) / (2 * a4 * a45)
+        r2 = abs(math.degrees(math.acos(cos_r2)))
+        # print("r2 : ", r2)
+        r1 = abs(math.degrees(math.atan(py / px)))
+        # print("r1 : ", r1)
+        if handtype == KINEMATIC_HANDTYPE_RIGHT:
+            if py < 0:
+                joint3 = 0 - (r1 + r2)
+            else:
+                joint3 = 0 - (r2 - r1)
+        else:
+            if py > 0:
+                joint3 = r1 + r2
+            else:
+                joint3 = r2 - r1
+        new_joints[2] = joint3
+
+        cos4 = (math.pow(a4, 2) + math.pow(a5, 2) - a45_2) / (2 * a4 * a5)
+        new_joints[3] = math.degrees(math.acos(cos4))
+        if previews[3] * new_joints[3] < 0:
+            new_joints[3] = -1 * new_joints[3]
+
+        r14 = new_joints[0] + new_joints[2] + new_joints[3]
+        r5 = euler.yaw - r14
+        if r5 - previews[4] >= 180:
+            new_joints[4] = r5 - 360
+        elif previews[4] - r5 >= 180:
+            new_joints[4] = r5 + 360
+        else:
+            new_joints[4] = r5
+
+        return new_joints
 
     # Add by sjhuang 20240523
     def get_edge_point(self, joints, direction, coordinate_type=COOR_BASE):

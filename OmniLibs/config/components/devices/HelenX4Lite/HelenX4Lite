@@ -1,0 +1,29 @@
+[MODEL]
+name    = HelenX4Lite
+
+[MOTORS]
+count   = 4
+motor1  = HelenX4Lite-M1
+motor2  = HelenX4Lite-M2
+motor3  = HelenX4Lite-M3
+motor4  = HelenX4Lite-M4
+
+[KINEMATICS]
+model   = swww
+type    = FREE
+
+[BASEOFFSET]
+offset  = {"x": 0.0, "y": 0.0, "z": 0.0, "roll": 0.0, "pitch": 0.0, "yaw": 0.0}
+
+[LINK]
+# modified DH model (MDH)
+link1 = {'alpha': 0.0, 'a': 0.0, 'd': 222.5, 'theta': 0.0}
+link2 = {'alpha': 0.0, 'a': 165.0, 'd': -74.0, 'theta': 0.0}
+link3 = {'alpha': 0.0, 'a': 325.0, 'd': -78.0, 'theta': 180.0}
+link4 = {'alpha': 0.0, 'a': 275.0, 'd': 0.0, 'theta': 180.0}
+
+[EXTENSIONS]
+state_light = {
+        "id": 1, "port": "/dev/ttyLight", "baudrate": 9600,
+        "bytesize": 8, "parity": "N", "stopbits": 1, "timeout": 0.5
+    }

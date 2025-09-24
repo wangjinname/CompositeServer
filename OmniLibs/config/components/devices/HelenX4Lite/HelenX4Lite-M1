@@ -1,0 +1,37 @@
+[DETAIL]
+name                    = HelenX4Lite-M1
+id                      = 1
+motor                   = NiMotionPSMCAN
+type                    = PRISMATIC
+
+lower_angle_limit       = -0.5
+upper_angle_limit       = 280.0
+velocity_limit          = 300
+acceleration_limit      = 400
+
+kinematics_flip         = 0
+kinematics_offset       = 0.0
+
+motion_complete_limit   = 0.2
+motion_complete_ratio   = 1.5
+control_error_time      = 3
+
+mounting_direction      = 1
+mechanical_stop         = 0
+mechanical_offset       = 0
+
+host_callback_mode      = 0
+
+# Useless
+calibration_mode        = 1
+calibration_direction   = -1
+calibration_bit         = 3
+calibration_factor      = 0.0
+calibration_isrest      = 0
+calibration_rest        = 0.0
+calibration_vel1        = 5.0
+calibration_acc1        = 20.0
+calibration_vel2        = 10.0
+calibration_acc2        = 30.0
+calibration_vel_rest    = 80.0
+calibration_acc_rest    = 120.0

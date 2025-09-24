@@ -162,13 +162,13 @@ class PVTMotion(threading.Thread):
                 function_arguments[aid] = (PVT_BUFFER_SIZE_DEFAULT,)
             self.__commander.append_command(set(self.__joint_ids), 'set_buffer_status', function_arguments, sync=False)
             # Get initialized node
-            point = self.__pvt_points.get()
-            self.__pvt_cache.append(point)
+            points = self.__pvt_points.get()
+            self.__pvt_cache.append(points)
             self.__ncount += 1
             # Send initialized node
             function_arguments = dict()
             for aid in self.__joint_ids:
-                function_arguments[aid] = (0.0, point[0][aid], point[1][aid], point[2])
+                function_arguments[aid] = (0.0, points[0][aid], points[1][aid], points[2])
             self.__commander.append_command(set(self.__joint_ids), 'set_up_pvt_motion', function_arguments, sync=False)
             self.__cindex += 1
             # Add primary nodes, until queue is full
@@ -302,8 +302,12 @@ class PVTMotion(threading.Thread):
 
             :return:
         """
-        self.__pvt_points.queue.clear()
+        self.__queue_clear(self.__pvt_points)
         self.__pvt_points.put(None)
+
+    def __queue_clear(self, queue):
+        while not queue.empty():
+            data = queue.get()
 
     def wait_for_motion(self):
         """

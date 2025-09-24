@@ -530,9 +530,10 @@ class Motor(MotorBase):
 
             (mask, bits) = StateJMCIESS.SW_MASK['MOTION COMPLETED']
             if not bool(self.node.check_statusword() & mask == bits) and self.node.state == 'OPERATION ENABLED':
-                # Quick stop
-                (quick_stop_index, quick_stop_subindex) = ODJMCIESS.OD_QUICK_STOP_OPTION_CODE
-                self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_TURN_DISABLE
+                self.node.controlword = StateJMCIESS.CW_OPERATION_ENABLED | StateJMCIESS.CW_HALT
+                # # Quick stop
+                # (quick_stop_index, quick_stop_subindex) = ODJMCIESS.OD_QUICK_STOP_OPTION_CODE
+                # self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_TURN_DISABLE
                 self.node.state = 'QUICK STOP ACTIVE'
                 # Make sure quick stop is done
                 while True:
@@ -553,6 +554,12 @@ class Motor(MotorBase):
                     time.sleep(0.05)
                 # Power on
                 # self.power_on(set_mode)
+                #
+                # (index, subindex) = ODJMCIESS.OD_ACTUAL_POSITION_VALUE
+                # position = self.node.tpdo_value[index]
+                # (index, subindex) = ODJMCIESS.OD_TARGET_POSITION
+                # self.node.sdo[index].raw = position
+                # self.run_position_trigger()
             if set_mode:
                 self.set_op_mode(MOTION_PP)
         except OmniError as err:
@@ -637,7 +644,6 @@ class Motor(MotorBase):
             return
 
         unit_position = int(round(self.deg_to_enc(calibration_factor)))
-        print(unit_position)
         unit_velocity1 = abs(self.deg_to_enc(calibration_vel1))
         unit_velocity1 = self.enc_to_viu(unit_velocity1)
         # unit_velocity2 = abs(self.deg_to_enc(calibration_vel2))

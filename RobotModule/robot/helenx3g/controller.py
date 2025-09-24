@@ -20,13 +20,14 @@ class RobotInfo:
     helenx3g = dict()
     helenx3g["axis_number"] = '3'
     helenx3g["axis_type"] = "['revolute', 'prismatic', 'revolute']"
-    helenx3g["lower"] = '[-179.0, 0.000, -179.0]'
-    helenx3g["upper"] = '[179.0, 0.480, 179.0]'
-    helenx3g["work_radius"] = '0.751'
+    helenx3g["lower"] = '[-179.9, -0.0005, -158.0]'
+    helenx3g["upper"] = '[179.9, 0.295, 158.0]'
+    helenx3g["work_radius"] = '0.90'
+    helenx3g["euler_degree_freedom"] = '1'
 
 
 # /********************************************************************************************************************/
-# /***************************************      HelenX3G Gripper Controller      **************************************/
+# /******************************************      HelenX3G Robot Controller      *****************************************/
 # /********************************************************************************************************************/
 class Gripper(object):
     SUPPORTED = ["DH485", "DHCAN", "DHRGICAN", "JodellEPGCAN", "SIGCAN"]
@@ -365,7 +366,7 @@ class Gripper(object):
 
 
 # /********************************************************************************************************************/
-# /**************************************      HelenX3G Scan Code Controller      *************************************/
+# /****************************************      HelenX3G Scan Code Controller      ***************************************/
 # /********************************************************************************************************************/
 def _check_event(func):
     """
@@ -530,9 +531,11 @@ class ScanCode(object):
 
 
 # /********************************************************************************************************************/
-# /****************************************      HelenX3G Robot Controller      ***************************************/
+# /******************************************      HelenX3G Robot Controller      *****************************************/
 # /********************************************************************************************************************/
 class HelenX3G(object):
+    NAME = 'HelenX3G'
+
     def __init__(self, config):
         # Config
         self.config = config
@@ -603,7 +606,7 @@ class HelenX3G(object):
             if "parameters" in self.config.keys():
                 robot_parameters = self.config["parameters"]
             if self.robot.isInitialized != omni.INITIALIZED:
-                self.robot.load("HelenX3G", mode=robot_mode, parameters=robot_parameters)
+                self.robot.load(self.NAME, mode=robot_mode, parameters=robot_parameters)
                 if 'inborn_gripper' in self.config.keys():
                     inborn_gripper = self.config["inborn_gripper"]
                     if inborn_gripper is not None:
@@ -692,7 +695,7 @@ class HelenX3G(object):
                     if "parameters" in self.config.keys():
                         robot_parameters = self.config["parameters"]
                     if self.robot.isInitialized != omni.INITIALIZED:
-                        self.robot.load("HelenX3G", mode=robot_mode, parameters=robot_parameters)
+                        self.robot.load(self.NAME, mode=robot_mode, parameters=robot_parameters)
                         if 'inborn_gripper' in self.config.keys():
                             inborn_gripper = self.config["inborn_gripper"]
                             if inborn_gripper is not None:
@@ -836,7 +839,7 @@ class HelenX3G(object):
         """
         self.linear_velocity = maxvel * 1000
 
-    def move_joint(self, joints, pos, ori, block=True, index=None, stepping=False, advance=False):
+    def move_joint(self, joints, pos, ori, block=True, index=None, stepping=False, advance=False, teaching=False):
         """
             机械臂轴动
 
@@ -847,16 +850,18 @@ class HelenX3G(object):
             :param index: 关节序号
             :param stepping: 是否步进运动
             :param advance: 是否提前结束运动
+            :param teaching: 是否是示教运动
 
             :return:
         """
         self.check_event()
         try:
+            # if teaching:
+            #     self.robot.pause_collision()
             joint_ids = self.robot.get_joint_ids()
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
                 raise RobotError(RobotErrorType.RobotError_IllegalParams, "Illegal joints size")
-            joints = [math.degrees(joints[0]), joints[1] * 1000,
-                      math.degrees(joints[2])]
+            joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2])]
             if index is None or not isinstance(index, list):
                 self.robot.move_joints(joint_ids, joints, velocity=self.joint_velocity,
                                        acceleration=self.joint_acceleration, block=block, advance=advance)
@@ -867,13 +872,24 @@ class HelenX3G(object):
                     if abs(index[i]):
                         joint_ids_avaliable.append(joint_ids[i])
                         joints_avaliable.append(joints[i])
-                self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
-                                       self.joint_velocity, self.joint_acceleration,
-                                       block=block, advance=advance)
+                # self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
+                #                        velocity=self.joint_velocity, acceleration=self.joint_acceleration,
+                #                        block=block, advance=advance)
+                if '2' in joint_ids_avaliable or stepping:
+                    self.robot.move_joints(joint_ids_avaliable, joints_avaliable,
+                                           self.joint_velocity, self.joint_acceleration,
+                                           block=block, advance=advance)
+                else:
+                    self.robot.movej(joint_ids_avaliable, joints_avaliable,
+                                     self.joint_velocity, self.joint_acceleration,
+                                     block=block, advance=False)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+        # finally:
+        #     if teaching:
+        #         self.robot.resume_collision()
 
-    def move_line(self, joints, pos, ori, block=True, stepping=False, advance=False):
+    def move_line(self, joints, pos, ori, block=True, stepping=False, advance=False, teaching=False):
         """
             机械臂保持当前姿态直线运动
 
@@ -883,18 +899,32 @@ class HelenX3G(object):
             :param block: 运动是否阻塞
             :param stepping: 是否步进运动
             :param advance: 是否提前结束运动
+            :param teaching: 是否是示教运动
 
             :return:
         """
         self.check_event()
         try:
+            # if teaching:
+            #     self.robot.pause_collision()
             matrix = OrientationMethod.quaternion_matrix(ori)
             point = omni.Point3D.fromlist([axis * 1000 for axis in pos])
             euler = OrientationMethod.euler_from_matrix(matrix)
-            self.robot.movel(point, euler, self.linear_velocity, self.linear_acceleration,
-                             block=block, advance=False)
+            c_point, c_euler = self.robot.get_endpos()
+            o_point = c_point - point
+            if o_point.module() < 2 or abs(o_point.z) > 2 or stepping:
+                self.robot.move_endpos([axis * 1000 for axis in pos],
+                                       euler, self.linear_velocity, self.linear_acceleration,
+                                       block=block, advance=False)
+            else:
+                self.robot.movel([axis * 1000 for axis in pos],
+                                 euler, self.linear_velocity, self.linear_acceleration,
+                                 block=block, advance=False)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+        # finally:
+        #     if teaching:
+        #         self.robot.resume_collision()
 
     def forward_kin(self, joints):
         """
@@ -912,15 +942,11 @@ class HelenX3G(object):
             joint_ids = self.robot.get_joint_ids()
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
                 raise RobotError(RobotErrorType.RobotError_IllegalParams, "Illegal joints size")
-            joints = [math.degrees(joints[0]), joints[1] * 1000,
-                      math.degrees(joints[2])]
+            joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2])]
             point, euler = self.robot.kinematics.forward(joints)
             matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
             quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-            # 2023.11.17 add by nyz
-            joints = [math.radians(joints[0]), joints[1] / 1000,
-                      math.radians(joints[2])]
-            # 2023.11.17 add end
+            joints = [math.radians(joints[0]), joints[1] / 1000, math.radians(joints[2])]
             result = {'joint': joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
             return result
         except omni.OmniError as err:
@@ -944,13 +970,11 @@ class HelenX3G(object):
             joint_ids = self.robot.get_joint_ids()
             if not omni.CheckTypes.is_list_of_numbers(joints, len(joint_ids)):
                 raise RobotError(RobotErrorType.RobotError_IllegalParams, "Illegal joints size")
-            joints = [math.degrees(joints[0]), joints[1] * 1000,
-                      math.degrees(joints[2])]
+            joints = [math.degrees(joints[0]), joints[1] * 1000, math.degrees(joints[2])]
             matrix = OrientationMethod.quaternion_matrix(ori)
             euler = OrientationMethod.euler_from_matrix(matrix)
             joints = self.robot.kinematics.inverse([axis * 1000 for axis in pos], euler, previews=joints)
-            joints = [math.radians(joints[0]), joints[1] / 1000,
-                      math.radians(joints[2])]
+            joints = [math.radians(joints[0]), joints[1] / 1000, math.radians(joints[2])]
             result = {'joint': joints, 'pos': pos, 'ori': ori}
             return result
         except omni.OmniError as err:
@@ -970,13 +994,13 @@ class HelenX3G(object):
         """
         if move_type == "MoveL":
             self.move_state = True
-            self.move_line(joints, pos, ori, block=False)
+            self.move_line(joints, pos, ori, block=False, teaching=True)
         elif move_type == "MoveJ":
             self.move_state = True
-            self.move_joint(joints, pos, ori, block=False, index=index)
+            self.move_joint(joints, pos, ori, block=False, index=index, teaching=True)
         elif move_type == "MoveRotate":
             self.move_state = True
-            self.move_joint(joints, pos, ori, block=False)
+            self.move_joint(joints, pos, ori, block=False, teaching=True)
 
     def stop(self):
         """
@@ -999,6 +1023,7 @@ class HelenX3G(object):
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
         finally:
             self.move_state = False
+            # self.robot.resume_collision()
 
     # ///////////////////////////////////////////////////////////
     # State function declarations
@@ -1012,15 +1037,10 @@ class HelenX3G(object):
                 位置 'pos': []
                 姿态 'ori': []}
         """
-        # print("X3 get_current_waypoint")
         joints = self.robot.get_joints(self.robot.get_joint_ids())
-        joints = [math.radians(joints[0]), joints[1] / 1000,
-                  math.radians(joints[2])]
-        # print("X3 joints : ", joints)
+        joints = [math.radians(joints[0]), joints[1] / 1000, math.radians(joints[2])]
         try:
             point, euler = self.robot.get_endpos()
-            # print("X3 get_endpos point : ", point)
-            # print("X3 get_endpos euler : ", euler)
             matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
             quaternion = OrientationMethod.quaternion_from_matrix(matrix)
             return {'joint': joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
@@ -1073,7 +1093,8 @@ class HelenX3G(object):
                 point, euler, edge_joints = self.robot.kinematics.get_edge_point(joints, direction.lower(), 1)
             matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
             quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-            edge_joints = [math.radians(edge_joints[0]), edge_joints[1] / 1000,
+            edge_joints = [math.radians(edge_joints[0]),
+                           edge_joints[1] / 1000,
                            math.radians(edge_joints[2])]
             return {'joint': edge_joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
         except omni.OmniError as err:
@@ -1103,7 +1124,8 @@ class HelenX3G(object):
             point, euler, stepping_joints = self.robot.kinematics.get_stepping_point(joints, point, euler, 1)
         matrix = OrientationMethod.euler_matrix(euler.roll, euler.pitch, euler.yaw)
         quaternion = OrientationMethod.quaternion_from_matrix(matrix)
-        stepping_joints = [math.radians(stepping_joints[0]), stepping_joints[1] / 1000,
+        stepping_joints = [math.radians(stepping_joints[0]),
+                           stepping_joints[1] / 1000,
                            math.radians(stepping_joints[2])]
         return {'joint': stepping_joints, 'pos': [axis / 1000 for axis in point.tolist()], 'ori': quaternion}
 
@@ -1169,5 +1191,19 @@ class HelenX3G(object):
     def collision_identify(self):
         try:
             self.robot.collision_identify()
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+
+    # ///////////////////////////////////////////////////////////
+    # Calibration function declarations
+    # ///////////////////////////////////////////////////////////
+    def calibrate(self):
+        """
+            校准机械臂关节，HelenX3g机械臂固定校准2轴
+
+            :return:
+        """
+        try:
+            self.robot.calibrate([2])
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)

@@ -1210,7 +1210,6 @@ class Driver:
         except ParamError as e:
             logger.error(e.message_text)
             raise e
-
         try:
             # Motion start
             self.__commander.run_position(joint_ids,

@@ -20,6 +20,7 @@ class RobotInfo:
     c4a6["lower"] = '[-169.9, -159.9, -50.9, -199.9, -134.9, -359.9]'
     c4a6["upper"] = '[169.9, 64.9, 224.9, 199.9, 134.9, 359.9]'
     c4a6["work_radius"] = '0.665'
+    c4a6["euler_degree_freedom"] = '3'
 
 
 class EpsonRobot(object):

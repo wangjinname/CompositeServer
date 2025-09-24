@@ -251,7 +251,7 @@ class Motor(MotorBase):
             self.node.nmt.state = 'RESET COMMUNICATION'
             # Wait for MNT bootup, NMT Heartbeat actived.
             try:
-                self.node.nmt.wait_for_heartbeat(15)
+                self.node.nmt.wait_for_bootup(15)
             except Exception as err:
                 logger.warning(self.message_filter(str(err)))
             # Set NMT to operational, All data exchanges including SDOs and PDOs are allowed
@@ -552,6 +552,12 @@ class Motor(MotorBase):
                     time.sleep(0.05)
                 # Power on
                 # self.power_on(set_mode)
+
+                (index, subindex) = ODJMCIHSS57.OD_ACTUAL_POSITION_VALUE
+                position = self.node.tpdo_value[index]
+                (index, subindex) = ODJMCIHSS57.OD_TARGET_POSITION
+                self.node.sdo[index].raw = position
+                self.run_position_trigger()
             if set_mode:
                 self.set_op_mode(MOTION_PP)
         except OmniError as err:
@@ -800,8 +806,7 @@ class Motor(MotorBase):
                         if time.monotonic() > timeout:
                             current_position = self.read("read_position")
                             offset = abs(current_position - self.motion_position)
-                            error_message = self.message_filter("motion reset timed out, "
-                                                                "target: %s, current: %s"
+                            error_message = self.message_filter("motion reset timed out, target: %s, current: %s"
                                                                 % (self.motion_position, current_position))
                             logger.warning(error_message)
                             if offset > self.config.get('motion_complete_limit'):
@@ -1341,6 +1346,8 @@ class Motor(MotorBase):
         if mode == MOTION_PP:
             # Operation mode not match
             if self.node.op_mode != 'PROFILED POSITION':
+                # Make sure switching in the OPERATION ENABLED state
+                self.node.state = 'OPERATION ENABLED'
                 # Before switching from another operation mode to position mode (PP, CSP)
                 # Assign the actual position to the target position
                 (target_index, target_subindex) = ODJMCIHSS57.OD_TARGET_POSITION
@@ -1374,6 +1381,8 @@ class Motor(MotorBase):
         if mode == MOTION_HOMING:
             # Operation mode not match
             if self.node.op_mode != 'HOMING':
+                # Make sure switching in the OPERATION ENABLED state
+                self.node.state = 'OPERATION ENABLED'
                 # Switch operation mode in the HOMING mode
                 self.node.op_mode = 'HOMING'
             self.motion_mode = MOTION_HOMING

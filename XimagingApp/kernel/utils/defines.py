@@ -232,6 +232,7 @@ class PeripheralType(int, BaseEnum):
     SuckerStack = 9          # 自研吸盘
     CG = 10             # 对心夹爪
     SopaPipette = 11    # 硕控移液枪
+    InkjetE800t =12    #InkjetE800t喷码器
 
 
 # 2023.11.21 nyz add
@@ -258,6 +259,7 @@ class PeripheralClassType(str, BaseEnum):
     InbornScanCode = 'InbornScanCode'  # 机械臂末端自带扫码器
     DHRGITCP = 'DHRGITCP'  # 大寰RGI抓手，485转TCP
     SopaPipette = 'SopaPipette' # 硕控移液枪
+    InkjetE800t = 'InkjetE800t' #InkjetE800t喷码器
 
 
 # 抓手类型枚举
@@ -350,6 +352,19 @@ class PeripheralSopaPipetteActionType(int, BaseEnum):
     RelAspirate = 2
     RelDrainage = 3
     Home = 4
+	
+# 2025.08.8 auto teaching by wj start
+# 外围设备-InkjetE800t喷码器动作类型枚举
+class PeripheralInkjetE800tActionType(int,BaseEnum):
+    OPEN_PRINT = 0  # 开启喷印 将设置好的内容（print_txt）喷出来
+    CLOSE_PRINT = 1
+    CLEAN_OPEN_INK = 2
+    CLEAN_CLOSE_INK = 3
+    PRINT_TXT = 4   # 设置要喷印的文字
+    GET_STATUS = 5
+    CLOSE_INK = 6
+    OPEN_INK = 7    # 开启墨线
+# 2025.08.8 auto teaching by wj end
 
 # 外围设备-带定位板位动作类型枚举
 class PeripheralPlateSiteActionType(int, BaseEnum):

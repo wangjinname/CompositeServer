@@ -145,7 +145,7 @@ class HLX4Teaching(ITeaching):
                 # self.txt_file.write("%s|%s|%s|%s|%s\n" % (timestamp, velocity, torque, rne, current))
                 # Calc realtime torque
                 for key in torque.keys():
-                    if key == '2':
+                    if key == '1':
                         # if position[key] > upper_angle_limit[key] - self.near[key]:
                         #     current[key] = rne[key] * self.upper_ratio[key]
                         # elif position[key] < lower_angle_limit[key] + self.near[key]:
@@ -284,7 +284,7 @@ class HLX4Teaching(ITeaching):
                 self.identifying = False
 
             for aid in joint_ids:
-                if aid == '2':
+                if aid == '1':
                     if abs(rne[aid]) > 1e-6:
                         ratio = self.identify_steady_torque[aid] / rne[aid]
                     else:
@@ -304,6 +304,8 @@ class HLX4Teaching(ITeaching):
                     self.upper_ratio[aid] = 1.0
                 self.lower_torque[aid] = self.identify_lower_torque[aid] * 1.5
                 self.upper_torque[aid] = self.identify_upper_torque[aid] * 1.5
+                # self.lower_torque[aid] = self.identify_lower_torque[aid] - (abs(self.identify_lower_torque[aid]) * 0.5)
+                # self.upper_torque[aid] = self.identify_upper_torque[aid] + (abs(self.identify_lower_torque[aid]) * 0.5)
             identification = {
                 'ratio': self.ratio,
                 'lower_ratio': self.lower_ratio,

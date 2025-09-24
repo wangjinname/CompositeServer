@@ -270,7 +270,6 @@ class WSWWW(IKinematics):
             new_joints[4] = r5 + 360
         else:
             new_joints[4] = r5
-
         return new_joints
 
     # Add by sjhuang 20240523

@@ -1604,10 +1604,13 @@ class Motor(MotorBase):
                 (index, subindex) = ODZeroErr.OD_TARGET_TORQUE
                 self.node.sdo[index].raw = 0
                 (index, subindex) = ODZeroErr.OD_PROFILE_VELOCITY
+                # self.node.sdo[index].raw = 262144
                 self.node.sdo[index].raw = 262144
                 (index, subindex) = ODZeroErr.OD_PROFILE_ACCELERATION
+                # self.node.sdo[index].raw = 262144
                 self.node.sdo[index].raw = 262144
                 (index, subindex) = ODZeroErr.OD_PROFILE_DECELERATION
+                # self.node.sdo[index].raw = 262144
                 self.node.sdo[index].raw = 262144
                 # Set Initial value to CSP rpdo
                 self.node.rpdo[1][target_index].raw = actual_value

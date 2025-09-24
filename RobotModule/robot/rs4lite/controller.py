@@ -21,8 +21,9 @@ class RobotInfo:
     rs4lite["axis_number"] = '4'
     rs4lite["axis_type"] = "['revolute', 'prismatic', 'revolute', 'revolute']"
     rs4lite["lower"] = '[-179.9, -0.0005, -179.9, -179.9]'
-    rs4lite["upper"] = '[179.9, 0.440, 179.9, 179.9]'
+    rs4lite["upper"] = '[179.9, 0.240, 179.9, 179.9]'
     rs4lite["work_radius"] = '0.6'
+    rs4lite["euler_degree_freedom"] = '1'
 
 
 # /********************************************************************************************************************/

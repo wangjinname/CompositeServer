@@ -495,6 +495,7 @@ class Motor(MotorBase):
             :return:
         """
         try:
+            print("LS7010 set_up_torque_motion initial: ", initial)
             if self.mode == OFFLINE:
                 self.motion_mode = MOTION_PT
                 return
@@ -505,7 +506,8 @@ class Motor(MotorBase):
                 # Set initial torque
                 unit_initial = self.amp_to_ciu(initial)
                 (index, subindex) = ODLD2CAN7010.OD_TARGET_TORQUE
-                self.node.sdo[index].raw = int(unit_initial)
+                # self.node.sdo[index].raw = int(unit_initial)
+                self.node.sdo[index].raw = abs(int(unit_initial))
                 # Change Operation mode
                 self.set_op_mode(MOTION_PT)
                 # Check Power State
@@ -624,7 +626,7 @@ class Motor(MotorBase):
             :return:
         """
         calibration_mode = self.config.get('calibration_mode')
-        # calibration_direction = self.config.get('calibration_direction')
+        calibration_direction = self.config.get('calibration_direction')
         # calibration_factor = self.config.get('calibration_factor')
         calibration_vel1 = self.config.get('calibration_vel1')
         calibration_vel2 = self.config.get('calibration_vel2')
@@ -662,6 +664,16 @@ class Motor(MotorBase):
             self.power_on(set_mode=False)
         # Clear Command Trigger
         # self.node.controlword = StateLD2CAN7010.CW_OPERATION_ENABLED
+
+        #########################################################################
+        # (index, subindex) = ODLD2CAN7010.OD_POLARITY
+        # direction_bak = self.node.sdo[index].raw
+        # if calibration_direction > 0:
+        #     self.node.sdo[index].raw = 0
+        # else:
+        #     self.node.sdo[index].raw = 224
+        #########################################################################
+
         (index, subindex) = ODLD2CAN7010.OD_CONTROL_WORD
         self.node.sdo[index].raw = StateLD2CAN7010.CW_OPERATION_ENABLED
         # Set Homing high speed
@@ -710,6 +722,9 @@ class Motor(MotorBase):
                 error_message = self.message_filter("raise an fault status: %s when calibrating" % fault_status)
                 raise ExecuteError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
             time.sleep(0.1)
+
+        # (index, subindex) = ODLD2CAN7010.OD_POLARITY
+        # self.node.sdo[index].raw = direction_bak
 
     def run_position_trapezoidal(self, position, velocity, acceleration):
         """
@@ -817,7 +832,7 @@ class Motor(MotorBase):
                         statusword = self.node.check_statusword()
                         (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
                         if statusword & mask == bits:
-                            error_message = self.message_filter("exseeds internal limit")
+                            error_message = self.message_filter("run_position_trigger exseeds internal limit")
                             logger.error(error_message)
                             self.power_off()
                             raise ConnError(XIMAGING_ERROR_DRIVER_EXECUTE, error_message)
@@ -908,7 +923,7 @@ class Motor(MotorBase):
                     statusword = self.node.check_statusword()
                     (mask, bits) = StateLD2CAN7010.SW_MASK['INTERNAL LIMIT ACTIVE']
                     if statusword & mask == bits:
-                        error_message = self.message_filter("exseeds internal limit")
+                        error_message = self.message_filter("run_velocity_trapezoidal exseeds internal limit")
                         logger.error(error_message)
                         self.power_off()
                         raise ConnError(XIMAGING_ERROR_DRIVER_CONN, error_message)
@@ -1124,7 +1139,12 @@ class Motor(MotorBase):
                 if self.motion_mode == MOTION_PT and current is not None:
                     unit_current = self.amp_to_ciu(current)
                     (index, subindex) = ODLD2CAN7010.OD_TARGET_TORQUE
-                    self.node.sdo[index].raw = int(unit_current)
+                    # self.node.sdo[index].raw = int(unit_current)
+                    # if abs(int(unit_current)) > 200:
+                    #     unit_current = 200
+                    # elif abs(int(unit_current)) < 50:
+                    #     unit_current = 50
+                    self.node.sdo[index].raw = abs(int(unit_current))
         except OmniError as err:
             raise err
         except Exception as err:

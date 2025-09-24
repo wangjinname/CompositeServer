@@ -928,24 +928,28 @@ class RobotInfo:
     mini["lower"] = '[-359.9, -124.9, -129.9, -359.9, -119.9, -359.9, -179.0]'
     mini["upper"] = '[359.9, 124.9, 129.9, 359.9, 119.9, 359.9, 179.0]'
     mini["work_radius"] = '0.58'
+    mini["euler_degree_freedom"] = '3'
     zu3 = dict()
     zu3["axis_number"] = '7'
     zu3["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
     zu3["lower"] = '[-359.9, -84.9, -174.9, -84.9, -359.9, -359.9, -179.0]'
     zu3["upper"] = '[359.9, 264.9, 174.9, 264.9, 359.9, 359.9, 179.0]'
     zu3["work_radius"] = '0.626'
+    zu3["euler_degree_freedom"] = '3'
     zu5 = dict()
     zu5["axis_number"] = '7'
     zu5["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
     zu5["lower"] = '[-359.9, -84.9, -174.9, -84.9, -359.9, -359.9, -179.0]'
     zu5["upper"] = '[359.9, 264.9, 174.9, 264.9, 359.9, 359.9, 179.0]'
     zu5["work_radius"] = '0.954'
+    zu5["euler_degree_freedom"] = '3'
     c5 = dict()
     c5["axis_number"] = '6'
     c5["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
     c5["lower"] = '[-359.9, -84.9, -174.9, -84.9, -359.9, -359.9]'
     c5["upper"] = '[359.9, 264.9, 174.9, 264.9, 359.9, 359.9]'
     c5["work_radius"] = '0.954'
+    c5["euler_degree_freedom"] = '3'
 
 
 class JakaRobot7(object):

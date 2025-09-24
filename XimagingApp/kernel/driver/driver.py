@@ -13,6 +13,10 @@ import numpy
 from RobotModule.peripherals.ximaging.sopa_pipette import SopaPipette
 from .autoteaching import AutoTeaching
 # 2024.03.29 auto teaching by NYZ end
+# 2025.08.8 auto teaching by wj start
+from RobotModule.peripherals.ximaging.Inkjet_e800t import InkjetE800t
+from .autoteaching import AutoTeaching
+# 2025.08.8 auto teaching by wj end
 from .listener import StatusListener
 from .cache import Cache
 from .database import Database
@@ -255,6 +259,7 @@ class RobotDriver(object):
             logger.info("robot_info:{0}".format(self.robot_info))
             # Modify by sjhuang 20240507 end
             self.robot_axis_number = int(self.robot_info["axis_number"])
+            self.robot_config["euler_degree_freedom"] = int(self.robot_info["euler_degree_freedom"])
             self.robot_config["axis_number"] = self.robot_axis_number
             self.robot_lower = ast.literal_eval(self.robot_info["lower"])
             self.robot_config["lower"] = self.robot_lower
@@ -273,22 +278,21 @@ class RobotDriver(object):
             self.grip_position = ast.literal_eval(self.config_loader.get_config("GRIPPER", "position"))
             self.grip_upper = ast.literal_eval(self.config_loader.get_config("GRIPPER", "upper"))
             self.grip_lower = ast.literal_eval(self.config_loader.get_config("GRIPPER", "lower"))
-            grip_offset = None
+            self.grip_offset = None
             if self.config_loader.check_config("GRIPPER", "offset"):
-                grip_offset = ast.literal_eval(self.config_loader.get_config("GRIPPER", "offset"))
-            grip_rotate = None
+                self.grip_offset = ast.literal_eval(self.config_loader.get_config("GRIPPER", "offset"))
+            self.grip_rotate = None
             if self.config_loader.check_config("GRIPPER", "rotate"):
-                grip_rotate = ast.literal_eval(self.config_loader.get_config("GRIPPER", "rotate"))
-            self.force_check = 0
-            if self.config_loader.check_config("GRIPPER", "force_check"):
-                self.force_check = int(self.config_loader.get_config("GRIPPER", "force_check"))
+                self.grip_rotate = ast.literal_eval(self.config_loader.get_config("GRIPPER", "rotate"))
+            # force_check 不读配置了
+            self.force_check = self.grip_force_induction
             self.grip_mounting_matrix = None
-            if grip_offset is not None and grip_rotate is not None:
-                grip_rotate_matrix = OrientationMethod.euler_matrix(grip_rotate["rx"],
-                                                                    grip_rotate["ry"],
-                                                                    grip_rotate["rz"])
-                grip_offset_matrix = [[1, 0, 0, grip_offset["x"]], [0, 1, 0, grip_offset["y"]],
-                                      [0, 0, 1, grip_offset["z"]], [0, 0, 0, 1]]
+            if self.grip_offset is not None and self.grip_rotate is not None:
+                grip_rotate_matrix = OrientationMethod.euler_matrix(self.grip_rotate["rx"],
+                                                                    self.grip_rotate["ry"],
+                                                                    self.grip_rotate["rz"])
+                grip_offset_matrix = [[1, 0, 0, self.grip_offset["x"]], [0, 1, 0, self.grip_offset["y"]],
+                                      [0, 0, 1, self.grip_offset["z"]], [0, 0, 0, 1]]
                 self.grip_mounting_matrix = numpy.dot(grip_rotate_matrix, grip_offset_matrix)
                 print("grip_mounting_matrix : {0}".format(self.grip_mounting_matrix))
 
@@ -829,6 +833,12 @@ class RobotDriver(object):
                         interface = SopaPipette(address["port"], baudrate=int(address["baudrate"]))
                         interface.initialize(enable=enable)
                         self.peripherals[name] = interface
+                    # 2025.08.8 auto teaching by wj start
+                    if interface_class == PeripheralClassType.InkjetE800t.name:
+                        interface = InkjetE800t(address["port"], baudrate=int(address["baudrate"]))
+                        interface.initialize(enable=enable)
+                        self.peripherals[name] = interface
+                    # 2025.08.8 auto teaching by wj end
                     if interface_class == PeripheralClassType.SuckerStack.name:
                         count = None
                         opt_start = None
@@ -952,6 +962,10 @@ class RobotDriver(object):
                     pass
                 if peripheral_type == PeripheralType.SopaPipette:
                     pass
+                # 2025.08.8 auto teaching by wj start
+                if peripheral_type == PeripheralType.InkjetE800t:
+                    pass
+                # 2025.08.8 auto teaching by wj end
                 # 带定位装置板位
                 if peripheral_type == PeripheralType.PlateSite:
                     interface.home(self.peripheral_group[peripheral]["id"])
@@ -1738,6 +1752,42 @@ class RobotDriver(object):
     # 2024.03.26 nyz update end
 
     @_initialized
+    def robot_view_teach(self, tag):
+        """
+            视觉示教修正--标签位视觉修正 先视
+
+            :return:
+        """
+        # check
+        if not self.__check_tag_area(tag):
+            raise ParamError(XIMAGING_ERROR_EXECUTE, "tag area name error.")
+        areas = self.__check_tag_area_is_fixed(tag)
+        # 清除缓存中记录的偏移
+        self.clear_cur_location_offset()
+        self.__exec_process(tag, ProcessType.Work)
+        # 设置视觉修正特殊标记"ViewTeach", 在__exec_process中用以判断
+        self.cache.set_location("ViewTeach")
+        while not self.cache.get_switch():
+            # 循环检查
+            self.__loop_check()
+            self.__exec_process(tag, ProcessType.Work)
+        # 设置视觉修正特殊标记"HXCalculate"
+        self.cache.set_location("HXCalculate")
+        for area in areas:
+            try:
+                self.grip_action(GripperActionType.Open, "")
+                self.execute(area['AreaName'], ProcessType.Pick)
+                self.execute(area['AreaName'], ProcessType.Place)
+                self.execute(area['AreaName'], ProcessType.Work)
+                self.database.reset_waypoint_description(area['AreaName'])
+            except Exception as err:
+                self.database.reset_waypoint_description(area['AreaName'])
+                raise ParamError(XIMAGING_ERROR_EXECUTE, err)
+        self.database.UpdateViewTeachTag(tag)
+        self.clear_cur_location_offset()
+        return True
+
+    @_initialized
     def transfer(self, source, target, vel=None, acc=None, consumable=None, wait=0, cover_type=CoverType.Normal,
                  covered=0):
         """
@@ -2088,19 +2138,18 @@ class RobotDriver(object):
     def visual_guidance_task(self, area, task, consumable=None, wait=0, cover_type=CoverType.Normal, covered=0):
         if not self.cache.get_switch():
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, "The robot is not at the base position. ")
-        # 清楚缓存中记录的偏移
+        # 清除缓存中记录的偏移
         self.clear_cur_location_offset()
         # 获取area对应的标签区域
         area_tag = self.__get_tag_area_by_area(area)
-        cur_location = self.get_cur_location_offset()
+        self.cache.set_location("HXTemp")
         self.__exec_process(area_tag, ProcessType.Work, consumable=consumable, covered=covered)
         # 读标签
-        while cur_location["Location"] == "" or not self.cache.get_switch():
+        while not self.cache.get_switch():
             # 循环检查
             self.__loop_check()
             self.__exec_process(area_tag, ProcessType.Work, consumable=consumable, covered=covered)
-            # 更新定位数据
-            cur_location = self.get_cur_location_offset()
+        self.cache.set_location("HXTemp")
         time.sleep(0.01)
         if task.lower() == 'pick':
             self.execute(area, ProcessType.Pick, consumable=consumable, covered=covered)
@@ -2108,8 +2157,8 @@ class RobotDriver(object):
             self.execute(area, ProcessType.Place, consumable=consumable, covered=covered)
         elif task.lower() == 'work':
             self.execute(area, ProcessType.Work, consumable=consumable, covered=covered)
-
-
+        # 清除缓存中记录的偏移
+        self.clear_cur_location_offset()
 
 
     # 2023.11.21 nyz add
@@ -2130,6 +2179,21 @@ class RobotDriver(object):
                                 "WHERE Area = '{0}' AND Pose = 'On'".format(tag_area))
         return wp
 
+    def __check_tag_area(self, tag_area):
+        try:
+            data = self.sql.fetch_all("SELECT AreaType FROM t_areas WHERE AreaName = '{0}'".format(tag_area))
+            if data[0]["AreaType"].lower() == AreaKind.APRILTAG.name.lower():
+                return True
+            else:
+                return False
+        except Exception as err:
+            return False
+
+    def __check_tag_area_is_fixed(self, tag_area):
+        data = self.sql.fetch_all("SELECT AreaName FROM t_areas WHERE TagArea = '{0}' AND AreaType = 'fixed'".format(tag_area))
+        if len(data) < 1:
+            raise ParamError(XIMAGING_ERROR_EXECUTE, "This tag has no sub fixed area.")
+        return data
     # 2023.11.21 nyz add end
 
     # 2023.07.06 nyz add
@@ -2455,9 +2519,10 @@ class RobotDriver(object):
             self.__loop_check()
             # 工具抓取
             if target_process_type == ProcessType.Pick:
+                self.cache.set_eoat(name)
                 self.__exec_process(target, target_process_type, vel=vel, acc=acc)
                 if self.cache.get_switch():
-                    self.cache.set_eoat(name)
+                    # self.cache.set_eoat(name)
                     break
             # 工具放回
             elif target_process_type == ProcessType.Place:
@@ -2848,6 +2913,7 @@ class RobotDriver(object):
                 logger.warning("Reset perpheral interface: %s with error: %s" % (name, repr(err)))
 
         # 清除记录
+        self.clear_cur_location_offset()
         if recover:
             self.safe()
         else:
@@ -3293,6 +3359,8 @@ class RobotDriver(object):
         """
         if self.camera_model == "Realsense" or self.camera_model == "Daheng":
             ret = self.camera.calibrate(location)
+            if location == 'ViewTeach':
+                return ret
             tag_type = self.sql.fetch_one("SELECT AreaType FROM t_areas WHERE AreaName='%s';" % location)
             if tag_type["AreaType"] == "rotationtag":
                 current_pos = self.robot.get_current_waypoint()
@@ -3538,8 +3606,8 @@ class RobotDriver(object):
                         raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, "发生逆解1关节反向, 修正处理失败")
                     logger.warning("转向后 waypoints: {0}".format(waypoints))
                 ############ ↑ 英矽ngs agv上傲博机械臂 某些角度下逆解时1轴会转360度的bug 修正对应 ↑ ############
-                jvel = self.jvel * 0.3
-                jacc = self.jacc * 0.1
+                jvel = self.jvel * 0.5
+                jacc = self.jacc * 0.2
                 # 设置关节最大加速度
                 self.robot.set_joint_vel(jvel)
                 # 设置关节最大加速度
@@ -3557,18 +3625,18 @@ class RobotDriver(object):
     @_initialized
     def calc_pose_base_location_robot(self, current_pos, base_pos, target_pos):
         try:
-            # 当前位姿旋转矩阵
+            # 相机迭代逼近后的位姿矩阵
             current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
             current_pos_matrix[0][3] = current_pos["pos"][0]
             current_pos_matrix[1][3] = current_pos["pos"][1]
             current_pos_matrix[2][3] = current_pos["pos"][2]
-            # 拍照点旋转矩阵
+            # 标签示教时的位姿矩阵
             base_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(base_pos['ori']))
             base_pos_matrix[0][3] = base_pos["pos"][0]
             base_pos_matrix[1][3] = base_pos["pos"][1]
             base_pos_matrix[2][3] = base_pos["pos"][2]
 
-            # 目标点旋转矩阵
+            # 目标点示教时的位姿矩阵
             target_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(target_pos['ori']))
             target_pos_matrix[0][3] = target_pos["pos"][0]
             target_pos_matrix[1][3] = target_pos["pos"][1]
@@ -3596,6 +3664,53 @@ class RobotDriver(object):
             if calc_target_pos is None:
                 raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, "Inverse kinematics failed in calc pose base location")
             return calc_target_pos
+        except BaseError as err:
+            raise err
+        except Exception as err:
+            raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, repr(err))
+
+    @_initialized
+    def calc_pose_correction(self, current_pos, base_pos, target_pos):
+        try:
+            # 相机迭代逼近后的位姿矩阵
+            current_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(current_pos['ori']))
+            current_pos_matrix[0][3] = current_pos["pos"][0]
+            current_pos_matrix[1][3] = current_pos["pos"][1]
+            current_pos_matrix[2][3] = current_pos["pos"][2]
+
+            # 标签示教时的位姿矩阵
+            base_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(base_pos['ori']))
+            base_pos_matrix[0][3] = base_pos["pos"][0]
+            base_pos_matrix[1][3] = base_pos["pos"][1]
+            base_pos_matrix[2][3] = base_pos["pos"][2]
+
+            # 目标点示教时的位姿矩阵
+            target_pos_matrix = numpy.array(OrientationMethod.quaternion_matrix(target_pos['ori']))
+            target_pos_matrix[0][3] = target_pos["pos"][0]
+            target_pos_matrix[1][3] = target_pos["pos"][1]
+            target_pos_matrix[2][3] = target_pos["pos"][2]
+
+            # 计算 标签示教时位姿 到 目标板位示教位姿 的位移矩阵
+            move_matrix = numpy.dot(numpy.linalg.inv(base_pos_matrix), target_pos_matrix)
+            # 计算 目标板位新的位姿
+            new_matrix = numpy.dot(current_pos_matrix, move_matrix)
+
+            # 转换四元数
+            calc_target_pos_qua = OrientationMethod.quaternion_from_matrix(new_matrix[0:3, 0:3])
+            # 构建路点
+            calc_target_pos = copy.deepcopy(target_pos)
+            calc_target_pos["ori"] = calc_target_pos_qua
+            calc_target_pos["pos"] = [new_matrix[0][3],
+                                      new_matrix[1][3],
+                                      new_matrix[2][3]]
+            # 逆解算
+            calc_target_pos = self.robot.inverse_kin(calc_target_pos["joint"],
+                                                     calc_target_pos["pos"],
+                                                     calc_target_pos["ori"])
+            if calc_target_pos is None:
+                raise ExecuteError(XIMAGING_ERROR_LOC_UNKNOWN, "Inverse kinematics failed in calc pose base location")
+            return calc_target_pos
+
         except BaseError as err:
             raise err
         except Exception as err:
@@ -4582,9 +4697,13 @@ class RobotDriver(object):
         advance = False
         if OtherActionType.Inaction.name in process.action and self.robot_advance == 1:
             advance = True
+        motion_block = True
+        if PeripheralInkjetE800tActionType.PRINT_TXT.name in process.action:
+            motion_block = False
         self.__motion(process, process_type, vel=vel, acc=acc, consumable=consumable, vehicle=vehicle,
-                      cover_type=cover_type, covered=covered, advance=advance)
-        if action:
+                      cover_type=cover_type, covered=covered, advance=advance, block=motion_block)
+        location = self.cache.get_location()
+        if action and (location != 'HXCalculate'):
             try:
                 print(consumable)
                 result = self.__action(process.action, set_value=rotation, grasp=process.grasp,
@@ -4611,6 +4730,10 @@ class RobotDriver(object):
             if "set_next_process_id" in result:
                 if result["set_next_process_id"]:
                     return
+        if location == 'ViewTeach' and CameraActionType.PoseCorrect.name in process.action:
+            # 把当前位姿临时保存在'ViewTeach'中，不可直接更新标签位得数据
+            wp = self.database.GetCurrentWaypoint()
+            self.database.SaveWaypoint('ViewTeach', process.pose, wp)
         self.cache.set_process_type(process.process_type)
         self.cache.set_switch(process.switch)
         self.cache.set_process_id(process.next_process_id)
@@ -4921,7 +5044,7 @@ class RobotDriver(object):
         raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
 
     def __motion(self, process, motion_type, vel, acc, consumable, vehicle=True, cover_type=CoverType.Normal,
-                 covered=0, advance=False):
+                 covered=0, advance=False, block=True):
         """
             执行流程动作
 
@@ -5052,9 +5175,13 @@ class RobotDriver(object):
                 # 2023.01.19 nyz update end
             # 2023.11.21 nyz add
             tag_info = self.__get_area_tag_info(area)
+            location = self.cache.get_location()
+            if location == 'HXCalculate':
+                offset_grip = 0.0
             # Modify by sjhuang 修复LINK流程tag_info为None的情况
-            # if tag_info is not None and tag_info["AreaType"] == AreaKind.DYNAMICALLY and is_offset:
-            if (not (tag_info["TagArea"] is None or tag_info["TagArea"] == '')) and is_offset:
+            if (tag_info is not None and tag_info["AreaType"] == AreaKind.DYNAMICALLY and is_offset) \
+                    or (is_offset and (location == 'HXTemp' or location == 'HXCalculate')):
+            # if (not (tag_info["TagArea"] is None or tag_info["TagArea"] == '')) and is_offset:
                 cur_location_offset = self.get_cur_location_offset()["LocationOffset"][tag_info["TagArea"]]
                 base_pos = self.__get_tag_waypoints(tag_info["TagArea"])
                 # 格式转换
@@ -5065,7 +5192,11 @@ class RobotDriver(object):
                 position_robot = {'joint': ast.literal_eval(position["Joints"]),
                                   'pos': ast.literal_eval(position["Pos"]),
                                   'ori': ast.literal_eval(position["Ori"])}
-                position = self.calc_pose_base_location_robot(cur_location_offset_robot, base_pos_robot, position_robot)
+                # position = self.calc_pose_base_location_robot(cur_location_offset_robot, base_pos_robot, position_robot)
+                if location == 'HXCalculate':
+                    position = self.calc_pose_correction(cur_location_offset_robot, base_pos_robot, position_robot)
+                else:
+                    position = self.calc_pose_base_location_robot(cur_location_offset_robot, base_pos_robot, position_robot)
                 robot_joints = position["joint"]
                 robot_pos = position["pos"]
                 robot_ori = position["ori"]
@@ -5149,60 +5280,64 @@ class RobotDriver(object):
                     time.sleep(0.01)
 
             if self.base_mode != OFFLINE:
-                # robot
-                if motion_mode == MotionType.Adapting:
-                    if self.cache.get_switch():
-                        motion_mode = MotionType.JMove
-                    else:
-                        motion_mode = MotionType.LMove
-
-                if "First" not in motion_mode.name:
-                    # vehicle
-                    if vehicle and self.vehicle_enable:
-                        # 2023.01.19 nyz update
-                        svel = self.vehicle_vel * motion_vel_percent
-                        sacc = self.vehicle_acc * motion_acc_percent
-                        self.vehicle.vehicle_goto_position(vehicle_location, svel, sacc)
-                    if motion_mode == MotionType.JMove:
-                        jvel = self.jvel * motion_vel_percent
-                        jacc = self.jacc * motion_acc_percent
-                        # 设置关节最大加速度
-                        self.robot.set_joint_vel(jvel)
-                        # 设置关节最大加速度
-                        self.robot.set_joint_acc(jacc)
-                        self.robot.move_joint(robot_joints, robot_pos, robot_ori, advance=advance)
-                    elif motion_mode == MotionType.LMove:
-                        lvel = self.lvel * motion_vel_percent
-                        lacc = self.lacc * motion_acc_percent
-                        # 获取机械臂末端最大线加速度(m/s)
-                        self.robot.set_line_vel(lvel)
-                        # 设置机械臂末端最大线加速度(m/s)
-                        self.robot.set_line_acc(lacc)
-                        self.robot.move_line(robot_joints, robot_pos, robot_ori, advance=advance)
+                if location == 'HXCalculate':
+                    # 计算保存 robot_joints, robot_pos, robot_ori
+                    self.database.UpdateWaypoint(area, pose, robot_joints, robot_pos, robot_ori)
                 else:
-                    if motion_mode == MotionType.JMoveFirst:
-                        jvel = self.jvel * motion_vel_percent
-                        jacc = self.jacc * motion_acc_percent
-                        # 设置关节最大加速度
-                        self.robot.set_joint_vel(jvel)
-                        # 设置关节最大加速度
-                        self.robot.set_joint_acc(jacc)
-                        self.robot.move_joint(robot_joints, robot_pos, robot_ori, advance=advance)
-                    elif motion_mode == MotionType.LMoveFirst:
-                        lvel = self.lvel * motion_vel_percent
-                        lacc = self.lacc * motion_acc_percent
-                        # 获取机械臂末端最大线加速度(m/s)
-                        self.robot.set_line_vel(lvel)
-                        # 设置机械臂末端最大线加速度(m/s)
-                        self.robot.set_line_acc(lacc)
-                        self.robot.move_line(robot_joints, robot_pos, robot_ori, advance=advance)
+                    # robot
+                    if motion_mode == MotionType.Adapting:
+                        if self.cache.get_switch():
+                            motion_mode = MotionType.JMove
+                        else:
+                            motion_mode = MotionType.LMove
 
-                    # vehicle
-                    if vehicle and self.vehicle_enable:
-                        # 2023.01.19 nyz update
-                        svel = self.vehicle_vel * motion_vel_percent
-                        sacc = self.vehicle_acc * motion_acc_percent
-                        self.vehicle.vehicle_goto_position(vehicle_location, svel, sacc)
+                    if "First" not in motion_mode.name:
+                        # vehicle
+                        if vehicle and self.vehicle_enable:
+                            # 2023.01.19 nyz update
+                            svel = self.vehicle_vel * motion_vel_percent
+                            sacc = self.vehicle_acc * motion_acc_percent
+                            self.vehicle.vehicle_goto_position(vehicle_location, svel, sacc)
+                        if motion_mode == MotionType.JMove:
+                            jvel = self.jvel * motion_vel_percent
+                            jacc = self.jacc * motion_acc_percent
+                            # 设置关节最大加速度
+                            self.robot.set_joint_vel(jvel)
+                            # 设置关节最大加速度
+                            self.robot.set_joint_acc(jacc)
+                            self.robot.move_joint(robot_joints, robot_pos, robot_ori, block=block, advance=advance)
+                        elif motion_mode == MotionType.LMove:
+                            lvel = self.lvel * motion_vel_percent
+                            lacc = self.lacc * motion_acc_percent
+                            # 获取机械臂末端最大线加速度(m/s)
+                            self.robot.set_line_vel(lvel)
+                            # 设置机械臂末端最大线加速度(m/s)
+                            self.robot.set_line_acc(lacc)
+                            self.robot.move_line(robot_joints, robot_pos, robot_ori, block=block, advance=advance)
+                    else:
+                        if motion_mode == MotionType.JMoveFirst:
+                            jvel = self.jvel * motion_vel_percent
+                            jacc = self.jacc * motion_acc_percent
+                            # 设置关节最大加速度
+                            self.robot.set_joint_vel(jvel)
+                            # 设置关节最大加速度
+                            self.robot.set_joint_acc(jacc)
+                            self.robot.move_joint(robot_joints, robot_pos, robot_ori, block=block, advance=advance)
+                        elif motion_mode == MotionType.LMoveFirst:
+                            lvel = self.lvel * motion_vel_percent
+                            lacc = self.lacc * motion_acc_percent
+                            # 获取机械臂末端最大线加速度(m/s)
+                            self.robot.set_line_vel(lvel)
+                            # 设置机械臂末端最大线加速度(m/s)
+                            self.robot.set_line_acc(lacc)
+                            self.robot.move_line(robot_joints, robot_pos, robot_ori, block=block, advance=advance)
+
+                        # vehicle
+                        if vehicle and self.vehicle_enable:
+                            # 2023.01.19 nyz update
+                            svel = self.vehicle_vel * motion_vel_percent
+                            sacc = self.vehicle_acc * motion_acc_percent
+                            self.vehicle.vehicle_goto_position(vehicle_location, svel, sacc)
             else:
                 time.sleep(0.01)
             self.cache.set_pose(area, pose)
@@ -5214,7 +5349,7 @@ class RobotDriver(object):
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, err.message)
 
     def clear_action_queue(self):
-        if not self.action_queue.empty():
+        while not self.action_queue.empty():
             data = self.action_queue.get()
 
     def __action(self, action, set_value=None, grasp=0, access=False, consumable=None, cover_type=CoverType.Normal):
@@ -5364,7 +5499,7 @@ class RobotDriver(object):
 
             :return:
         """
-        time_out = 5
+        time_out = 10
         action_type = GripperActionType.check(action_type)  # 检查类型
         cur_rotation = RotationType.check(self.cache.get_rotation())  # 获取当前转板位角度
         # cur_grip_status = GripStatus.check(self.cache.get_grip())  # 获取当前抓手状态
@@ -5425,14 +5560,14 @@ class RobotDriver(object):
                     or cur_rotation == RotationType.VAdapting:
                 if self.grip_enable:
                     try:
-                        time_st = datetime.datetime.now()
+                        time_st = time.time()
                         self.grip.set_gripper_position(int(self.grip_position["VOpen"]), block=not access)
                         # 判断是否成功打开
                         # TODO 抓手张开受阻时的动作逻辑!!!此问题会引发碰撞
                         if check_flag:
                             finish_flag = False
                             position = None
-                            while (datetime.datetime.now() - time_st).total_seconds() < time_out:
+                            while time.time() - time_st < time_out:
                                 position = self.grip.get_gripper_position()
                                 if abs(position - int(self.grip_position["VOpen"])) > 10:
                                     time.sleep(0.1)
@@ -5457,14 +5592,14 @@ class RobotDriver(object):
                     or cur_rotation == RotationType.HAdapting:
                 if self.grip_enable:
                     try:
-                        time_st = datetime.datetime.now()
+                        time_st = time.time()
                         self.grip.set_gripper_position(int(self.grip_position["HOpen"]), block=not access)
                         # 判断是否成功打开
                         # TODO 抓手张开受阻时的动作逻辑!!!此问题会引发碰撞
                         if check_flag:
                             finish_flag = False
                             position = None
-                            while (datetime.datetime.now() - time_st).total_seconds() < time_out:
+                            while time.time() - time_st < time_out:
                                 position = self.grip.get_gripper_position()
                                 if abs(position - int(self.grip_position["HOpen"])) > 10:
                                     time.sleep(0.1)
@@ -5577,7 +5712,7 @@ class RobotDriver(object):
                     try:
                         # update by nyz 2023.07.12
                         # self.grip.set_gripper_position(int(value), block=not access, timeout=self.grip_timeout)
-                        time_st = datetime.datetime.now()
+                        time_st = time.time()
                         self.grip.set_gripper_position(float(value), block=not access)
                         if grip_force_induction != 0 and grasp != 0 \
                                 and self.cache.get_eoat() == self.DEFAULT_EOAT and check_flag:
@@ -5597,10 +5732,10 @@ class RobotDriver(object):
                         else:
                             # 判断是否成功打开
                             # TODO 抓手张开受阻时的动作逻辑!!!此问题会引发碰撞
-                            if check_flag:
+                            if self.cache.get_eoat() == self.DEFAULT_EOAT and check_flag:
                                 finish_flag = False
                                 position = None
-                                while (datetime.datetime.now() - time_st).total_seconds() < time_out:
+                                while time.time() - time_st < time_out:
                                     position = self.grip.get_gripper_position()
                                     if abs(position - float(value)) > 10:
                                         time.sleep(0.1)
@@ -5738,6 +5873,10 @@ class RobotDriver(object):
             return self.__peripheral_scan_code(peripheral, action_type, value)
         elif peripheral_type == PeripheralType.SopaPipette:
             return self.__peripheral_sopa_pipette_action(peripheral, action_type, value)
+        # 2025.08.8 auto teaching by wj start
+        elif peripheral_type == PeripheralType.InkjetE800t:
+            return self.__peripheral_InkjetE800t_action(peripheral, action_type, value)
+        # 2025.08.8 auto teaching by wj end
         elif peripheral_type == PeripheralType.PlateSite:
             return self.__peripheral_plate_site_action(peripheral, action_type, value)
         elif peripheral_type == PeripheralType.Slider:
@@ -5768,17 +5907,18 @@ class RobotDriver(object):
         tag_type = self.sql.fetch_one("SELECT AreaType FROM t_areas WHERE AreaName = '{0}'".format(area))
         if action_type == CameraActionType.PoseCorrect:
             if tag_type["AreaType"] == AreaKind.APRILTAG:
-                self.align_location(area)
-                current_pose = self.get_current_pose()
+                if self.cache.get_location() == "HXTemp":
+                    self.track_align_location(area)
+                    current_pose = self.get_current_pose()
+                else:
+                    self.align_location(area)
+                    current_pose = self.get_current_pose()
+                    if self.cache.get_location() == 'ViewTeach':
+                        self.calibrate_location('ViewTeach')
                 self.set_cur_location_offset(self.__get_area_location(area), area, current_pose)
             elif tag_type["AreaType"] == AreaKind.ROTATIONTAG:
                 angle = self.__angle_difference(area)
                 self.set_cur_location_offset(self.__get_area_location(area), area, angle)
-        elif action_type == CameraActionType.PoseTrackCorrect:
-            if tag_type["AreaType"] == AreaKind.APRILTAG:
-                self.track_align_location(area)
-                current_pose = self.get_current_pose()
-                self.set_cur_location_offset(self.__get_area_location(area), area, current_pose)
 
     def __angle_difference(self, area):
         try:
@@ -5941,6 +6081,36 @@ class RobotDriver(object):
                 interface.rel_drainage(value)
             else:
                 raise ExecuteError(XIMAGING_ERROR_EXECUTE, "Sopa pipette action type is abnormal")
+
+    # 2025.08.8 auto teaching by wj start
+    def __peripheral_InkjetE800t_action(self, peripheral, action_type, value):
+        """
+            喷墨设备E800t控制
+
+            :param peripheral: 外围设备名称
+            :param action_type: 动作类型（PeripheralInkjetE800tActionType枚举）
+            :param value: 输入参数（主要用于打印内容，可选）
+            :return: 操作结果（如设备状态或布尔值）
+        """
+        action_type = PeripheralInkjetE800tActionType.check(action_type)
+        interface = self.peripherals[self.peripheral_group[peripheral]["interface"]]
+
+        if action_type == PeripheralInkjetE800tActionType.OPEN_PRINT:
+            ret = interface.open_print()
+        elif action_type == PeripheralInkjetE800tActionType.CLOSE_PRINT:
+            ret = interface.close_print()
+        elif action_type == PeripheralInkjetE800tActionType.CLEAN_OPEN_INK:
+            ret = interface.clean_open_ink()
+        elif action_type == PeripheralInkjetE800tActionType.CLEAN_CLOSE_INK:
+            ret = interface.clean_close_ink()
+        elif action_type == PeripheralInkjetE800tActionType.CLOSE_INK:
+            ret = interface.close_ink()
+        elif action_type == PeripheralInkjetE800tActionType.OPEN_INK:
+            ret = interface.open_ink()
+        elif action_type == PeripheralInkjetE800tActionType.PRINT_TXT:
+            ret = interface.print_txt(value)
+        return ret
+    # 2025.08.8 auto teaching by wj end
 
     def __peripheral_plate_site_action(self, peripheral, action_type, value):
         """
@@ -6285,20 +6455,30 @@ class RobotDriver(object):
                 vehicle_configuration = {"model": self.vehicle_model}
             if self.camera_enable:
                 camera_configuration = {"model": self.camera_model}
-            if self.grip_enable:
-                # 2024.03.21 nyz update
-                gripper_configuration = {"model": self.grip_model,
-                                         "type": self.grip_type.name,  # Add by sjhuang 20240508
-                                         "grip_upper": self.grip_upper["Position"],
-                                         "grip_lower": self.grip_lower["Position"],
-                                         "force_upper": self.grip_upper["Force"],  # Add by sjhuang 20240508
-                                         "force_lower": self.grip_lower["Force"],  # Add by sjhuang 20240508
-                                         }
-                # Add by sjhuang 20240508
-                if self.grip_type == GripperType.Rotary:
-                    gripper_configuration["rotary_upper"] = self.grip_upper["Rotary"]
-                    gripper_configuration["rotary_lower"] = self.grip_lower["Rotary"]
-                # 2024.03.21 nyz update end
+            # if self.grip_enable:
+            # 2024.03.21 nyz update
+            gripper_configuration = {"enable": bool(self.grip_enable),
+                                     "grip_model": self.grip_model,
+                                     "grip_type": self.grip_type.name,  # Add by sjhuang 20240508
+                                     "grip_address": self.grip_address,
+                                     "grip_force_induction": self.grip_force_induction,
+                                     "grip_force": self.grip_force,
+                                     "grip_position": self.grip_position,
+                                     "grip_velocity": self.grip_velocity,
+                                     "grip_upper": self.grip_upper["Position"],
+                                     "grip_lower": self.grip_lower["Position"],
+                                     "force_upper": self.grip_upper["Force"],  # Add by sjhuang 20240508
+                                     "force_lower": self.grip_lower["Force"],  # Add by sjhuang 20240508
+                                     }
+            # Add by sjhuang 20240508
+            if self.grip_type == GripperType.Rotary:
+                gripper_configuration["rotary_upper"] = self.grip_upper["Rotary"]
+                gripper_configuration["rotary_lower"] = self.grip_lower["Rotary"]
+                gripper_configuration["grip_velocity_rotary"] = self.grip_velocity_rotary
+                gripper_configuration["grip_force_rotary"] = self.grip_force_rotary
+            if self.grip_model == gripper_defines.SpecialModule.INBORN:
+                gripper_configuration["inborn_gripper"] = self.inborn_gripper
+            # 2024.03.21 nyz update end
             peripheral_configuration = {}
             if hasattr(self, 'peripheral_group'):
                 for peripheral in self.peripheral_group.keys():
@@ -6377,6 +6557,7 @@ class RobotDriver(object):
             configuration["joint_acceleration"] = self.jacc
             configuration["line_velocity"] = self.lvel
             configuration["line_acceleration"] = self.lacc
+            configuration["euler_degree_freedom"] = self.robot_config["euler_degree_freedom"]
         return configuration
 
     @_initialized
@@ -6493,6 +6674,10 @@ class RobotDriver(object):
             # 2023.07.08 check class by nyz add end
             elif peripheral_type == PeripheralType.SopaPipette:
                 action_configuration[peripheral] = "SopaPipette"
+            # 2025.08.8 auto teaching by wj start
+            elif peripheral_type == PeripheralType.InkjetE800t:
+                action_configuration[peripheral] = "InkjetE800t"
+            # 2025.08.8 auto teaching by wj end
         return action_configuration
 
     # endregion

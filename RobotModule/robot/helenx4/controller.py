@@ -20,9 +20,10 @@ class RobotInfo:
     helenx4 = dict()
     helenx4["axis_number"] = '4'
     helenx4["axis_type"] = "['prismatic', 'revolute', 'revolute', 'revolute']"
-    helenx4["lower"] = '[-0.0005, -119.0, -179.9, -179.9]'
-    helenx4["upper"] = '[0.280, 119.0, 179.9, 179.9]'
+    helenx4["lower"] = '[-0.0005, -119.0, -179.9, -349.0]'
+    helenx4["upper"] = '[0.280, 119.0, 179.9, 349.0]'
     helenx4["work_radius"] = '0.6'
+    helenx4["euler_degree_freedom"] = '1'
 
 
 # /********************************************************************************************************************/
@@ -908,9 +909,9 @@ class HelenX4(object):
                 self.robot.movel([axis * 1000 for axis in pos],
                                  euler, self.linear_velocity, self.linear_acceleration,
                                  block=block, advance=False)
-            self.robot.movel([axis * 1000 for axis in pos],
-                             euler, self.linear_velocity, self.linear_acceleration,
-                             block=block, advance=False)
+            # self.robot.movel([axis * 1000 for axis in pos],
+            #                  euler, self.linear_velocity, self.linear_acceleration,
+            #                  block=block, advance=False)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
 

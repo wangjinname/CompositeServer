@@ -129,6 +129,10 @@ urlpatterns = [
     path('robotControl/getCurrentEndPos/', GetCurrentEndPosView.as_view()),
     path('robotControl/visualGuidanceTask/', VisualGuidanceTaskView.as_view()),
 
+    # 2025.08.26 视觉示教修正 by NYZ start
+    path('robotControl/viewTeach/', RobotControlViewTeachView.as_view()),
+    # 2025.08.26 视觉示教修正 by NYZ end
+
     # 2024.06.28 update by NYZ end
 
     ######################################################################

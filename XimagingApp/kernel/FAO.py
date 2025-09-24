@@ -195,6 +195,7 @@ class FAO(metaclass=FAOSingleton):
                   # 'BlocklyShowProgramByName', 'BlocklyDeleteProgram',
                   'AppStart', 'AppRestart', 'AppStop', 'AppState', 'AppError', 'AppGetList', 'AppEmitSignal',
                   'GetEnum', 'SetLight', 'GetStatusTXT', 'SopaPipetteSuck', 'SopaPipetteDrain', 'SopaPipetteEjectTip',
+                  'InkjetE800t_PRINT',"InkjetE800t_CLEAN_OPEN_INK","InkjetE800t_CLEAN_CLOSE_INK"
                   ]
 
     block_function = ["Initialize", "Finalize", "ResetRobot", 'RobotEquipInitialize',
@@ -210,7 +211,8 @@ class FAO(metaclass=FAOSingleton):
                       "ScriptSetCurLocationOffset", "ScriptGetCurLocationOffset", "ScriptTeach", "ScriptGetPose",
                       "ScriptGetCurrentPose", "ScriptMove", "ScriptForward", "ScriptInverse", "ScriptResetRobot",
                       "ScriptGetConsumable",
-                      'SopaPipetteSuck', 'SopaPipetteDrain', 'SopaPipetteEjectTip',
+                      "SopaPipetteSuck", "SopaPipetteDrain", "SopaPipetteEjectTip",
+					  "InkjetE800t_PRINT","InkjetE800t_CLEAN_OPEN_INK","InkjetE800t_CLEAN_CLOSE_INK"
                       ]
 
     def __init__(self):
@@ -951,6 +953,59 @@ class FAO(metaclass=FAOSingleton):
         self.__driver.execute(target, ProcessType.Work)
         self.__driver.clear_action_queue()
 
+    # 2025.08.8 auto teaching by wj start
+    @_checking_equip_status
+    @_type_hints_checking
+    def InkjetE800t_PRINT(self, target: str, val: str,
+                               response=None, equip_status=None, **kwargs):
+        """
+            目标区域打开喷印
+
+            :param target: 目标区域
+            :param val: 喷码内容，用半角;分割。 例：要喷码 3个内容 "01; ;02" 支持跳空不喷 用半角空格。
+
+            :return:
+        """
+        self.__driver.clear_action_queue()
+        data = [str(ch.strip()) for ch in val.split(';')]
+        for v in data:
+            self.__driver.action_queue.put(v)
+        self.__driver.execute(target, ProcessType.Work)
+        self.__driver.clear_action_queue()
+
+    @_checking_equip_status
+    @_type_hints_checking
+    def InkjetE800t_CLEAN_CLOSE_INK(self, peripheral: str, action: str, value: str,
+                         response=None, equip_status=None, **kwargs):
+        """
+            清洗关墨线
+
+            :param peripheral: 外围设备名称
+            :param action: 动作类型
+            :param value: 动作参数
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        return self.__driver.peripheral_action(peripheral, action, value)
+
+    def InkjetE800t_CLEAN_OPEN_INK(self, peripheral: str, action: str, value: str,
+                         response=None, equip_status=None, **kwargs):
+        """
+            清洗开墨线
+
+            :param peripheral: 外围设备名称
+            :param action: 动作类型
+            :param value: 动作参数
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        return self.__driver.peripheral_action(peripheral, action, value)
+    # 2025.08.8 auto teaching by wj end
+
     @_checking_equip_status
     @_type_hints_checking
     def Scan(self, target: str,
@@ -1029,7 +1084,6 @@ class FAO(metaclass=FAOSingleton):
         """
         self.__driver.teach_array(area, calc_type, poses)
 
-    @_checking_equip_status
     @_type_hints_checking
     def GetCurrentPosition(self, response=None, equip_status=None, **kwargs):
         """
@@ -1342,7 +1396,6 @@ class FAO(metaclass=FAOSingleton):
         # return self.__driver.set_io_status(io_type, io_name, io_value)
         return
 
-    @_checking_equip_status
     @_type_hints_checking
     def RobotControlInverse(self, waypoint: dict,
                             response=None, equip_status=None, **kwargs):
@@ -1358,7 +1411,6 @@ class FAO(metaclass=FAOSingleton):
         """
         return self.__driver.inverse(waypoint)
 
-    @_checking_equip_status
     @_type_hints_checking
     def RobotControlForward(self, waypoint: dict,
                             response=None, equip_status=None, **kwargs):
@@ -1574,6 +1626,24 @@ class FAO(metaclass=FAOSingleton):
 
     # 2024.06.28 update by sjhuang end
 
+    # 2025.08.26 视觉示教修正 by NYZ start
+    @_checking_equip_status
+    @_type_hints_checking
+    def viewTeach(self, tag: str, response=None, equip_status=None, **kwargs):
+        """
+            视觉示教修正
+
+            :param tag: 标签位名称
+            :param response: Post响应回调
+            :param equip_status: 设备状态回调
+
+            :return:
+        """
+        return self.__driver.robot_view_teach(tag)
+
+
+    # 2025.08.26 视觉示教修正 by NYZ end
+
     # 2024.07.22 update by sjhuang start
     @_checking_equip_status
     @_type_hints_checking
@@ -1644,7 +1714,6 @@ class FAO(metaclass=FAOSingleton):
         """
         return self.__driver.set_robot_coordinate_by_name(name)
 
-    @_checking_equip_status
     @_type_hints_checking
     def RobotControlGetRobotCoordinateName(self, response=None, equip_status=None, **kwargs):
         """

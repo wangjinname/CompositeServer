@@ -50,6 +50,7 @@ class RobotInfo:
     zarm2442["lower"] = '[-0.240, -91.0, -164.0, -175.0]'
     zarm2442["upper"] = '[0.0005, 91.0, 164.0, 175.0]'
     zarm2442["work_radius"] = '0.42'
+    zarm2442["euler_degree_freedom"] = '1'
     zarm2442["dh_table"] = {'link1': {'alpha': 0.0, 'a': 0.0, 'd': 0.0, 'theta': 0.0},
                             'link2': {'alpha': 0.0, 'a': 0.0, 'd': 0.0, 'theta': 0.0},
                             'link3': {'alpha': 0.0, 'a': 220.0, 'd': 0.0, 'theta': 0.0},

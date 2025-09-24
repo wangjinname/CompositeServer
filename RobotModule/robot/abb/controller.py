@@ -22,18 +22,21 @@ class RobotInfo:
     gofa5["lower"] = '[-179.9, -179.9, -254.9, -179.9, -179.9, -269.9]'
     gofa5["upper"] = '[179.9, 179.9, 84.9, 179.9, 179.9, 269.9]'
     gofa5["work_radius"] = '1.05'
+    gofa5["euler_degree_freedom"] = '3'
     gofa10 = dict()
     gofa10["axis_number"] = '6'
     gofa10["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
     gofa10["lower"] = '[-179.9, -179.9, -254.9, -179.9, -179.9, -269.9]'
     gofa10["upper"] = '[179.9, 179.9, 84.9, 179.9, 179.9, 269.9]'
     gofa10["work_radius"] = '1.62'
+    gofa10["euler_degree_freedom"] = '3'
     gofa12 = dict()
     gofa12["axis_number"] = '6'
     gofa12["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
     gofa12["lower"] = '[-179.9, -179.9, -254.9, -179.9, -179.9, -269.9]'
     gofa12["upper"] = '[179.9, 179.9, 84.9, 179.9, 179.9, 269.9]'
     gofa12["work_radius"] = '1.37'
+    gofa12["euler_degree_freedom"] = '3'
 
 
 # /********************************************************************************************************************/

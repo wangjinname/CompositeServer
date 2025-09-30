@@ -7563,7 +7563,7 @@ class ScriptMoveToView(APIView):
             控制下装移动工具运动
 
         desc: |
-            Script API - move_to - 控制下装移动工具运动。
+            Script API - vehicle_set_position - 控制下装移动工具运动。
 
         input:
           - name: location
@@ -7601,7 +7601,7 @@ class ScriptMoveToView(APIView):
                 response.Failure(XIMAGING_ERROR_TOKEN, "Illegal token", data)
                 return Response(response.dict)
 
-            fao.ScriptMoveTo(location, vel, acc)
+            fao.VehicleSetPosition(location, vel, acc)
             response.Success(data=data)
         except BaseError as err:
             logger.error("%s raise base error: %s" % (self.__class__.__name__, err.message))

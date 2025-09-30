@@ -127,6 +127,7 @@ class SWWW(IKinematics):
                 or new_joints[2] >= self.dh_table["joint3"]["upper"] or new_joints[2] <= self.dh_table["joint3"]["lower"] \
                 or new_joints[3] >= self.dh_table["joint4"]["upper"] or new_joints[3] <= self.dh_table["joint4"]["lower"]:
             raise ExecuteError(XIMAGING_ERROR_KINEMATIC_NO_SOLUTION, "Inverse solution over joints limit")
+
         return new_joints
 
     def inverse_old(self, point, euler, previews, handtype_match=True, closer=False):

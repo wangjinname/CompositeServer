@@ -264,14 +264,14 @@ class Poller(threading.Thread):
                             self.__interface.set_robot_status(EQUIP_STATUS_BUSY)
                             try:
                                 print("auto charge charge_only move")
-                                self.__interface.move_to(charge_params['charge_point'])
+                                self.__interface.vehicle_set_position(charge_params['charge_point'])
                                 print("auto charge charge_only move ok")
                             except ExecuteError as err:
                                 if err.message_code in [VehicleErrorType.VehicleError_AuthorityError, VehicleErrorType.VehicleError_EmergencyStop]:
                                     print("auto_charge charge_only error Authority or EmergencyStop : {0}".format(err))
                                 else:
                                     print("auto_charge charge_only error : {0}".format(err))
-                                    self.__interface.move_to(charge_params['park_point'])
+                                    self.__interface.vehicle_set_position(charge_params['park_point'])
                     elif battery_level < charge_params["charge_need"]:
                         if self.__interface.read_robot_status() == EQUIP_STATUS_READY \
                                 and self.__interface.cache.get_grip() == GripStatus.Empty \

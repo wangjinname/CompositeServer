@@ -290,6 +290,7 @@ class Motor(MotorBase):
                 self.node.tpdo[2].enabled = True
                 # Set TPDO3
                 self.node.tpdo[3].clear()
+                self.node.tpdo[3].cob_id = 0x380 + self.axis_id
                 (index, subindex) = ODJMCIESS.OD_ACTUAL_VELOCITY
                 self.node.tpdo[3].add_variable(index)
                 self.node.tpdo[3].trans_type = 1
@@ -530,11 +531,15 @@ class Motor(MotorBase):
 
             (mask, bits) = StateJMCIESS.SW_MASK['MOTION COMPLETED']
             if not bool(self.node.check_statusword() & mask == bits) and self.node.state == 'OPERATION ENABLED':
-                self.node.controlword = StateJMCIESS.CW_OPERATION_ENABLED | StateJMCIESS.CW_HALT
+                # self.node.controlword = StateJMCIESS.CW_OPERATION_ENABLED | StateJMCIESS.CW_HALT
                 # # Quick stop
-                # (quick_stop_index, quick_stop_subindex) = ODJMCIESS.OD_QUICK_STOP_OPTION_CODE
-                # self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_TURN_DISABLE
+                (quick_stop_index, quick_stop_subindex) = ODJMCIESS.OD_QUICK_STOP_OPTION_CODE
+                self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_TURN_DISABLE
                 self.node.state = 'QUICK STOP ACTIVE'
+
+                (index, subindex) = ODJMCIESS.OD_MODES_OF_OPERATION
+                self.node.sdo[index].raw = OperationMode.NO_MODE
+
                 # Make sure quick stop is done
                 while True:
                     statusword = self.node.check_statusword()
@@ -554,12 +559,14 @@ class Motor(MotorBase):
                     time.sleep(0.05)
                 # Power on
                 # self.power_on(set_mode)
-                #
-                # (index, subindex) = ODJMCIESS.OD_ACTUAL_POSITION_VALUE
-                # position = self.node.tpdo_value[index]
-                # (index, subindex) = ODJMCIESS.OD_TARGET_POSITION
-                # self.node.sdo[index].raw = position
-                # self.run_position_trigger()
+
+                time.sleep(0.5)
+                (index, subindex) = ODJMCIESS.OD_ACTUAL_POSITION_VALUE
+                position = self.node.tpdo_value[index]
+                (index, subindex) = ODJMCIESS.OD_TARGET_POSITION
+                self.node.sdo[index].raw = position
+                self.run_position_trigger()
+
             if set_mode:
                 self.set_op_mode(MOTION_PP)
         except OmniError as err:
@@ -751,7 +758,6 @@ class Motor(MotorBase):
                 unit_velocity = self.enc_to_viu(unit_velocity)
                 unit_acceleration = self.deg_to_enc(acceleration)
                 unit_acceleration = abs(self.enc_to_aiu(unit_acceleration))
-                print("Motor %s, p: %s, v: %s, a: %s" % (self.axis_id, unit_position, unit_velocity, unit_acceleration))
                 # Change Operation mode
                 self.set_op_mode(MOTION_PP)
                 # Check Power State

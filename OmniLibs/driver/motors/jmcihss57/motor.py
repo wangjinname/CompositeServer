@@ -290,6 +290,7 @@ class Motor(MotorBase):
                 self.node.tpdo[2].enabled = True
                 # Set TPDO3
                 self.node.tpdo[3].clear()
+                self.node.tpdo[3].cob_id = 0x380 + self.axis_id
                 (index, subindex) = ODJMCIHSS57.OD_ACTUAL_VELOCITY
                 self.node.tpdo[3].add_variable(index)
                 self.node.tpdo[3].trans_type = 1
@@ -533,6 +534,9 @@ class Motor(MotorBase):
                 (quick_stop_index, quick_stop_subindex) = ODJMCIHSS57.OD_QUICK_STOP_OPTION_CODE
                 self.node.sdo[quick_stop_index].raw = OptionQuickStop.BRAKING_FAST_AND_TURN_DISABLE
                 self.node.state = 'QUICK STOP ACTIVE'
+
+                (index, subindex) = ODJMCIHSS57.OD_MODES_OF_OPERATION
+                self.node.sdo[index].raw = OperationMode.NO_MODE
                 # Make sure quick stop is done
                 while True:
                     statusword = self.node.check_statusword()
@@ -552,7 +556,7 @@ class Motor(MotorBase):
                     time.sleep(0.05)
                 # Power on
                 # self.power_on(set_mode)
-
+                time.sleep(0.5)
                 (index, subindex) = ODJMCIHSS57.OD_ACTUAL_POSITION_VALUE
                 position = self.node.tpdo_value[index]
                 (index, subindex) = ODJMCIHSS57.OD_TARGET_POSITION

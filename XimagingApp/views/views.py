@@ -12,6 +12,7 @@ from django.http.response import HttpResponse
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from BiosenServer.mdtcp_server import HxRobotModbusTCPServer
 from .utils.response import XimagingRes
 from .utils.schema import CustomSchema, schema_decorator
 from .utils.accesstoken import AccessToken
@@ -39,8 +40,15 @@ upgrade = Upgrade()
 fao = FAO()
 # Biosen驱动
 biosen_server = BiosenServer()
-if not biosen_server.isAlive:
-    biosen_server.start()
+if fao.socket_flag == 1:
+    if not biosen_server.isAlive:
+        biosen_server.start()
+
+md_server = HxRobotModbusTCPServer(fao)
+if fao.modbus_tcp == 1:
+    if not md_server.isAlive:
+        md_server.start()
+        md_server.stsThread.start()
 
 
 ########################################################################################################################
@@ -6781,6 +6789,91 @@ class CommandTeachArray(APIView):
             response.Failure(err.message_code, err.message_text, data)
         except Exception as err:
             logger.error("%s raise exception error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class RobotControlWavView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            播放wav声音。
+
+        input:
+          - name: wname
+            desc: wav文件名
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            # 获取请求数据
+            post_data = request.data
+            wname = post_data.get("wname")
+            # 非必须参数，设置默认参数值
+            if wname is None:
+                detail = 0
+            try:
+                path_wav = "/home/ximaging/ximaging/Applications/HuiXiangSound/mobile_speech_platform/wav/" + wname + ".wav"
+                print("RobotControlWavView: ", path_wav)
+                subprocess.run(['sudo', 'aplay', '-D', 'plughw:2,0', path_wav])
+                response.Success(data=data)
+            except Exception as err:
+                response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
+            response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
+        return Response(response.dict)
+
+
+class RobotControlLoopWorkView(APIView):
+    schema = CustomSchema()
+
+    def post(self, request):
+        """
+        ---
+        desc: |
+            无限循环挥手。
+
+        input:
+          - name: loopN
+            desc: 循环次数
+            type: integer
+            required: true
+            location: form
+          - name: area
+            desc: 执行区域名称
+            type: string
+            required: true
+            location: form
+        ...
+        """
+        response = XimagingRes()
+        data = {}
+        try:
+            # 获取请求数据
+            post_data = request.data
+            loopN = int(post_data.get("loopN"))
+            area = post_data.get("area")
+            cnt = 0
+            while cnt < loopN:
+                fao.Perform(area)
+                cnt = cnt + 1
+            return {"data": data}
+        except BaseError as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, err.message))
+            response.Failure(err.message_code, err.message_text, data)
+        except Exception as err:
+            logger.error("%s raise error: %s" % (self.__class__.__name__, repr(err)))
             response.Failure(XIMAGING_ERROR_UNKNOWN, repr(err), data)
         return Response(response.dict)
 

@@ -58,6 +58,26 @@ class Cache(object):
             logger.error(error_message)
             raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
 
+    def get_cache_by_num(self):
+        cache = self.__sql.fetch_one("SELECT a.AreaId AreaId, c.ProcessType ProcessType, c.ProcessId ProcessId FROM t_cache AS c INNER JOIN t_areas AS a ON c.Area = a.AreaName")
+        if cache is None:
+            error_message = "Unable to fetch cache data in t_cache"
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+        if cache['ProcessType'] == 'Pick':
+            cache['ProcessType'] = 1
+        elif cache['ProcessType'] == 'Place':
+            cache['ProcessType'] = 2
+        elif cache['ProcessType'] == 'Work':
+            cache['ProcessType'] = 3
+        elif cache['ProcessType'] == 'Safe':
+            cache['ProcessType'] = 4
+        else:
+            error_message = "Unable ProcessType data in t_cache"
+            logger.error(error_message)
+            raise ExecuteError(XIMAGING_ERROR_EXECUTE, error_message)
+        return cache
+
     # 区域及动作
     def set_pose(self, area, pose):
         """

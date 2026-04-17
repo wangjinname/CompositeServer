@@ -941,6 +941,13 @@ class RobotInfo:
     zu5["upper"] = '[359.9, 264.9, 174.9, 264.9, 359.9, 359.9]'
     zu5["work_radius"] = '0.954'
     zu5["euler_degree_freedom"] = '3'
+    zu12 = dict()
+    zu12["axis_number"] = '6'
+    zu12["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    zu12["lower"] = '[-359.9, -84.9, -174.9, -84.9, -359.9, -359.9]'
+    zu12["upper"] = '[359.9, 264.9, 174.9, 264.9, 359.9, 359.9]'
+    zu12["work_radius"] = '1.327'
+    zu12["euler_degree_freedom"] = '3'
     c5 = dict()
     c5["axis_number"] = '6'
     c5["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
@@ -955,6 +962,13 @@ class RobotInfo:
     c7["upper"] = '[359.9, 264.9, 174.9, 264.9, 359.9, 359.9]'
     c7["work_radius"] = '0.819'
     c7["euler_degree_freedom"] = '3'
+    s12 = dict()
+    s12["axis_number"] = '6'
+    s12["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    s12["lower"] = '[-359.9, -84.9, -174.9, -84.9, -359.9, -359.9]'
+    s12["upper"] = '[359.9, 264.9, 174.9, 264.9, 359.9, 359.9]'
+    s12["work_radius"] = '1.327'
+    s12["euler_degree_freedom"] = '3'
 
 
 class JakaRobot(object):
@@ -1272,7 +1286,7 @@ class JakaRobot(object):
         else:
             raise RobotError(RobotErrorType.RobotError_IllegalParams, "The IO type is wrong")
 
-        if ret is not None and ret[0] != 0:
+        if ret is not None and ret[0] == 0:
             return ret[1]
         else:
             raise RobotError(RobotErrorType.RobotError_IllegalParams, "Read IO status error")
@@ -1322,8 +1336,8 @@ class JakaRobot(object):
         """
         logger.info("set_end_max_line_velc :{0}".format(maxvel))
         self.linear_speed = 1000.0 * maxvel
-        if self.linear_speed > 500:
-            self.linear_speed = 500
+        # if self.linear_speed > 500:
+        #     self.linear_speed = 500
 
     def move_joint(self, joints, pos, ori, block=True, index=None, stepping=False, advance=False):
         """

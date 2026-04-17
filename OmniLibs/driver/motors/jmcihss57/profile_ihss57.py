@@ -281,8 +281,8 @@ class StateJMCIHSS57(object):
     # Statusword 0x6041 bitmask and values in the list in the dictionary value
     SW_MASK = {
         'NOT READY TO SWITCH ON': (0x004F, 0x0000),
-        'SWITCH ON DISABLED': (0x004F, 0x0040),
-        'READY TO SWITCH ON': (0x006F, 0x0021),
+        'SWITCH ON DISABLED': (0x006F, 0x0021),
+        'READY TO SWITCH ON': (0x006F, 0x0021),  # Not supported in JMC IESS
         'SWITCHED ON': (0x006F, 0x0023),
         'OPERATION ENABLED': (0x006F, 0x0027),
         'FAULT': (0x004F, 0x0008),
@@ -290,7 +290,7 @@ class StateJMCIHSS57(object):
         'QUICK STOP ACTIVE': (0x006F, 0x0007),
 
         # JMC IHSS57 Specific
-        'WARNING': (0x0080, 0x0080),  # Check error from 0x1001
+        'WARNING': (0x0080, 0x0080),  # Check error from 0x603F
         'HALT': (0x0100, 0x0100),
         'MOTION COMPLETED': (0x0400, 0x0400),
         'MOTION RUNNING': (0x0200, 0x0200),
@@ -337,8 +337,7 @@ class StateJMCIHSS57(object):
                                  ('FAULT', 'QUICK STOP ACTIVE'),
                                  ('READY TO SWITCH ON', 'SWITCHED ON'),
                                  ('SWITCHED ON', 'READY TO SWITCH ON'),
-                                 ('READY TO SWITCH ON', 'SWITCH ON DISABLED')]
-                                 # ('SWITCHED ON', 'QUICK STOP ACTIVE')]
+                                 ('SWITCHED ON', 'QUICK STOP ACTIVE')]
 
     # Tansition table from the JMC IHSS57 Device State Machine
     TRANSITIONTABLE = {
@@ -351,12 +350,12 @@ class StateJMCIHSS57(object):
         ('START', 'NOT READY TO SWITCH ON'): None,  # transition 0
         ('NOT READY TO SWITCH ON', 'SWITCH ON DISABLED'): None,  # transition 1
         ('FAULT REACTION ACTIVE', 'FAULT'): None,  # transition 14
+        ('READY TO SWITCH ON', 'SWITCHED ON'): None,  # transition 3
+        ('SWITCHED ON', 'READY TO SWITCH ON'): None,  # transition 6
         # shutdown ----------------------------------------------------------------------------
         ('SWITCH ON DISABLED', 'READY TO SWITCH ON'): CW_SHUTDOWN,  # transition 2
-        ('SWITCHED ON', 'READY TO SWITCH ON'): CW_SHUTDOWN,  # transition 6
         ('OPERATION ENABLED', 'READY TO SWITCH ON'): CW_SHUTDOWN,  # transition 8
         # switch_on ---------------------------------------------------------------------------
-        ('READY TO SWITCH ON', 'SWITCHED ON'): CW_SWITCH_ON,  # transition 3
         ('OPERATION ENABLED', 'SWITCHED ON'): CW_SWITCH_ON,  # transition 5
         # enable_operation --------------------------------------------------------------------
         ('SWITCHED ON', 'OPERATION ENABLED'): CW_OPERATION_ENABLED,  # transition 4

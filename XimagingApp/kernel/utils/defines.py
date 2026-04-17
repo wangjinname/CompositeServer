@@ -232,7 +232,7 @@ class PeripheralType(int, BaseEnum):
     SuckerStack = 9          # 自研吸盘
     CG = 10             # 对心夹爪
     SopaPipette = 11    # 硕控移液枪
-    InkjetE800t =12    #InkjetE800t喷码器
+    InkjetE800t = 12    # InkjetE800t喷码器
 
 
 # 2023.11.21 nyz add
@@ -425,6 +425,7 @@ class OtherActionType(int, BaseEnum):
 # 2024.06.28 update by NYZ start
     PickBacteria = 2    # 挑菌
 # 2024.06.28 update by NYZ end
+    SwitchGripper = 3    # 更换末端夹爪
 
 
 # 暂存位板架点位计算类型枚举

@@ -64,7 +64,9 @@ def _checking_equip_status(func):
         if _equip_status is not None:
             print("状态变更修饰器 func: {0} set_robot_status BUSY".format(func.__name__))
             status_manager.set_robot_status(EQUIP_STATUS_BUSY)
-            status_manager.set_charge_flag(False)
+            # 充电状态修改 st
+            # status_manager.set_charge_flag(False)
+            # 充电状态修改 end
             _self.equip_status = EQUIP_STATUS_BUSY
             _equip_status(_self.equip_status)
         else:
@@ -88,7 +90,9 @@ def _checking_equip_status(func):
             if _equip_status is not None:
                 print("状态变更修饰器 finally set_robot_status READY")
                 status_manager.set_robot_status(EQUIP_STATUS_READY)
-                status_manager.set_charge_flag(True)
+                # 充电状态修改 st
+                # status_manager.set_charge_flag(True)
+                # 充电状态修改 end
             else:
                 print("状态变更修饰器 finally set_robot_status TEACHING_READY")
                 status_manager.set_robot_status(EQUIP_STATUS_TEACHING_READY)
@@ -169,33 +173,22 @@ class FAO(metaclass=FAOSingleton):
                   "SuckForTransfer", "BlowForTransfer", "SuckForTransfer_Mid", "BlowForTransfer_Mid",
                   'BarcodeScan', 'BarcodeScanContinue', 'BarcodeScanEx', 'BarcodeScanExContinue', 'Scan',
                   'SwitchEOAT', 'Teach', 'TeachArray',
-                  'GetCurrentPosition',
+                  'GetCurrentPosition'
                   'TrySyncAreas', 'EmergencyStop',
                   'GripAction', 'PeripheralAction',
                   'VehicleHome', 'VehicleSetPosition', 'VehicleReset', 'VehicleStop',
                   'VehicleGetMapList', 'VehicleGetLoadMap',
-                  # 'VehicleControlMotion', 'VehicleControlKeep', 'VehicleControlStop',
-                  # 'CalibrateLocation', 'GetCameraJPG', 'GetCameraOffset',
-                  # 'RobotControlSetRobotIO'，
                   'RobotControlInverse', 'RobotControlForward',
-                  # 'RobotControlSetJointsStepping', 'RobotControlSetPoseStepping',
-                  # 'RobotControlSetMotion', 'RobotControlKeepMotionAlive', 'RobotControlStopMotion',
-                  # 'RobotControlSetPoseTuning', 'RobotControlKeepPoseTuningAlive', 'RobotControlStopPoseTuning',
-                  # 'RobotControlSetJointsTuning', 'RobotControlKeepJointsTuningAlive', 'RobotControlStopJointsTuning',
                   'RobotControlShutdown', 'RobotControlCalibrate',
                   'RobotControlRelease', 'RobotControlHold',
                   'RobotControlTeachingIdentify', 'RobotControlCollisionIdentify',
                   'RobotControlSetRobotCoordinateByName', 'VisualGuidanceTask',
-                  # 'ConfigurationGetConfigurations', 'ConfigurationSetConfigurations',
-                  # 'ConfigurationGetRobotConfigurations', 'ConfigurationSetRobotConfigurations',
-                  # 'ConfigurationGetActionDeviceConfiguration',
                   'ExecScript', 'ExecScriptByName', 'StopScript',
                   'SaveScript', 'DeleteScript', 'GetScript', 'GetScriptList', 'GetScriptStatus',
-                  # 'BlocklySaveProgramXMLTXT', 'BlocklyGetAllProgramName',
-                  # 'BlocklyShowProgramByName', 'BlocklyDeleteProgram',
                   'AppStart', 'AppRestart', 'AppStop', 'AppState', 'AppError', 'AppGetList', 'AppEmitSignal',
                   'GetEnum', 'SetLight', 'GetStatusTXT', 'SopaPipetteSuck', 'SopaPipetteDrain', 'SopaPipetteEjectTip',
-                  'InkjetE800t_PRINT',"InkjetE800t_CLEAN_OPEN_INK","InkjetE800t_CLEAN_CLOSE_INK"
+                  'InkjetE800t_PRINT',"InkjetE800t_CLEAN_OPEN_INK","InkjetE800t_CLEAN_CLOSE_INK",
+                  "get_robot_torque_sensor_data"
                   ]
 
     block_function = ["Initialize", "Finalize", "ResetRobot", 'RobotEquipInitialize',
@@ -203,7 +196,7 @@ class FAO(metaclass=FAOSingleton):
                       "SuckForTransfer", "BlowForTransfer", "SuckForTransfer_Mid", "BlowForTransfer_Mid",
                       "BarcodeScan", 'BarcodeScanContinue', "BarcodeScanEx", "BarcodeScanExContinue", "Scan",
                       "SwitchEOAT", "Uncover", "Cover", "GetMethods",
-                      "ReturnToSafe", "GripAction", "PeripheralAction",
+                      "GripAction", "PeripheralAction",
                       "VehicleHome", "VehicleSetPosition", "VehicleReset",
                       "ExecScript", "ExecScriptByName", "StopScript", "SaveScript", "DeleteScript",
                       "ScriptGripAction", "ScriptRotation", "ScriptGetCurLocation", "ScriptGetCurLock",
@@ -212,7 +205,8 @@ class FAO(metaclass=FAOSingleton):
                       "ScriptGetCurrentPose", "ScriptMove", "ScriptForward", "ScriptInverse", "ScriptResetRobot",
                       "ScriptGetConsumable",
                       "SopaPipetteSuck", "SopaPipetteDrain", "SopaPipetteEjectTip",
-					  "InkjetE800t_PRINT","InkjetE800t_CLEAN_OPEN_INK","InkjetE800t_CLEAN_CLOSE_INK"
+					  "InkjetE800t_PRINT","InkjetE800t_CLEAN_OPEN_INK","InkjetE800t_CLEAN_CLOSE_INK",
+                      "get_robot_torque_sensor_data"
                       ]
 
     def __init__(self):
@@ -231,11 +225,21 @@ class FAO(metaclass=FAOSingleton):
         self.blockly_pause_script = False
         self.blockly_stop_script = False
         # 2024.04.15 nyz update end
+        self.robot_axis_number = self.__driver.robot_axis_number
 
     ####################################################################################################################
     #                                                  Access                                                          #
     ####################################################################################################################
     # 2023.07.10 sjhuang adjust
+    # 配置数据
+    @property
+    def socket_flag(self):
+        return self.__driver.socket_flag
+
+    @property
+    def modbus_tcp(self):
+        return self.__driver.modbus_tcp
+
     # 实时数据
     @property
     def current_pose(self):
@@ -247,6 +251,11 @@ class FAO(metaclass=FAOSingleton):
         return self.__driver.events
 
     # 2023.07.10 sjhuang adjust
+
+    @_checking_equip_status
+    @_type_hints_checking
+    def get_robot_torque_sensor_data(self, response=None, equip_status=None, **kwargs):
+        return self.__driver.get_robot_torque_sensor_data()
 
     # 2024.08.26 nyz add
     def GetCacheSwitch(self):
@@ -289,6 +298,9 @@ class FAO(metaclass=FAOSingleton):
     @workflow_id.setter
     def workflow_id(self, wid):
         self.__workflow_id = wid
+
+    def GetCacheInfoForModbus(self):
+        return self.__driver.get_cache_info_by_modbus()
 
     # 2023.07.21 nyz add
     def GetMethods(self, response=None, equip_status=None):
@@ -456,7 +468,9 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         self.__driver.reset_event(recover, clear)
-        status_manager.set_charge_flag(True)
+        # 充电状态修改 st
+        # status_manager.set_charge_flag(True)
+        # 充电状态修改 end
         if equip_status is None:
             status_manager.force_set_robot_status(EQUIP_STATUS_TEACHING_READY)
         else:
@@ -473,7 +487,9 @@ class FAO(metaclass=FAOSingleton):
             :return:
         """
         self.__driver.clear_jaka_zu3()
-        status_manager.set_charge_flag(True)
+        # 充电状态修改 st
+        # status_manager.set_charge_flag(True)
+        # 充电状态修改 end
         if equip_status is None:
             status_manager.force_set_robot_status(EQUIP_STATUS_TEACHING_READY)
         else:
@@ -1810,6 +1826,9 @@ class FAO(metaclass=FAOSingleton):
     ####################################################################################################################
     # region 数据库 TODO 数据库相关方法的格式需要修改
     # 2023.02.09 sjhunag add
+    def DatabaseGetAreaById(self, area_id, response=None, equip_status=None, **kwargs):
+        return self.__driver.database.GetAreaNameById(area_id)
+
     @_type_hints_checking
     def DatabaseFindAreas(self, name, description, rotation,
                           response=None, equip_status=None, **kwargs):

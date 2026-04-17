@@ -17,8 +17,8 @@ class StatusManager(metaclass=StatusManagerSingleton):
     def __init__(self):
         self.__robot_status = EQUIP_STATUS_READY
         self.__status_start_time = datetime.datetime.now()
-        # 自动充电flag 业务需要而设置的临时关闭自动回充的flag （true 可回充，false 不可回充）
-        self.__auto_charge_flg = True
+        # 自动充电flag 业务需要而设置的临时关闭自动回充的flag （true 充电中 不可接受其他指令，false 可以接受其他指令）
+        self.__auto_charge_flg = False
 
     def set_charge_flag(self, flag):
         self.__auto_charge_flg = flag
@@ -37,8 +37,12 @@ class StatusManager(metaclass=StatusManagerSingleton):
                     self.__status_start_time = datetime.datetime.now()
                 else:
                     if self.__robot_status == EQUIP_STATUS_BUSY:
-                        raise BaseError("set status error", XIMAGING_ERROR_STATUS,
-                                        "The robot is busy, please try again later.", status=self.__robot_status)
+                        if self.__auto_charge_flg:
+                            raise BaseError("set status error", XIMAGING_ERROR_STATUS,
+                                            "The robot is charging.", status=self.__robot_status)
+                        else:
+                            raise BaseError("set status error", XIMAGING_ERROR_STATUS,
+                                            "The robot is busy, please try again later.", status=self.__robot_status)
                     elif self.__robot_status == EQUIP_STATUS_TEACHING_READY \
                             or self.__robot_status == EQUIP_STATUS_TEACHING_BUSY:
                         raise BaseError("set status error", XIMAGING_ERROR_TEACHING_STATUS,
@@ -55,8 +59,12 @@ class StatusManager(metaclass=StatusManagerSingleton):
                     self.__status_start_time = datetime.datetime.now()
             elif status == EQUIP_STATUS_TEACHING_READY:
                 if self.__robot_status == EQUIP_STATUS_BUSY:
-                    raise BaseError("set status error", XIMAGING_ERROR_STATUS,
-                                    "The robot is busy, please try again later.", status=self.__robot_status)
+                    if self.__auto_charge_flg:
+                        raise BaseError("set status error", XIMAGING_ERROR_STATUS,
+                                        "The robot is charging.", status=self.__robot_status)
+                    else:
+                        raise BaseError("set status error", XIMAGING_ERROR_STATUS,
+                                        "The robot is busy, please try again later.", status=self.__robot_status)
                 else:
                     if self.__robot_status != EQUIP_STATUS_TEACHING_READY:
                         self.__robot_status = EQUIP_STATUS_TEACHING_READY
@@ -83,6 +91,9 @@ class StatusManager(metaclass=StatusManagerSingleton):
 
     def get_status_start_time(self):
         return self.__status_start_time
+
+    def set_status_start_time_now(self, time):
+        self.__status_start_time = datetime.datetime.now()
 
     def get_status_txt(self):
         if self.__robot_status == EQUIP_STATUS_FROZEN:

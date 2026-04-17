@@ -563,6 +563,7 @@ class RS5(object):
         self.scan_code = ScanCode()
         # State light
         self.statelight = None
+        # Calibration flag
 
     def __del__(self):
         self.uninitialize()

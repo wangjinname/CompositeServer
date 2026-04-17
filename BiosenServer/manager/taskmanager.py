@@ -440,14 +440,16 @@ class ITask(object):
                         logger.error("Access %s@%s function error: %s." % (
                             res.method, res.message_id, res.error["error_text"]))
                         return
-
-                logger.info("%s: %s" % (self.__server, res.dumps()))
+                # try:
+                #     logger.info("%s: %s" % (self.__server, res.dumps()))
+                # except Exception as error:
+                #     pass
                 self.__clientmanager.send(self.__addr, res.dumps(), self.__server)
                 time.sleep(0.1)
                 self.__fao.equip_status = EQUIP_STATUS_READY
                 self.PostEquipStatus(self.__fao.equip_status)
-                logger.info("Access %s@%s function successfully with data: %s."
-                            % (res.method, res.message_id, str(res.data)))
+                # logger.info("Access %s@%s function successfully with data: %s."
+                #             % (res.method, res.message_id, str(res.data)))
 
     def response(self, error=None, data=None):
         """

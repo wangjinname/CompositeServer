@@ -955,6 +955,13 @@ class RobotInfo:
     c7["upper"] = '[359.9, 264.9, 174.9, 264.9, 359.9, 359.9]'
     c7["work_radius"] = '0.819'
     c7["euler_degree_freedom"] = '3'
+    s12 = dict()
+    s12["axis_number"] = '6'
+    s12["axis_type"] = "['revolute', 'revolute', 'revolute', 'revolute', 'revolute', 'revolute']"
+    s12["lower"] = '[-359.9, -84.9, -174.9, -84.9, -359.9, -359.9]'
+    s12["upper"] = '[359.9, 264.9, 174.9, 264.9, 359.9, 359.9]'
+    s12["work_radius"] = '1.327'
+    s12["euler_degree_freedom"] = '3'
 
 
 # State related

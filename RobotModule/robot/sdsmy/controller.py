@@ -1183,3 +1183,15 @@ class SDSMY(object):
             self.robot.collision_identify()
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+
+    def calibrate(self):
+        """
+            校准机械臂关节, 固定校准2轴
+
+            :return:
+        """
+        try:
+            self.robot.calibrate([2])
+        except omni.OmniError as err:
+            raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
+        

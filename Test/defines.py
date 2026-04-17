@@ -1,0 +1,269 @@
+# -*- coding: utf-8 -*-
+import ctypes
+
+LPCSTR = ctypes.c_char_p
+BYTE = ctypes.c_ubyte
+DWORD = ctypes.c_ulong
+WORD = ctypes.c_ushort
+SHORT = ctypes.c_short
+BOOL = ctypes.c_bool
+INT = ctypes.c_int
+UINT = ctypes.c_uint
+POINTER = ctypes.c_void_p
+LONG = ctypes.c_long
+INT32_T = ctypes.c_int32
+INT16_T = ctypes.c_int16
+DOUBLE = ctypes.c_double
+
+FALSE = 0
+TRUE = 1
+
+# supported CAN protocols
+PROTOCOL_TMLCAN = 0x00      # use TMLCAN protocol (default, 29-bit identifiers)
+PROTOCOL_TECHNOCAN = 0x80   # use TechnoCAN protocol (11-bit identifiers)
+# this bits are used for specifying CAN protocol through nChannelType param of MSK_OpenComm function
+PR0TOCOL_MASK = 0x80
+
+# ****** supported CAN devices *****************************
+# CHANNEL_IXXAT_CAN - see http://www.ixxat.com
+# CHANNEL_SYS_TEC_USBCAN - see www.systec-electronic.com
+# CHANNEL_ESD_CAN - see http://www.esd-electronics.com
+# CHANNEL_PEAK_SYS_PCAN_* - see http://www.peak-system.com
+# CHANNEL_LAWICEL_USBCAN - see http://www.canusb.com
+# CHANNEL_KVASER
+# ***********************************************************
+#
+# Constants used as values for 'OpenChannel' parameters
+CHANNEL_RS232 = 0
+CHANNEL_RS485 = 1
+CHANNEL_IXXAT_CAN = 2
+CHANNEL_SYS_TEC_USBCAN = 3
+CHANNEL_PEAK_SYS_PCAN_PCI = 4
+CHANNEL_ESD_CAN = 5
+CHANNEL_PEAK_SYS_PCAN_ISA = 6
+CHANNEL_PEAK_SYS_PCAN_PC104 = CHANNEL_PEAK_SYS_PCAN_ISA
+CHANNEL_PEAK_SYS_PCAN_USB = 7
+CHANNEL_PEAK_SYS_PCAN_DONGLE = 8
+CHANNEL_LAWICEL_USBCAN = 9
+CHANNEL_KVASER_USBCAN = 10
+CHANNEL_SOCKET_CAN = 11
+CHANNEL_VIRTUAL_SERIAL = 15
+CHANNEL_XPORT_IP = 16
+CHANNEL_ETHERNET_CAN = 17
+
+# Constant used for host ID
+HOST_ID = 1
+
+# Constants used as values for 'Logger' parameters
+LOGGER_SLOW = 1
+LOGGER_FAST = 2
+
+# Constants used as values for 'MoveMoment' parameters
+UPDATE_NONE = -1
+UPDATE_ON_EVENT = 0
+UPDATE_IMMEDIATE = 1
+
+# Constants used for 'ReferenceType' parameters
+REFERENCE_POSITION = 0
+REFERENCE_SPEED = 1
+REFERENCE_TORQUE = 2
+REFERENCE_VOLTAGE = 3
+
+# Constants used for EnableSuperposition
+SUPERPOS_DISABLE = -1
+SUPERPOS_NONE = 0
+SUPERPOS_ENABLE = 1
+
+# Constants used for PositionType
+ABSOLUTE_POSITION = 0
+RELATIVE_POSITION = 1
+
+# Constants used for EnableSlave
+SLAVE_NONE = 0
+SLAVE_COMMUNICATION_CHANNEL = 1
+SLAVE_2ND_ENCODER = 2
+
+# Constants used for ReferenceBase
+FROM_MEASURE = 0
+FROM_REFERENCE = 1
+
+# Constants used for DecelerationType
+S_CURVE_SPEED_PROFILE = 0
+TRAPEZOIDAL_SPEED_PROFILE = 1
+
+# Constants used for IOState
+IO_HIGH = 1
+IO_LOW = 0
+
+# Constants used for TransitionType
+TRANSITION_HIGH_TO_LOW = -1
+TRANSITION_DISABLE = 0
+TRANSITION_LOW_TO_HIGH = 1
+
+# Constants used for IndexType
+INDEX_1 = 1
+INDEX_2 = 2
+
+# Constants used for LSWType
+LSW_NEGATIVE = -1
+LSW_POSITIVE = 1
+
+# Constants used for TS_Power
+# to activate/deactivate teh PWM commands
+POWER_ON = 1
+POWER_OFF = 0
+
+# Constants used as inputs parameters of the I/O functions
+INPUT_0 = 0
+INPUT_1 = 1
+INPUT_2 = 2
+INPUT_3 = 3
+INPUT_4 = 4
+INPUT_5 = 5
+INPUT_6 = 6
+INPUT_7 = 7
+INPUT_8 = 8
+INPUT_9 = 9
+INPUT_10 = 10
+INPUT_11 = 11
+INPUT_12 = 12
+INPUT_13 = 13
+INPUT_14 = 14
+INPUT_15 = 15
+INPUT_16 = 16
+INPUT_17 = 17
+INPUT_18 = 18
+INPUT_19 = 19
+INPUT_20 = 20
+INPUT_21 = 21
+INPUT_22 = 22
+INPUT_23 = 23
+INPUT_24 = 24
+INPUT_25 = 25
+INPUT_26 = 26
+INPUT_27 = 27
+INPUT_28 = 28
+INPUT_29 = 29
+INPUT_30 = 30
+INPUT_31 = 31
+INPUT_32 = 32
+INPUT_33 = 33
+INPUT_34 = 34
+INPUT_35 = 35
+INPUT_36 = 36
+INPUT_37 = 37
+INPUT_38 = 38
+INPUT_39 = 39
+
+OUTPUT_0 = 0
+OUTPUT_1 = 1
+OUTPUT_2 = 2
+OUTPUT_3 = 3
+OUTPUT_4 = 4
+OUTPUT_5 = 5
+OUTPUT_6 = 6
+OUTPUT_7 = 7
+OUTPUT_8 = 8
+OUTPUT_9 = 9
+OUTPUT_10 = 10
+OUTPUT_11 = 11
+OUTPUT_12 = 12
+OUTPUT_13 = 13
+OUTPUT_14 = 14
+OUTPUT_15 = 15
+OUTPUT_16 = 16
+OUTPUT_17 = 17
+OUTPUT_18 = 18
+OUTPUT_19 = 19
+OUTPUT_20 = 20
+OUTPUT_21 = 21
+OUTPUT_22 = 22
+OUTPUT_23 = 23
+OUTPUT_24 = 24
+OUTPUT_25 = 25
+OUTPUT_26 = 26
+OUTPUT_27 = 27
+OUTPUT_28 = 28
+OUTPUT_29 = 29
+OUTPUT_30 = 30
+OUTPUT_31 = 31
+OUTPUT_32 = 32
+OUTPUT_33 = 33
+OUTPUT_34 = 34
+OUTPUT_35 = 35
+OUTPUT_36 = 36
+OUTPUT_37 = 37
+OUTPUT_38 = 38
+OUTPUT_39 = 39
+
+# Constants used for the register for function TS_ReadStatus
+REG_MCR = 0
+REG_MSR = 1
+REG_ISR = 2
+REG_SRL = 3
+REG_SRH = 4
+REG_MER = 5
+REG_DER = 6
+REG_DER2 = 7
+
+# Constants used for the error for register MER
+MER_CANBUS_ERROR = 0x0001
+MER_SHORT_CIRCUIT = 0x0002
+MER_INVALID_SETUP_DATA = 0x0004
+MER_CONTROL_ERROR = 0x0008
+MER_SERIAL_COMM_ERROR = 0x0010
+MER_POSITION_WRAPAROUND = 0x0020
+MER_LSP_ACTIVE = 0x0040
+MER_LSN_ACTIVE = 0x0080
+MER_OVER_CURRENT = 0x0100
+MER_I2T = 0x0200
+MER_OVER_TEMP_MOTOR = 0x0400
+MER_OVER_TEMP_DRIVE = 0x0800
+MER_OVER_VOLTAGE = 0x1000
+MER_UNDER_VOLTAGE = 0x2000
+MER_COMMAND_ERROR = 0x4000
+MER_ENABLE_INPUT_IS_INACTIVE = 0x8000
+
+# Constants used for the error for register DER
+DER_TML_STACK_OVERFLOW = 0x0001
+DER_TML_STACK_UNDERFLOW = 0x0002
+DER_HOMING_NOT_AVAILABLE = 0x0004
+DER_FUNCTION_NOT_AVAILABLE = 0x0008
+DER_UPD_IGNORED = 0x0010
+DER_CANCELABLE_CALL_IGNORED = 0x0020
+DER_SOFTWARE_LSP_ACTIVE = 0x0040
+DER_SOFTWARE_LSN_ACTIVE = 0x0080
+DER_INVALID_SCURVE_PROFILE = 0x0100
+DER_UPD_IGNORED_FOR_SCURVE = 0x0200
+DER_ENCODER_BROKEN_WIRE = 0x0400
+DER_START_MODE_FAILED = 0x0800
+DER_TML_HEARTBEAT_IGNORED = 0x1000
+DER_SELFCHECK_ERROR = 0x2000
+
+# Constants used for the error for register DER2
+DER2_BISS_CRC_ERROR = 0x0001
+DER2_BISS_DATA_WARNING = 0x0002
+DER2_BISS_DATA_ERROR = 0x0004
+DER2_BISS_SENSOR_MISSING = 0x0008
+DER2_AEI_INTERFACE_ERROR = 0x0010
+DER2_HALL_SENSOR_MISSING = 0x0020
+DER2_POSITION_WARPAROUND = 0x0040
+DER2_OUTPUT_FREQUENCY = 0x8000
+
+# Constants used to select or set the group
+GROUP_0 = 0
+GROUP_1 = 1
+GROUP_2 = 2
+GROUP_3 = 3
+GROUP_4 = 4
+GROUP_5 = 5
+GROUP_6 = 6
+GROUP_7 = 7
+GROUP_8 = 8
+
+# Special parameter values
+FULL_RANGE = 0
+NO_VARIATION = 0
+
+# Constants used to check fw/hw version
+CHECK_CODE = 0x0FF00000

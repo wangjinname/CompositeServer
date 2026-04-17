@@ -265,7 +265,7 @@ class Motor(MotorBase):
             self.node = BaseNodeZeroErr(self.axis_id, self.__eds_file)
             # PVT Motion
             self.pvt_motion = PVT(self, MAX_PVT_COUNT, PVT_BUFFER_SIZE_DEFAULT)
-            # CAN网络节点句柄
+            # CAN网络节点句柄  用于web示教器上关节停止时不报错
             self.bus = CANBusCustom(self.axis_id, self.connection['bus'], self.connection['notifier'])
 
     # ///////////////////////////////////////////////////////////
@@ -361,6 +361,7 @@ class Motor(MotorBase):
             self.node.rpdo[1].trans_type = 0xFF
             # self.node.rpdo[1].event_timer = 0
             self.node.rpdo[1].enabled = True
+
             # Re-map RxPDO2
             self.node.rpdo[2].clear()
             self.node.rpdo[2].cob_id = 0x300 + self.axis_id

@@ -17,6 +17,16 @@ class Database(object):
 
     ####################################################################################################################
     # region 数据交互接口
+    def GetAreaNameById(self, area_id):
+        """
+            获取区域数据 by AreaId
+
+            :param area_id：区域ID
+            :return 区域数据列
+        """
+        area_name = self.__driver.sql.fetch_one("SELECT AreaName FROM t_areas WHERE AreaId='%s';" % area_id)
+        return area_name["AreaName"]
+
     def FindAreas(self, name=None, description=None, rotation=None):
         """
             获取区域数据
@@ -957,7 +967,7 @@ class Database(object):
 
     def check_movel(self):
         if self.__driver.robot_info['euler_degree_freedom'] is not None:
-            if self.__driver.robot_info['euler_degree_freedom'] == 3:
+            if int(self.__driver.robot_info['euler_degree_freedom']) == 3:
                 return 'LMove'
             else:
                 return 'JMove'

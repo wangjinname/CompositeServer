@@ -9,6 +9,7 @@ class SupportedModule:
     AUBONEW = "aubonew"
     EPSON = "epson"
     JAKA = "jaka"
+    JAKA2025 = "jaka2025"
     RS4 = "rs4"
     RS5 = "rs5"
     JAKA7 = "jaka7"
@@ -20,10 +21,11 @@ class SupportedModule:
     HELENX3G = "helenx3g"
     HELENX4 = "helenx4"
     HELENX4LITE = "helenx4lite"
+    YASKAWA = "yaskawa"
 
-    Modules = [ABB, AUBO, AUBONEW, EPSON, JAKA, RS4, RS5,
+    Modules = [ABB, AUBO, AUBONEW, EPSON, JAKA, RS4, RS5, JAKA2025,
                JAKA7, Hitbot, YDKY, SDSMY, RS4Lite, JAKACPP,
-               HELENX3G, HELENX4, HELENX4LITE]
+               HELENX3G, HELENX4, HELENX4LITE, YASKAWA]
 
 
 # Edge direction

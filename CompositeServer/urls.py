@@ -343,6 +343,9 @@ urlpatterns = [
     # 2024.05.22 sjhuang update
     path('other/setLight/', OtherSetLightView.as_view()),
     # 2024.05.22 sjhuang update end
+
+    path('robotControl/wav/', RobotControlWavView.as_view()),
+    path('robotControl/loopwork/', RobotControlLoopWorkView.as_view()),
 ]
 
 if sys.version_info > (3, 10) and compare_versions(__version__, "5.0.0") == 1:

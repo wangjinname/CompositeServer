@@ -20,7 +20,7 @@ class RobotInfo:
     helenx4 = dict()
     helenx4["axis_number"] = '4'
     helenx4["axis_type"] = "['prismatic', 'revolute', 'revolute', 'revolute']"
-    helenx4["lower"] = '[-0.0005, -119.0, -179.9, -349.0]'
+    helenx4["lower"] = '[-0.005, -119.0, -179.9, -349.0]'
     helenx4["upper"] = '[0.280, 119.0, 179.9, 349.0]'
     helenx4["work_radius"] = '0.6'
     helenx4["euler_degree_freedom"] = '1'
@@ -30,7 +30,7 @@ class RobotInfo:
 # /****************************************      HelenX4 Gripper Controller      **************************************/
 # /********************************************************************************************************************/
 class Gripper(object):
-    SUPPORTED = ["DH485", "DHCAN", "DHRGICAN", "JodellEPGCAN", "SIGCAN"]
+    SUPPORTED = ["DH485", "DHCAN", "DHRGICAN", "JodellEPGCAN", "JodellERGCAN", "SIGCAN"]
 
     def __init__(self):
         self.EOAT = None
@@ -80,7 +80,7 @@ class Gripper(object):
                     if gripper_status == 0x02:
                         logger.info("%s Initializing" % self.EOAT)
                         break
-                    if time.monotonic() - start > 3.0:
+                    if time.monotonic() - start > 10.0:
                         logger.warning("%s Initialization status is not changed" % self.EOAT)
                         break
                     time.sleep(0.1)
@@ -95,6 +95,9 @@ class Gripper(object):
                 gripper_status = self.robot.emit_EOAT_signal("get_gripper_initialize_status", args={})
                 if self.EOAT == "JodellEPGCAN":
                     if gripper_status & 0x01 == 0x01 and gripper_status & 0x30 == 0x30:
+                        break
+                if self.EOAT == "JodellERGCAN":
+                    if gripper_status & 0x01 == 0x01:
                         break
                 elif self.EOAT == "DHRGICAN":
                     if velocity is not None:
@@ -205,10 +208,14 @@ class Gripper(object):
                     error_status = self.robot.emit_EOAT_signal("get_error_status", args={})
                     if error_status:
                         raise RobotError(RobotErrorType.RobotError_ExecuteError,
-                                         "%s initialization falied with error: %s" % (self.EOAT, error_status))
+                                         "%s set_rotary_position falied with error: %s" % (self.EOAT, error_status))
                     status = self.robot.emit_EOAT_signal("get_rotary_status", args={})
                     if status != 0x00:
-                        break
+                        if status == 0x01:
+                            break
+                        elif status == 0x02:
+                            raise RobotError(RobotErrorType.RobotError_ExecuteError,
+                                             "%s set_rotary_position falied with error: Rotation is obstructed")
                     time.sleep(0.01)
         except omni.OmniError as err:
             raise RobotError(RobotErrorType.RobotError_ExecuteError, err.message)
@@ -300,7 +307,7 @@ class Gripper(object):
         """
         try:
             status = self.robot.emit_EOAT_signal("get_gripper_status", args={})
-            if self.EOAT == "JodellEPGCAN":
+            if self.EOAT == "JodellEPGCAN" or self.EOAT == "JodellERGCAN":
                 if status == 0x00:
                     return gripper_defines.STATUS_GRIPING
                 elif status == 0x40 or status == 0x80:

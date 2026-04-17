@@ -107,6 +107,7 @@ class WSW(IKinematics):
             joint2 = pz - d1 - d2 - d3 - d4
             joint3 = math.atan2(s2, c2) - th3
             solutions.append([math.degrees(self.adjust(joint1)), joint2, math.degrees(self.adjust(joint3))])
+            # solutions.append([math.degrees(joint1), joint2, math.degrees(self.adjust(joint3))])
         # Select best solution
         best_solution = None
         distance = MAX_DISTANCE

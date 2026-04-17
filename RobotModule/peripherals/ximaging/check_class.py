@@ -63,7 +63,7 @@ class Check(object):
         if get_value == int(value):
             return True
         else:
-            raise Exception("Check value failed.")
+            raise Exception("Check IO value failed.")
 
     def __get_map_value(self, key_name):
         value = self.__map[key_name]
